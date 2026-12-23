@@ -4,10 +4,10 @@ import CutoutProp from './CutoutProp.astro';
 ---
 <section class="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
   {/* floating cutout props — fade in (outer) then bob (inner) */}
-  <div class="pointer-events-none absolute left-[5%] top-[14%] hidden w-28 md:block lg:w-32" data-reveal data-reveal-delay="0.35" aria-hidden="true">
+  <div class="pointer-events-none absolute left-[5%] top-[13%] hidden w-28 md:block lg:w-36" data-reveal data-reveal-delay="0.35" aria-hidden="true">
     <div class="float" style="--r:-9deg;--dur:7.5s;--delay:0.1s"><CutoutProp name="laptop" class="w-full" /></div>
   </div>
-  <div class="pointer-events-none absolute right-[7%] top-[16%] hidden w-14 md:block lg:w-16" data-reveal data-reveal-delay="0.5" aria-hidden="true">
+  <div class="pointer-events-none absolute right-[7%] top-[15%] hidden w-14 md:block lg:w-16" data-reveal data-reveal-delay="0.5" aria-hidden="true">
     <div class="float" style="--r:8deg;--dur:6.5s;--delay:0.6s"><CutoutProp name="pen" class="w-full" /></div>
   </div>
   <div class="pointer-events-none absolute bottom-[14%] right-[8%] hidden w-16 md:block lg:w-20" data-reveal data-reveal-delay="0.6" aria-hidden="true">
@@ -16,30 +16,31 @@ import CutoutProp from './CutoutProp.astro';
   <div class="pointer-events-none absolute bottom-[15%] left-[8%] hidden w-16 md:block lg:w-20" data-reveal data-reveal-delay="0.45" aria-hidden="true">
     <div class="float" style="--r:-7deg;--dur:7s;--delay:0.9s"><CutoutProp name="coffee" class="w-full" /></div>
   </div>
-  <div class="pointer-events-none absolute right-[22%] top-[26%] hidden w-6 text-accent-2 sm:block" data-reveal data-reveal-delay="0.7" aria-hidden="true">
+  <div class="pointer-events-none absolute right-[22%] top-[25%] hidden w-7 text-accent sm:block" data-reveal data-reveal-delay="0.7" aria-hidden="true">
     <div class="float" style="--r:0deg;--dur:5.5s;--delay:0.3s"><CutoutProp name="sparkle" class="w-full" /></div>
   </div>
-  <div class="pointer-events-none absolute bottom-[30%] left-[20%] hidden w-5 text-accent sm:block" data-reveal data-reveal-delay="0.8" aria-hidden="true">
+  <div class="pointer-events-none absolute bottom-[30%] left-[20%] hidden w-6 text-accent sm:block" data-reveal data-reveal-delay="0.8" aria-hidden="true">
     <div class="float" style="--r:0deg;--dur:6s;--delay:1.1s"><CutoutProp name="sparkle" class="w-full" /></div>
   </div>
 
-  <p class="relative z-10 mb-5 font-sans text-[13px] font-bold uppercase tracking-[0.22em] text-accent" data-reveal>
+  <p class="relative z-10 mb-6 inline-flex items-center gap-2 font-sans text-sm font-bold uppercase tracking-[0.22em] text-ink-soft" data-reveal>
+    <span class="inline-block h-2 w-2 rounded-full bg-accent"></span>
     a daily journal for your career
   </p>
 
   <h1
     data-headline
-    class="relative z-10 font-display font-bold leading-[1.0] tracking-[-0.02em] text-ink text-[clamp(2.7rem,9vw,5.5rem)]"
+    class="relative z-10 font-display font-bold leading-[0.98] tracking-[-0.03em] text-ink text-[clamp(3rem,10.5vw,6.75rem)]"
   >
-    Log your work.<br /><span class="text-accent-2 underline-draw">Get your next job.</span>
+    Log your work.<br /><span class="underline-draw">Get your next job.</span>
   </h1>
 
-  <p class="relative z-10 mx-auto mt-6 max-w-[46ch] font-sans text-[clamp(1.05rem,2.3vw,1.3rem)] leading-relaxed text-ink-soft" data-reveal data-reveal-delay="0.15">
+  <p class="relative z-10 mx-auto mt-7 max-w-[48ch] font-sans text-[clamp(1.15rem,2.6vw,1.55rem)] leading-relaxed text-ink-soft" data-reveal data-reveal-delay="0.15">
     A 60-second daily note of what you did, learned and shipped — that quietly becomes
     your résumé, portfolio and next career move.
   </p>
 
-  <div class="relative z-10 mt-9 flex w-full justify-center" data-reveal data-reveal-delay="0.25">
+  <div class="relative z-10 mt-10 flex w-full justify-center" data-reveal data-reveal-delay="0.25">
     <WaitlistForm />
   </div>
 </section>

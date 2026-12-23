@@ -14,8 +14,8 @@ import '@fontsource-variable/hanken-grotesk';
     <meta name="theme-color" content="#faf8ff" media="(prefers-color-scheme: light)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
-      :root { --bg:#faf8ff; --paper:#ffffff; --ink:#1b1430; --muted:#726d85; --brand:#6d28d9; --brand-ink:#ffffff; --line:#ece7f6; --ok:#16a34a; --err:#dc2626; }
-      @media (prefers-color-scheme: dark){ :root{ --bg:#140f1f; --paper:#1c1630; --ink:#f1edf9; --muted:#9790ac; --brand:#a78bfa; --brand-ink:#140f1f; --line:#2b2342; --ok:#4ade80; --err:#f87171; } }
+      :root { --bg:#fafafa; --paper:#ffffff; --ink:#0a0a0a; --muted:#71717a; --brand:#ffd60a; --brand-ink:#0a0a0a; --line:#e4e4e7; --ok:#16a34a; --err:#dc2626; }
+      @media (prefers-color-scheme: dark){ :root{ --bg:#0a0a0a; --paper:#161616; --ink:#fafafa; --muted:#a1a1aa; --brand:#ffd60a; --brand-ink:#0a0a0a; --line:#27272a; --ok:#4ade80; --err:#f87171; } }
       *{box-sizing:border-box;margin:0;padding:0}
       body{font-family:"Hanken Grotesk Variable","Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);min-height:100svh;display:grid;place-items:center;padding:24px;line-height:1.5}
       .box{max-width:420px;text-align:center;border:1px solid var(--line);border-radius:18px;padding:34px 28px;background:var(--paper)}
@@ -24,7 +24,7 @@ import '@fontsource-variable/hanken-grotesk';
       button{font:inherit;font-weight:600;font-size:15px;cursor:pointer;color:var(--brand-ink);background:var(--brand);border:0;border-radius:12px;padding:12px 22px}
       button:disabled{opacity:.6;cursor:progress}
       .msg{margin-top:16px;font-weight:500;font-size:14.5px;min-height:20px}
-      a{color:var(--brand);text-decoration:none}
+      a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
     </style>
   </head>
   <body>

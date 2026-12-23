@@ -4,14 +4,14 @@
 // with the site's warm-paper + evergreen palette.
 
 const C = {
-  bg: "#faf8ff",
+  bg: "#fafafa",
   card: "#ffffff",
-  ink: "#1b1430",
-  inkSoft: "#413a56",
-  muted: "#726d85",
-  accent: "#6d28d9",
-  accentDeep: "#5b21b6",
-  line: "#ece7f6",
+  ink: "#0a0a0a",
+  inkSoft: "#3f3f46",
+  muted: "#71717a",
+  accent: "#ffd60a",
+  accentInk: "#0a0a0a",
+  line: "#e4e4e7",
 };
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -77,7 +77,7 @@ export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", uns
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
                 <td style="border-radius:12px;background:${C.accent};">
-                  <a href="${siteUrl}" style="display:inline-block;padding:13px 26px;font-family:${SANS};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:12px;">Visit flexmywork.com</a>
+                  <a href="${siteUrl}" style="display:inline-block;padding:13px 26px;font-family:${SANS};font-size:15px;font-weight:bold;color:${C.accentInk};text-decoration:none;border-radius:12px;">Visit flexmywork.com →</a>
                 </td>
               </tr>
             </table>
@@ -88,7 +88,7 @@ export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", uns
             <hr style="border:none;border-top:1px solid ${C.line};margin:0 0 16px;" />
             <p style="margin:0;font-family:${SANS};font-size:12.5px;line-height:1.6;color:${C.muted};">
               You're getting this because you joined the waitlist at flexmywork.com.
-              ${unsubscribeUrl ? `<a href="${unsubscribeUrl}" style="color:${C.accentDeep};text-decoration:underline;">Unsubscribe</a> any time.` : ""}
+              ${unsubscribeUrl ? `<a href="${unsubscribeUrl}" style="color:${C.ink};text-decoration:underline;">Unsubscribe</a> any time.` : ""}
               <br />© ${new Date().getFullYear()} Flexmywork · admin@flexmywork.com
             </p>
           </td>
