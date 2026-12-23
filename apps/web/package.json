@@ -10,10 +10,14 @@
     "check": "astro check"
   },
   "dependencies": {
-    "astro": "^5",
     "@astrojs/sitemap": "^3",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/fraunces": "^5.3.2",
+    "@fontsource/kalam": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "@tailwindcss/vite": "^4",
-    "tailwindcss": "^4",
-    "gsap": "^3"
+    "astro": "^5",
+    "gsap": "^3",
+    "tailwindcss": "^4"
   }
 }

@@ -1,4 +1,15 @@
 ---
+import '@fontsource/fraunces/400.css';
+import '@fontsource/fraunces/500.css';
+import '@fontsource/fraunces/600.css';
+import '@fontsource/fraunces/400-italic.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/600.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/caveat/500.css';
+import '@fontsource/caveat/700.css';
+import '@fontsource/kalam/400.css';
+import '@fontsource/kalam/700.css';
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
 import { languages, defaultLang, rtlLangs, localizedPath, type Lang } from '../i18n/ui';
@@ -44,8 +55,8 @@ const jsonLd = {
     {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
     <link rel="alternate" hreflang="x-default" href={xDefault} />
 
-    <meta name="theme-color" content="#0b0b0f" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#fbfbf7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#15110c" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#e9dfca" media="(prefers-color-scheme: light)" />
 
     <meta property="og:site_name" content="Flexmywork" />
     <meta property="og:title" content={title} />
@@ -61,16 +72,14 @@ const jsonLd = {
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Caveat:wght@600&display=swap" rel="stylesheet" />
-
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <script is:inline>document.documentElement.classList.replace('no-js', 'js');</script>
     <ClientRouter />
   </head>
   <body>
-    <slot />
+    <div class="page">
+      <slot />
+    </div>
 
     <script>
       import { gsap } from 'gsap';

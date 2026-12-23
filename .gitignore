@@ -27,3 +27,6 @@ cdk.out/
 # Astro
 .astro/
 *.tsbuildinfo
+
+# local design references (not published)
+design-refs/

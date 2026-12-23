@@ -2,9 +2,9 @@
 import { useTranslations, type Lang } from '../i18n/ui';
 const { lang } = Astro.props as { lang: Lang };
 const t = useTranslations(lang);
-const link = 'text-ink border-b border-line hover:text-brand hover:border-brand transition-colors';
+const link = 'text-ink border-b border-line hover:text-accent hover:border-accent transition-colors';
 ---
-<footer class="mx-auto max-w-4xl px-6 mt-10 py-7 border-t border-line flex flex-wrap justify-center gap-x-5 gap-y-2 text-[0.84rem] text-muted">
+<footer class="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-x-5 gap-y-2 border-t border-line px-6 py-7 text-[0.86rem] text-muted">
   <span>{t('footer.rights')}</span>
   <a href="mailto:admin@flexmywork.com" class={link}>admin@flexmywork.com</a>
   <a href="/unsubscribe" class={link}>{t('footer.unsub')}</a>
