@@ -1,30 +1,36 @@
 @import "tailwindcss";
 
-/* ================= palette: pure monochrome, white -> black, silver tints ================= */
+/* ================= palette: vintage old-paper + chocolate ink + dark gold ================= */
 :root {
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --ink: #0a0a0a;
-  --ink-soft: #3f3f46;
-  --muted: #6b7280;
-  --silver: #a1a1aa;
-  --silver-hi: #d4d4d8;
-  --line: #e4e4e7;
-  --ok: #15803d;
-  --err: #b91c1c;
+  --bg: #ece3cf;          /* aged parchment       */
+  --surface: #f6efdd;     /* lighter paper card   */
+  --ink: #2b2016;         /* dark chocolate ink    */
+  --ink-soft: #5a4a36;
+  --muted: #8a7659;
+  --accent: #c2912a;      /* dark gold / amber     */
+  --accent-deep: #94690f;
+  --accent-ink: #2b2016;  /* text on gold          */
+  --brass: #d9b25a;
+  --brass-hi: #ecd79a;
+  --line: #d8c8a6;
+  --ok: #4f7a3f;
+  --err: #b4432a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a0a0a;
-    --surface: #161616;
-    --ink: #fafafa;
-    --ink-soft: #d4d4d8;
-    --muted: #9ca3af;
-    --silver: #9ca3af;
-    --silver-hi: #e5e7eb;
-    --line: #27272a;
-    --ok: #4ade80;
-    --err: #f87171;
+    --bg: #1b130b;        /* dark espresso         */
+    --surface: #261b10;
+    --ink: #efe5d1;       /* cream                 */
+    --ink-soft: #cdbfa4;
+    --muted: #9c8a6c;
+    --accent: #e0a92e;
+    --accent-deep: #c2922e;
+    --accent-ink: #1b130b;
+    --brass: #e8c877;
+    --brass-hi: #f3e2ad;
+    --line: #3a2c1b;
+    --ok: #7cb85f;
+    --err: #e0835f;
   }
 }
 
@@ -34,8 +40,10 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
-  --color-silver: var(--silver);
-  --color-silver-hi: var(--silver-hi);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-ink: var(--accent-ink);
+  --color-brass: var(--brass);
   --color-line: var(--line);
   --color-ok: var(--ok);
   --color-err: var(--err);
@@ -56,38 +64,38 @@ body {
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
-::selection { background: var(--ink); color: var(--bg); }
+::selection { background: color-mix(in srgb, var(--accent) 36%, transparent); color: var(--ink); }
 
-/* ---- background: dot-grid pattern (looping pan) + soft silver glows + grain ---- */
+/* ---- old-paper background: faint ruled ledger lines + warm glows + grain + vignette ---- */
 .bg-pattern {
-  position: fixed; inset: -4px; z-index: 0; pointer-events: none;
-  background-image: radial-gradient(color-mix(in srgb, var(--ink) 16%, transparent) 1px, transparent 1.5px);
-  background-size: 26px 26px;
-  opacity: 0.5;
-  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 82%);
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 82%);
-  animation: panGrid 36s linear infinite;
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, color-mix(in srgb, var(--ink) 7%, transparent) 31px, color-mix(in srgb, var(--ink) 7%, transparent) 32px);
+  opacity: 0.6;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 40%, transparent 85%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 40%, transparent 85%);
 }
-@keyframes panGrid { from { background-position: 0 0; } to { background-position: 26px 26px; } }
-
 .bg-stage { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .bg-stage::before,
 .bg-stage::after { content: ""; position: absolute; width: 58vmax; height: 58vmax; border-radius: 50%; filter: blur(80px); will-change: transform; }
 .bg-stage::before {
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 12%, transparent), transparent 62%);
-  opacity: 0.7; top: -24vmax; left: -16vmax;
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--accent) 26%, transparent), transparent 62%);
+  opacity: 0.55; top: -24vmax; left: -16vmax;
   animation: drift1 30s ease-in-out infinite alternate;
 }
 .bg-stage::after {
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--silver) 30%, transparent), transparent 60%);
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 16%, transparent), transparent 60%);
   opacity: 0.5; bottom: -26vmax; right: -16vmax;
   animation: drift2 36s ease-in-out infinite alternate;
 }
 .bg-grain {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.25; mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.5; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
 }
-@media (prefers-color-scheme: dark) { .bg-grain { mix-blend-mode: overlay; opacity: 0.16; } }
+@media (prefers-color-scheme: dark) { .bg-grain { mix-blend-mode: overlay; opacity: 0.22; } }
+.bg-vignette {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, color-mix(in srgb, var(--ink) 20%, transparent) 100%);
+}
 .page { position: relative; z-index: 1; }
 
 @keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(9vmax, 6vmax) scale(1.12); } }
@@ -97,14 +105,26 @@ body {
 .loader { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--ink); }
 .loader-word {
   font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; font-size: clamp(2rem, 8vw, 4.5rem);
-  background: linear-gradient(120deg, #f5f5f5 0%, #9ca3af 45%, #ffffff 60%, #9ca3af 80%);
+  background: linear-gradient(120deg, var(--brass-hi) 0%, var(--brass) 45%, #fff6dd 60%, var(--brass) 80%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 html.no-js .loader { display: none; }
 
-/* ================= floating cutout props ================= */
-.cutout { display: inline-block; filter: drop-shadow(0 1px 0 var(--surface)) drop-shadow(0 12px 20px rgb(10 10 10 / 0.2)); }
-@media (prefers-color-scheme: dark) { .cutout { filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.14)) drop-shadow(0 14px 24px rgb(0 0 0 / 0.5)); } }
+/* ================= floating paper-cutout props ================= */
+.cutout {
+  display: inline-block;
+  /* cream "sticker" cut-edge all around + warm drop shadow */
+  filter:
+    drop-shadow(1.5px 0 0 var(--surface)) drop-shadow(-1.5px 0 0 var(--surface))
+    drop-shadow(0 1.5px 0 var(--surface)) drop-shadow(0 -1.5px 0 var(--surface))
+    drop-shadow(0 10px 16px rgb(43 32 22 / 0.28));
+}
+@media (prefers-color-scheme: dark) {
+  .cutout { filter:
+    drop-shadow(1.5px 0 0 rgb(239 229 209 / 0.9)) drop-shadow(-1.5px 0 0 rgb(239 229 209 / 0.9))
+    drop-shadow(0 1.5px 0 rgb(239 229 209 / 0.9)) drop-shadow(0 -1.5px 0 rgb(239 229 209 / 0.9))
+    drop-shadow(0 12px 22px rgb(0 0 0 / 0.55)); }
+}
 
 .float { animation: float var(--dur, 7s) ease-in-out infinite; animation-delay: var(--delay, 0s); will-change: transform; }
 @keyframes float {
@@ -125,15 +145,15 @@ html.no-js .loader { display: none; }
   html { scroll-behavior: auto; }
   .js [data-reveal] { opacity: 1 !important; transform: none !important; }
   .js [data-headline] { visibility: visible !important; }
-  .bg-stage::before, .bg-stage::after, .float, .bg-pattern { animation: none; }
+  .bg-stage::before, .bg-stage::after, .float { animation: none; }
 }
 
 .msg { min-height: 20px; font-weight: 600; }
 
-/* silver highlighter bar under the accent word */
+/* gold/brass highlighter bar under the accent word */
 .underline-draw {
-  background-image: linear-gradient(90deg, var(--silver-hi), var(--silver), var(--silver-hi));
+  background-image: linear-gradient(90deg, var(--brass-hi), var(--brass), var(--brass-hi));
   background-repeat: no-repeat;
   background-position: 0 92%;
-  background-size: 0% 0.32em;
+  background-size: 0% 0.34em;
 }

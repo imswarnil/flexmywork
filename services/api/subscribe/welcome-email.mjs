@@ -4,14 +4,14 @@
 // with the site's warm-paper + evergreen palette.
 
 const C = {
-  bg: "#fafafa",
-  card: "#ffffff",
-  ink: "#0a0a0a",
-  inkSoft: "#3f3f46",
-  muted: "#6b7280",
-  accent: "#0a0a0a",
-  accentInk: "#ffffff",
-  line: "#e4e4e7",
+  bg: "#ece3cf",
+  card: "#f6efdd",
+  ink: "#2b2016",
+  inkSoft: "#5a4a36",
+  muted: "#8a7659",
+  accent: "#c2912a",
+  accentInk: "#2b2016",
+  line: "#d8c8a6",
 };
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
