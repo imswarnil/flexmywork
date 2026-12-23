@@ -1,17 +1,17 @@
 ---
-// Flat "cutout / sticker" illustrations for the hero — monochrome (black/grey/white)
-// with yellow used sparingly as the one pop colour. The .cutout class adds the
-// white cut-edge + drop shadow. Sparkles use currentColor (set to yellow in the hero).
+// Flat "cutout / sticker" work icons for the hero — pure monochrome: black, greys,
+// silver tints and white. The .cutout class adds the white cut-edge + drop shadow.
+// Sparkles use currentColor (set to silver in the hero).
 interface Props { name: 'laptop' | 'diary' | 'pen' | 'coffee' | 'sparkle'; class?: string }
 const { name, class: className = '' } = Astro.props;
-const INK = '#0a0a0a', GREY = '#3f3f46', GREYL = '#a1a1aa', LIGHT = '#e4e4e7', WHITE = '#ffffff', Y = '#ffd60a';
+const INK = '#0a0a0a', GREY = '#3f3f46', GREYL = '#a1a1aa', SILVER = '#c7c7cf', LIGHT = '#e4e4e7', WHITE = '#ffffff';
 ---
 {name === 'laptop' && (
   <svg class={`cutout ${className}`} viewBox="0 0 120 92" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <rect x="22" y="10" width="76" height="52" rx="6" fill={INK} />
     <rect x="28" y="16" width="64" height="40" rx="3" fill={GREY} />
     <rect x="34" y="24" width="30" height="5" rx="2.5" fill={WHITE} />
-    <rect x="34" y="34" width="44" height="4" rx="2" fill={Y} />
+    <rect x="34" y="34" width="44" height="4" rx="2" fill={SILVER} />
     <rect x="34" y="42" width="24" height="4" rx="2" fill={GREYL} />
     <path d="M12 66h96a4 4 0 0 1 3.7 5.5l-2.8 6.5A4 4 0 0 1 105.2 81H14.8a4 4 0 0 1-3.7-2.5l-2.8-6.5A4 4 0 0 1 12 66Z" fill={LIGHT} />
     <rect x="50" y="66" width="20" height="4" rx="2" fill={GREYL} />
@@ -23,16 +23,16 @@ const INK = '#0a0a0a', GREY = '#3f3f46', GREYL = '#a1a1aa', LIGHT = '#e4e4e7', W
     <rect x="12" y="8" width="56" height="80" rx="7" fill={INK} />
     <rect x="12" y="8" width="9" height="80" rx="5" fill={GREY} />
     <rect x="30" y="28" width="26" height="20" rx="3" fill={WHITE} opacity="0.95" />
-    <rect x="35" y="35" width="16" height="3" rx="1.5" fill={Y} />
+    <rect x="35" y="35" width="16" height="3" rx="1.5" fill={GREYL} />
     <rect x="51" y="4" width="5" height="88" fill={GREY} />
-    <path d="M38 88v15l5-5 5 5V88z" fill={Y} />
+    <path d="M38 88v15l5-5 5 5V88z" fill={SILVER} />
   </svg>
 )}
 {name === 'pen' && (
   <svg class={`cutout ${className}`} viewBox="0 0 96 96" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <g transform="rotate(42 48 48)">
       <rect x="42" y="12" width="12" height="58" rx="6" fill={INK} />
-      <rect x="42" y="30" width="12" height="6" fill={Y} />
+      <rect x="42" y="30" width="12" height="6" fill={SILVER} />
       <rect x="44" y="6" width="8" height="12" rx="3" fill={GREY} />
       <path d="M42 68h12l-6 18z" fill={GREY} />
       <rect x="46.5" y="68" width="3" height="13" fill={LIGHT} />

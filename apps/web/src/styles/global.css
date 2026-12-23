@@ -1,18 +1,17 @@
 @import "tailwindcss";
 
-/* ================= palette: monochrome (black/white/grey) + yellow pop ================= */
+/* ================= palette: pure monochrome, white -> black, silver tints ================= */
 :root {
   --bg: #fafafa;
   --surface: #ffffff;
   --ink: #0a0a0a;
   --ink-soft: #3f3f46;
-  --muted: #71717a;
-  --accent: #ffd60a;        /* the one pop colour */
-  --accent-deep: #eab308;
-  --accent-ink: #0a0a0a;    /* text on yellow */
+  --muted: #6b7280;
+  --silver: #a1a1aa;
+  --silver-hi: #d4d4d8;
   --line: #e4e4e7;
-  --ok: #16a34a;
-  --err: #dc2626;
+  --ok: #15803d;
+  --err: #b91c1c;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -20,10 +19,9 @@
     --surface: #161616;
     --ink: #fafafa;
     --ink-soft: #d4d4d8;
-    --muted: #a1a1aa;
-    --accent: #ffd60a;
-    --accent-deep: #facc15;
-    --accent-ink: #0a0a0a;
+    --muted: #9ca3af;
+    --silver: #9ca3af;
+    --silver-hi: #e5e7eb;
     --line: #27272a;
     --ok: #4ade80;
     --err: #f87171;
@@ -36,14 +34,14 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-deep: var(--accent-deep);
-  --color-accent-ink: var(--accent-ink);
+  --color-silver: var(--silver);
+  --color-silver-hi: var(--silver-hi);
   --color-line: var(--line);
   --color-ok: var(--ok);
   --color-err: var(--err);
 
   --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", Georgia, serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-sans: "Hanken Grotesk Variable", "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -58,43 +56,54 @@ body {
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
-::selection { background: var(--accent); color: var(--accent-ink); }
+::selection { background: var(--ink); color: var(--bg); }
 
-/* near-monochrome animated background: one grey + one yellow glow (the pop), plus grain */
+/* ---- background: dot-grid pattern (looping pan) + soft silver glows + grain ---- */
+.bg-pattern {
+  position: fixed; inset: -4px; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 16%, transparent) 1px, transparent 1.5px);
+  background-size: 26px 26px;
+  opacity: 0.5;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 82%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 82%);
+  animation: panGrid 36s linear infinite;
+}
+@keyframes panGrid { from { background-position: 0 0; } to { background-position: 26px 26px; } }
+
 .bg-stage { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .bg-stage::before,
-.bg-stage::after { content: ""; position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(70px); will-change: transform; }
+.bg-stage::after { content: ""; position: absolute; width: 58vmax; height: 58vmax; border-radius: 50%; filter: blur(80px); will-change: transform; }
 .bg-stage::before {
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 10%, transparent), transparent 62%);
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--ink) 12%, transparent), transparent 62%);
   opacity: 0.7; top: -24vmax; left: -16vmax;
-  animation: drift1 28s ease-in-out infinite alternate;
+  animation: drift1 30s ease-in-out infinite alternate;
 }
 .bg-stage::after {
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--accent) 45%, transparent), transparent 60%);
-  opacity: 0.4; bottom: -26vmax; right: -16vmax;
-  animation: drift2 34s ease-in-out infinite alternate;
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--silver) 30%, transparent), transparent 60%);
+  opacity: 0.5; bottom: -26vmax; right: -16vmax;
+  animation: drift2 36s ease-in-out infinite alternate;
 }
 .bg-grain {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.28; mix-blend-mode: multiply;
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.25; mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
 }
-@media (prefers-color-scheme: dark) { .bg-grain { mix-blend-mode: overlay; opacity: 0.18; } }
+@media (prefers-color-scheme: dark) { .bg-grain { mix-blend-mode: overlay; opacity: 0.16; } }
 .page { position: relative; z-index: 1; }
 
-@keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(10vmax, 6vmax) scale(1.12); } }
-@keyframes drift2 { from { transform: translate(0,0) scale(1); } to { transform: translate(-8vmax, -5vmax) scale(1.1); } }
+@keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(9vmax, 6vmax) scale(1.12); } }
+@keyframes drift2 { from { transform: translate(0,0) scale(1); } to { transform: translate(-7vmax, -5vmax) scale(1.1); } }
 
 /* ================= barba-style intro wipe ================= */
-.loader {
-  position: fixed; inset: 0; z-index: 60;
-  display: grid; place-items: center;
-  background: var(--ink); color: var(--accent);
+.loader { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--ink); }
+.loader-word {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; font-size: clamp(2rem, 8vw, 4.5rem);
+  background: linear-gradient(120deg, #f5f5f5 0%, #9ca3af 45%, #ffffff 60%, #9ca3af 80%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.loader-word { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; font-size: clamp(2rem, 8vw, 4.5rem); }
 html.no-js .loader { display: none; }
 
 /* ================= floating cutout props ================= */
-.cutout { display: inline-block; filter: drop-shadow(0 1px 0 var(--surface)) drop-shadow(0 12px 20px rgb(10 10 10 / 0.22)); }
+.cutout { display: inline-block; filter: drop-shadow(0 1px 0 var(--surface)) drop-shadow(0 12px 20px rgb(10 10 10 / 0.2)); }
 @media (prefers-color-scheme: dark) { .cutout { filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.14)) drop-shadow(0 14px 24px rgb(0 0 0 / 0.5)); } }
 
 .float { animation: float var(--dur, 7s) ease-in-out infinite; animation-delay: var(--delay, 0s); will-change: transform; }
@@ -108,19 +117,23 @@ html.no-js .loader { display: none; }
 .reveal-in [data-reveal] { opacity: 1; transform: none; }
 .js [data-headline] { visibility: hidden; }
 
+/* humorous rotating line */
+.joke { transition: opacity 0.4s ease, transform 0.4s ease; }
+.joke.swap { opacity: 0; transform: translateY(6px); }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .js [data-reveal] { opacity: 1 !important; transform: none !important; }
   .js [data-headline] { visibility: visible !important; }
-  .bg-stage::before, .bg-stage::after, .float { animation: none; }
+  .bg-stage::before, .bg-stage::after, .float, .bg-pattern { animation: none; }
 }
 
 .msg { min-height: 20px; font-weight: 600; }
 
-/* yellow highlight bar that draws in under the accent word */
+/* silver highlighter bar under the accent word */
 .underline-draw {
-  background-image: linear-gradient(var(--accent), var(--accent));
+  background-image: linear-gradient(90deg, var(--silver-hi), var(--silver), var(--silver-hi));
   background-repeat: no-repeat;
   background-position: 0 92%;
-  background-size: 0% 0.34em;
+  background-size: 0% 0.32em;
 }
