@@ -1,0 +1,58 @@
+---
+// Standalone, noindex. Reads ?e=/&t= and calls the unsubscribe API.
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Unsubscribe — Flexmywork</title>
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#0b0b0f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fbfbf7" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root { --bg:#fbfbf7; --ink:#1a1a1f; --muted:#6b6b76; --brand:#4f46e5; --brand-ink:#fff; --line:#e4e2d8; --ok:#0f9d6b; --err:#d64545; }
+      @media (prefers-color-scheme: dark){ :root{ --bg:#0b0b0f; --ink:#f3f3f5; --muted:#9a9aa6; --brand:#8b84ff; --brand-ink:#0b0b0f; --line:#26262f; --ok:#43d6a0; --err:#ff7a7a; } }
+      *{box-sizing:border-box;margin:0;padding:0}
+      body{font-family:"Source Sans 3",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);min-height:100svh;display:grid;place-items:center;padding:24px;line-height:1.5}
+      .box{max-width:420px;text-align:center;border:1px solid var(--line);border-radius:18px;padding:34px 28px}
+      h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:24px;margin-bottom:8px}
+      p{color:var(--muted);font-size:15px;margin-bottom:20px}
+      button{font:inherit;font-weight:600;font-size:15px;cursor:pointer;color:var(--brand-ink);background:var(--brand);border:0;border-radius:12px;padding:12px 22px}
+      button:disabled{opacity:.6;cursor:progress}
+      .msg{margin-top:16px;font-weight:500;font-size:14.5px;min-height:20px}
+      a{color:var(--brand);text-decoration:none}
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div class="box">
+      <h1>Unsubscribe</h1>
+      <p id="who">Stop getting Flexmywork product updates and the changelog?</p>
+      <button id="btn" type="button">Unsubscribe</button>
+      <p class="msg" id="msg" role="status" aria-live="polite"></p>
+      <p style="margin-top:18px"><a href="/">← Back to flexmywork.com</a></p>
+    </div>
+    <script is:inline>
+      const ENDPOINT = '/api/unsubscribe';
+      const params = new URLSearchParams(location.search);
+      const email = params.get('e') || params.get('email') || '';
+      const token = params.get('t') || params.get('token') || '';
+      const btn = document.getElementById('btn');
+      const msg = document.getElementById('msg');
+      if (email) document.getElementById('who').textContent = 'Stop sending updates to ' + email + '?';
+      function show(t, k) { msg.textContent = t; msg.style.color = k === 'err' ? 'var(--err)' : k === 'ok' ? 'var(--ok)' : 'var(--muted)'; }
+      btn.addEventListener('click', async () => {
+        btn.disabled = true; show('Working…');
+        try {
+          const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, token }) });
+          if (res.ok) show("You're unsubscribed. Sorry to see you go.", 'ok');
+          else { show('Could not unsubscribe — email admin@flexmywork.com and we will sort it.', 'err'); btn.disabled = false; }
+        } catch (_) { show('Network error — please try again.', 'err'); btn.disabled = false; }
+      });
+    </script>
+  </body>
+</html>

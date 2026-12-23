@@ -1,0 +1,23 @@
+---
+import { useTranslations, type Lang } from '../i18n/ui';
+const { lang } = Astro.props as { lang: Lang };
+const t = useTranslations(lang);
+const cards = [
+  { ic: '📓', title: t('idea.1.title'), desc: t('idea.1.desc') },
+  { ic: '📄', title: t('idea.2.title'), desc: t('idea.2.desc') },
+  { ic: '🎯', title: t('idea.3.title'), desc: t('idea.3.desc') },
+  { ic: '🔒', title: t('idea.4.title'), desc: t('idea.4.desc') },
+];
+---
+<section class="mx-auto max-w-4xl px-6 py-10">
+  <p class="text-center font-hand text-brand text-2xl mb-6" data-reveal>{t('idea.eyebrow')}</p>
+  <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]">
+    {cards.map((c, i) => (
+      <div class="rounded-2xl border border-line bg-bg-soft/60 p-5 backdrop-blur-sm" data-reveal data-reveal-delay={0.05 * i}>
+        <span class="block text-2xl mb-2.5" aria-hidden="true">{c.ic}</span>
+        <h3 class="font-serif font-semibold text-lg text-ink mb-1.5">{c.title}</h3>
+        <p class="text-muted text-[0.95rem]">{c.desc}</p>
+      </div>
+    ))}
+  </div>
+</section>

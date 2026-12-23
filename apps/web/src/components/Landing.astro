@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import Nav from './Nav.astro';
+import Hero from './Hero.astro';
+import IdeaCards from './IdeaCards.astro';
+import Footer from './Footer.astro';
+import { useTranslations, type Lang } from '../i18n/ui';
+const { lang } = Astro.props as { lang: Lang };
+const t = useTranslations(lang);
+---
+<Base lang={lang} title={t('meta.title')} description={t('meta.description')} path="">
+  <Nav lang={lang} />
+  <main>
+    <Hero lang={lang} />
+    <IdeaCards lang={lang} />
+  </main>
+  <Footer lang={lang} />
+</Base>
