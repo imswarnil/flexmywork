@@ -37,8 +37,8 @@ const jsonLd = {
     <link rel="canonical" href={canonical} />
     <meta name="robots" content="index,follow,max-image-preview:large" />
 
-    <meta name="theme-color" content="#140f1f" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#faf8ff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
 
     <meta property="og:site_name" content="Flexmywork" />
     <meta property="og:title" content={title} />
@@ -58,6 +58,7 @@ const jsonLd = {
     <script is:inline>document.documentElement.classList.replace('no-js', 'js');</script>
   </head>
   <body>
+    <div class="loader" data-loader aria-hidden="true"><span class="loader-word">flexmywork</span></div>
     <div class="bg-stage" aria-hidden="true"></div>
     <div class="bg-grain" aria-hidden="true"></div>
     <div class="page">
@@ -71,9 +72,7 @@ const jsonLd = {
 
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      function animate() {
-        document.documentElement.classList.add('reveal-in');
-
+      function startReveals() {
         // masked line reveal for headlines (Barba/GSAP signature)
         document.querySelectorAll<HTMLElement>('[data-headline]').forEach((el) => {
           el.style.visibility = 'visible';
@@ -89,8 +88,24 @@ const jsonLd = {
               { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power2.out', delay: Number(el.dataset.revealDelay ?? 0) });
           });
           document.querySelectorAll<HTMLElement>('.underline-draw').forEach((el) => {
-            gsap.fromTo(el, { backgroundSize: '0% 3px' }, { backgroundSize: '100% 3px', duration: 0.75, delay: 0.9, ease: 'power2.out' });
+            gsap.fromTo(el, { backgroundSize: '0% 0.34em' }, { backgroundSize: '100% 0.34em', duration: 0.6, delay: 0.9, ease: 'power2.out' });
           });
+        }
+      }
+
+      function animate() {
+        document.documentElement.classList.add('reveal-in');
+        const loader = document.querySelector<HTMLElement>('[data-loader]');
+        if (loader && !reduce) {
+          // barba-style intro: lift the panel away, then reveal the page beneath
+          gsap.timeline()
+            .to(loader.querySelector('.loader-word'), { y: -18, opacity: 0, duration: 0.4, ease: 'power2.in', delay: 0.35 })
+            .to(loader, { yPercent: -100, duration: 0.7, ease: 'power4.inOut' }, '-=0.08')
+            .set(loader, { display: 'none' });
+          gsap.delayedCall(0.6, startReveals);
+        } else {
+          if (loader) loader.style.display = 'none';
+          startReveals();
         }
       }
 

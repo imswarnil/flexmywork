@@ -1,7 +1,7 @@
 ---
 ---
-<form class="w-full max-w-[470px]" data-waitlist novalidate>
-  <div class="flex flex-col gap-2 sm:flex-row">
+<form class="w-full max-w-[500px]" data-waitlist novalidate>
+  <div class="flex flex-col gap-2.5 sm:flex-row">
     <input
       type="email"
       name="email"
@@ -9,15 +9,18 @@
       autocomplete="email"
       placeholder="you@email.com"
       aria-label="Email address"
-      class="min-w-0 flex-1 rounded-xl border border-line bg-surface/80 px-4 py-3.5 text-base text-ink shadow-sm outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/25"
+      class="min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 py-4 text-base text-ink shadow-sm outline-none transition placeholder:text-muted focus:border-ink focus:ring-2 focus:ring-accent/50"
     />
     <button
       type="submit"
-      class="whitespace-nowrap rounded-xl bg-accent px-6 py-3.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-accent-deep active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-    >Join the waitlist</button>
+      class="group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-7 py-4 text-base font-bold text-accent-ink shadow-sm transition hover:bg-accent-deep active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      Join the waitlist
+      <svg class="h-5 w-5 transition-transform group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    </button>
   </div>
-  <p class="mt-3 text-[13px] text-muted">Product updates &amp; the changelog. No spam — unsubscribe any time.</p>
-  <p class="msg mt-3 text-[14.5px]" role="status" aria-live="polite"></p>
+  <p class="mt-3.5 text-[13.5px] text-muted">Product updates &amp; the changelog. No spam — unsubscribe any time.</p>
+  <p class="msg mt-3 text-[15px]" role="status" aria-live="polite"></p>
 </form>
 
 <script>
