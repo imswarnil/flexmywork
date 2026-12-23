@@ -8,9 +8,9 @@ const C = {
   card: "#ffffff",
   ink: "#0a0a0a",
   inkSoft: "#3f3f46",
-  muted: "#71717a",
-  accent: "#ffd60a",
-  accentInk: "#0a0a0a",
+  muted: "#6b7280",
+  accent: "#0a0a0a",
+  accentInk: "#ffffff",
   line: "#e4e4e7",
 };
 const SERIF = "Georgia, 'Times New Roman', serif";
