@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Secrets — never commit (canonical store lives outside the repo)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Build / infra outputs
+dist/
+.output/
+.sst/
+.open-next/
+cdk.out/
+.aws-sam/
+
+# Local / editor
+.DS_Store
+*.log
+.vscode/
+.idea/
+.vercel/
