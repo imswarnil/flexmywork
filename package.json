@@ -1,0 +1,11 @@
+{
+  "name": "flexmywork",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @flexmywork/web dev",
+    "build": "pnpm --filter @flexmywork/web build",
+    "preview": "pnpm --filter @flexmywork/web preview",
+    "check": "pnpm --filter @flexmywork/web check"
+  }
+}

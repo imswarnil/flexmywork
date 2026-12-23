@@ -32,8 +32,8 @@
     <p style="margin-top:18px"><a href="/">← Back to flexmywork.com</a></p>
   </div>
   <script>
-    // Set after the subscribe API is deployed (same base, /unsubscribe).
-    const UNSUBSCRIBE_ENDPOINT = "__UNSUBSCRIBE_ENDPOINT__";
+    // Same-origin path → CloudFront → (OAC-signed) Lambda → DynamoDB.
+    const UNSUBSCRIBE_ENDPOINT = "/api/unsubscribe";
     const params = new URLSearchParams(location.search);
     const email = params.get('e') || params.get('email') || '';
     const token = params.get('t') || params.get('token') || '';

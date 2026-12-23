@@ -1,0 +1,107 @@
+---
+import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import { languages, defaultLang, rtlLangs, localizedPath, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  path?: string;        // path without locale prefix, e.g. '' for home
+}
+const { lang, title, description, path = '' } = Astro.props;
+const site = Astro.site ?? new URL('https://www.flexmywork.com');
+const canonical = new URL(localizedPath(path, lang), site).href;
+const dir = rtlLangs.has(lang) ? 'rtl' : 'ltr';
+
+// hreflang alternates for every locale + x-default
+const alternates = (Object.keys(languages) as Lang[]).map((l) => ({
+  lang: l,
+  href: new URL(localizedPath(path, l), site).href,
+}));
+const xDefault = new URL(localizedPath(path, defaultLang), site).href;
+const ogImage = new URL('/og.png', site).href;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Organization', '@id': `${site.origin}/#org`, name: 'Flexmywork', url: site.origin, email: 'admin@flexmywork.com', description },
+    { '@type': 'WebSite', '@id': `${site.origin}/#site`, url: site.origin, name: 'Flexmywork', inLanguage: lang, publisher: { '@id': `${site.origin}/#org` } },
+    { '@type': 'SoftwareApplication', name: 'Flexmywork', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', description, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
+  ],
+};
+---
+<!doctype html>
+<html lang={lang} dir={dir} class="no-js">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+
+    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
+    <link rel="alternate" hreflang="x-default" href={xDefault} />
+
+    <meta name="theme-color" content="#0b0b0f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fbfbf7" media="(prefers-color-scheme: light)" />
+
+    <meta property="og:site_name" content="Flexmywork" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Caveat:wght@600&display=swap" rel="stylesheet" />
+
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script is:inline>document.documentElement.classList.replace('no-js', 'js');</script>
+    <ClientRouter />
+  </head>
+  <body>
+    <slot />
+
+    <script>
+      import { gsap } from 'gsap';
+      import { ScrollTrigger } from 'gsap/ScrollTrigger';
+      gsap.registerPlugin(ScrollTrigger);
+
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function initReveal() {
+        document.documentElement.classList.add('reveal-in');
+        if (reduce) return;
+        const els = gsap.utils.toArray<HTMLElement>('[data-reveal]');
+        els.forEach((el) => {
+          gsap.fromTo(
+            el,
+            { autoAlpha: 0, y: 18 },
+            {
+              autoAlpha: 1, y: 0, duration: 0.7, ease: 'power2.out',
+              delay: Number(el.dataset.revealDelay ?? 0),
+              scrollTrigger: { trigger: el, start: 'top 85%', once: true },
+            }
+          );
+        });
+      }
+
+      // run on first load and after every View Transition navigation
+      document.addEventListener('astro:page-load', () => {
+        ScrollTrigger.getAll().forEach((t) => t.kill());
+        initReveal();
+        ScrollTrigger.refresh();
+      });
+    </script>
+  </body>
+</html>

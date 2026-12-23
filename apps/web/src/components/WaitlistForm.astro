@@ -1,0 +1,75 @@
+---
+import { useTranslations, type Lang } from '../i18n/ui';
+const { lang } = Astro.props as { lang: Lang };
+const t = useTranslations(lang);
+---
+<form
+  class="w-full max-w-[440px]"
+  data-waitlist
+  data-msg-invalid={t('form.invalid')}
+  data-msg-adding={t('form.adding')}
+  data-msg-ok={t('form.ok')}
+  data-msg-already={t('form.already')}
+  data-msg-error={t('form.error')}
+  data-msg-network={t('form.network')}
+  data-msg-soon={t('form.soon')}
+  novalidate
+>
+  <div class="flex gap-2">
+    <input
+      type="email" name="email" required autocomplete="email"
+      placeholder={t('form.placeholder')} aria-label="Email address"
+      class="min-w-0 flex-1 rounded-xl border border-line bg-bg-soft/70 px-4 py-3 text-base text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25"
+    />
+    <button
+      type="submit"
+      class="whitespace-nowrap rounded-xl bg-brand px-5 py-3 text-[15px] font-semibold text-brand-ink transition hover:brightness-110 active:translate-y-px disabled:opacity-60"
+    >{t('form.button')}</button>
+  </div>
+  <p class="mt-2.5 text-[13px] text-muted">{t('form.micro')}</p>
+  <p class="msg mt-3 text-[14.5px]" role="status" aria-live="polite"></p>
+</form>
+
+<script>
+  const ENDPOINT = '/api/subscribe';
+  const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+  function bind(form: HTMLFormElement) {
+    if (form.dataset.bound) return;
+    form.dataset.bound = '1';
+    const input = form.querySelector<HTMLInputElement>('input[type=email]')!;
+    const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const msg = form.querySelector<HTMLParagraphElement>('.msg')!;
+    const d = form.dataset;
+    const show = (text: string, kind?: 'ok' | 'err') => {
+      msg.textContent = text;
+      msg.style.color = kind === 'err' ? 'var(--err)' : kind === 'ok' ? 'var(--ok)' : 'var(--muted)';
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = input.value.trim();
+      if (!RE.test(email)) { show(d.msgInvalid!, 'err'); input.focus(); return; }
+      btn.disabled = true;
+      show(d.msgAdding!);
+      try {
+        const res = await fetch(ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, source: 'landing', lang: document.documentElement.lang }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) { form.reset(); show(data.already ? d.msgAlready! : d.msgOk!, 'ok'); }
+        else { show(data.error || d.msgError!, 'err'); }
+      } catch {
+        show(d.msgNetwork!, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLFormElement>('form[data-waitlist]').forEach(bind);
+  });
+</script>

@@ -1,0 +1,14 @@
+---
+import LangSwitcher from './LangSwitcher.astro';
+import { localizedPath, type Lang } from '../i18n/ui';
+const { lang } = Astro.props as { lang: Lang };
+---
+<header class="mx-auto max-w-4xl px-6 pt-6 flex items-center justify-between">
+  <a href={localizedPath('', lang)} class="inline-flex items-center gap-2.5 font-semibold text-xl tracking-tight text-ink" aria-label="Flexmywork home">
+    <span class="grid place-items-center w-9 h-9 rounded-[10px] bg-brand" aria-hidden="true" style="box-shadow:0 6px 18px -6px color-mix(in srgb, var(--brand) 60%, transparent)">
+      <svg viewBox="0 0 32 32" fill="none" class="w-5 h-5"><path d="M9 22V10h10M9 16h7" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    flexmywork
+  </a>
+  <LangSwitcher lang={lang} />
+</header>

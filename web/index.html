@@ -199,8 +199,8 @@
   </div>
 
   <script>
-    // Set after the subscribe API is deployed (Lambda Function URL).
-    const SUBSCRIBE_ENDPOINT = "__SUBSCRIBE_ENDPOINT__";
+    // Same-origin path → CloudFront → (OAC-signed) Lambda → DynamoDB.
+    const SUBSCRIBE_ENDPOINT = "/api/subscribe";
     const form = document.getElementById('signup');
     const email = document.getElementById('email');
     const btn = document.getElementById('submit');

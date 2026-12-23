@@ -23,3 +23,7 @@ cdk.out/
 .vscode/
 .idea/
 .vercel/
+
+# Astro
+.astro/
+*.tsbuildinfo

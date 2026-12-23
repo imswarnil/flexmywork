@@ -1,0 +1,23 @@
+# Flexmywork
+
+> A daily work journal that quietly becomes your résumé, project portfolio and
+> career plan. Log what you did, learned and shipped in 60 seconds a day; the app
+> turns it into tailored résumé bullets, a portfolio, a learning record, and a
+> job-switch readiness roadmap. Open-source and self-hostable.
+
+## Status
+Early access. A waitlist is open on the homepage for product updates and the changelog.
+Available in English, Hindi and Spanish.
+
+## What it does
+- Log: one short daily note — worked on, learned, shipped, impact.
+- Résumé: entries become tailored résumé bullets and a portfolio, generated not re-typed.
+- Learning: track courses, certifications and skills you are building.
+- Projects: work and side projects with the skills and tools used.
+- Job switch: target roles/companies, a readiness meter, and an AI roadmap of what to learn next.
+- Private: your career data stays on your own account; the app is open-source and self-hostable.
+
+## Links
+- Home: https://www.flexmywork.com/
+- Contact: admin@flexmywork.com
+- Source: https://github.com/imswarnil/flexmywork
