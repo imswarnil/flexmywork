@@ -1,8 +1,7 @@
 ---
 // Standalone, noindex. Reads ?e=/&t= and calls the unsubscribe API.
-import '@fontsource/plus-jakarta-sans/400.css';
-import '@fontsource/plus-jakarta-sans/600.css';
-import '@fontsource/fraunces/600.css';
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/hanken-grotesk';
 ---
 <!doctype html>
 <html lang="en">
@@ -11,16 +10,16 @@ import '@fontsource/fraunces/600.css';
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Unsubscribe — Flexmywork</title>
     <meta name="robots" content="noindex,nofollow" />
-    <meta name="theme-color" content="#0c1310" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f7f5ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#140f1f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf8ff" media="(prefers-color-scheme: light)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
-      :root { --bg:#f7f5ef; --paper:#ffffff; --ink:#15201b; --muted:#6e756c; --brand:#0f7a54; --brand-ink:#ffffff; --line:#e6e2d6; --ok:#0f7a54; --err:#c0472e; }
-      @media (prefers-color-scheme: dark){ :root{ --bg:#0c1310; --paper:#121b16; --ink:#ecf1ec; --muted:#8e978f; --brand:#35c98d; --brand-ink:#0c1310; --line:#223029; --ok:#35c98d; --err:#e68a6f; } }
+      :root { --bg:#faf8ff; --paper:#ffffff; --ink:#1b1430; --muted:#726d85; --brand:#6d28d9; --brand-ink:#ffffff; --line:#ece7f6; --ok:#16a34a; --err:#dc2626; }
+      @media (prefers-color-scheme: dark){ :root{ --bg:#140f1f; --paper:#1c1630; --ink:#f1edf9; --muted:#9790ac; --brand:#a78bfa; --brand-ink:#140f1f; --line:#2b2342; --ok:#4ade80; --err:#f87171; } }
       *{box-sizing:border-box;margin:0;padding:0}
-      body{font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);min-height:100svh;display:grid;place-items:center;padding:24px;line-height:1.5}
+      body{font-family:"Hanken Grotesk Variable","Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);min-height:100svh;display:grid;place-items:center;padding:24px;line-height:1.5}
       .box{max-width:420px;text-align:center;border:1px solid var(--line);border-radius:18px;padding:34px 28px;background:var(--paper)}
-      h1{font-family:"Fraunces",Georgia,serif;font-weight:600;font-size:24px;margin-bottom:8px}
+      h1{font-family:"Bricolage Grotesque Variable","Bricolage Grotesque",Georgia,serif;font-weight:700;font-size:26px;margin-bottom:8px}
       p{color:var(--muted);font-size:15px;margin-bottom:20px}
       button{font:inherit;font-weight:600;font-size:15px;cursor:pointer;color:var(--brand-ink);background:var(--brand);border:0;border-radius:12px;padding:12px 22px}
       button:disabled{opacity:.6;cursor:progress}
