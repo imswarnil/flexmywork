@@ -13,10 +13,10 @@ importers:
       '@astrojs/sitemap':
         specifier: ^3
         version: 3.7.8
-      '@fontsource/fraunces':
+      '@fontsource-variable/bricolage-grotesque':
         specifier: ^5.3.2
         version: 5.3.2
-      '@fontsource/plus-jakarta-sans':
+      '@fontsource-variable/hanken-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
       '@tailwindcss/vite':
@@ -390,11 +390,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/fraunces@5.3.2':
-    resolution: {integrity: sha512-l14CWHpshd4LpLBQKL9EqVq7i7MD3ku3VZHjmSuH5UVaGSA6jl1zEWoNroEuRslzJHOcoP8CIz8zOru+5oWReQ==}
+  '@fontsource-variable/bricolage-grotesque@5.3.2':
+    resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
 
-  '@fontsource/plus-jakarta-sans@5.3.1':
-    resolution: {integrity: sha512-69CJHuzGRXTqjLASkPMomwWcv/DBC34jMnQulLyag+2hjfFtcCg8MwRcCgquIVRPx99AZq3rqvKBDOu8a/WCaQ==}
+  '@fontsource-variable/hanken-grotesk@5.3.1':
+    resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2164,9 +2164,9 @@ snapshots:
   '@esbuild/win32-x64@0.27.7':
     optional: true
 
-  '@fontsource/fraunces@5.3.2': {}
+  '@fontsource-variable/bricolage-grotesque@5.3.2': {}
 
-  '@fontsource/plus-jakarta-sans@5.3.1': {}
+  '@fontsource-variable/hanken-grotesk@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true

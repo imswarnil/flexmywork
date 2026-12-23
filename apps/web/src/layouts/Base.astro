@@ -1,12 +1,6 @@
 ---
-import '@fontsource/fraunces/400.css';
-import '@fontsource/fraunces/500.css';
-import '@fontsource/fraunces/600.css';
-import '@fontsource/fraunces/400-italic.css';
-import '@fontsource/plus-jakarta-sans/400.css';
-import '@fontsource/plus-jakarta-sans/500.css';
-import '@fontsource/plus-jakarta-sans/600.css';
-import '@fontsource/plus-jakarta-sans/700.css';
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/hanken-grotesk';
 import '../styles/global.css';
 
 interface Props {
@@ -43,8 +37,8 @@ const jsonLd = {
     <link rel="canonical" href={canonical} />
     <meta name="robots" content="index,follow,max-image-preview:large" />
 
-    <meta name="theme-color" content="#0c1310" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f7f5ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#140f1f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf8ff" media="(prefers-color-scheme: light)" />
 
     <meta property="og:site_name" content="Flexmywork" />
     <meta property="og:title" content={title} />
@@ -95,7 +89,7 @@ const jsonLd = {
               { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power2.out', delay: Number(el.dataset.revealDelay ?? 0) });
           });
           document.querySelectorAll<HTMLElement>('.underline-draw').forEach((el) => {
-            gsap.fromTo(el, { backgroundSize: '0% 2px' }, { backgroundSize: '100% 2px', duration: 0.75, delay: 0.9, ease: 'power2.out' });
+            gsap.fromTo(el, { backgroundSize: '0% 3px' }, { backgroundSize: '100% 3px', duration: 0.75, delay: 0.9, ease: 'power2.out' });
           });
         }
       }

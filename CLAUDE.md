@@ -16,7 +16,9 @@ self-host, paid hosted version. Full plan lives in [`aws.md`](./aws.md).
   the account to ap-south-1 (calls in other regions get an explicit deny).
 - Available in-region: S3, CloudFront, Lambda, DynamoDB, Cognito, IAM, **Bedrock (Claude)**,
   **SES (sandbox: 200/day, 1/sec — needs production-access request before emailing the public)**.
-- Auth to the CLI is via `aws login` (sessions expire; re-run `aws login --region ap-south-1`).
+- Auth: a persistent CLI profile **`flexmywork`** (IAM user `flexmywork-deploy`, long-lived key in
+  `~/.aws`) — use `aws <cmd> --profile flexmywork --region ap-south-1` (no `aws login` needed). The
+  older `aws login` assumed-role still works but expires.
 
 ## Stack (target)
 Static site on **S3 + CloudFront**; waitlist/app API on **Lambda Function URLs + DynamoDB**;
