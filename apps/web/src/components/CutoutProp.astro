@@ -1,52 +1,98 @@
 ---
-// Flat "cutout / sticker" work icons for the hero — pure monochrome: black, greys,
-// silver tints and white. The .cutout class adds the white cut-edge + drop shadow.
-// Sparkles use currentColor (set to silver in the hero).
-interface Props { name: 'laptop' | 'diary' | 'pen' | 'coffee' | 'sparkle'; class?: string }
+// Flat paper-cutout work icons for the hero — vintage palette: chocolate ink, brown,
+// tan, old-gold and cream. The .cutout class adds the cream cut-edge + warm shadow.
+// Sparkles use currentColor (set to gold in the hero).
+interface Props {
+  name: 'laptop' | 'diary' | 'pen' | 'coffee' | 'lightbulb' | 'paperclip' | 'books' | 'clipboard' | 'sparkle';
+  class?: string;
+}
 const { name, class: className = '' } = Astro.props;
-const INK = '#0a0a0a', GREY = '#3f3f46', GREYL = '#a1a1aa', SILVER = '#c7c7cf', LIGHT = '#e4e4e7', WHITE = '#ffffff';
+const INK = '#2b2016', BROWN = '#6b4f32', TAN = '#a07d4f', GOLD = '#c2912a', CREAM = '#f3ead4', PAPER = '#e4d6b8', WHITE = '#fbf6ea';
 ---
 {name === 'laptop' && (
   <svg class={`cutout ${className}`} viewBox="0 0 120 92" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <rect x="22" y="10" width="76" height="52" rx="6" fill={INK} />
-    <rect x="28" y="16" width="64" height="40" rx="3" fill={GREY} />
-    <rect x="34" y="24" width="30" height="5" rx="2.5" fill={WHITE} />
-    <rect x="34" y="34" width="44" height="4" rx="2" fill={SILVER} />
-    <rect x="34" y="42" width="24" height="4" rx="2" fill={GREYL} />
-    <path d="M12 66h96a4 4 0 0 1 3.7 5.5l-2.8 6.5A4 4 0 0 1 105.2 81H14.8a4 4 0 0 1-3.7-2.5l-2.8-6.5A4 4 0 0 1 12 66Z" fill={LIGHT} />
-    <rect x="50" y="66" width="20" height="4" rx="2" fill={GREYL} />
+    <rect x="28" y="16" width="64" height="40" rx="3" fill={BROWN} />
+    <rect x="34" y="24" width="30" height="5" rx="2.5" fill={CREAM} />
+    <rect x="34" y="34" width="44" height="4" rx="2" fill={GOLD} />
+    <rect x="34" y="42" width="24" height="4" rx="2" fill={TAN} />
+    <path d="M12 66h96a4 4 0 0 1 3.7 5.5l-2.8 6.5A4 4 0 0 1 105.2 81H14.8a4 4 0 0 1-3.7-2.5l-2.8-6.5A4 4 0 0 1 12 66Z" fill={PAPER} />
+    <rect x="50" y="66" width="20" height="4" rx="2" fill={TAN} />
   </svg>
 )}
 {name === 'diary' && (
   <svg class={`cutout ${className}`} viewBox="0 0 80 96" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <rect x="20" y="12" width="52" height="76" rx="5" fill={LIGHT} />
+    <rect x="20" y="12" width="52" height="76" rx="5" fill={CREAM} />
     <rect x="12" y="8" width="56" height="80" rx="7" fill={INK} />
-    <rect x="12" y="8" width="9" height="80" rx="5" fill={GREY} />
-    <rect x="30" y="28" width="26" height="20" rx="3" fill={WHITE} opacity="0.95" />
-    <rect x="35" y="35" width="16" height="3" rx="1.5" fill={GREYL} />
-    <rect x="51" y="4" width="5" height="88" fill={GREY} />
-    <path d="M38 88v15l5-5 5 5V88z" fill={SILVER} />
+    <rect x="12" y="8" width="9" height="80" rx="5" fill={BROWN} />
+    <rect x="30" y="28" width="26" height="20" rx="3" fill={CREAM} opacity="0.95" />
+    <rect x="35" y="35" width="16" height="3" rx="1.5" fill={GOLD} />
+    <rect x="51" y="4" width="5" height="88" fill={BROWN} />
+    <path d="M38 88v15l5-5 5 5V88z" fill={GOLD} />
   </svg>
 )}
 {name === 'pen' && (
   <svg class={`cutout ${className}`} viewBox="0 0 96 96" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <g transform="rotate(42 48 48)">
       <rect x="42" y="12" width="12" height="58" rx="6" fill={INK} />
-      <rect x="42" y="30" width="12" height="6" fill={SILVER} />
-      <rect x="44" y="6" width="8" height="12" rx="3" fill={GREY} />
-      <path d="M42 68h12l-6 18z" fill={GREY} />
-      <rect x="46.5" y="68" width="3" height="13" fill={LIGHT} />
+      <rect x="42" y="30" width="12" height="6" fill={GOLD} />
+      <rect x="44" y="6" width="8" height="12" rx="3" fill={BROWN} />
+      <path d="M42 68h12l-6 18z" fill={TAN} />
+      <rect x="46.5" y="68" width="3" height="13" fill={CREAM} />
     </g>
   </svg>
 )}
 {name === 'coffee' && (
   <svg class={`cutout ${className}`} viewBox="0 0 96 96" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <path d="M38 8q6 6 0 12t0 12" stroke={GREYL} stroke-width="3" stroke-linecap="round" />
-    <path d="M54 6q6 6 0 12t0 12" stroke={GREYL} stroke-width="3" stroke-linecap="round" />
+    <path d="M38 8q6 6 0 12t0 12" stroke={TAN} stroke-width="3" stroke-linecap="round" />
+    <path d="M54 6q6 6 0 12t0 12" stroke={TAN} stroke-width="3" stroke-linecap="round" />
     <path d="M22 44h44v12a22 22 0 0 1-44 0z" fill={INK} />
-    <ellipse cx="44" cy="44" rx="22" ry="5" fill={GREY} />
+    <ellipse cx="44" cy="44" rx="22" ry="5" fill={BROWN} />
     <path d="M66 46q14 0 14 10t-14 10" stroke={INK} stroke-width="5" fill="none" />
-    <ellipse cx="44" cy="84" rx="30" ry="6" fill={LIGHT} />
+    <ellipse cx="44" cy="84" rx="30" ry="6" fill={PAPER} />
+  </svg>
+)}
+{name === 'lightbulb' && (
+  <svg class={`cutout ${className}`} viewBox="0 0 60 78" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="30" cy="28" r="22" fill={GOLD} />
+    <circle cx="22" cy="20" r="6" fill={CREAM} opacity="0.55" />
+    <path d="M22 28q8 7 16 0" stroke={INK} stroke-width="2.4" stroke-linecap="round" />
+    <path d="M30 16v12" stroke={INK} stroke-width="2.4" stroke-linecap="round" />
+    <path d="M18 46h24l-2 6H20z" fill={BROWN} />
+    <rect x="21" y="52" width="18" height="5" fill={TAN} />
+    <rect x="23" y="57" width="14" height="5" fill={BROWN} />
+    <rect x="25" y="62" width="10" height="6" rx="2" fill={TAN} />
+  </svg>
+)}
+{name === 'paperclip' && (
+  <svg class={`cutout ${className}`} viewBox="0 0 48 72" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <path d="M16 20v30a8 8 0 0 0 16 0V16a5 5 0 0 0-10 0v34a2 2 0 0 0 4 0V22" stroke={BROWN} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+)}
+{name === 'books' && (
+  <svg class={`cutout ${className}`} viewBox="0 0 80 72" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <rect x="12" y="18" width="56" height="14" rx="3" fill={INK} />
+    <rect x="16" y="32" width="56" height="14" rx="3" fill={GOLD} />
+    <rect x="10" y="46" width="60" height="14" rx="3" fill={BROWN} />
+    <rect x="60" y="21" width="5" height="8" fill={CREAM} />
+    <rect x="64" y="35" width="5" height="8" fill={CREAM} />
+    <rect x="62" y="49" width="5" height="8" fill={CREAM} />
+    <rect x="18" y="22" width="3" height="6" fill={CREAM} />
+    <rect x="22" y="36" width="3" height="6" fill={INK} />
+    <rect x="16" y="50" width="3" height="6" fill={CREAM} />
+  </svg>
+)}
+{name === 'clipboard' && (
+  <svg class={`cutout ${className}`} viewBox="0 0 64 80" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <rect x="8" y="10" width="48" height="66" rx="6" fill={BROWN} />
+    <rect x="14" y="16" width="36" height="54" rx="3" fill={CREAM} />
+    <rect x="24" y="6" width="16" height="10" rx="3" fill={INK} />
+    <rect x="19" y="26" width="6" height="6" rx="1.5" fill={GOLD} />
+    <rect x="28" y="27" width="18" height="4" rx="2" fill={TAN} />
+    <rect x="19" y="38" width="6" height="6" rx="1.5" fill={GOLD} />
+    <rect x="28" y="39" width="18" height="4" rx="2" fill={TAN} />
+    <rect x="19" y="50" width="6" height="6" rx="1.5" fill={PAPER} />
+    <rect x="28" y="51" width="14" height="4" rx="2" fill={PAPER} />
   </svg>
 )}
 {name === 'sparkle' && (
