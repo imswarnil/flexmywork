@@ -19,11 +19,11 @@ const t = useTranslations(lang);
     <input
       type="email" name="email" required autocomplete="email"
       placeholder={t('form.placeholder')} aria-label="Email address"
-      class="min-w-0 flex-1 rounded-xl border border-line bg-bg-soft/70 px-4 py-3 text-base text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25"
+      class="min-w-0 flex-1 rounded-xl border border-line bg-paper/70 px-4 py-3 text-base text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/25"
     />
     <button
       type="submit"
-      class="whitespace-nowrap rounded-xl bg-brand px-5 py-3 text-[15px] font-semibold text-brand-ink transition hover:brightness-110 active:translate-y-px disabled:opacity-60"
+      class="whitespace-nowrap rounded-xl bg-accent px-5 py-3 text-[15px] font-semibold text-paper transition hover:brightness-110 active:translate-y-px disabled:opacity-60"
     >{t('form.button')}</button>
   </div>
   <p class="mt-2.5 text-[13px] text-muted">{t('form.micro')}</p>

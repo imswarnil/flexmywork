@@ -15,10 +15,11 @@ export const ui = {
   en: {
     'meta.title': 'Flexmywork — Log your work. Get your next job.',
     'meta.description': 'A daily work journal that quietly becomes your résumé, project portfolio and career plan. Join the early-access waitlist for product updates and the changelog.',
-    'hero.eyebrow': 'early access',
+    'hero.eyebrow': 'coming soon',
     'hero.title1': 'Log your work.',
     'hero.title2': 'Get your next job.',
-    'hero.lead': 'A 60-second daily journal of what you did, learned and shipped — that quietly becomes your résumé, your project portfolio and your career plan. So you’re never scrambling to remember your wins when the next opportunity calls.',
+    'hero.lead': 'A 60-second daily journal that quietly becomes your résumé, portfolio and career plan.',
+    'hero.scroll': 'what’s coming',
     'form.placeholder': 'you@email.com',
     'form.button': 'Join the waitlist',
     'form.micro': 'Get product updates & the changelog. No spam — unsubscribe any time.',
@@ -46,10 +47,11 @@ export const ui = {
   hi: {
     'meta.title': 'Flexmywork — अपना काम लिखें। अगली नौकरी पाएँ।',
     'meta.description': 'एक रोज़ाना वर्क जर्नल जो चुपचाप आपका रेज़्यूमे, प्रोजेक्ट पोर्टफोलियो और करियर प्लान बन जाता है। प्रोडक्ट अपडेट और चेंजलॉग के लिए अर्ली-एक्सेस वेटलिस्ट में शामिल हों।',
-    'hero.eyebrow': 'अर्ली एक्सेस',
+    'hero.eyebrow': 'जल्द आ रहा है',
     'hero.title1': 'अपना काम लिखें।',
     'hero.title2': 'अगली नौकरी पाएँ।',
-    'hero.lead': 'हर दिन सिर्फ़ 60 सेकंड में लिखें कि आपने क्या किया, क्या सीखा और क्या शिप किया — और यही चुपचाप आपका रेज़्यूमे, पोर्टफोलियो और करियर प्लान बन जाता है। ताकि अगले मौके पर आपको अपनी उपलब्धियाँ याद करने की जद्दोजहद न करनी पड़े।',
+    'hero.lead': 'हर दिन 60 सेकंड का जर्नल जो चुपचाप आपका रेज़्यूमे, पोर्टफोलियो और करियर प्लान बन जाता है।',
+    'hero.scroll': 'आगे क्या है',
     'form.placeholder': 'you@email.com',
     'form.button': 'वेटलिस्ट जॉइन करें',
     'form.micro': 'प्रोडक्ट अपडेट और चेंजलॉग पाएँ। कोई स्पैम नहीं — कभी भी अनसब्सक्राइब करें।',
@@ -77,10 +79,11 @@ export const ui = {
   es: {
     'meta.title': 'Flexmywork — Registra tu trabajo. Consigue tu próximo empleo.',
     'meta.description': 'Un diario de trabajo diario que se convierte en tu currículum, portafolio de proyectos y plan de carrera. Únete a la lista de acceso anticipado para novedades y el changelog.',
-    'hero.eyebrow': 'acceso anticipado',
+    'hero.eyebrow': 'próximamente',
     'hero.title1': 'Registra tu trabajo.',
     'hero.title2': 'Consigue tu próximo empleo.',
-    'hero.lead': 'Un diario de 60 segundos al día sobre lo que hiciste, aprendiste y lanzaste — que se convierte en tu currículum, tu portafolio de proyectos y tu plan de carrera. Para que nunca tengas que recordar a prisa tus logros cuando llegue la próxima oportunidad.',
+    'hero.lead': 'Un diario de 60 segundos que se convierte en tu currículum, portafolio y plan de carrera.',
+    'hero.scroll': 'lo que viene',
     'form.placeholder': 'tu@email.com',
     'form.button': 'Unirme a la lista',
     'form.micro': 'Recibe novedades del producto y el changelog. Sin spam — cancela cuando quieras.',
@@ -106,6 +109,13 @@ export const ui = {
     'nav.cta': 'Unirme',
   },
 } as const;
+
+/** Short phrases the hero headline cycles through (teasing what's coming). */
+export const heroRotations: Record<Lang, string[]> = {
+  en: ['Log your work.', 'Get your next job.', 'Build your résumé.', 'Plan your switch.'],
+  hi: ['अपना काम लिखें।', 'अगली नौकरी पाएँ।', 'रेज़्यूमे बनाएँ।', 'स्विच प्लान करें।'],
+  es: ['Registra tu trabajo.', 'Consigue tu empleo.', 'Crea tu currículum.', 'Planifica tu cambio.'],
+};
 
 export type UIKey = keyof typeof ui['en'];
 

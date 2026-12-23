@@ -1,0 +1,49 @@
+---
+import { languages, localizedPath, type Lang } from '../i18n/ui';
+const { lang } = Astro.props as { lang: Lang };
+const entries = Object.entries(languages) as [Lang, string][];
+const current = languages[lang];
+---
+<details class="relative" data-lang-dd>
+  <summary class="flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-paper/70 px-3 py-1.5 text-sm font-semibold text-ink transition hover:border-accent">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+    <span>{current}</span>
+    <svg class="dd-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </summary>
+  <ul class="absolute right-0 z-30 mt-2 min-w-[8.5rem] overflow-hidden rounded-xl border border-line bg-paper py-1 shadow-[0_18px_34px_-20px_rgba(43,38,32,0.6)]">
+    {entries.map(([code, label]) => (
+      <li>
+        <a
+          href={localizedPath('', code)} hreflang={code}
+          class:list={['block px-3.5 py-2 text-sm transition', code === lang ? 'font-semibold text-accent' : 'text-ink hover:bg-bg']}
+          aria-current={code === lang ? 'true' : undefined}
+        >{label}</a>
+      </li>
+    ))}
+  </ul>
+</details>
+
+<style>
+  summary::-webkit-details-marker { display: none; }
+  .dd-caret { transition: transform 0.18s ease; }
+  details[open] .dd-caret { transform: rotate(180deg); }
+</style>
+
+<script>
+  let bound = false;
+  function wire() {
+    if (bound) return;
+    bound = true;
+    const closeAll = () =>
+      document.querySelectorAll<HTMLDetailsElement>('details[data-lang-dd][open]').forEach((d) => (d.open = false));
+    document.addEventListener('click', (e) => {
+      document.querySelectorAll<HTMLDetailsElement>('details[data-lang-dd][open]').forEach((d) => {
+        if (!d.contains(e.target as Node)) d.open = false;
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Escape') closeAll();
+    });
+  }
+  document.addEventListener('astro:page-load', wire);
+</script>

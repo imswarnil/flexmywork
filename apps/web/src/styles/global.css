@@ -1,74 +1,128 @@
 @import "tailwindcss";
 
-/* ---- semantic tokens (switch with the OS theme) ---- */
+/* ============ warm journal palette (switches with the OS theme) ============ */
 :root {
-  --bg: #fbfbf7;
-  --bg-soft: #f2f1ea;
-  --ink: #1a1a1f;
-  --muted: #6b6b76;
-  --brand: #4f46e5;
-  --brand-ink: #ffffff;
-  --brand-soft: #eceafe;
-  --line: #e4e2d8;
-  --rule: #dfe5ef;         /* notebook ruled line */
-  --ok: #0f9d6b;
-  --err: #d64545;
+  --bg: #e9dfca;          /* kraft / desk backdrop */
+  --paper: #faf4e6;       /* ivory writing paper   */
+  --paper-2: #f2e9d4;     /* aged paper            */
+  --ink: #2b2620;         /* sepia-black ink       */
+  --ink-soft: #4a4136;
+  --muted: #857a66;
+  --accent: #b06a36;      /* copper / terracotta   */
+  --accent-2: #c2962f;    /* brass / gold          */
+  --line: #d8cbb0;        /* edges / borders       */
+  --rule: #d6c9ad;        /* ruled paper line      */
+  --tape: 236 224 194;    /* washi tape (rgb)      */
+  --ok: #4f8a5b;
+  --err: #b4442f;
+  --rule-gap: 2rem;       /* 32px baseline unit    */
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b0b0f;
-    --bg-soft: #15151c;
-    --ink: #f3f3f5;
-    --muted: #9a9aa6;
-    --brand: #8b84ff;
-    --brand-ink: #0b0b0f;
-    --brand-soft: #1c1a34;
-    --line: #26262f;
-    --rule: #1d2430;
-    --ok: #43d6a0;
-    --err: #ff7a7a;
+    --bg: #15110c;
+    --paper: #221b14;
+    --paper-2: #1b150f;
+    --ink: #efe6d4;
+    --ink-soft: #d9ccb6;
+    --muted: #a99a83;
+    --accent: #d2884b;
+    --accent-2: #d9b45a;
+    --line: #342a1f;
+    --rule: #2b2217;
+    --tape: 60 50 34;
+    --ok: #5fb97d;
+    --err: #e08763;
   }
 }
 
-/* expose tokens to Tailwind utilities (bg-bg, text-ink, border-line, …) */
+/* expose tokens to Tailwind (bg-paper, text-ink, text-accent, border-line, …) */
 @theme inline {
   --color-bg: var(--bg);
-  --color-bg-soft: var(--bg-soft);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
   --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
-  --color-brand: var(--brand);
-  --color-brand-ink: var(--brand-ink);
-  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
   --color-line: var(--line);
   --color-ok: var(--ok);
   --color-err: var(--err);
 
-  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-  --font-sans: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-hand: "Caveat", cursive;
+  --font-hand: "Caveat", "Kalam", cursive;
+  --font-display: "Fraunces", "Caveat", Georgia, "Times New Roman", serif;
+  --font-sans: "Nunito", "Kalam", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* ---- notebook paper ---- */
+/* ============ base ============ */
 html { scroll-behavior: smooth; }
 body {
   font-family: var(--font-sans);
   color: var(--ink);
   background-color: var(--bg);
-  background-image:
-    radial-gradient(1100px 620px at 50% -14%, var(--brand-soft), transparent 60%),
-    repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px);
+  font-size: 1.0625rem;
+  line-height: var(--rule-gap);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 [dir="rtl"] { direction: rtl; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 
-/* scroll-reveal: only hide when JS is present, so no-JS users still see content */
+/* paper grain — a subtle fixed texture over the kraft desk */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  body::before { mix-blend-mode: overlay; opacity: 0.35; }
+}
+.page { position: relative; z-index: 1; }
+
+/* ============ paper surfaces + ruled lines that fit the text ============ */
+.paper {
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent),
+              0 18px 34px -24px color-mix(in srgb, var(--ink) 55%, transparent);
+}
+/* ruled: lines sit exactly one baseline apart, text rides on them */
+.ruled {
+  line-height: var(--rule-gap);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--rule-gap) - 1px),
+    var(--rule) calc(var(--rule-gap) - 1px) var(--rule-gap)
+  );
+  background-position: 0 0.55rem;   /* nudge so the rule sits under the baseline */
+}
+.ruled > * { line-height: var(--rule-gap); }
+/* red margin line, like a notebook */
+.ruled-margin { box-shadow: inset 2.2rem 0 0 -2.1rem color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* ============ scroll reveal (hidden only when JS runs) ============ */
 .js [data-reveal] { opacity: 0; transform: translateY(16px); }
 .reveal-in [data-reveal] { opacity: 1; transform: none; }
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .js [data-reveal] { opacity: 1 !important; transform: none !important; }
 }
 
-.msg { min-height: 20px; font-weight: 500; }
+.msg { min-height: 20px; font-weight: 600; }
+
+/* ============ hero rotating headline ============ */
+.rotator { position: relative; display: inline-grid; }
+.rotator > span { grid-area: 1 / 1; }
+.js .rotator > span { opacity: 0; }
+.js .rotator > span:first-child { opacity: 1; }
+
+/* scroll cue bob */
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+.scroll-cue { animation: bob 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .scroll-cue { animation: none; } }
