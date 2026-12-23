@@ -1,38 +1,36 @@
 ---
-import { useTranslations, type Lang } from '../i18n/ui';
-const { lang } = Astro.props as { lang: Lang };
-const t = useTranslations(lang);
 ---
-<form
-  class="w-full max-w-[440px]"
-  data-waitlist
-  data-msg-invalid={t('form.invalid')}
-  data-msg-adding={t('form.adding')}
-  data-msg-ok={t('form.ok')}
-  data-msg-already={t('form.already')}
-  data-msg-error={t('form.error')}
-  data-msg-network={t('form.network')}
-  data-msg-soon={t('form.soon')}
-  novalidate
->
-  <div class="flex gap-2">
+<form class="w-full max-w-[470px]" data-waitlist novalidate>
+  <div class="flex flex-col gap-2 sm:flex-row">
     <input
-      type="email" name="email" required autocomplete="email"
-      placeholder={t('form.placeholder')} aria-label="Email address"
-      class="min-w-0 flex-1 rounded-xl border border-line bg-paper/70 px-4 py-3 text-base text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/25"
+      type="email"
+      name="email"
+      required
+      autocomplete="email"
+      placeholder="you@email.com"
+      aria-label="Email address"
+      class="min-w-0 flex-1 rounded-xl border border-line bg-surface/80 px-4 py-3.5 text-base text-ink shadow-sm outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/25"
     />
     <button
       type="submit"
-      class="whitespace-nowrap rounded-xl bg-accent px-5 py-3 text-[15px] font-semibold text-paper transition hover:brightness-110 active:translate-y-px disabled:opacity-60"
-    >{t('form.button')}</button>
+      class="whitespace-nowrap rounded-xl bg-accent px-6 py-3.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-accent-deep active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+    >Join the waitlist</button>
   </div>
-  <p class="mt-2.5 text-[13px] text-muted">{t('form.micro')}</p>
+  <p class="mt-3 text-[13px] text-muted">Product updates &amp; the changelog. No spam — unsubscribe any time.</p>
   <p class="msg mt-3 text-[14.5px]" role="status" aria-live="polite"></p>
 </form>
 
 <script>
   const ENDPOINT = '/api/subscribe';
   const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const M = {
+    invalid: 'Please enter a valid email address.',
+    adding: 'Adding you…',
+    ok: 'You’re on the list. We’ll be in touch. 🎉',
+    already: 'You’re already on the list — nice.',
+    error: 'Something went wrong. Please try again.',
+    network: 'Network error — please try again.',
+  };
 
   function bind(form: HTMLFormElement) {
     if (form.dataset.bound) return;
@@ -40,36 +38,32 @@ const t = useTranslations(lang);
     const input = form.querySelector<HTMLInputElement>('input[type=email]')!;
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     const msg = form.querySelector<HTMLParagraphElement>('.msg')!;
-    const d = form.dataset;
     const show = (text: string, kind?: 'ok' | 'err') => {
       msg.textContent = text;
       msg.style.color = kind === 'err' ? 'var(--err)' : kind === 'ok' ? 'var(--ok)' : 'var(--muted)';
     };
-
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = input.value.trim();
-      if (!RE.test(email)) { show(d.msgInvalid!, 'err'); input.focus(); return; }
+      if (!RE.test(email)) { show(M.invalid, 'err'); input.focus(); return; }
       btn.disabled = true;
-      show(d.msgAdding!);
+      show(M.adding);
       try {
         const res = await fetch(ENDPOINT, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, source: 'landing', lang: document.documentElement.lang }),
+          body: JSON.stringify({ email, source: 'landing' }),
         });
         const data = await res.json().catch(() => ({}));
-        if (res.ok) { form.reset(); show(data.already ? d.msgAlready! : d.msgOk!, 'ok'); }
-        else { show(data.error || d.msgError!, 'err'); }
+        if (res.ok) { form.reset(); show(data.already ? M.already : M.ok, 'ok'); }
+        else show(data.error || M.error, 'err');
       } catch {
-        show(d.msgNetwork!, 'err');
+        show(M.network, 'err');
       } finally {
         btn.disabled = false;
       }
     });
   }
 
-  document.addEventListener('astro:page-load', () => {
-    document.querySelectorAll<HTMLFormElement>('form[data-waitlist]').forEach(bind);
-  });
+  document.querySelectorAll<HTMLFormElement>('form[data-waitlist]').forEach(bind);
 </script>

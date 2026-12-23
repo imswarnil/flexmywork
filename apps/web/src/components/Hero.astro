@@ -1,64 +1,24 @@
 ---
 import WaitlistForm from './WaitlistForm.astro';
-import Prop from './Prop.astro';
-import { useTranslations, heroRotations, type Lang } from '../i18n/ui';
-const { lang } = Astro.props as { lang: Lang };
-const t = useTranslations(lang);
-const rotations = heroRotations[lang];
 ---
-<section class="relative flex flex-1 flex-col items-center justify-center gap-6 px-6 pb-20 text-center">
-  <!-- scrapbook props -->
-  <Prop name="pen"   class="pointer-events-none absolute right-[7%] top-[20%] w-28 rotate-[14deg] opacity-80 hidden sm:block" />
-  <Prop name="sprig" class="pointer-events-none absolute left-[5%] bottom-[14%] h-40 -rotate-[8deg] opacity-70 hidden md:block" />
-  <Prop name="star"  class="pointer-events-none absolute left-[14%] top-[22%] w-6 opacity-70" />
-  <Prop name="star"  class="pointer-events-none absolute right-[15%] bottom-[30%] w-4 opacity-60 hidden sm:block" />
+<section class="relative flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+  <p class="mb-5 font-sans text-[13px] font-semibold uppercase tracking-[0.22em] text-accent" data-reveal>
+    a daily journal for your career
+  </p>
 
-  <span class="font-hand text-accent leading-none text-[clamp(1.8rem,5vw,2.4rem)]" data-reveal>{t('hero.eyebrow')}</span>
-
-  <h1 class="font-display font-semibold tracking-tight text-ink leading-[1.02] text-[clamp(2.5rem,9vw,5rem)]" data-reveal data-reveal-delay="0.05">
-    <span class="rotator" data-rotator>
-      {rotations.map((phrase) => <span data-rot-item>{phrase}</span>)}
-    </span>
+  <h1
+    data-headline
+    class="font-display font-semibold leading-[1.02] tracking-[-0.02em] text-ink text-[clamp(2.6rem,8.5vw,5.25rem)]"
+  >
+    Log your work.<br /><span class="text-accent underline-draw">Get your next job.</span>
   </h1>
 
-  <p class="font-sans text-muted max-w-[46ch] text-[clamp(1rem,2.4vw,1.2rem)]" data-reveal data-reveal-delay="0.1">{t('hero.lead')}</p>
+  <p class="mx-auto mt-6 max-w-[46ch] font-sans text-[clamp(1.05rem,2.3vw,1.3rem)] leading-relaxed text-ink-soft" data-reveal data-reveal-delay="0.15">
+    A 60-second daily note of what you did, learned and shipped — that quietly becomes
+    your résumé, portfolio and next career move.
+  </p>
 
-  <div class="flex w-full justify-center" data-reveal data-reveal-delay="0.15"><WaitlistForm lang={lang} /></div>
-
-  <a href="#idea" class="scroll-cue absolute bottom-6 inline-flex flex-col items-center gap-1 font-hand text-[1.3rem] text-muted transition-colors hover:text-accent" data-reveal data-reveal-delay="0.3">
-    {t('hero.scroll')}
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
-  </a>
+  <div class="mt-9 flex w-full justify-center" data-reveal data-reveal-delay="0.25">
+    <WaitlistForm />
+  </div>
 </section>
-
-<script>
-  import { gsap } from 'gsap';
-
-  function startRotator() {
-    document.querySelectorAll<HTMLElement>('[data-rotator]').forEach((rot) => {
-      const items = Array.from(rot.querySelectorAll<HTMLElement>('[data-rot-item]'));
-      if (!items.length) return;
-      // tear down any previous timeline (View Transitions re-run this)
-      const prev = (rot as unknown as { _tl?: gsap.core.Timeline })._tl;
-      prev?.kill();
-
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (items.length < 2 || reduce) {
-        items.forEach((it, i) => (it.style.opacity = i === 0 ? '1' : '0'));
-        return;
-      }
-      gsap.set(items, { opacity: 0, y: 14 });
-      gsap.set(items[0], { opacity: 1, y: 0 });
-      const tl = gsap.timeline({ repeat: -1 });
-      items.forEach((item, idx) => {
-        const next = items[(idx + 1) % items.length];
-        tl.to({}, { duration: 2.1 })
-          .to(item, { opacity: 0, y: -14, duration: 0.5, ease: 'power2.in' })
-          .fromTo(next, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, '<0.1');
-      });
-      (rot as unknown as { _tl?: gsap.core.Timeline })._tl = tl;
-    });
-  }
-
-  document.addEventListener('astro:page-load', startRotator);
-</script>

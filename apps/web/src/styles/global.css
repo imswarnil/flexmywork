@@ -1,128 +1,114 @@
 @import "tailwindcss";
 
-/* ============ warm journal palette (switches with the OS theme) ============ */
+/* ================= palette: warm paper + ink + evergreen (growth) ================= */
 :root {
-  --bg: #e9dfca;          /* kraft / desk backdrop */
-  --paper: #faf4e6;       /* ivory writing paper   */
-  --paper-2: #f2e9d4;     /* aged paper            */
-  --ink: #2b2620;         /* sepia-black ink       */
-  --ink-soft: #4a4136;
-  --muted: #857a66;
-  --accent: #b06a36;      /* copper / terracotta   */
-  --accent-2: #c2962f;    /* brass / gold          */
-  --line: #d8cbb0;        /* edges / borders       */
-  --rule: #d6c9ad;        /* ruled paper line      */
-  --tape: 236 224 194;    /* washi tape (rgb)      */
-  --ok: #4f8a5b;
-  --err: #b4442f;
-  --rule-gap: 2rem;       /* 32px baseline unit    */
+  --bg: #f7f5ef;          /* warm bone paper      */
+  --surface: #ffffff;
+  --ink: #15201b;         /* deep green-black ink  */
+  --ink-soft: #3a463f;
+  --muted: #6e756c;
+  --accent: #0f7a54;      /* evergreen — CTA       */
+  --accent-deep: #0b5c40;
+  --accent-soft: #d9ece2;
+  --warm: #c98a3d;        /* subtle warm highlight */
+  --line: #e6e2d6;
+  --ok: #0f7a54;
+  --err: #c0472e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15110c;
-    --paper: #221b14;
-    --paper-2: #1b150f;
-    --ink: #efe6d4;
-    --ink-soft: #d9ccb6;
-    --muted: #a99a83;
-    --accent: #d2884b;
-    --accent-2: #d9b45a;
-    --line: #342a1f;
-    --rule: #2b2217;
-    --tape: 60 50 34;
-    --ok: #5fb97d;
-    --err: #e08763;
+    --bg: #0c1310;
+    --surface: #121b16;
+    --ink: #ecf1ec;
+    --ink-soft: #c3ccc5;
+    --muted: #8e978f;
+    --accent: #35c98d;
+    --accent-deep: #2aa676;
+    --accent-soft: #10251c;
+    --warm: #e0a85c;
+    --line: #223029;
+    --ok: #35c98d;
+    --err: #e68a6f;
   }
 }
 
-/* expose tokens to Tailwind (bg-paper, text-ink, text-accent, border-line, …) */
 @theme inline {
   --color-bg: var(--bg);
-  --color-paper: var(--paper);
-  --color-paper-2: var(--paper-2);
+  --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
-  --color-accent-2: var(--accent-2);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-soft: var(--accent-soft);
+  --color-warm: var(--warm);
   --color-line: var(--line);
   --color-ok: var(--ok);
   --color-err: var(--err);
 
-  --font-hand: "Caveat", "Kalam", cursive;
-  --font-display: "Fraunces", "Caveat", Georgia, "Times New Roman", serif;
-  --font-sans: "Nunito", "Kalam", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* ============ base ============ */
+/* ================= base ================= */
 html { scroll-behavior: smooth; }
 body {
   font-family: var(--font-sans);
   color: var(--ink);
   background-color: var(--bg);
-  font-size: 1.0625rem;
-  line-height: var(--rule-gap);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
-[dir="rtl"] { direction: rtl; }
-::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 
-/* paper grain — a subtle fixed texture over the kraft desk */
-body::before {
+/* calm, premium animated background: two slow-drifting accent glows + fine grain */
+.bg-stage { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.bg-stage::before,
+.bg-stage::after {
   content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
+  position: absolute;
+  width: 65vmax; height: 65vmax;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.55;
+  will-change: transform;
 }
-@media (prefers-color-scheme: dark) {
-  body::before { mix-blend-mode: overlay; opacity: 0.35; }
+.bg-stage::before {
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%);
+  top: -22vmax; left: -14vmax;
+  animation: drift1 26s ease-in-out infinite alternate;
 }
+.bg-stage::after {
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--warm) 24%, transparent), transparent 62%);
+  bottom: -26vmax; right: -16vmax;
+  animation: drift2 32s ease-in-out infinite alternate;
+}
+.bg-grain {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.4; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) { .bg-grain { mix-blend-mode: overlay; opacity: 0.3; } }
 .page { position: relative; z-index: 1; }
 
-/* ============ paper surfaces + ruled lines that fit the text ============ */
-.paper {
-  background-color: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent),
-              0 18px 34px -24px color-mix(in srgb, var(--ink) 55%, transparent);
-}
-/* ruled: lines sit exactly one baseline apart, text rides on them */
-.ruled {
-  line-height: var(--rule-gap);
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0 calc(var(--rule-gap) - 1px),
-    var(--rule) calc(var(--rule-gap) - 1px) var(--rule-gap)
-  );
-  background-position: 0 0.55rem;   /* nudge so the rule sits under the baseline */
-}
-.ruled > * { line-height: var(--rule-gap); }
-/* red margin line, like a notebook */
-.ruled-margin { box-shadow: inset 2.2rem 0 0 -2.1rem color-mix(in srgb, var(--accent) 45%, transparent); }
+@keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(10vmax, 6vmax) scale(1.12); } }
+@keyframes drift2 { from { transform: translate(0,0) scale(1); } to { transform: translate(-8vmax, -5vmax) scale(1.1); } }
 
-/* ============ scroll reveal (hidden only when JS runs) ============ */
+/* ================= animation primitives ================= */
 .js [data-reveal] { opacity: 0; transform: translateY(16px); }
 .reveal-in [data-reveal] { opacity: 1; transform: none; }
+/* headline masked reveal: hide until GSAP SplitText runs */
+.js [data-headline] { visibility: hidden; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .js [data-reveal] { opacity: 1 !important; transform: none !important; }
+  .js [data-headline] { visibility: visible !important; }
+  .bg-stage::before, .bg-stage::after { animation: none; }
 }
 
 .msg { min-height: 20px; font-weight: 600; }
 
-/* ============ hero rotating headline ============ */
-.rotator { position: relative; display: inline-grid; }
-.rotator > span { grid-area: 1 / 1; }
-.js .rotator > span { opacity: 0; }
-.js .rotator > span:first-child { opacity: 1; }
-
-/* scroll cue bob */
-@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
-.scroll-cue { animation: bob 1.8s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .scroll-cue { animation: none; } }
+/* accent underline that draws in */
+.underline-draw { background-image: linear-gradient(var(--accent), var(--accent)); background-repeat: no-repeat; background-position: 0 100%; background-size: var(--uw, 0%) 2px; transition: background-size .2s; }
