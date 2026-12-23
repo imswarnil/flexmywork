@@ -1,4 +1,13 @@
 ---
-import Landing from '../components/Landing.astro';
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import Hero from '../components/Hero.astro';
+import Footer from '../components/Footer.astro';
 ---
-<Landing lang="en" />
+<Base>
+  <div class="flex min-h-[100svh] flex-col">
+    <Nav />
+    <Hero />
+    <Footer />
+  </div>
+</Base>
