@@ -22,6 +22,15 @@ importers:
       '@fontsource/instrument-serif':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/reenie-beanie':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/special-elite':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/young-serif':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@tailwindcss/vite':
         specifier: ^4
         version: 4.3.5(vite@6.4.6(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0))
@@ -401,6 +410,15 @@ packages:
 
   '@fontsource/instrument-serif@5.3.1':
     resolution: {integrity: sha512-Z1xRLMeqGfl774ebhwMG7LeOjheQVb/y8vonL7stYirkT/tKA506JJr2Pa0gwHBaiYMMf6CN+cw9bpPhBKdhHQ==}
+
+  '@fontsource/reenie-beanie@5.3.1':
+    resolution: {integrity: sha512-84s6kE0vZ99eyFG+iIRA9P4xedjXHvQvo1zmdpcFzGkz2Vy8Jt01lHraaeqH11Tu9sZc18CDRyVjEcq/QHuGZw==}
+
+  '@fontsource/special-elite@5.3.1':
+    resolution: {integrity: sha512-FhXVJhNc+h6NCekbrLItM74x7maX1qg0PxCYVjJ9E20a5O6qqXJcH9BMvzoZlt3Cha9+y0Yio7rTsGerK5eTQA==}
+
+  '@fontsource/young-serif@5.3.1':
+    resolution: {integrity: sha512-Iw7FslB3GCn4MhW0+TeJR+MlI00xdo7lBE4lv9zhya+n7FHlSXNGyQ1R/fSflA2SgJt1q7tJbxqlL3R/lkrxwA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2175,6 +2193,12 @@ snapshots:
   '@fontsource-variable/hanken-grotesk@5.3.1': {}
 
   '@fontsource/instrument-serif@5.3.1': {}
+
+  '@fontsource/reenie-beanie@5.3.1': {}
+
+  '@fontsource/special-elite@5.3.1': {}
+
+  '@fontsource/young-serif@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true
