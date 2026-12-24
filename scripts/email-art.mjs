@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INK, OR, TEAL, SUN, PAPER, HERO, stand, robot, sheet } from '../apps/web/src/lib/people.ts';
+import { flexaSvg, FLEXA_VIEWBOX } from '../apps/web/src/flexa/flexa.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'apps/web/public/email');
@@ -19,7 +20,7 @@ const confetti = [[40, 40, OR, 12], [118, 22, TEAL, -20], [230, 34, SUN, 30], [3
   .map(([x, y, c, r], i) => i % 3 === 0 ? `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>` : `<rect x="${x}" y="${y}" width="${i % 2 ? 14 : 8}" height="8" rx="${i % 2 ? 4 : 2}" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join('');
 
 // the top of the welcome email: the greeter, a newcomer, and your ticket
-const hero = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 250" width="1120" height="500">
+const hero = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 250" width="1280" height="571">
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf3e3"/><stop offset="1" stop-color="#f8dcc2"/></linearGradient></defs>
   <rect width="560" height="250" fill="url(#g)"/>
   <circle cx="452" cy="74" r="46" fill="${SUN}" opacity=".3"/>
@@ -53,6 +54,9 @@ const icons = {
   'step-resume': tile('#fdf0c4', `<g transform="translate(19 13) scale(1.12)">${sheet}</g><circle cx="45" cy="45" r="10" fill="${TEAL}" stroke="${INK}" stroke-width="2.2"/><path d="M40.5 45l3.2 3.2l6 -6.4" fill="none" stroke="${PAPER}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`),
 };
 
+// Flexa, waving: beside the founder's note
+const flexa = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -4 140 164" width="420" height="492">${flexaSvg('happy')}</svg>`;
+await sharp(Buffer.from(flexa)).png({ compressionLevel: 9 }).toFile(join(OUT, 'flexa.png'));
 await sharp(Buffer.from(hero)).png({ compressionLevel: 9, palette: true, colours: 128 }).toFile(join(OUT, 'welcome.png'));
 for (const [name, svg] of Object.entries(icons)) await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true }).toFile(join(OUT, `${name}.png`));
-console.log('Wrote welcome.png and', Object.keys(icons).length, 'icons to apps/web/public/email/');
+console.log('Wrote welcome.png, flexa.png and', Object.keys(icons).length, 'icons to apps/web/public/email/');

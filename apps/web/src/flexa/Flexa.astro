@@ -1,0 +1,7 @@
+---
+// Flexa on a page. Put it inside an element that carries data-flexa and data-mood (see README.md);
+// flexa.css reads the mood from there.
+import { flexaSvg, FLEXA_VIEWBOX } from './flexa';
+import './flexa.css';
+---
+<svg class="flexa" viewBox={FLEXA_VIEWBOX} aria-hidden="true" set:html={flexaSvg()} />

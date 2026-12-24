@@ -5,20 +5,40 @@ export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", uns
   const art = (name) => `${siteUrl}/email/${name}.png`;
   return renderEmail({
     subject: "You're in. Welcome to Flexmywork",
-    preheader: "Your ticket is inside. Here is the idea, and what happens next.",
+    preheader: "Your ticket is inside, with the idea, what is planned and a note from the founder.",
     hero: { src: art("welcome"), alt: "A newcomer and a small robot wave beside a ticket that says: Guestlist. You're in." },
     tag: "Log entry 001",
     heading: "You're on the list.",
     paragraphs: [
-      "Thank you for signing up. That makes you entry number one in a log I hope you will keep for years.",
-      "I am building Flexmywork because I forgot most of my own career by the time I had to write it down. The fix is small: write what you did, a minute a day. Everything else is built from that.",
+      "Thank you for signing up. That makes this entry number one in a log I hope you will keep for years.",
+      "Flexmywork is one place for a person who works. You write down what you did, a minute a day. Later, AI finds it and shapes it into whatever you need. Nothing is invented, because it only reads what you wrote.",
     ],
-    stepsTitle: "How it will work",
+    stepsTitle: "How it works",
     steps: [
       { icon: art("step-log"), title: "You log your work", text: "What you shipped, fixed or learned today. One minute." },
-      { icon: art("step-ai"), title: "AI reads your log", text: "It is the memory of you. It finds things; it never invents them." },
-      { icon: art("step-resume"), title: "It tailors what you need", text: "A résumé matched to the job, built only from real work." },
+      { icon: art("step-ai"), title: "AI remembers it", text: "Your log is its memory of you. It finds things; it never makes them up." },
+      { icon: art("step-resume"), title: "It tailors what you need", text: "A résumé for that job, notes for your appraisal, a plan for what to learn." },
     ],
+    features: {
+      title: "What is planned",
+      items: [
+        { title: "A daily work log", text: "Dated entries with tags and links. Fast enough to keep up." },
+        { title: "Logging from GitHub", text: "Connect it once and every push becomes an entry." },
+        { title: "A résumé for each job", text: "Paste a job description. It pulls the entries that match." },
+        { title: "What to learn next", text: "It reads your history, spots the gaps and suggests the next skill." },
+        { title: "A page to show your work", text: "Your projects, with the real work behind them." },
+        { title: "A home for the paperwork", text: "Offer letters, certificates, appraisals. Upload once, find in seconds." },
+      ],
+    },
+    note: {
+      title: "A note from the founder",
+      paragraphs: [
+        "Eight years of work. Dashboards, automations, fixes at two in the morning. When I sat down to update my résumé, I could remember about three of them.",
+        "So I am building the tool I kept wishing for, for myself first. I have no idea if it will work. If it does, it is yours on 1 January.",
+      ],
+      sign: "The founder, Flexmywork",
+      image: art("flexa"),
+    },
     button: { label: "See the idea", url: siteUrl },
     signoff: "The first version opens on 1 January 2027. I will write when it does, and only when something is worth showing.",
     reason: "You are getting this because you joined the list at flexmywork.com.",

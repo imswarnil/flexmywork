@@ -7,7 +7,7 @@ const MONO = "ui-monospace, Menlo, Consolas, 'Courier New', monospace";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:16px;line-height:1.6;color:${C.soft};">${html}</p>`;
+const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:17px;line-height:1.62;color:${C.soft};">${html}</p>`;
 
 /**
  * @param {object} o
@@ -16,20 +16,24 @@ const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:16p
  * @param {string} [o.tag]       a small label above the heading, like "LOG ENTRY 001"
  * @param {string} o.heading     the big line at the top
  * @param {string[]} o.paragraphs  body paragraphs. Plain text: each one is escaped.
- * @param {{src: string, alt: string}} [o.hero]   a picture across the top (a PNG on the site, 1120 x 500)
- * @param {{icon: string, title: string, text: string}[]} [o.steps]  a short illustrated list
+ * @param {{src: string, alt: string}} [o.hero]   a picture across the top (a PNG on the site, 1280 x 571)
+ * @param {{icon: string, title: string, text: string}[]} [o.steps]  three illustrated steps, side by side
  * @param {string} [o.stepsTitle]
+ * @param {{title: string, items: {title: string, text: string}[]}} [o.features]  a two-column list
+ * @param {{title: string, paragraphs: string[], sign: string, image?: string}} [o.note]  a personal note
  * @param {{label: string, url: string}} [o.button]
- * @param {string} [o.signoff]   a closing line, shown in italics
+ * @param {string} [o.signoff]   a closing line under the button
  * @param {string} o.reason      why this person is getting the email
  * @param {string} [o.siteUrl]
  * @param {string} [o.unsubscribeUrl]
  */
-export function renderEmail({ subject, preheader, tag = "", heading, paragraphs, hero, steps = [], stepsTitle = "", button, signoff = "", reason, siteUrl = "https://www.flexmywork.com", unsubscribeUrl = "" }) {
+export function renderEmail({ subject, preheader, tag = "", heading, paragraphs, hero, steps = [], stepsTitle = "", features, note, button, signoff = "", reason, siteUrl = "https://www.flexmywork.com", unsubscribeUrl = "" }) {
   const text = [
     heading, "",
     ...paragraphs.flatMap((t) => [t, ""]),
-    stepsTitle, ...steps.map((s, i) => `${i + 1}. ${s.title}: ${s.text}`), steps.length ? "" : "",
+    stepsTitle, ...steps.map((s, i) => `${i + 1}. ${s.title}: ${s.text}`), "",
+    features ? features.title : "", ...(features ? features.items.map((f) => `- ${f.title}: ${f.text}`) : []), "",
+    note ? note.title : "", ...(note ? note.paragraphs.flatMap((t) => [t, ""]) : []), note ? note.sign : "", "",
     button ? `${button.label}: ${button.url}` : "",
     "",
     signoff, "",
@@ -38,19 +42,28 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs,
     "Flexmywork · admin@flexmywork.com",
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
 
-  const PAD = "0 34px";
-  const stepRows = steps.map((s, i) => `
-        <tr><td style="padding:${i ? 10 : 0}px 0 0;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};border:1.5px solid ${C.ink};border-radius:14px;">
-            <tr>
-              <td width="72" valign="middle" style="padding:12px 0 12px 14px;"><img src="${esc(s.icon)}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;" /></td>
-              <td valign="middle" style="padding:12px 16px 12px 4px;font-family:${FONT};">
-                <div style="font-size:15px;font-weight:bold;color:${C.ink};line-height:1.3;">${esc(s.title)}</div>
-                <div style="font-size:14px;color:${C.soft};line-height:1.45;margin-top:2px;">${esc(s.text)}</div>
-              </td>
-            </tr>
-          </table>
-        </td></tr>`).join("");
+  const DOTS = [C.accent, "#1fa59c", "#f2b705"];
+  const label = (t) => `<div style="font-family:${MONO};font-size:11px;font-weight:bold;letter-spacing:0.16em;text-transform:uppercase;color:${C.muted};">${esc(t)}</div>`;
+  const rule = `<tr><td style="padding:34px 44px 0;" class="px"><div style="border-top:1px solid ${C.line};font-size:0;line-height:0;">&nbsp;</div></td></tr>`;
+
+  const stepCols = steps.map((s, i) => `
+              <td class="col" width="${Math.floor(100 / steps.length)}%" valign="top" style="padding:0 ${i === steps.length - 1 ? 0 : 18}px 0 0;font-family:${FONT};">
+                <img src="${esc(s.icon)}" width="56" height="56" alt="" style="display:block;border:0;width:56px;height:56px;" />
+                <div style="font-size:16px;font-weight:bold;color:${C.ink};line-height:1.3;padding-top:12px;">${esc(s.title)}</div>
+                <div style="font-size:14.5px;color:${C.soft};line-height:1.5;padding-top:4px;">${esc(s.text)}</div>
+              </td>`).join("");
+
+  const featureRows = [];
+  if (features) for (let i = 0; i < features.items.length; i += 2) {
+    const cell = (f, n, last) => f ? `
+              <td class="col" width="50%" valign="top" style="padding:0 ${last ? 0 : 18}px 18px 0;font-family:${FONT};">
+                <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+                  <td valign="top" style="padding:6px 12px 0 0;"><div style="width:10px;height:10px;border-radius:10px;background:${DOTS[n % DOTS.length]};font-size:0;line-height:0;">&nbsp;</div></td>
+                  <td valign="top"><div style="font-size:15.5px;font-weight:bold;color:${C.ink};line-height:1.35;">${esc(f.title)}</div><div style="font-size:14.5px;color:${C.soft};line-height:1.5;padding-top:2px;">${esc(f.text)}</div></td>
+                </tr></table>
+              </td>` : `<td class="col" width="50%"></td>`;
+    featureRows.push(`<tr>${cell(features.items[i], i, false)}${cell(features.items[i + 1], i + 1, true)}</tr>`);
+  }
 
   const html = `<!doctype html>
 <html lang="en">
@@ -60,44 +73,65 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs,
 <meta name="color-scheme" content="light only" />
 <meta name="supported-color-schemes" content="light only" />
 <title>${esc(subject)}</title>
+<style>
+  @media (max-width: 620px) {
+    .col { display: block !important; width: 100% !important; padding: 0 0 22px 0 !important; }
+    .px { padding-left: 24px !important; padding-right: 24px !important; }
+    .h1 { font-size: 32px !important; }
+    .hide-s { display: none !important; }
+  }
+</style>
 </head>
 <body style="margin:0;padding:0;background:${C.bg};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.bg};font-size:1px;line-height:1px;">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};">
-  <tr><td align="center" style="padding:32px 14px 40px;">
-    <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:100%;">
-      <tr><td style="padding:0 6px 16px;font-family:${FONT};">
+  <tr><td align="center" style="padding:28px 12px 44px;">
+    <table role="presentation" width="660" cellpadding="0" cellspacing="0" style="width:660px;max-width:100%;">
+      <tr><td style="padding:0 8px 18px;font-family:${FONT};">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-          <td valign="middle"><a href="${esc(siteUrl)}" style="text-decoration:none;color:${C.ink};"><img src="${esc(siteUrl)}/logo/mark-128.png" width="26" height="26" alt="" style="vertical-align:middle;border:0;width:26px;height:26px;" /><span style="font-size:19px;font-weight:bold;letter-spacing:-0.02em;color:${C.ink};vertical-align:middle;padding-left:6px;">flexmywork</span></a></td>
-          <td valign="middle" align="right" style="font-family:${MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:${C.muted};">Log it. Remember it.</td>
+          <td valign="middle"><a href="${esc(siteUrl)}" style="text-decoration:none;color:${C.ink};"><img src="${esc(siteUrl)}/logo/mark-128.png" width="28" height="28" alt="" style="vertical-align:middle;border:0;width:28px;height:28px;" /><span style="font-size:20px;font-weight:bold;letter-spacing:-0.02em;color:${C.ink};vertical-align:middle;padding-left:6px;">flexmywork</span></a></td>
+          <td valign="middle" align="right" style="font-family:${MONO};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};">Log it. Remember it.</td>
         </tr></table>
       </td></tr>
-      <tr><td style="background:${C.accent};border-radius:22px;padding:0 0 6px 0;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.card};border:2px solid ${C.ink};border-radius:20px;border-collapse:separate;overflow:hidden;">
-          ${hero ? `<tr><td style="padding:0;line-height:0;font-size:0;border-bottom:2px solid ${C.ink};"><img src="${esc(hero.src)}" width="556" alt="${esc(hero.alt)}" style="display:block;border:0;width:100%;max-width:556px;height:auto;border-radius:18px 18px 0 0;" /></td></tr>` : ""}
-          <tr><td style="padding:30px 34px 0;">
-            ${tag ? `<div style="display:inline-block;font-family:${MONO};font-size:11px;font-weight:bold;letter-spacing:0.14em;text-transform:uppercase;color:${C.ink};background:#ffe3d6;border:1.5px solid ${C.ink};border-radius:99px;padding:5px 12px;margin-bottom:14px;">${esc(tag)}</div>` : ""}
-            <h1 style="margin:0;font-family:${FONT};font-size:34px;line-height:1.08;font-weight:800;letter-spacing:-0.03em;color:${C.ink};">${esc(heading)}</h1>
+      <tr><td style="background:${C.card};border-radius:28px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          ${hero ? `<tr><td style="padding:10px 10px 0;line-height:0;font-size:0;"><img src="${esc(hero.src)}" width="640" alt="${esc(hero.alt)}" style="display:block;border:0;width:100%;max-width:640px;height:auto;border-radius:20px;" /></td></tr>` : ""}
+          <tr><td class="px" style="padding:36px 44px 0;">
+            ${tag ? `<div style="font-family:${MONO};font-size:11px;font-weight:bold;letter-spacing:0.16em;text-transform:uppercase;color:${C.accent};padding-bottom:12px;">${esc(tag)}</div>` : ""}
+            <h1 class="h1" style="margin:0;font-family:${FONT};font-size:42px;line-height:1.05;font-weight:800;letter-spacing:-0.035em;color:${C.ink};">${esc(heading)}</h1>
           </td></tr>
-          <tr><td style="padding:${PAD};">${paragraphs.map((t) => p(esc(t))).join("")}</td></tr>
-          ${steps.length ? `<tr><td style="padding:26px 34px 0;">
-            ${stepsTitle ? `<div style="font-family:${MONO};font-size:11px;font-weight:bold;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};padding-bottom:10px;">${esc(stepsTitle)}</div>` : ""}
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${stepRows}</table>
+          <tr><td class="px" style="padding:2px 44px 0;">${paragraphs.map((t) => p(esc(t))).join("")}</td></tr>
+          ${steps.length ? `${rule}<tr><td class="px" style="padding:30px 44px 0;">
+            ${stepsTitle ? label(stepsTitle) : ""}
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;"><tr>${stepCols}</tr></table>
           </td></tr>` : ""}
-          ${button ? `<tr><td style="padding:28px 34px 0;">
-            <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:${C.ink};border-bottom:4px solid ${C.accent};">
-              <a href="${esc(button.url)}" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(button.label)} &rarr;</a>
-            </td></tr></table>
+          ${features ? `${rule}<tr><td class="px" style="padding:30px 44px 0;">
+            ${label(features.title)}
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;">${featureRows.join("")}</table>
           </td></tr>` : ""}
-          ${signoff ? `<tr><td style="padding:24px 34px 0;font-family:Georgia, 'Times New Roman', serif;font-size:16px;font-style:italic;line-height:1.5;color:${C.ink};">${esc(signoff)}</td></tr>` : ""}
-          <tr><td style="padding:26px 34px 28px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="border-top:2px dashed ${C.line};padding-top:16px;font-family:${FONT};font-size:12.5px;line-height:1.6;color:${C.muted};">
-              ${esc(reason)}
-              ${unsubscribeUrl ? `<a href="${esc(unsubscribeUrl)}" style="color:${C.ink};text-decoration:underline;">Unsubscribe</a> any time.` : ""}
-              <br />Flexmywork &middot; admin@flexmywork.com
+          ${note ? `<tr><td class="px" style="padding:${features ? 16 : 34}px 44px 0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff3e6;border-radius:22px;"><tr>
+              <td valign="top" style="padding:28px 8px 26px 30px;font-family:Georgia, 'Times New Roman', serif;">
+                <div style="font-family:${MONO};font-size:11px;font-weight:bold;letter-spacing:0.16em;text-transform:uppercase;color:${C.accent};">${esc(note.title)}</div>
+                ${note.paragraphs.map((t) => `<p style="margin:12px 0 0;font-size:17px;line-height:1.6;font-style:italic;color:${C.ink};">${esc(t)}</p>`).join("")}
+                <p style="margin:16px 0 0;font-family:${MONO};font-size:11.5px;letter-spacing:0.12em;text-transform:uppercase;color:${C.soft};">${esc(note.sign)}</p>
+              </td>
+              ${note.image ? `<td class="hide-s" width="132" valign="bottom" style="padding:20px 22px 18px 6px;"><img src="${esc(note.image)}" width="104" alt="Flexa, a small orange pencil, waving" style="display:block;border:0;width:104px;height:auto;" /></td>` : ""}
+            </tr></table>
+          </td></tr>` : ""}
+          ${button ? `<tr><td class="px" align="center" style="padding:34px 44px 0;">
+            <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:${C.ink};">
+              <a href="${esc(button.url)}" style="display:inline-block;padding:16px 34px;font-family:${FONT};font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(button.label)} &rarr;</a>
             </td></tr></table>
-          </td></tr>
+            ${signoff ? `<p style="margin:16px 0 0;font-family:${FONT};font-size:14px;line-height:1.55;color:${C.muted};">${esc(signoff)}</p>` : ""}
+          </td></tr>` : ""}
+          <tr><td style="padding:40px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
         </table>
+      </td></tr>
+      <tr><td align="center" style="padding:22px 24px 0;font-family:${FONT};font-size:12.5px;line-height:1.65;color:${C.muted};">
+        ${esc(reason)}
+        ${unsubscribeUrl ? `<a href="${esc(unsubscribeUrl)}" style="color:${C.ink};text-decoration:underline;">Unsubscribe</a> any time.` : ""}
+        <br />Flexmywork &middot; admin@flexmywork.com
       </td></tr>
     </table>
   </td></tr>
