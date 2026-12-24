@@ -81,6 +81,9 @@ scripts/deploy-api.sh
 
 - Templates: `services/api/src/emails/`. `layout.mjs` is the shared frame, `welcome.mjs` is sent by the
   API at signup, `update.mjs` is a starting point for product updates.
+- Pictures in emails are PNG files under `apps/web/public/email/`, served by the site. They are drawn by
+  `node scripts/email-art.mjs` from the same characters as the page's street scene. Deploy the site
+  before the API when a new picture is added.
 - Sending an update:
   ```bash
   node scripts/newsletter.mjs preview update          # writes the HTML to a temp file
