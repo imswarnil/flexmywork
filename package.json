@@ -6,6 +6,10 @@
     "dev": "pnpm --filter @flexmywork/web dev",
     "build": "pnpm --filter @flexmywork/web build",
     "preview": "pnpm --filter @flexmywork/web preview",
-    "check": "pnpm --filter @flexmywork/web check"
-  }
+    "check": "pnpm --filter @flexmywork/web check",
+    "deploy:staging": "scripts/deploy-web.sh staging",
+    "deploy:production": "scripts/deploy-web.sh production",
+    "check:site": "node scripts/check-site.mjs apps/web/dist"
+  },
+  "packageManager": "pnpm@12.3.4"
 }

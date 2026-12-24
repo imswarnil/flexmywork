@@ -1,0 +1,37 @@
+# Every pull request and every push: build the site both ways and check what search engines will see.
+name: CI
+
+on:
+  pull_request:
+    branches: [main, staging]
+  push:
+    branches-ignore: [main, staging]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build (production settings)
+        working-directory: apps/web
+        run: PUBLIC_SITE_ENV=production pnpm exec astro build
+      - run: node scripts/check-site.mjs apps/web/dist production
+      - name: Build (staging settings)
+        working-directory: apps/web
+        run: PUBLIC_SITE_ENV=staging pnpm exec astro build
+      - run: node scripts/check-site.mjs apps/web/dist staging

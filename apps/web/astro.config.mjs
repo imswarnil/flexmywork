@@ -8,6 +8,9 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'ignore',
   // /brand/* are internal review pages (logo options, social images): never in the sitemap
-  integrations: [sitemap({ filter: (page) => !page.includes('/brand/') })],
+  integrations: [sitemap({
+    filter: (page) => !page.includes('/brand/') && !page.includes('/unsubscribe') && !page.includes('/404'),
+    changefreq: 'weekly', priority: 1, lastmod: new Date(),
+  })],
   vite: { plugins: [tailwindcss()] },
 });

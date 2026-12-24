@@ -10,21 +10,58 @@ interface Props {
   path?: string;
 }
 const {
-  title = 'Flexmywork: you did the work, keep the proof',
-  description = 'A work log of what you really did, learned and shipped. AI reads it as its memory of you: résumés matched to a job, what to study next, your documents found. Opens 1 January 2027.',
+  title = 'Flexmywork: a work log that builds your résumé from real work',
+  description = 'Log what you did at work in a minute a day. Flexmywork builds your résumé from the real record, matched to each job. The AI never invents. Opens 1 January 2027.',
   path = '',
 } = Astro.props;
 
 const site = Astro.site ?? new URL('https://www.flexmywork.com');
+const origin = site.origin;
 const canonical = new URL(path, site).href;
 const ogImage = new URL('/og.png', site).href;
+// Anything that is not production (staging, previews) must never be indexed.
+const live = (import.meta.env.PUBLIC_SITE_ENV ?? 'production') === 'production';
+const robots = live ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1' : 'noindex,nofollow';
+const modified = new Date().toISOString().slice(0, 10);
 
+// One connected graph. Faq.astro and Film.astro add their own nodes and point back at #webpage.
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'Organization', '@id': `${site.origin}/#org`, name: 'Flexmywork', url: site.origin, email: 'admin@flexmywork.com', description },
-    { '@type': 'WebSite', '@id': `${site.origin}/#site`, url: site.origin, name: 'Flexmywork', inLanguage: 'en', publisher: { '@id': `${site.origin}/#org` } },
-    { '@type': 'SoftwareApplication', name: 'Flexmywork', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', description, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
+    {
+      '@type': 'Organization', '@id': `${origin}/#org`, name: 'Flexmywork', url: `${origin}/`, email: 'admin@flexmywork.com',
+      logo: { '@type': 'ImageObject', '@id': `${origin}/#logo`, url: `${origin}/icon-512.png`, width: 512, height: 512, caption: 'Flexmywork' },
+      image: { '@id': `${origin}/#logo` },
+      description: 'Flexmywork is a work log that turns what a person really did into proof: résumés, learning plans and documents they can find.',
+      foundingDate: '2026', slogan: 'You did the work. Keep the proof.',
+      sameAs: ['https://github.com/imswarnil/flexmywork'],
+      contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'admin@flexmywork.com', availableLanguage: 'en' },
+    },
+    {
+      '@type': 'WebSite', '@id': `${origin}/#site`, url: `${origin}/`, name: 'Flexmywork', alternateName: 'Flex my work',
+      description, inLanguage: 'en', publisher: { '@id': `${origin}/#org` },
+    },
+    {
+      '@type': 'WebPage', '@id': `${canonical}#webpage`, url: canonical, name: title, description, inLanguage: 'en',
+      isPartOf: { '@id': `${origin}/#site` }, about: { '@id': `${origin}/#app` },
+      primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
+      datePublished: '2026-12-23', dateModified: modified,
+      speakable: { '@type': 'SpeakableSpecification', cssSelector: ['h1', '#hero-lede', '#faq details:first-of-type p'] },
+    },
+    {
+      '@type': 'SoftwareApplication', '@id': `${origin}/#app`, name: 'Flexmywork', url: `${origin}/`,
+      applicationCategory: 'BusinessApplication', applicationSubCategory: 'Career and résumé tools', operatingSystem: 'Web',
+      description, image: ogImage, publisher: { '@id': `${origin}/#org` }, isAccessibleForFree: true,
+      featureList: [
+        'Daily work log in about a minute',
+        'Résumé built from logged entries and matched to a job description',
+        'AI that retrieves from your own log and never invents achievements',
+        'Suggestions for what to learn for a target role',
+        'A place for offer letters, certificates and appraisals',
+        'Open source and self-hostable',
+      ],
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/PreOrder', availabilityStarts: '2027-01-01', url: `${origin}/` },
+    },
   ],
 };
 ---
@@ -36,7 +73,10 @@ const jsonLd = {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="robots" content={robots} />
+    <meta name="application-name" content="Flexmywork" />
+    <meta name="apple-mobile-web-app-title" content="Flexmywork" />
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#f6f4ee" />
 
     <meta property="og:site_name" content="Flexmywork" />
@@ -48,16 +88,18 @@ const jsonLd = {
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Flexmywork: you did the work, keep the proof" />
-    <meta property="og:locale" content="en" />
+    <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content="Flexmywork: you did the work, keep the proof" />
 
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
     <link rel="alternate" type="text/markdown" href="/llms-full.txt" title="Full text for AI assistants" />
 

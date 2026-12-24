@@ -23,6 +23,7 @@
 </form>
 
 <script>
+  import { postJson } from '../lib/api';
   const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   document.querySelectorAll<HTMLFormElement>('form[data-waitlist]').forEach((form) => {
     const input = form.querySelector<HTMLInputElement>('input[type=email]')!;
@@ -39,13 +40,9 @@
       btn.disabled = true;
       show('Adding you…');
       try {
-        const res = await fetch('/api/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, source: 'landing' }),
-        });
+        const res = await postJson('/api/subscribe', { email, source: 'landing' });
         const data = await res.json().catch(() => ({}));
-        if (res.ok) { form.reset(); show(data.already ? 'You are already on the list.' : 'You are on the list. See you on 1 January.', 'ok'); }
+        if (res.ok && data.ok !== false && (res.headers.get('content-type') || '').includes('json')) { form.reset(); show(data.already ? 'You are already on the list.' : 'You are on the list. See you on 1 January.', 'ok'); }
         else show(data.error || 'Something went wrong. Please try again.', 'err');
       } catch {
         show('Could not reach the server. Please try again.', 'err');

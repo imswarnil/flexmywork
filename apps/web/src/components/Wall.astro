@@ -135,6 +135,7 @@
 </style>
 
 <script>
+  import { postJson } from '../lib/api';
   type Note = { message: string; createdAt: string; sample?: boolean };
 
   const form = document.querySelector<HTMLFormElement>('[data-wall-form]');
@@ -383,18 +384,10 @@
       try {
         if (offline) throw new Error('offline');
         // the email signs you up first; the wall only accepts notes from people on the list
-        const sub = await fetch('/api/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, source: 'wall' }),
-        });
+        const sub = await postJson('/api/subscribe', { email, source: 'wall' });
         if (sub.status === 400) { show('That email does not look right.', 'err'); return; }
         if (!sub.ok) throw new Error('failed');
-        const res = await fetch('/api/wall', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message, email }),
-        });
+        const res = await postJson('/api/wall', { message, email });
         const data = await res.json().catch(() => ({}));
         if (res.status === 400 || res.status === 403) { show(data.error || 'That note could not be posted.', 'err'); return; }
         if (!res.ok) throw new Error('failed');
