@@ -20,12 +20,12 @@
             <input id="wall-name" name="name" maxlength="40" autocomplete="name" placeholder="Name (optional)" class="w-full rounded-full border border-line bg-card px-4 py-2.5 text-[0.95rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
           </div>
           <div>
-            <label for="wall-email" class="sr-only">Email (optional)</label>
-            <input id="wall-email" name="email" type="email" autocomplete="email" placeholder="Email (optional)" class="w-full rounded-full border border-line bg-card px-4 py-2.5 text-[0.95rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+            <label for="wall-email" class="sr-only">Email (required, never shown)</label>
+            <input id="wall-email" name="email" type="email" required autocomplete="email" placeholder="Email (never shown)" class="w-full rounded-full border border-line bg-card px-4 py-2.5 text-[0.95rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="max-w-[30ch] text-[0.8rem] leading-snug text-muted">Add an email only if you want product updates. It is never shown. Notes come down after 30 days.</p>
+          <p class="max-w-[30ch] text-[0.8rem] leading-snug text-muted">Posting needs your email. It is never shown, and it adds you to product updates. Notes come down after 30 days.</p>
           <button type="submit" class="rounded-full bg-ink px-5 py-2.5 text-[0.95rem] font-semibold text-bg transition hover:bg-accent disabled:opacity-60">Post note</button>
         </div>
         <p class="msg text-sm" role="status" aria-live="polite" data-wall-msg></p>
@@ -104,31 +104,31 @@
       const name = String(fd.get('name') || '').trim();
       const email = String(fd.get('email') || '').trim();
       if (message.length < 2) { show('Write a few words first.', 'err'); return; }
-      if (email && !RE.test(email)) { show('That email does not look right. Fix it or leave it empty.', 'err'); return; }
+      if (!RE.test(email)) { show('Add your email to post. It is never shown.', 'err'); return; }
 
       btn.disabled = true;
       show('Posting…');
       const note: Note = { message, name, createdAt: new Date().toISOString() };
       try {
         if (offline) throw new Error('offline');
+        // the email signs you up first; the wall only accepts notes from people on the list
+        const sub = await fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, source: 'wall' }),
+        });
+        if (sub.status === 400) { show('That email does not look right.', 'err'); return; }
+        if (!sub.ok) throw new Error('failed');
         const res = await fetch('/api/wall', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message, name }),
+          body: JSON.stringify({ message, name, email }),
         });
         const data = await res.json().catch(() => ({}));
-        if (res.status === 400) { show(data.error || 'That note could not be posted.', 'err'); return; }
+        if (res.status === 400 || res.status === 403) { show(data.error || 'That note could not be posted.', 'err'); return; }
         if (!res.ok) throw new Error('failed');
-        // the email never travels with the note: it goes to the update list on its own
-        if (email) {
-          await fetch('/api/subscribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, source: 'wall' }),
-          }).catch(() => {});
-        }
         form.reset();
-        show(email ? 'Posted. You are on the update list too.' : 'Posted. Thank you.', 'ok');
+        show('Posted. You are on the update list too.', 'ok');
         await load();
       } catch {
         offline = true;

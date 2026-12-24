@@ -1,15 +1,18 @@
 // Flexmywork wall: a temporary guestbook for the launch page.
 //   GET  /wall                      -> { notes: [{ message, name, createdAt }] }  newest first
-//   POST /wall  { message, name? }  -> add a note
+//   POST /wall  { message, name?, email }  -> add a note (email must already be on the list)
 // Storage: DynamoDB table (PK "pk" = "wall", SK "sk" = createdAt#id), with TTL on "expiresAt"
-// so notes delete themselves after 30 days. No email ever reaches this function: the page
-// sends an optional email to /subscribe separately.
+// so notes delete themselves after 30 days. A note is accepted only from an email that is an
+// active subscriber (the page signs it up through /subscribe first). The email is checked here
+// and never stored with the note.
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { randomUUID } from "node:crypto";
 
 const TABLE = process.env.WALL_TABLE || "flexmywork-wall";
+const SUBSCRIBERS = process.env.TABLE_NAME || "flexmywork-subscribers";
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const KEEP_DAYS = Number(process.env.WALL_KEEP_DAYS || 30);
 const MAX_NOTES = 30;
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -62,9 +65,15 @@ export const handler = async (event) => {
   if (message.length < 2) return json(400, { ok: false, error: "Write a few words first." });
   if (LINK_RE.test(message) || LINK_RE.test(name)) return json(400, { ok: false, error: "Links are not allowed on the wall." });
 
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 254) return json(403, { ok: false, error: "Add your email to post a note." });
+
   const now = new Date();
   const createdAt = now.toISOString();
   try {
+    const sub = await db.send(new GetCommand({ TableName: SUBSCRIBERS, Key: { email }, ProjectionExpression: "#s", ExpressionAttributeNames: { "#s": "status" } }));
+    if (sub.Item?.status !== "active") return json(403, { ok: false, error: "Sign up with your email first, then post." });
+
     await db.send(new PutCommand({
       TableName: TABLE,
       Item: {
