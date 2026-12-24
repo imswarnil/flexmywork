@@ -1,0 +1,66 @@
+---
+// The closing section: pass the page on. Also wires every [data-share] block on the page,
+// including the single "Send it to them" button under the hero.
+const pill = 'share-pill';
+---
+<section class="border-t border-line bg-card" id="share">
+  <div class="mx-auto max-w-3xl px-6 py-16 text-center sm:py-20" data-share>
+    <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">Pass it on</p>
+    <h2 class="mt-2 font-display text-[clamp(1.9rem,5vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">Someone you know needs this<span class="text-accent">.</span></h2>
+    <p class="mx-auto mt-3 max-w-[46ch] text-soft">The friend who does great work and then cannot remember any of it on résumé day. One share is the best help this project can get.</p>
+    <div class="mt-7 flex flex-wrap items-center justify-center gap-2">
+      <button type="button" data-share-native class={`${pill} solid`}>Share</button>
+      <a data-share-li target="_blank" rel="noopener" class={pill}>LinkedIn</a>
+      <a data-share-x target="_blank" rel="noopener" class={pill}>X</a>
+      <a data-share-wa target="_blank" rel="noopener" class={pill}>WhatsApp</a>
+      <a data-share-tg target="_blank" rel="noopener" class={pill}>Telegram</a>
+      <a data-share-rd target="_blank" rel="noopener" class={pill}>Reddit</a>
+      <a data-share-fb target="_blank" rel="noopener" class={pill}>Facebook</a>
+      <a data-share-mail class={pill}>Email</a>
+      <button type="button" data-share-copy class={pill}>Copy link</button>
+    </div>
+    <p data-share-msg class="mt-3 min-h-[1.25rem] text-sm font-semibold text-teal" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<style is:global>
+  .share-pill { display: inline-flex; align-items: center; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); padding: 0.55rem 1.05rem; font-size: 0.92rem; font-weight: 600; color: var(--ink); cursor: pointer; transition: border-color 0.15s, translate 0.15s, background 0.15s; }
+  .share-pill:hover { border-color: var(--ink); translate: 0 -2px; }
+  .share-pill.solid { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .share-pill.solid:hover { background: var(--accent); border-color: var(--accent); }
+</style>
+
+<script>
+  const url = 'https://www.flexmywork.com';
+  // written as something a person would actually send to a friend
+  const text = 'You know how we forget half of what we did at work by the time we update the résumé? This logs it as you go and builds the résumé from the real thing. Opens 1 January.';
+  const title = 'Flexmywork: you did the work, keep the proof';
+  const u = encodeURIComponent(url), t = encodeURIComponent(text);
+  const links: Record<string, string> = {
+    li: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`,
+    x: `https://twitter.com/intent/tweet?text=${t}&url=${u}`,
+    wa: `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`,
+    tg: `https://t.me/share/url?url=${u}&text=${t}`,
+    rd: `https://www.reddit.com/submit?url=${u}&title=${encodeURIComponent(title)}`,
+    fb: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
+    mail: `mailto:?subject=${encodeURIComponent('Thought of you: Flexmywork')}&body=${encodeURIComponent(`${text}\n\n${url}`)}`,
+  };
+  document.querySelectorAll<HTMLElement>('[data-share]').forEach((box) => {
+    const msg = box.querySelector<HTMLElement>('[data-share-msg]');
+    const say = (m: string) => { if (!msg) return; msg.textContent = m; setTimeout(() => { msg.textContent = ''; }, 2200); };
+    for (const [k, href] of Object.entries(links)) {
+      const a = box.querySelector<HTMLAnchorElement>(`[data-share-${k}]`);
+      if (a) a.href = href;
+    }
+    const copy = async (m: string) => {
+      try { await navigator.clipboard.writeText(`${text} ${url}`); say(m); } catch { /* clipboard blocked */ }
+    };
+    box.querySelector('[data-share-copy]')?.addEventListener('click', () => copy('Copied, ready to paste'));
+    box.querySelector('[data-share-native]')?.addEventListener('click', async () => {
+      try {
+        if (navigator.share) { await navigator.share({ title: 'Flexmywork', text, url }); return; }
+      } catch { return; /* share sheet dismissed */ }
+      copy('Link copied');
+    });
+  });
+</script>

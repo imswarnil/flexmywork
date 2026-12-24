@@ -50,10 +50,6 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
     <div class="rv mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 text-sm text-muted" style="--d:.3s" data-share>
       <span class="mr-1">Know someone who rewrites their résumé from memory?</span>
       <button type="button" data-share-native class="rounded-full bg-ink px-3 py-1 font-semibold text-bg hover:bg-accent">Send it to them</button>
-      <a data-share-li target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">LinkedIn</a>
-      <a data-share-x target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">X</a>
-      <a data-share-wa target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">WhatsApp</a>
-      <button type="button" data-share-copy class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">Copy</button>
       <span data-share-msg class="ml-1 text-teal" role="status" aria-live="polite"></span>
     </div>
   </div>
@@ -143,28 +139,5 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
 
     // sound needs a click first (browser rule), so the button both unlocks it and types the line again
     document.querySelector<HTMLButtonElement>('[data-retype]')?.addEventListener('click', () => { unlock(); play(); });
-  }
-
-  // share
-  const share = document.querySelector<HTMLElement>('[data-share]');
-  if (share) {
-    const url = 'https://www.flexmywork.com';
-    // written as something a person would actually send to a friend
-    const text = 'You know how we forget half of what we did at work by the time we update the résumé? This logs it as you go and builds the résumé from the real thing. Opens 1 January.';
-    const note = share.querySelector<HTMLElement>('[data-share-msg]')!;
-    share.querySelector<HTMLAnchorElement>('[data-share-li]')!.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
-    share.querySelector<HTMLAnchorElement>('[data-share-x]')!.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
-    share.querySelector<HTMLAnchorElement>('[data-share-wa]')!.href = `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
-    share.querySelector<HTMLButtonElement>('[data-share-copy]')!.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(`${text} ${url}`); note.textContent = 'Copied, ready to paste'; setTimeout(() => { note.textContent = ''; }, 2200); } catch { /* clipboard blocked */ }
-    });
-    share.querySelector<HTMLButtonElement>('[data-share-native]')!.addEventListener('click', async () => {
-      try {
-        if (navigator.share) { await navigator.share({ title: 'Flexmywork', text, url }); return; }
-        await navigator.clipboard.writeText(`${text} ${url}`);
-        note.textContent = 'Link copied';
-        setTimeout(() => { note.textContent = ''; }, 2200);
-      } catch { /* share sheet dismissed */ }
-    });
   }
 </script>

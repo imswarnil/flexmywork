@@ -1,6 +1,22 @@
 ---
 // The founder's note as a letter. When it scrolls into view the envelope opens by itself,
 // the letter slides out and unfolds, and the lines settle in. No scrolling tricks, normal fonts.
+
+// A torn outline for the sheet: a seeded random walk along each edge, so it is the same every build.
+let seed = 11;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const walk = (max: number) => { let v = max / 2; return () => (v = Math.min(max, Math.max(0, v + (rnd() - 0.5) * max * 0.9))); };
+const edge = (step: number, max: number) => {
+  const next = walk(max); const out: [number, number][] = [];
+  for (let at = 0; at < 100; at += step * (0.6 + rnd() * 0.8)) out.push([+at.toFixed(2), +next().toFixed(1)]);
+  return out;
+};
+const torn = `polygon(${[
+  ...edge(1.1, 8).map(([x, d]) => `${x}% ${d}px`),
+  ...edge(5, 4).map(([y, d]) => `calc(100% - ${d}px) ${y}%`),
+  ...edge(1.1, 8).reverse().map(([x, d]) => `${x}% calc(100% - ${d}px)`),
+  ...edge(5, 4).reverse().map(([y, d]) => `${d}px ${y}%`),
+].join(',')})`;
 ---
 <section class="letter" aria-labelledby="founder-title" data-letter>
   <div class="letter-wrap" data-letter-wrap>
@@ -11,19 +27,26 @@
       <svg viewBox="0 0 440 400"><path d="M6 152h428L232 292a20 20 0 0 1-24 0z" fill="#e6dec9" stroke="#c9bfa6" stroke-width="2" stroke-linejoin="round" /><circle cx="220" cy="262" r="15" fill="#ff5a1f" /><path d="M213.5 262l4.5 4.5 9-10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </div>
 
-    <article class="sheet" data-sheet>
+    <i class="letter-mark" data-letter-mark aria-hidden="true"></i>
+    <article class="sheet" data-sheet style={`--torn:${torn}`}>
       <div class="sheet-in" data-sheet-in>
-        <div class="sheet-head"><span>A note from the founder</span><span>December 2026</span></div>
-        <figure class="photo" aria-label="Photo placeholder">
-          <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="17" fill="#cfc8b8" /><path d="M16 100c0-24 15-37 34-37s34 13 34 37z" fill="#cfc8b8" /></svg>
-          <figcaption>photo goes here</figcaption>
-        </figure>
-        <h2 id="founder-title">I forgot most of my own career.</h2>
-        <p>Eight years of work. Dashboards, automations, fixes at two in the morning. When I sat down to update my résumé, I could remember about three of them.</p>
-        <p>I have tried a lot of tools. The one I wanted was always missing: a single place for a person who works. Log it, prove it, grow from it.</p>
-        <p>So I am building it, for myself first, and learning what I kept postponing: RAG, MCP, the AWS free tier and Claude Code.</p>
-        <p class="last">I have no idea if it will work. If it does, it is yours on 1 January.</p>
-        <p class="sign">The founder, Flexmywork</p>
+        <div class="sheet-head" data-line><span>A note from the founder</span><span>December 2026</span></div>
+        <div class="sheet-cols">
+          <div class="sheet-lead">
+            <h2 id="founder-title" data-line>I forgot most of my own career.</h2>
+            <figure class="photo" aria-label="Photo placeholder" data-line>
+              <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="17" fill="#cfc8b8" /><path d="M16 100c0-24 15-37 34-37s34 13 34 37z" fill="#cfc8b8" /></svg>
+              <figcaption>photo goes here</figcaption>
+            </figure>
+          </div>
+          <div class="sheet-body">
+            <p data-line>Eight years of work. Dashboards, automations, fixes at two in the morning. When I sat down to update my résumé, I could remember about three of them.</p>
+            <p data-line>I have tried a lot of tools. The one I wanted was always missing: a single place for a person who works. Log it, prove it, grow from it.</p>
+            <p data-line>So I am building it, for myself first, and learning what I kept postponing: RAG, MCP, the AWS free tier and Claude Code.</p>
+            <p class="last" data-line>I have no idea if it will work. If it does, it is yours on 1 January.</p>
+            <p class="sign" data-line>The founder, Flexmywork</p>
+          </div>
+        </div>
       </div>
       <i class="crease" style="top:33.3%"></i><i class="crease" style="top:66.6%"></i>
     </article>
@@ -35,20 +58,31 @@
 </section>
 
 <style is:global>
-  .letter { padding: 1rem 1.5rem 9rem; overflow: hidden; }
-  .letter-wrap { position: relative; max-width: 38rem; margin: 0 auto; }
+  .letter { padding: 1rem 1.5rem 11rem; overflow-x: clip; }
+  .letter-wrap { position: relative; max-width: 58rem; margin: 0 auto; }
   .letter .env, .letter .crease { display: none; }
-  .sheet { position: relative; z-index: 2; background: #fffdf8; border: 1px solid var(--line); border-radius: 0.7rem; box-shadow: 0 34px 70px -38px rgb(20 22 26 / 0.5); }
-  .sheet-in { position: relative; padding: clamp(1.6rem, 5vw, 3rem) clamp(1.4rem, 5vw, 3rem); color: var(--soft); font-size: 1.06rem; line-height: 1.62; }
-  .sheet-head { display: flex; justify-content: space-between; gap: 1rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px dashed var(--line); padding-bottom: 0.8rem; margin-bottom: 1.4rem; }
-  .sheet-in h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.7rem, 4.4vw, 2.3rem); line-height: 1.05; letter-spacing: -0.035em; color: var(--ink); margin-bottom: 1rem; }
-  .sheet-in p { margin-bottom: 0.9rem; }
+  .letter-mark { position: absolute; left: 0; top: 50%; width: 1px; height: 1px; pointer-events: none; }
+  /* torn paper: the outline is clipped on a layer behind the text, the shadow follows the tear */
+  .sheet { position: relative; z-index: 2; filter: drop-shadow(0 1px 0 rgb(20 22 26 / 0.14)) drop-shadow(0 22px 26px rgb(20 22 26 / 0.2)); }
+  .sheet::before { content: ""; position: absolute; inset: 0; clip-path: var(--torn); background-color: #fbf6e9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .28 0 0 0 0 .16 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(120% 90% at 20% 0%, #fffdf6, transparent 60%), linear-gradient(180deg, transparent 70%, rgb(150 120 70 / 0.08)); }
+  .sheet-in { position: relative; padding: clamp(1.7rem, 3.4vw, 2.3rem) clamp(1.4rem, 4.5vw, 3rem) clamp(1.6rem, 3vw, 2rem); color: var(--soft); font-size: 1.02rem; line-height: 1.58; }
+  .sheet-head { display: flex; justify-content: space-between; gap: 1rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px dashed rgb(20 22 26 / 0.22); padding-bottom: 0.7rem; margin-bottom: 1.2rem; }
+  .sheet-lead { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+  .sheet-in h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.7rem, 4.4vw, 2.5rem); line-height: 1.04; letter-spacing: -0.035em; color: var(--ink); }
+  .sheet-body p { margin-bottom: 0.8rem; }
   .sheet-in .last { color: var(--ink); font-weight: 600; }
-  .sheet-in .sign { margin: 1.5rem 0 0; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-  .photo { position: relative; float: right; width: 7rem; margin: 0.1rem -0.4rem 0.7rem 1.3rem; padding: 0.4rem 0.4rem 0.3rem; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 18px -10px rgb(20 22 26 / 0.4); rotate: 4deg; }
+  .sheet-in .sign { margin: 1.1rem 0 0; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .photo { position: relative; flex: none; width: 5.6rem; margin: 0.3rem 0.2rem 0 0; padding: 0.4rem 0.4rem 0.3rem; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 18px -10px rgb(20 22 26 / 0.4); rotate: 4deg; }
   .photo svg { display: block; width: 100%; aspect-ratio: 1; background: #ece7da; border: 1.5px dashed #b9b2a0; }
   .photo figcaption { font-family: var(--font-mono); font-size: 0.54rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: center; padding-top: 0.3rem; }
   .photo::before { content: ""; position: absolute; left: 50%; top: -0.55rem; width: 2.6rem; height: 1rem; translate: -50% 0; rotate: -5deg; background: rgb(242 183 5 / 0.55); }
+  /* wide screens: headline and photo on the left, the note on the right, so the sheet is wide and short */
+  @media (min-width: 52rem) {
+    .sheet-cols { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr); gap: 2.6rem; align-items: start; }
+    .sheet-lead { flex-direction: column; justify-content: flex-start; gap: 1.5rem; margin-bottom: 0; }
+    .photo { width: 7rem; margin: 0 0 0 0.4rem; rotate: -4deg; }
+  }
 
   /* the envelope only exists when the animation is on */
   .letter-on .letter .env { display: block; position: absolute; left: 50%; top: 50%; width: min(440px, 78vw); aspect-ratio: 440 / 400; margin-left: calc(min(440px, 78vw) / -2); margin-top: calc(min(440px, 78vw) * -0.625); }
@@ -70,7 +104,7 @@
     const flap = root.querySelector<HTMLElement>('[data-flap]')!;
     const envs = [...root.querySelectorAll<HTMLElement>('[data-env]')];
     const creases = root.querySelectorAll('.crease');
-    const lines = root.querySelectorAll('[data-sheet-in] > *');
+    const lines = root.querySelectorAll('[data-line]');
 
     // folded small enough to fit inside the envelope, whatever size the letter is
     const fold = () => {
@@ -81,7 +115,7 @@
     gsap.set(lines, { autoAlpha: 0, y: 14 });
 
     const play = () => {
-      const peek = sheet.offsetHeight / 2 - 30; // where the empty envelope ends up: tucked under the letter
+      const peek = sheet.offsetHeight / 2 - 78; // where the empty envelope ends up: tucked under the letter, only its lip showing
       gsap.timeline({ defaults: { ease: 'power3.inOut' } })
         .to(flap, { rotationX: 180, duration: 0.55 }, 0.15)
         .set(flap, { zIndex: 0 }, 0.42)
@@ -93,7 +127,8 @@
         .to(lines, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.11, ease: 'power2.out' }, 1.55)
         .timeScale(2.6);
     };
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.15 });
-    io.observe(root.querySelector('[data-letter-wrap]')!);
+    // wait until the envelope itself has scrolled well into view (its middle above the lower third), then open
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); gsap.delayedCall(0.35, play); } }, { rootMargin: '0px 0px -34% 0px' });
+    io.observe(root.querySelector('[data-letter-mark]')!);
   }
 </script>
