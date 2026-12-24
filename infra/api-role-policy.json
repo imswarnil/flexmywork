@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "GuestlistRows",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"],
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-guestlist"
+    },
+    {
+      "Sid": "WallAndScoreLists",
+      "Effect": "Allow",
+      "Action": "dynamodb:Query",
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-guestlist/index/wall-index",
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-guestlist/index/score-index"
+      ]
+    },
+    {
+      "Sid": "SendFromOurDomainOnly",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": [
+        "arn:aws:ses:ap-south-1:424052746059:identity/*",
+        "arn:aws:ses:ap-south-1:424052746059:configuration-set/*"
+      ],
+      "Condition": { "StringLike": { "ses:FromAddress": "*@flexmywork.com" } }
+    }
+  ]
+}

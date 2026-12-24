@@ -2,6 +2,7 @@
 // The closing section: pass the page on. Also wires every [data-share] block on the page,
 // including the single "Send it to them" button under the hero.
 import Logo from './Logo.astro';
+import Scene from './Scene.astro';
 import { siX, siWhatsapp, siTelegram, siReddit, siFacebook } from 'simple-icons';
 
 const linkedin = 'M4.2 8.6h3.3V20H4.2zM5.85 3.2a1.95 1.95 0 1 1 0 3.9 1.95 1.95 0 0 1 0-3.9zM9.7 8.6h3.15v1.56h.05c.44-.83 1.52-1.86 3.3-1.86 3.52 0 4.17 2.1 4.17 5.1V20h-3.3v-5.9c0-1.4-.03-2.86-1.7-2.86-1.72 0-1.98 1.34-1.98 2.77V20H9.7z';
@@ -47,27 +48,28 @@ const post = 'You know how we forget half of what we did at work by the time we 
       <div class="plea-link"><span>flexmywork.com</span><b>Flexmywork: you did the work, keep the proof</b></div>
     </figure>
   </div>
+  <Scene />
 </section>
 
 <style is:global>
-  .plea { position: relative; overflow: hidden; background: var(--ink); color: var(--bg); }
-  .plea::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 80% at 85% 20%, rgb(255 90 31 / 0.22), transparent 70%), radial-gradient(50% 70% at 0% 100%, rgb(31 165 156 / 0.16), transparent 70%); pointer-events: none; }
-  .plea-in { position: relative; max-width: 72rem; margin: 0 auto; padding: 5rem 1.5rem; display: grid; gap: 3rem; align-items: center; }
-  @media (min-width: 960px) { .plea-in { grid-template-columns: 1.25fr 0.85fr; padding: 7rem 1.5rem; } }
-  .plea-kicker { font-family: ui-monospace, monospace; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+  /* light, with the city standing along the bottom edge; the footer below is its ground */
+  .plea { position: relative; overflow: hidden; background: linear-gradient(180deg, var(--bg) 0%, #fbeede 62%, #f8e3cd 100%); color: var(--ink); border-top: 1px solid var(--line); }
+  .plea-in { position: relative; z-index: 1; max-width: 72rem; margin: 0 auto; padding: 5rem 1.5rem calc(clamp(9rem, 22vw, 17rem) + 2.5rem); display: grid; gap: 3rem; align-items: center; }
+  @media (min-width: 960px) { .plea-in { grid-template-columns: 1.25fr 0.85fr; padding-top: 6.5rem; } }
+  .plea-kicker { font-family: ui-monospace, monospace; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: #d9450f; }
   .plea-h { margin-top: 0.8rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 5.6vw, 4rem); line-height: 0.98; letter-spacing: -0.04em; }
   .plea-h span { color: var(--accent); }
-  .plea-p { margin-top: 1.2rem; max-width: 46ch; font-size: 1.08rem; line-height: 1.55; color: rgb(246 244 238 / 0.72); }
-  .plea-p.strong { color: var(--bg); font-weight: 600; }
+  .plea-p { margin-top: 1.2rem; max-width: 46ch; font-size: 1.08rem; line-height: 1.55; color: var(--soft); }
+  .plea-p.strong { color: var(--ink); font-weight: 600; }
   .plea-row { margin-top: 1.8rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
-  .plea-main { border-radius: 99px; background: var(--accent); color: #fff; padding: 0.85rem 1.5rem; font-weight: 700; font-size: 1rem; cursor: pointer; transition: translate 0.15s, box-shadow 0.15s; box-shadow: 0 10px 30px -10px rgb(255 90 31 / 0.8); }
-  .plea-main:hover { translate: 0 -2px; box-shadow: 0 16px 36px -10px rgb(255 90 31 / 0.9); }
-  .plea-ic { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 99px; border: 1px solid rgb(246 244 238 / 0.22); color: var(--bg); cursor: pointer; transition: background 0.15s, color 0.15s, translate 0.15s, border-color 0.15s; }
-  .plea-ic:hover { background: var(--bg); color: var(--ink); border-color: var(--bg); translate: 0 -3px; }
-  .plea-msg { margin-top: 0.8rem; min-height: 1.3rem; font-size: 0.9rem; font-weight: 600; color: #5fd3ca; }
+  .plea-main { border-radius: 99px; background: var(--ink); color: #fff; padding: 0.85rem 1.5rem; font-weight: 700; font-size: 1rem; cursor: pointer; transition: translate 0.15s, box-shadow 0.15s, background 0.15s; box-shadow: 0 12px 26px -14px rgb(20 22 26 / 0.7); }
+  .plea-main:hover { translate: 0 -2px; background: var(--accent); }
+  .plea-ic { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 99px; border: 1px solid var(--line); background: #fffdf8; color: var(--ink); cursor: pointer; transition: background 0.15s, color 0.15s, translate 0.15s, border-color 0.15s; }
+  .plea-ic:hover { background: var(--ink); color: #fff; border-color: var(--ink); translate: 0 -3px; }
+  .plea-msg { margin-top: 0.8rem; min-height: 1.3rem; font-size: 0.9rem; font-weight: 600; color: #127a73; }
 
   /* a preview of the post, so sharing feels safe */
-  .plea-post { justify-self: center; width: min(100%, 23rem); rotate: 2deg; border-radius: 1.1rem; background: #fffdf8; color: var(--ink); padding: 1.3rem 1.3rem 1.4rem; box-shadow: 0 40px 70px -30px #000; }
+  .plea-post { justify-self: center; width: min(100%, 23rem); rotate: 2deg; border-radius: 1.1rem; border: 1px solid var(--line); background: #fffdf8; color: var(--ink); padding: 1.3rem 1.3rem 1.4rem; box-shadow: 0 30px 50px -30px rgb(20 22 26 / 0.45); }
   .plea-post figcaption { font-family: ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.9rem; }
   .plea-post-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
   .plea-post-head div { display: grid; line-height: 1.15; }
