@@ -30,10 +30,10 @@ const scenes = [
 ];
 ---
 <section class="relative" aria-labelledby="explainer-title" data-explainer>
-  <div class="mx-auto w-full max-w-5xl px-6 pb-24">
+  <div class="mx-auto w-full max-w-5xl px-6 pb-28">
     <h2 id="explainer-title" class="sr-only">How Flexmywork works</h2>
 
-    <div class="relative overflow-hidden rounded-[1.6rem] bg-stage shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]">
+    <div class="relative z-10 overflow-hidden rounded-[1.6rem] bg-stage shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]" data-explainer-stage>
       <div class="pointer-events-none absolute left-[4.5%] top-[6%] right-[4.5%] z-10 grid">
         {scenes.map(([cap, sub]) => (
           <div class="cap col-start-1 row-start-1">

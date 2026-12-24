@@ -6,11 +6,15 @@
 <section class="mx-auto w-full max-w-5xl px-6 pb-24" aria-labelledby="game-title" data-game>
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">The logging game</p>
+      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">Why is there a game on a résumé site?</p>
       <h2 id="game-title" class="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold leading-none tracking-[-0.035em]">How fast can you log?</h2>
-      <p class="mt-2 max-w-[46ch] text-[0.98rem] text-soft">The better you type, the better your log. Top 3 scores with an email on the list get 1 month free at launch.</p>
+      <p class="mt-3 max-w-[46ch] text-[0.98rem] leading-snug text-soft">Because a log is only as good as what you type into it. Also, you were going to procrastinate anyway. The top 3, with an email on the list, get 1 month free at launch.</p>
+      <button type="button" data-play-full class="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[0.95rem] font-semibold text-bg transition hover:bg-accent">
+        Play full screen
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5V1.5H5M9 1.5h3.5V5M12.5 9v3.5H9M5 12.5H1.5V9" /></svg>
+      </button>
     </div>
-    <ol class="min-w-[13rem] rounded-2xl border border-line bg-card px-4 py-3 text-[0.9rem]" data-top aria-label="Top 3 scores"></ol>
+    <div class="podium" data-top aria-label="Top 3 scores"></div>
   </div>
 
   <div class="board relative overflow-hidden rounded-[1.6rem] bg-stage" data-board>
@@ -29,7 +33,7 @@
     <div class="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-stage/85 p-6 pt-16 text-center" data-overlay>
       <div class="w-full max-w-md">
         <p class="font-display text-[clamp(1.3rem,3.4vw,2rem)] font-bold tracking-[-0.03em] text-white" data-title>Type it before it is forgotten.</p>
-        <p class="mx-auto mt-2 max-w-[42ch] text-[0.95rem] text-white/65" data-text>Words fall. Type one to log it. If three land on the bar, they are forgotten and the game ends. It gets faster.</p>
+        <p class="mx-auto mt-2 max-w-[42ch] text-[0.95rem] text-white/65" data-text>Work falls from the sky, like it does every Monday. Type a word to log it. Let three hit the bar and they are forgotten, like that thing you fixed in March.</p>
         <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <button type="button" data-start class="rounded-full bg-accent px-6 py-3 text-[0.95rem] font-semibold text-white transition hover:brightness-110">Start typing</button>
         </div>
@@ -52,13 +56,19 @@
   .board:fullscreen canvas { height: 100vh; }
   [data-lives] i { width: 0.6rem; height: 0.6rem; border-radius: 3px; background: rgb(255 255 255 / 0.18); display: block; }
   [data-lives] i.gone { background: var(--accent); }
-  [data-top] li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.15rem 0; }
-  [data-top] li span:first-child { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  [data-top] li b { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
-  [data-top] .head { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .podium { display: grid; grid-template-columns: repeat(3, 5.6rem); align-items: end; gap: 0.4rem; text-align: center; }
+  .podium .cap { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-bottom: 0.35rem; }
+  .podium .who { font-size: 0.8rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .podium .pts { font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); min-height: 1rem; }
+  .podium .step { margin-top: 0.3rem; border-radius: 0.7rem 0.7rem 0 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; }
+  .podium .p1 .step { height: 5rem; background: var(--accent); color: #fff; }
+  .podium .p2 .step { height: 3.5rem; background: var(--ink); color: var(--bg); }
+  .podium .p3 .step { height: 2.5rem; background: var(--line); color: var(--ink); }
 </style>
 
 <script>
+  import { unlock, key, ding } from '../lib/typesound';
+
   type Word = { text: string; x: number; y: number; w: number; typo: boolean };
   type Pop = { x: number; y: number; t: number; text: string };
   type Top = { name: string; score: number; wpm: number };
@@ -206,15 +216,15 @@
       // the lowest matching word is the most urgent one
       const match = words.filter((w) => w.text.startsWith(next)).sort((a, b) => b.y - a.y)[0];
       if (!match) {
-        misses += 1; shake = 0.12;
+        misses += 1; shake = 0.12; key(true);
         const cur = words.find((w) => buf && w.text.startsWith(buf));
         if (cur) cur.typo = true;
         return;
       }
-      hits += 1; buf = next;
+      hits += 1; buf = next; key();
       if (match.text === next) {
         const gain = next.length * 10 + (match.typo ? 0 : next.length * 5);
-        score += gain; logged += 1; buf = '';
+        score += gain; logged += 1; buf = ''; ding();
         words = words.filter((w) => w !== match);
         pops.push({ x: match.x + match.w / 2, y: match.y, t: 0, text: `logged +${gain}` });
       }
@@ -229,6 +239,7 @@
     };
 
     const start = () => {
+      unlock();
       words = []; landed = []; pops = []; buf = '';
       score = 0; hits = 0; misses = 0; logged = 0; elapsed = 0; spawnIn = 0.4;
       overlay.style.display = 'none';
@@ -256,19 +267,26 @@
     // --- top 3 ---
     const readLocal = (): Top[] => { try { return JSON.parse(localStorage.getItem(KEY_TOP) || '[]'); } catch { return []; } };
     const renderTop = (top: Top[]) => {
-      const head = document.createElement('li');
-      head.className = 'head';
-      head.textContent = offline ? 'Top 3 on this device' : 'Top 3';
-      const rows = [0, 1, 2].map((i) => {
-        const li = document.createElement('li');
-        const name = document.createElement('span');
-        const val = document.createElement('b');
-        name.textContent = `${i + 1}. ${top[i]?.name || 'Open spot'}`;
-        val.textContent = top[i] ? String(top[i].score) : '';
-        li.append(name, val);
-        return li;
+      const cap = document.createElement('div');
+      cap.className = 'cap';
+      cap.textContent = offline ? 'Podium on this device' : 'Podium';
+      // podium order: second, first, third
+      const cols = [1, 0, 2].map((i) => {
+        const col = document.createElement('div');
+        col.className = `p${i + 1}`;
+        const who = document.createElement('div');
+        who.className = 'who';
+        who.textContent = top[i]?.name || ['You?', 'Or you', 'Also you'][i];
+        const pts = document.createElement('div');
+        pts.className = 'pts';
+        pts.textContent = top[i] ? String(top[i].score) : '';
+        const step = document.createElement('div');
+        step.className = 'step';
+        step.textContent = String(i + 1);
+        col.append(who, pts, step);
+        return col;
       });
-      topEl.replaceChildren(head, ...rows);
+      topEl.replaceChildren(cap, ...cols);
     };
     const loadTop = async () => {
       try {
@@ -313,6 +331,10 @@
     });
     canvas.addEventListener('pointerdown', () => { if (running) keysEl.focus({ preventScroll: true }); });
     startBtn.addEventListener('click', start);
+    $<HTMLButtonElement>('[data-play-full]').addEventListener('click', () => {
+      board.requestFullscreen?.().catch(() => {});
+      start();
+    });
     $<HTMLButtonElement>('[data-full]').addEventListener('click', () => {
       if (document.fullscreenElement) document.exitFullscreen();
       else board.requestFullscreen?.().catch(() => {});
