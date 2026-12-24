@@ -1,48 +1,67 @@
 ---
+// The wall. On wide screens the form sits in the middle like a sun and the notes orbit it on two rings.
+// On small screens the notes are a plain list under the form.
 ---
-<section id="wall" class="border-t border-line bg-card/60 scroll-mt-6">
-  <div class="mx-auto grid w-full max-w-5xl gap-x-14 gap-y-10 px-6 py-20 lg:grid-cols-[0.9fr_1.1fr]">
-    <div class="rv">
-      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">The wall</p>
-      <h2 class="mt-3 font-display text-[clamp(2rem,4.6vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
-      <p class="mt-4 max-w-[36ch] text-[1.05rem] leading-relaxed text-soft">
-        Wish me luck. Pitch an idea. Tell me why it will fail. Every note gets its own slightly odd avatar, free of charge.
+<section id="wall" class="wall border-t border-line bg-card/60 scroll-mt-6">
+  <div class="wall-space" data-wall-space>
+    <svg class="wall-rings" aria-hidden="true" data-wall-rings><ellipse /><ellipse /></svg>
+
+    <div class="wall-core rv">
+      <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">The wall</p>
+      <h2 class="mt-2 font-display text-[clamp(2rem,4.4vw,2.7rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
+      <p class="mx-auto mt-3 max-w-[32ch] text-[0.98rem] leading-relaxed text-soft">
+        Wish me luck. Pitch an idea. Tell me why it will fail. Your note joins the orbit.
       </p>
 
-      <form class="mt-7 space-y-3" data-wall-form novalidate>
+      <form class="mt-5 space-y-2.5 text-left" data-wall-form novalidate>
         <div>
           <label for="wall-msg" class="sr-only">Your note</label>
-          <textarea id="wall-msg" name="message" rows="3" maxlength="280" required placeholder="Your note…" class="w-full resize-none rounded-2xl border border-line bg-card px-4 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-ink"></textarea>
+          <textarea id="wall-msg" name="message" rows="3" maxlength="280" required placeholder="Type anything…" class="w-full resize-none rounded-2xl border border-line bg-bg px-4 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-ink"></textarea>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-2.5 sm:grid-cols-2">
           <div>
             <label for="wall-name" class="sr-only">Name (optional)</label>
-            <input id="wall-name" name="name" maxlength="40" autocomplete="name" placeholder="Name (optional)" class="w-full rounded-full border border-line bg-card px-4 py-2.5 text-[0.95rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+            <input id="wall-name" name="name" maxlength="40" autocomplete="name" placeholder="Name (optional)" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
           </div>
           <div>
             <label for="wall-email" class="sr-only">Email (required, never shown)</label>
-            <input id="wall-email" name="email" type="email" required autocomplete="email" placeholder="Email (never shown)" class="w-full rounded-full border border-line bg-card px-4 py-2.5 text-[0.95rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+            <input id="wall-email" name="email" type="email" required autocomplete="email" placeholder="Email (never shown)" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="max-w-[30ch] text-[0.8rem] leading-snug text-muted">Posting needs your email. It is never shown, and it adds you to product updates. Notes come down after 30 days.</p>
-          <button type="submit" class="rounded-full bg-ink px-5 py-2.5 text-[0.95rem] font-semibold text-bg transition hover:bg-accent disabled:opacity-60">Post note</button>
-        </div>
-        <p class="msg text-sm" role="status" aria-live="polite" data-wall-msg></p>
+        <button type="submit" class="w-full rounded-full bg-ink px-5 py-3 text-[0.95rem] font-semibold text-bg transition hover:bg-accent disabled:opacity-60">Post note</button>
+        <p class="text-center text-[0.76rem] leading-snug text-muted">Posting needs your email. It is never shown, and it adds you to product updates. Notes come down after 30 days.</p>
+        <p class="msg text-center text-sm" role="status" aria-live="polite" data-wall-msg></p>
       </form>
     </div>
 
-    <div class="rv" style="--d:.1s">
-      <p class="mb-3 hidden rounded-lg border border-dashed border-line px-3 py-2 font-mono text-[0.7rem] uppercase tracking-[0.08em] text-muted" data-wall-local>Preview: the wall service is offline, so notes are kept in this browser only.</p>
-      <ul class="grid gap-3 sm:grid-cols-2" data-wall-list aria-live="polite"></ul>
-    </div>
+    <ul class="wall-list" data-wall-list aria-live="polite"></ul>
   </div>
+  <p class="mx-auto mb-10 hidden w-fit rounded-lg border border-dashed border-line px-3 py-2 text-center font-mono text-[0.68rem] uppercase tracking-[0.08em] text-muted" data-wall-local>Preview: the wall service is offline, so notes are kept in this browser only.</p>
 </section>
 
 <style is:global>
-  .wall-note { display: flex; gap: 0.85rem; border-radius: 1rem; border: 1px solid var(--line); background: var(--card); padding: 1rem; }
-  .wall-note svg { width: 3.4rem; height: 3.4rem; flex: none; }
-  .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.4rem; margin-left: 0.4rem; }
+  .wall-space { position: relative; max-width: 72rem; margin: 0 auto; padding: 4.5rem 1.5rem 3rem; }
+  .wall-rings { display: none; }
+  .wall-core { position: relative; z-index: 3; max-width: 26rem; margin: 0 auto; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 1.6rem; padding: 2rem 1.6rem 1.4rem; box-shadow: 0 30px 70px -40px rgb(20 22 26 / 0.4); }
+  .wall-list { display: grid; gap: 0.6rem; margin: 1.6rem auto 0; max-width: 40rem; }
+  @media (min-width: 640px) { .wall-list { grid-template-columns: 1fr 1fr; } }
+  .wall-note { display: flex; align-items: flex-start; gap: 0.6rem; border-radius: 0.95rem; border: 1px solid var(--line); background: var(--card); padding: 0.6rem 0.75rem; }
+  .wall-note svg { width: 2rem; height: 2rem; flex: none; }
+  .wall-note .txt { font-size: 0.86rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .wall-note .meta { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.35rem; margin-left: 0.35rem; }
+
+  /* the solar system */
+  @media (min-width: 1024px) {
+    .wall-orbit .wall-space { height: 980px; padding: 0; display: grid; place-items: center; max-width: none; overflow: hidden; }
+    .wall-orbit .wall-space::before { content: ""; position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 90 31 / 0.13), transparent); }
+    .wall-orbit .wall-rings { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+    .wall-orbit .wall-rings ellipse { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 9; stroke-linecap: round; }
+    .wall-orbit .wall-core { width: 26rem; margin: 0; }
+    .wall-orbit .wall-list { position: absolute; inset: 0; display: block; margin: 0; max-width: none; }
+    .wall-orbit .wall-note { position: absolute; left: 0; top: 0; width: 232px; will-change: transform; box-shadow: 0 14px 30px -20px rgb(20 22 26 / 0.45); }
+    .wall-orbit .wall-note .txt { -webkit-line-clamp: 2; }
+  }
 </style>
 
 <script>
@@ -140,10 +159,10 @@
       li.className = 'wall-note';
       const body = document.createElement('div');
       const p = document.createElement('p');
-      p.className = 'text-[0.98rem] leading-snug text-ink break-words';
+      p.className = 'txt';
       p.textContent = n.message;
       const meta = document.createElement('p');
-      meta.className = 'mt-2 font-mono text-[0.68rem] uppercase tracking-[0.08em] text-muted';
+      meta.className = 'meta';
       meta.textContent = n.sample ? (n.name || '') : `${n.name || 'Anonymous'} · ${when(n.createdAt)}`;
       if (n.sample) {
         const tag = document.createElement('span');
@@ -156,9 +175,68 @@
       return li;
     };
     const render = (notes: Note[]) => {
-      list.replaceChildren(...(notes.length ? notes : SAMPLES).map(card));
+      // the orbit holds the ten newest; with only a few notes the samples fill the empty seats
+      const real = notes.slice(0, 10);
+      const shown = real.length >= 4 ? real : [...real, ...SAMPLES];
+      list.replaceChildren(...shown.map(card));
       localTag.classList.toggle('hidden', !offline);
+      seat();
     };
+
+    // ---- orbit: two rings turning in opposite directions around the form ----
+    const space = document.querySelector<HTMLElement>('[data-wall-space]')!;
+    const ringEls = document.querySelectorAll<SVGEllipseElement>('[data-wall-rings] ellipse');
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    type Seat = { el: HTMLElement; ring: number; a: number };
+    let seats: Seat[] = [];
+    let rings = [{ rx: 0, ry: 0, period: 90 }, { rx: 0, ry: 0, period: -130 }];
+    let clock = 0, last = 0, paused = false, visible = false, raf = 0;
+
+    const place = () => {
+      const W = space.clientWidth, H = space.clientHeight;
+      for (const s of seats) {
+        const r = rings[s.ring];
+        const th = s.a + (clock / 1000 / r.period) * Math.PI * 2;
+        const depth = (Math.sin(th) + 1) / 2; // 0 at the far side (top), 1 at the near side
+        const x = W / 2 + r.rx * Math.cos(th) - s.el.offsetWidth / 2;
+        const y = H / 2 + r.ry * Math.sin(th) - s.el.offsetHeight / 2;
+        s.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${(0.84 + 0.16 * depth).toFixed(3)})`;
+        s.el.style.opacity = (0.6 + 0.4 * depth).toFixed(2);
+        s.el.style.zIndex = depth > 0.5 ? '2' : '1';
+      }
+    };
+    const tick = (t: number) => {
+      if (!paused) clock += Math.min(64, t - last);
+      last = t;
+      place();
+      raf = visible && !still ? requestAnimationFrame(tick) : 0;
+    };
+    const start = () => { if (!raf && visible && !still && wide.matches) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+    function seat() {
+      const on = wide.matches;
+      document.documentElement.classList.toggle('wall-orbit', on);
+      const els = [...list.children] as HTMLElement[];
+      if (!on) { els.forEach((el) => { el.style.transform = ''; el.style.opacity = ''; }); seats = []; return; }
+      const W = space.clientWidth;
+      rings[0] = { ...rings[0], rx: Math.min(W * 0.34, 440), ry: 345 };
+      rings[1] = { ...rings[1], rx: Math.min(W * 0.47, W / 2 - 150, 640), ry: 430 };
+      ringEls.forEach((e, i) => { e.setAttribute('cx', '50%'); e.setAttribute('cy', '50%'); e.setAttribute('rx', String(rings[i].rx)); e.setAttribute('ry', String(rings[i].ry)); });
+      const inner = Math.min(4, Math.ceil(els.length * 0.4));
+      seats = els.map((el, i) => {
+        const ring = i < inner ? 0 : 1;
+        const count = ring === 0 ? inner : els.length - inner;
+        const k = ring === 0 ? i : i - inner;
+        return { el, ring, a: (k / count) * Math.PI * 2 + (ring ? 0.5 : -0.4) };
+      });
+      place();
+      start();
+    }
+    list.addEventListener('pointerover', (e) => { if ((e.target as Element).closest('.wall-note')) paused = true; });
+    list.addEventListener('pointerout', () => { paused = false; });
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; start(); }, { rootMargin: '100px' }).observe(space);
+    wide.addEventListener('change', seat);
+    window.addEventListener('resize', () => { if (wide.matches) seat(); });
 
     const load = async () => {
       try {
