@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Draws the link preview picture (apps/web/public/og.png, 1200 x 630).
+// Draws the link preview picture (apps/web/public/og.png, 1200 x 630) and the two logo lockups
+// (apps/web/public/logo/lockup.png and lockup-on-dark.png, 2400 x 600, transparent).
 // Needs the two brand font files, which are not in the repository:
 //   node scripts/og-image.mjs <folder with BricolageGrotesque-ExtraBold.ttf, BricolageGrotesque-SemiBold.ttf, HankenGrotesk-Medium.ttf>
 import { createRequire } from 'node:module';
@@ -23,4 +24,13 @@ await sharp(bg).composite([
   { input: await text(LINES[1], 'BricolageGrotesque-ExtraBold.ttf', 'Bricolage Grotesque ExtraBold, 92', '#ff5a1f'), left: 84, top: 340 },
   { input: await text(SUB, 'HankenGrotesk-Medium.ttf', 'Hanken Grotesk Medium, 33', '#4a4e57'), left: 88, top: 494 },
 ]).png({ compressionLevel: 9 }).toFile(join(ROOT, 'apps/web/public/og.png'));
-console.log('Wrote apps/web/public/og.png');
+
+for (const [file, svg, colour] of [['lockup.png', 'mark.svg', '#14161a'], ['lockup-on-dark.png', 'mark-on-dark.svg', '#f6f4ee']]) {
+  const m = await sharp(join(ROOT, 'apps/web/public/logo', svg), { density: 900 }).resize({ height: 330 }).png().toBuffer();
+  const t = await text('flexmywork', 'BricolageGrotesque-SemiBold.ttf', 'Bricolage Grotesque SemiBold, 220', colour);
+  const tm = await sharp(t).metadata(), left = Math.round((2400 - (330 + 20 + tm.width)) / 2);
+  await sharp({ create: { width: 2400, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: m, left, top: 135 }, { input: t, left: left + 350, top: Math.round((600 - tm.height) / 2) }])
+    .png({ compressionLevel: 9 }).toFile(join(ROOT, 'apps/web/public/logo', file));
+}
+console.log('Wrote apps/web/public/og.png and the two lockups');

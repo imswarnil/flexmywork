@@ -2,7 +2,8 @@
 
 ## The logo
 
-One logo: a soft letter F that ends in an orange pen point. Everything is made from the one drawing in
+One logo: three log entries stacked, a long bar, a shorter bar and an orange dot for the newest one.
+Together they read as the letter F. Everything is made from the one drawing in
 `apps/web/scripts/make-logo-assets.py`; on the site itself it is drawn by `src/components/Logo.astro`.
 
 Files, all in `apps/web/public/logo/`:
@@ -17,11 +18,13 @@ Files, all in `apps/web/public/logo/`:
 
 Browser and phone icons live in `apps/web/public/` because browsers look for them there:
 `favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`,
-`icon-maskable-512.png`. They are the same mark on a dark square. `og.png` is the link preview
-(`scripts/og-image.mjs`).
+`icon-maskable-512.png`. They are the same mark on a dark square. `og.png` is the link preview.
+
+To rebuild everything: `python3 scripts/make-logo-assets.py` from `apps/web`, then
+`node scripts/og-image.mjs <fonts folder>` for `og.png` and the two lockups.
 
 Rules: do not recolour, stretch, outline or rotate it. Keep clear space around it of at least half its
-width. The pen point is always orange.
+width. The dot is always orange.
 
 ## Colours
 
