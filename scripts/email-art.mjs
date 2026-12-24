@@ -50,7 +50,7 @@ const tile = (bg, art) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 const icons = {
   'step-log': tile('#ffe3d6', `<rect x="19" y="14" width="30" height="38" rx="5" fill="#0f6b66"/><rect x="23" y="14" width="26" height="38" rx="4" fill="${TEAL}"/><rect x="28" y="21" width="16" height="9" rx="2.5" fill="${PAPER}"/><path d="M28 37h16M28 43h10" stroke="${PAPER}" stroke-width="3" stroke-linecap="round" opacity=".8"/><g fill="${PAPER}"><rect x="16" y="20" width="7" height="3.6" rx="1.8"/><rect x="16" y="31" width="7" height="3.6" rx="1.8"/><rect x="16" y="42" width="7" height="3.6" rx="1.8"/></g>`),
   'step-ai': tile('#d9f1ee', `<path d="M18 16h28a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H31l-9 8 2-8h-6a6 6 0 0 1-6-6V22a6 6 0 0 1 6-6z" fill="${PAPER}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><path d="M26 22l2.4 5.6L34 30l-5.6 2.4L26 38l-2.4-5.6L18 30l5.6-2.4z" fill="${OR}"/><path d="M38 26h9M38 33h6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" opacity=".45"/>`),
-  'step-proof': tile('#fdf0c4', `<g transform="translate(19 13) scale(1.12)">${sheet}</g><circle cx="45" cy="45" r="10" fill="${TEAL}" stroke="${INK}" stroke-width="2.2"/><path d="M40.5 45l3.2 3.2l6 -6.4" fill="none" stroke="${PAPER}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`),
+  'step-resume': tile('#fdf0c4', `<g transform="translate(19 13) scale(1.12)">${sheet}</g><circle cx="45" cy="45" r="10" fill="${TEAL}" stroke="${INK}" stroke-width="2.2"/><path d="M40.5 45l3.2 3.2l6 -6.4" fill="none" stroke="${PAPER}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`),
 };
 
 await sharp(Buffer.from(hero)).png({ compressionLevel: 9, palette: true, colours: 128 }).toFile(join(OUT, 'welcome.png'));

@@ -10,7 +10,7 @@
       <h2 id="game-title" class="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold leading-none tracking-[-0.035em]">How fast can you log?</h2>
       <p class="mt-3 max-w-[46ch] text-[0.98rem] leading-snug text-soft">Because a log is only as good as what you type into it. Also, you were going to procrastinate anyway. The top 3, with an email on the list, get 1 month free at launch.</p>
       <button type="button" data-play-full class="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[0.95rem] font-semibold text-bg transition hover:bg-accent">
-        Play full screen
+        Play now
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5V1.5H5M9 1.5h3.5V5M12.5 9v3.5H9M5 12.5H1.5V9" /></svg>
       </button>
     </div>
@@ -52,8 +52,9 @@
 
 <style is:global>
   .board canvas { height: 420px; }
-  .board:fullscreen { border-radius: 0; }
-  .board:fullscreen canvas { height: 100vh; }
+  .board.is-full { position: fixed; left: 0; right: 0; top: var(--full-top, 0px); height: var(--full-h, 100dvh); z-index: 200; border-radius: 0; }
+  .board.is-full canvas { height: var(--full-h, 100dvh); }
+  .game-full, .game-full body { overflow: hidden; }
   [data-lives] i { width: 0.6rem; height: 0.6rem; border-radius: 3px; background: rgb(255 255 255 / 0.18); display: block; }
   [data-lives] i.gone { background: var(--accent); }
   .podium { display: grid; grid-template-columns: repeat(3, 5.6rem); align-items: end; gap: 0.4rem; text-align: center; }
@@ -331,14 +332,37 @@
       if (e.key === 'Escape') buf = '';
     });
     canvas.addEventListener('pointerdown', () => { if (running) keysEl.focus({ preventScroll: true }); });
-    startBtn.addEventListener('click', start);
-    $<HTMLButtonElement>('[data-play-full]').addEventListener('click', () => {
+    // Playing fills the screen, on phones too. Browsers that have real full screen use it; the rest
+    // (iPhone Safari) get the board fixed over the page, sized to what is left above the keyboard.
+    const fullBtn = $<HTMLButtonElement>('[data-full]');
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!board.classList.contains('is-full')) return;
+      board.style.setProperty('--full-h', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+      board.style.setProperty('--full-top', `${Math.round(vv ? vv.offsetTop : 0)}px`);
+    };
+    const enterFull = () => {
+      board.classList.add('is-full');
+      document.documentElement.classList.add('game-full');
+      fullBtn.textContent = 'Exit';
+      fit();
       board.requestFullscreen?.().catch(() => {});
-      start();
-    });
-    $<HTMLButtonElement>('[data-full]').addEventListener('click', () => {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else board.requestFullscreen?.().catch(() => {});
+    };
+    const exitFull = () => {
+      board.classList.remove('is-full');
+      document.documentElement.classList.remove('game-full');
+      fullBtn.textContent = 'Full screen';
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && board.classList.contains('is-full')) exitFull(); });
+    vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
+
+    const play = () => { enterFull(); start(); };
+    startBtn.addEventListener('click', play);
+    $<HTMLButtonElement>('[data-play-full]').addEventListener('click', play);
+    fullBtn.addEventListener('click', () => {
+      if (board.classList.contains('is-full')) exitFull(); else enterFull();
       if (running) keysEl.focus({ preventScroll: true });
     });
 

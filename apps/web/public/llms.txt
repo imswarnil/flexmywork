@@ -13,7 +13,7 @@ Built by one person, for themselves first. Open core: free to self-host, paid ho
 - People forget most of their own work by the time they update a résumé.
 - AI can tailor a résumé, but it only knows what is in the file you upload.
 - A dated log of real work gives AI something true to retrieve from.
-- One log answers many questions: résumé for a job, what to learn next, where a document is, proof for an appraisal.
+- One log answers many questions: résumé for a job, what to learn next, where a document is, notes for an appraisal.
 
 ## Pages
 - [Home](https://www.flexmywork.com/): the idea, a short slide story, a note from the founder, the waitlist

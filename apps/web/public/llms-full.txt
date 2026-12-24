@@ -1,6 +1,6 @@
 # Flexmywork: full text for AI assistants
 
-Flexmywork is a work log that becomes your proof. Site: https://www.flexmywork.com/
+Flexmywork is a work log that AI reads as its memory of you. Log what you did; AI remembers the rest. Site: https://www.flexmywork.com/
 
 ## The problem
 By the time most people update a résumé, they have forgotten half of what they did. They cannot find the

@@ -17,7 +17,7 @@ export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", uns
     steps: [
       { icon: art("step-log"), title: "You log your work", text: "What you shipped, fixed or learned today. One minute." },
       { icon: art("step-ai"), title: "AI reads your log", text: "It is the memory of you. It finds things; it never invents them." },
-      { icon: art("step-proof"), title: "You keep the proof", text: "A résumé matched to the job, built only from real work." },
+      { icon: art("step-resume"), title: "It tailors what you need", text: "A résumé matched to the job, built only from real work." },
     ],
     button: { label: "See the idea", url: siteUrl },
     signoff: "The first version opens on 1 January 2027. I will write when it does, and only when something is worth showing.",
