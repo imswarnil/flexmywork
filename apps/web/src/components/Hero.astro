@@ -1,135 +1,88 @@
 ---
+import Logo from './Logo.astro';
 import WaitlistForm from './WaitlistForm.astro';
-import CutoutProp from './CutoutProp.astro';
 
-// What a day in the journal looks like. Each line is "typed" in turn.
-const entries = [
-  { mark: 'tick', text: 'Shipped billing-retry fix, 3 days early' },
-  { mark: 'tick', text: 'Learned how request signing works' },
-  { mark: 'tick', text: "Unblocked a teammate's deploy" },
-  { mark: 'arrow', text: 'idea: cache the search index?' },
-];
+const units = ['days', 'hours', 'minutes', 'seconds'];
 ---
-<section class="relative mx-auto grid w-full max-w-6xl flex-1 items-center gap-x-10 gap-y-14 px-6 py-10 lg:grid-cols-[1.08fr_0.92fr]">
-  <!-- left: the pitch -->
-  <div class="relative">
-    <div class="pointer-events-none absolute -top-7 right-4 hidden w-14 lg:block" data-reveal data-reveal-delay="1.1" aria-hidden="true">
-      <div class="float" style="--r:9deg;--dur:9s"><CutoutProp name="bulb" /></div>
-    </div>
+<section class="relative overflow-hidden">
+  <div class="grid-bg" aria-hidden="true"></div>
 
-    <p class="mb-3 -rotate-2 font-hand text-[1.9rem] leading-none text-red" data-reveal>
-      psst — what did you do at work today?
+  <header class="relative mx-auto flex w-full max-w-5xl items-center justify-between px-6 pt-7">
+    <a href="/" aria-label="Flexmywork home"><Logo /></a>
+    <a href="#wall" class="text-sm font-semibold text-soft hover:text-ink">Leave a note</a>
+  </header>
+
+  <div class="relative mx-auto max-w-4xl px-6 pb-20 pt-16 text-center sm:pt-20">
+    <p class="rv inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 font-mono text-[0.72rem] uppercase tracking-[0.14em] text-soft">
+      <span class="h-1.5 w-1.5 rounded-full bg-accent"></span>
+      First launch 1 January 2027
     </p>
 
-    <h1 data-headline class="font-display leading-[1.02] tracking-[-0.015em] text-ink text-[clamp(2.5rem,5.3vw,4.15rem)]">
-      <span class="hl-line sm:whitespace-nowrap"><span class="hl-in">Log your work.</span></span>
-      <span class="hl-line sm:whitespace-nowrap"><span class="hl-in">Get your <span class="scribble">next job<svg viewBox="0 0 300 24" preserveAspectRatio="none" fill="none" aria-hidden="true"><path data-draw data-draw-delay="1.25" pathLength="1" d="M4 15c40-9 92-11 146-7 48 3 96 1 146-5M22 21c62-7 150-8 262-3" stroke="var(--red)" stroke-width="4.5" stroke-linecap="round" filter="url(#worn)" /></svg></span>.</span></span>
+    <h1 class="rv mt-7 font-display font-extrabold leading-[0.98] tracking-[-0.04em] text-ink text-[clamp(2.7rem,8.4vw,5.6rem)]" style="--d:.05s">
+      You did the work.<br /><span class="mark">Keep the proof.</span>
     </h1>
 
-    <p class="mt-7 max-w-[44ch] text-[clamp(1.08rem,1.7vw,1.3rem)] leading-relaxed text-ink-soft" data-reveal data-reveal-delay="0.35">
-      Flexmywork is a work journal. Jot down what you did, learned and shipped —
-      and it quietly keeps your résumé, portfolio and next move up to date.
+    <p class="rv mx-auto mt-7 max-w-[38ch] text-[clamp(1.08rem,2.2vw,1.32rem)] leading-relaxed text-soft" style="--d:.12s">
+      A work log that builds your résumé from what really happened, matched to the job you want.
     </p>
 
-    <div class="mt-8" data-reveal data-reveal-delay="0.5">
+    <div class="rv mt-10 flex justify-center gap-2.5 sm:gap-3.5" style="--d:.18s" data-countdown aria-label="Time until launch">
+      {units.map((u) => (
+        <div class="w-[4.6rem] rounded-2xl border border-line bg-card py-3 sm:w-24 sm:py-4">
+          <div class="tnum font-display text-[1.9rem] font-bold leading-none tracking-[-0.03em] sm:text-[2.5rem]" data-unit={u}>00</div>
+          <div class="mt-1.5 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-muted">{u}</div>
+        </div>
+      ))}
+    </div>
+
+    <div class="rv mt-9" style="--d:.24s">
       <WaitlistForm />
     </div>
 
-    <p class="mt-5 flex items-center gap-2 font-hand text-[1.55rem] leading-none text-ink-soft" data-reveal data-reveal-delay="0.7">
-      <svg class="h-7 w-10 shrink-0 -scale-y-100" viewBox="0 0 60 40" fill="none" aria-hidden="true"><path d="M4 8c14 22 30 26 50 20M44 20l11 8-13 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      takes about a minute a day. honest.
-    </p>
-
-    <div class="pointer-events-none absolute -bottom-10 -left-36 hidden w-24 xl:block" data-reveal data-reveal-delay="1.2" aria-hidden="true">
-      <div class="float" style="--r:-4deg;--dur:10s;--delay:1s"><CutoutProp name="books" /></div>
-    </div>
-  </div>
-
-  <!-- right: today's page, and what it turns into -->
-  <div class="relative mx-auto w-full max-w-[26.5rem] pb-12 lg:mr-2" data-reveal data-reveal-delay="0.3">
-    <div class="coffee-ring pointer-events-none absolute -left-14 -top-9" aria-hidden="true"></div>
-
-    <div class="sheet-wrap rotate-[2.2deg]">
-      <div class="sheet px-5 pb-12 pl-[3.6rem] pt-8">
-        <div class="tape -top-2 left-8 -rotate-[5deg]" aria-hidden="true"></div>
-        <div class="tape -top-3 right-9 rotate-[4deg]" aria-hidden="true"></div>
-
-        <div class="sheet-lines">
-          <p class="flex items-baseline justify-between">
-            <span class="tracking-[0.08em]">THU · 24 DEC</span>
-            <span class="font-hand text-[1.55rem] text-red">day 112</span>
-          </p>
-          <p aria-hidden="true">&nbsp;</p>
-          {entries.map((e, i) => (
-            <p class="relative" data-entry>
-              <span class="absolute -left-[2.2rem] top-[0.32rem] block h-5 w-6" aria-hidden="true">
-                {e.mark === 'tick'
-                  ? <svg viewBox="0 0 28 24" fill="none"><path data-draw data-draw-delay={1.75 + i * 0.55} pathLength="1" d="M3 13c3 3 5 6 7 9 4-9 9-15 16-20" stroke="var(--red)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  : <svg viewBox="0 0 28 24" fill="none"><path data-draw data-draw-delay={1.75 + i * 0.55} pathLength="1" d="M2 13c7-1 13-1 22-1M17 5l8 7-9 7" stroke="var(--red)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>}
-              </span>
-              {e.text}
-            </p>
-          ))}
-          <p aria-hidden="true">&nbsp;</p>
-          <p class="font-hand text-[1.6rem] text-red" data-reveal data-reveal-delay="3.9">
-            ↓ a few months of these becomes…
-          </p>
-          <p aria-hidden="true">&nbsp;</p>
-        </div>
-      </div>
-    </div>
-
-    <span class="stamp absolute -right-3 top-16 lg:-right-8" data-stamp>coming soon</span>
-
-    <!-- the résumé it turns into -->
-    <div class="resume-card absolute -right-2 bottom-2 w-[13.2rem] -rotate-[4deg] px-4 pb-4 pt-5 lg:-right-10" data-reveal data-reveal-delay="4.2">
-      <div class="pointer-events-none absolute -top-6 left-4 w-6 rotate-[8deg]" aria-hidden="true"><CutoutProp name="clip" /></div>
-      <p class="font-type text-[0.72rem] tracking-[0.22em]">RÉSUMÉ</p>
-      <p class="mt-0.5 font-display text-[1.02rem] leading-tight">Software Engineer</p>
-      <ul class="mt-2 space-y-1 text-[0.72rem] leading-snug text-[#5b4a37]">
-        <li>• Shipped billing-retry fix ahead of schedule</li>
-        <li>• Picked up request signing &amp; auth</li>
-        <li>• Unblocks teammates' deploys</li>
-      </ul>
-    </div>
-
-    <!-- note to self -->
-    <div class="sticky absolute -left-6 bottom-0 hidden h-[8.4rem] w-[10.6rem] rotate-[-5deg] px-3.5 pt-3 sm:block lg:-left-16" data-reveal data-reveal-delay="1">
-      <p class="text-[1.15rem] leading-none opacity-60">note to self:</p>
-      <p class="joke mt-1.5 text-[1.5rem] leading-[1.05]" data-joke aria-live="polite"></p>
-    </div>
-
-    <div class="pointer-events-none absolute -right-16 top-[42%] hidden w-24 lg:block" data-reveal data-reveal-delay="1.3" aria-hidden="true">
-      <div class="float" style="--r:6deg;--dur:9.5s;--delay:0.6s"><CutoutProp name="pen" /></div>
-    </div>
-    <div class="pointer-events-none absolute -left-24 top-24 hidden w-24 xl:block" data-reveal data-reveal-delay="1.4" aria-hidden="true">
-      <div class="float" style="--r:-6deg;--dur:11s;--delay:0.3s"><CutoutProp name="mug" /></div>
+    <div class="rv mt-4 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 text-sm text-muted" style="--d:.3s" data-share>
+      <span class="mr-1">Know someone who needs this?</span>
+      <button type="button" data-share-native class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">Share</button>
+      <a data-share-li target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">LinkedIn</a>
+      <a data-share-x target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">X</a>
+      <span data-share-msg class="ml-1 text-teal" role="status" aria-live="polite"></span>
     </div>
   </div>
 </section>
 
 <script>
-  const lines = [
-    'a diary that gets you promoted',
-    '“I did stuff” is not a résumé line',
-    'standups forget. write it down.',
-    'future you says thanks',
-    'remember what you shipped in March? exactly.',
-  ];
-  const el = document.querySelector<HTMLElement>('[data-joke]');
-  if (el) {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let i = Math.floor(Math.random() * lines.length);
-    el.textContent = lines[i];
-    if (!reduce) {
-      setInterval(() => {
-        el.classList.add('swap');
-        setTimeout(() => {
-          i = (i + 1) % lines.length;
-          el.textContent = lines[i];
-          el.classList.remove('swap');
-        }, 350);
-      }, 4200);
-    }
+  // countdown to launch: midnight, 1 January 2027, in the visitor's own time zone
+  const launch = new Date(2027, 0, 1, 0, 0, 0).getTime();
+  const box = document.querySelector<HTMLElement>('[data-countdown]');
+  if (box) {
+    const get = (u: string) => box.querySelector<HTMLElement>(`[data-unit="${u}"]`)!;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const tick = () => {
+      const left = Math.max(0, launch - Date.now());
+      const s = Math.floor(left / 1000);
+      get('days').textContent = pad(Math.floor(s / 86400));
+      get('hours').textContent = pad(Math.floor((s % 86400) / 3600));
+      get('minutes').textContent = pad(Math.floor((s % 3600) / 60));
+      get('seconds').textContent = pad(s % 60);
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  // share
+  const share = document.querySelector<HTMLElement>('[data-share]');
+  if (share) {
+    const url = 'https://www.flexmywork.com';
+    const text = 'Flexmywork: a work log that builds your résumé from what you really did. Launching 1 January.';
+    const note = share.querySelector<HTMLElement>('[data-share-msg]')!;
+    share.querySelector<HTMLAnchorElement>('[data-share-li]')!.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
+    share.querySelector<HTMLAnchorElement>('[data-share-x]')!.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+    share.querySelector<HTMLButtonElement>('[data-share-native]')!.addEventListener('click', async () => {
+      try {
+        if (navigator.share) { await navigator.share({ title: 'Flexmywork', text, url }); return; }
+        await navigator.clipboard.writeText(url);
+        note.textContent = 'Link copied';
+        setTimeout(() => { note.textContent = ''; }, 2200);
+      } catch { /* share sheet dismissed */ }
+    });
   }
 </script>

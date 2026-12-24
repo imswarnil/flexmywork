@@ -4,20 +4,20 @@
 // with the site's warm-paper + evergreen palette.
 
 const C = {
-  bg: "#ece3cf",
-  card: "#f6efdd",
-  ink: "#2b2016",
-  inkSoft: "#5a4a36",
-  muted: "#8a7659",
-  accent: "#c2912a",
-  accentInk: "#2b2016",
-  line: "#d8c8a6",
+  bg: "#f6f4ee",
+  card: "#ffffff",
+  ink: "#14161a",
+  inkSoft: "#4a4e57",
+  muted: "#7b7f88",
+  accent: "#ff5a1f",
+  accentInk: "#14161a",
+  line: "#dedad0",
 };
-const SERIF = "Georgia, 'Times New Roman', serif";
+const SERIF = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"; // headings: same grotesque feel as the site
 const SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", unsubscribeUrl = "" } = {}) {
-  const subject = "You're on the Flexmywork list 🎉";
+  const subject = "You're on the Flexmywork list";
   const preheader = "A daily work journal that quietly becomes your résumé and next career move.";
 
   const text = [

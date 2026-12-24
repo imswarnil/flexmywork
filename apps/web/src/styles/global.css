@@ -1,188 +1,75 @@
 @import "tailwindcss";
 
-/* ============ a desk, a journal page, a pencil ============
-   --bg / --ink change with the light; paper stays paper. */
 :root {
-  --bg: #e7dcc4;          /* the desk: kraft paper */
-  --ink: #2a2018;         /* chocolate ink on the desk */
-  --ink-soft: #5b4a37;
-  --muted: #86714f;
-  --line: #cfbf9c;
-  --paper: #f8f2e2;       /* a journal page (same in the dark) */
-  --paper-ink: #2a2018;
-  --rule: rgb(74 108 142 / 0.26);
-  --red: #c4452d;         /* red pencil */
-  --gold: #d8a531;        /* highlighter / brass */
-  --sticky: #f4d974;
-  --ok: #4f7a3f;
-  --err: #b4432a;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c150d;        /* the desk at night */
-    --ink: #efe5d0;
-    --ink-soft: #cbbd9f;
-    --muted: #9a8868;
-    --line: #3b2d1c;
-    --red: #e0664c;
-    --gold: #e3b341;
-    --ok: #7cb85f;
-    --err: #e0835f;
-  }
+  color-scheme: light;
+  --bg: #f6f4ee;
+  --card: #ffffff;
+  --ink: #14161a;
+  --soft: #4a4e57;
+  --muted: #7b7f88;
+  --line: #dedad0;
+  --accent: #ff5a1f;   /* shipped */
+  --teal: #0f6b66;     /* learned */
+  --sun: #f2b705;      /* helped  */
+  --stage: #14161a;
+  --ok: #0f6b66;
+  --err: #c2371a;
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-card: var(--card);
   --color-ink: var(--ink);
-  --color-ink-soft: var(--ink-soft);
+  --color-soft: var(--soft);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-paper: var(--paper);
-  --color-paper-ink: var(--paper-ink);
-  --color-red: var(--red);
-  --color-gold: var(--gold);
-  --color-sticky: var(--sticky);
-  --color-ok: var(--ok);
-  --color-err: var(--err);
+  --color-accent: var(--accent);
+  --color-teal: var(--teal);
+  --color-sun: var(--sun);
+  --color-stage: var(--stage);
 
-  --font-display: "Young Serif", Georgia, "Times New Roman", serif;
-  --font-hand: "Reenie Beanie", "Bradley Hand", cursive;
-  --font-type: "Special Elite", "Courier New", monospace;
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
   --font-sans: "Hanken Grotesk Variable", "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 html { scroll-behavior: smooth; }
 body {
   font-family: var(--font-sans);
   color: var(--ink);
-  background-color: var(--bg);
+  background: var(--bg);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
 }
-::selection { background: var(--sticky); color: var(--paper-ink); }
+::selection { background: var(--accent); color: #fff; }
 
-/* ---- the desk: paper fibre + a soft lamp + darker edges ---- */
-.desk-grain {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.55; mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.26  0 0 0 0 0.16  0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-.desk-light {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(ellipse 60% 50% at 68% 38%, rgb(255 244 214 / 0.42), transparent 70%),
-    radial-gradient(ellipse at center, transparent 55%, rgb(42 32 24 / 0.22) 100%);
-}
-@media (prefers-color-scheme: dark) {
-  .desk-grain { mix-blend-mode: overlay; opacity: 0.3; }
-  .desk-light { background:
-    radial-gradient(ellipse 55% 48% at 68% 40%, rgb(227 179 65 / 0.14), transparent 70%),
-    radial-gradient(ellipse at center, transparent 50%, rgb(0 0 0 / 0.5) 100%); }
-}
-.page { position: relative; z-index: 1; }
-
-/* coffee ring left on the desk */
-.coffee-ring {
-  width: 7.5rem; height: 7.5rem; border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 80%, rgb(94 56 32 / 0.28) 84%, rgb(94 56 32 / 0.1) 90%, transparent 94%);
-  transform: rotate(18deg) scaleX(1.04);
+/* faint plus-sign grid behind the hero, fading out toward the edges */
+.grid-bg {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cpath d='M22 18v8M18 22h8' stroke='%2314161a' stroke-opacity='.13' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 35%, #000 20%, transparent 78%);
+  mask-image: radial-gradient(ellipse 70% 75% at 50% 35%, #000 20%, transparent 78%);
 }
 
-/* ---- intro: a blank page lifts off ---- */
-.loader {
-  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
-  background: var(--paper); color: var(--paper-ink);
-  font-family: var(--font-hand); font-size: clamp(2rem, 6vw, 3.2rem);
+/* the highlighted phrase in the headline */
+.mark { position: relative; white-space: nowrap; z-index: 0; }
+.mark::after {
+  content: ""; position: absolute; z-index: -1; left: -0.08em; right: -0.08em; bottom: 0.06em; height: 0.36em;
+  background: var(--accent); border-radius: 0.08em; transform-origin: left; transform: scaleX(1);
 }
-html.no-js .loader { display: none; }
+.js .mark::after { animation: wipe 0.7s 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes wipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* ---- headline: each line slides up from behind its own edge ---- */
-.hl-line { display: block; overflow: hidden; padding-bottom: 0.2em; margin-bottom: -0.2em; }
-.hl-in { display: inline-block; }
-.scribble { position: relative; white-space: nowrap; }
-.scribble svg { position: absolute; left: -3%; bottom: -0.13em; width: 106%; height: 0.32em; overflow: visible; }
+/* scroll reveal */
+.js .rv { opacity: 0; transform: translateY(16px); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--d, 0s); }
+.js .rv.in { opacity: 1; transform: none; }
 
-/* ---- the journal page ---- */
-.sheet-wrap { filter: drop-shadow(0 2px 1px rgb(42 32 24 / 0.18)) drop-shadow(0 18px 26px rgb(42 32 24 / 0.3)); }
-.sheet {
-  --lh: 2rem;
-  position: relative;
-  color: var(--paper-ink);
-  background-color: var(--paper);
-  background-image:
-    linear-gradient(to right, transparent 2.9rem, rgb(196 69 45 / 0.5) 2.9rem, rgb(196 69 45 / 0.5) calc(2.9rem + 1.5px), transparent calc(2.9rem + 1.5px)),
-    repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--lh) - 1px), var(--rule) calc(var(--lh) - 1px), var(--rule) var(--lh));
-  /* nudge the rules up so typed text sits on them */
-  background-position: 0 0, 0 -0.52rem;
-  /* hand-torn bottom edge */
-  clip-path: polygon(0 0, 100% 0, 100% 96.5%, 96% 98.4%, 91% 96.9%, 86% 98.8%, 80% 97.2%, 73% 99%, 66% 97.4%, 59% 98.9%, 51% 97.1%, 44% 98.7%, 37% 97.3%, 29% 99.1%, 22% 97.5%, 14% 98.8%, 7% 97.2%, 0 98.6%);
-}
-.sheet-lines { font-family: var(--font-type); font-size: 0.98rem; line-height: var(--lh); }
-
-.tape {
-  position: absolute; width: 5.6rem; height: 1.55rem;
-  background: rgb(216 165 49 / 0.5);
-  box-shadow: 0 1px 2px rgb(42 32 24 / 0.18);
-  clip-path: polygon(0 12%, 4% 0, 8% 14%, 12% 2%, 16% 12%, 100% 0, 97% 30%, 100% 55%, 96% 78%, 100% 100%, 84% 100%, 0 100%, 3% 72%, 0 48%);
-}
-
-.stamp {
-  font-family: var(--font-type); text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.86rem; line-height: 1;
-  color: var(--red); border: 3px double var(--red); border-radius: 4px; padding: 0.5rem 0.7rem 0.34rem;
-  transform: rotate(-11deg); opacity: 0.88; mix-blend-mode: multiply; filter: url(#worn);
-}
-
-.resume-card {
-  background: #fffdf6; color: var(--paper-ink);
-  box-shadow: 0 1px 1px rgb(42 32 24 / 0.2), 0 12px 20px rgb(42 32 24 / 0.28);
-  border-radius: 2px;
-}
-
-.sticky {
-  background: linear-gradient(135deg, var(--sticky) 0 88%, #d9bb4f 88% 100%);
-  color: var(--paper-ink);
-  box-shadow: 0 1px 1px rgb(42 32 24 / 0.2), 0 14px 16px -6px rgb(42 32 24 / 0.35);
-  font-family: var(--font-hand);
-}
-
-/* ---- paper cut-outs: every layer is cut by hand (see #cut in Base) ---- */
-.papercut { display: block; overflow: visible; }
-.float { animation: float var(--dur, 8s) ease-in-out infinite; animation-delay: var(--delay, 0s); will-change: transform; }
-@keyframes float {
-  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
-  50%      { transform: translateY(-9px) rotate(calc(var(--r, 0deg) + 1.6deg)); }
-}
-
-/* ---- the button: an inked label, slightly crooked ---- */
-.btn-ink {
-  border-radius: 3px 10px 4px 9px;
-  box-shadow: 4px 4px 0 var(--red);
-  transform: rotate(-1.2deg);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.btn-ink:hover { transform: rotate(-1.2deg) translate(2px, 2px); box-shadow: 2px 2px 0 var(--red); }
-.btn-ink:active { transform: rotate(-1.2deg) translate(4px, 4px); box-shadow: 0 0 0 var(--red); }
-.field-ink { border-radius: 8px 3px 9px 4px; }
-
-/* ---- motion: start states (JS on), all undone for reduced motion ---- */
-.js [data-reveal] { opacity: 0; }
-.js [data-headline] { visibility: hidden; }
-.js [data-draw] { stroke-dasharray: 1; stroke-dashoffset: 1; }
-.js [data-entry] { clip-path: inset(-4px 100% -4px -3rem); }
-.js [data-stamp] { opacity: 0; }
-
-.joke { transition: opacity 0.35s ease, transform 0.35s ease; }
-.joke.swap { opacity: 0; transform: translateY(5px) rotate(-1deg); }
+.msg { min-height: 1.25rem; font-weight: 600; }
+.tnum { font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .js [data-reveal] { opacity: 1 !important; }
-  .js [data-stamp] { opacity: 0.88 !important; }
-  .js [data-headline] { visibility: visible !important; }
-  .js [data-draw] { stroke-dashoffset: 0 !important; }
-  .js [data-entry] { clip-path: none !important; }
-  .float { animation: none; }
+  .js .rv { opacity: 1; transform: none; transition: none; }
+  .js .mark::after { animation: none; }
 }
-
-.msg { min-height: 20px; font-weight: 600; }

@@ -1,13 +1,17 @@
 ---
 import Base from '../layouts/Base.astro';
-import Nav from '../components/Nav.astro';
 import Hero from '../components/Hero.astro';
+import Explainer from '../components/Explainer.astro';
+import Steps from '../components/Steps.astro';
+import Wall from '../components/Wall.astro';
 import Footer from '../components/Footer.astro';
 ---
 <Base>
-  <div class="flex min-h-[100svh] flex-col">
-    <Nav />
-    <Hero />
-    <Footer />
-  </div>
+  <Hero />
+  <main>
+    <Explainer />
+    <Steps />
+    <Wall />
+  </main>
+  <Footer />
 </Base>

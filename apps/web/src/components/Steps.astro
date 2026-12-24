@@ -1,0 +1,27 @@
+---
+const steps = [
+  { n: '01', title: 'Log', text: 'A minute a day: what you shipped, learned and helped with.' },
+  { n: '02', title: 'Match', text: 'Paste a job description. See which real entries answer it.' },
+  { n: '03', title: 'Grow', text: 'See the gaps, and what to learn or build to close them.' },
+  { n: '04', title: 'Apply', text: 'Send a résumé where every line traces back to your log.' },
+];
+---
+<section class="mx-auto w-full max-w-5xl px-6 pb-24">
+  <ol class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+    {steps.map((s, i) => (
+      <li class="rv border-t-2 border-ink pt-4" style={`--d:${i * 0.07}s`}>
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-[0.72rem] tracking-[0.12em] text-muted">{s.n}</span>
+          <svg width="34" height="22" viewBox="0 0 34 22" fill="none" aria-hidden="true">
+            {i === 0 && <><rect x="1" y="12" width="9" height="9" rx="2.5" fill="var(--accent)" /><rect x="12.5" y="12" width="9" height="9" rx="2.5" fill="var(--teal)" /><rect x="24" y="12" width="9" height="9" rx="2.5" fill="var(--sun)" /></>}
+            {i === 1 && <><rect x="1" y="2" width="9" height="9" rx="2.5" stroke="var(--ink)" stroke-width="2" /><rect x="24" y="12" width="9" height="9" rx="2.5" fill="var(--accent)" /><path d="M11 7c7 0 5 9 12 9.5" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" /></>}
+            {i === 2 && <><rect x="1" y="14" width="9" height="7" rx="2.5" fill="var(--ink)" /><rect x="12.5" y="8" width="9" height="13" rx="2.5" fill="var(--ink)" /><rect x="24" y="1" width="9" height="20" rx="2.5" fill="var(--accent)" /></>}
+            {i === 3 && <><rect x="8" y="1" width="18" height="20" rx="3.5" stroke="var(--ink)" stroke-width="2" /><path d="M12.5 11.5l3.2 3.2 6-6.4" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></>}
+          </svg>
+        </div>
+        <h3 class="mt-4 font-display text-[1.7rem] font-bold leading-none tracking-[-0.03em]">{s.title}</h3>
+        <p class="mt-2 text-[0.98rem] leading-snug text-soft">{s.text}</p>
+      </li>
+    ))}
+  </ol>
+</section>

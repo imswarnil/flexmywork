@@ -1,0 +1,147 @@
+---
+---
+<section id="wall" class="border-t border-line bg-card/60 scroll-mt-6">
+  <div class="mx-auto grid w-full max-w-5xl gap-x-14 gap-y-10 px-6 py-20 lg:grid-cols-[0.9fr_1.1fr]">
+    <div class="rv">
+      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">The wall</p>
+      <h2 class="mt-3 font-display text-[clamp(2rem,4.6vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
+      <p class="mt-4 max-w-[36ch] text-[1.05rem] leading-relaxed text-soft">
+        I am building this for myself first. If it works, it opens to everyone. Wish me luck, pitch an idea, or tell me why it will fail.
+      </p>
+
+      <form class="mt-7 space-y-3" data-wall-form novalidate>
+        <div>
+          <label for="wall-msg" class="sr-only">Your note</label>
+          <textarea id="wall-msg" name="message" rows="3" maxlength="280" required placeholder="Your note…" class="w-full resize-none rounded-2xl border border-line bg-card px-4 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-ink"></textarea>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="wall-name" class="sr-only">Name (optional)</label>
+            <input id="wall-name" name="name" maxlength="40" autocomplete="name" placeholder="Name (optional)" class="w-full rounded-full border border-line bg-card px-4 py-2.5 text-[0.95rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+          </div>
+          <div>
+            <label for="wall-email" class="sr-only">Email (optional)</label>
+            <input id="wall-email" name="email" type="email" autocomplete="email" placeholder="Email (optional)" class="w-full rounded-full border border-line bg-card px-4 py-2.5 text-[0.95rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="max-w-[30ch] text-[0.8rem] leading-snug text-muted">Add an email only if you want product updates. It is never shown. Notes come down after 30 days.</p>
+          <button type="submit" class="rounded-full bg-ink px-5 py-2.5 text-[0.95rem] font-semibold text-bg transition hover:bg-accent disabled:opacity-60">Post note</button>
+        </div>
+        <p class="msg text-sm" role="status" aria-live="polite" data-wall-msg></p>
+      </form>
+    </div>
+
+    <div class="rv" style="--d:.1s">
+      <p class="mb-3 hidden rounded-lg border border-dashed border-line px-3 py-2 font-mono text-[0.7rem] uppercase tracking-[0.08em] text-muted" data-wall-local>Preview: the wall service is offline, so notes are kept in this browser only.</p>
+      <ul class="grid gap-3 sm:grid-cols-2" data-wall-list aria-live="polite"></ul>
+      <p class="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-soft" data-wall-empty>No notes yet. Be the first.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  type Note = { message: string; name?: string; createdAt: string };
+
+  const form = document.querySelector<HTMLFormElement>('[data-wall-form]');
+  const list = document.querySelector<HTMLElement>('[data-wall-list]');
+  if (form && list) {
+    const empty = document.querySelector<HTMLElement>('[data-wall-empty]')!;
+    const localTag = document.querySelector<HTMLElement>('[data-wall-local]')!;
+    const msg = form.querySelector<HTMLElement>('[data-wall-msg]')!;
+    const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+    const KEY = 'fmw-wall';
+    const tints = ['var(--accent)', 'var(--teal)', 'var(--sun)'];
+    let offline = false;
+
+    const show = (t: string, kind?: 'ok' | 'err') => {
+      msg.textContent = t;
+      msg.style.color = kind === 'err' ? 'var(--err)' : kind === 'ok' ? 'var(--ok)' : 'var(--muted)';
+    };
+    const when = (iso: string) => {
+      const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+      return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+    };
+    const readLocal = (): Note[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+
+    // notes are other people's text: always written with textContent, never as HTML
+    const card = (n: Note, i: number) => {
+      const li = document.createElement('li');
+      li.className = 'rounded-2xl border border-line bg-card p-4';
+      li.style.borderTop = `3px solid ${tints[i % 3]}`;
+      const p = document.createElement('p');
+      p.className = 'text-[0.98rem] leading-snug text-ink break-words';
+      p.textContent = n.message;
+      const meta = document.createElement('p');
+      meta.className = 'mt-3 font-mono text-[0.68rem] uppercase tracking-[0.08em] text-muted';
+      meta.textContent = `${n.name || 'Anonymous'} · ${when(n.createdAt)}`;
+      li.append(p, meta);
+      return li;
+    };
+    const render = (notes: Note[]) => {
+      list.replaceChildren(...notes.map(card));
+      empty.hidden = notes.length > 0;
+      localTag.classList.toggle('hidden', !offline);
+    };
+
+    const load = async () => {
+      try {
+        const res = await fetch('/api/wall');
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error('offline');
+        const data = await res.json();
+        render(Array.isArray(data.notes) ? data.notes : []);
+      } catch {
+        offline = true;
+        render(readLocal());
+      }
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const message = String(fd.get('message') || '').trim();
+      const name = String(fd.get('name') || '').trim();
+      const email = String(fd.get('email') || '').trim();
+      if (message.length < 2) { show('Write a few words first.', 'err'); return; }
+      if (email && !RE.test(email)) { show('That email does not look right. Fix it or leave it empty.', 'err'); return; }
+
+      btn.disabled = true;
+      show('Posting…');
+      const note: Note = { message, name, createdAt: new Date().toISOString() };
+      try {
+        if (offline) throw new Error('offline');
+        const res = await fetch('/api/wall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, name }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 400) { show(data.error || 'That note could not be posted.', 'err'); return; }
+        if (!res.ok) throw new Error('failed');
+        // the email never travels with the note: it goes to the update list on its own
+        if (email) {
+          await fetch('/api/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, source: 'wall' }),
+          }).catch(() => {});
+        }
+        form.reset();
+        show(email ? 'Posted. You are on the update list too.' : 'Posted. Thank you.', 'ok');
+        await load();
+      } catch {
+        offline = true;
+        const notes = [note, ...readLocal()].slice(0, 30);
+        localStorage.setItem(KEY, JSON.stringify(notes));
+        form.reset();
+        render(notes);
+        show('Saved in this browser only. The wall service is not reachable.', 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    load();
+  }
+</script>
