@@ -1,6 +1,6 @@
 ---
-// The founder's note as a letter. When it scrolls into view the envelope opens by itself,
-// the letter slides out and unfolds, and the lines settle in. No scrolling tricks, normal fonts.
+// The founder's note as a letter. As it scrolls up the screen the envelope opens and the letter
+// slides out and unfolds, following the scroll. The words are never hidden.
 
 // A torn outline for the sheet: a seeded random walk along each edge, so it is the same every build.
 let seed = 11;
@@ -95,7 +95,11 @@ const torn = `polygon(${[
 
 <script>
   import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  gsap.registerPlugin(ScrollTrigger);
 
+  // The letter is tied to the scroll: as the section comes up the screen the envelope opens and the
+  // letter slides out and unfolds. The words are always there, nothing waits for a timer.
   const root = document.querySelector<HTMLElement>('[data-letter]');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (root && !reduce) {
@@ -104,31 +108,33 @@ const torn = `polygon(${[
     const flap = root.querySelector<HTMLElement>('[data-flap]')!;
     const envs = [...root.querySelectorAll<HTMLElement>('[data-env]')];
     const creases = root.querySelectorAll('.crease');
-    const lines = root.querySelectorAll('[data-line]');
 
-    // folded small enough to fit inside the envelope, whatever size the letter is
-    const fold = () => {
+    const build = () => {
       const env = envs[0].getBoundingClientRect().width || 440;
-      return { scaleX: (env * 0.86) / sheet.offsetWidth, scaleY: (env * 0.4) / sheet.offsetHeight };
+      const h = sheet.offsetHeight;
+      gsap.set(sheet, { scaleX: (env * 0.86) / sheet.offsetWidth, scaleY: (env * 0.4) / h, y: 0, transformOrigin: '50% 50%' });
+      gsap.set(envs, { y: 0, rotation: 0, clearProps: 'zIndex' });
+      gsap.set(flap, { rotationX: 0 });
+      gsap.set(creases, { autoAlpha: 1 });
+      return gsap.timeline({
+        defaults: { ease: 'none' },
+        // starts as soon as the envelope peeks in at the bottom, done before it reaches the middle
+        scrollTrigger: { trigger: root, start: 'top 92%', end: 'top 38%', scrub: 0.4, invalidateOnRefresh: true },
+      })
+        .to(flap, { rotationX: 180, duration: 0.2 }, 0)
+        .set(flap, { zIndex: 0 }, 0.12)
+        .to(sheet, { y: -h * 0.16 - 120, duration: 0.25, ease: 'power1.out' }, 0.15)
+        .set(envs, { zIndex: 1 }, 0.4)
+        .to(sheet, { scaleX: 1, scaleY: 1, y: 0, duration: 0.6, ease: 'power2.inOut' }, 0.4)
+        .to(creases, { autoAlpha: 0, duration: 0.3 }, 0.6)
+        .to(envs, { y: h / 2 - 78, rotation: -5, duration: 0.6, ease: 'power2.inOut' }, 0.4);
     };
-    gsap.set(sheet, { ...fold(), transformOrigin: '50% 50%' });
-    gsap.set(lines, { autoAlpha: 0, y: 14 });
-
-    const play = () => {
-      const peek = sheet.offsetHeight / 2 - 78; // where the empty envelope ends up: tucked under the letter, only its lip showing
-      gsap.timeline({ defaults: { ease: 'power3.inOut' } })
-        .to(flap, { rotationX: 180, duration: 0.55 }, 0.15)
-        .set(flap, { zIndex: 0 }, 0.42)
-        .to(sheet, { y: -sheet.offsetHeight * 0.16 - 120, duration: 0.5, ease: 'power2.out' }, 0.6)
-        .set(envs, { zIndex: 1 }, 1.05)
-        .to(sheet, { scaleX: 1, scaleY: 1, y: 0, duration: 0.8 }, 1.05)
-        .to(creases, { autoAlpha: 0, duration: 0.4 }, 1.3)
-        .to(envs, { y: peek, rotation: -5, duration: 0.8 }, 1.05)
-        .to(lines, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.11, ease: 'power2.out' }, 1.55)
-        .timeScale(2.6);
-    };
-    // wait until the envelope itself has scrolled well into view (its middle above the lower third), then open
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); gsap.delayedCall(0.35, play); } }, { rootMargin: '0px 0px -34% 0px' });
-    io.observe(root.querySelector('[data-letter-mark]')!);
+    let tl = build();
+    let w = window.innerWidth;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === w) return; // phone address bars resize the height all the time
+      w = window.innerWidth;
+      tl.scrollTrigger?.kill(); tl.kill(); tl = build(); ScrollTrigger.refresh();
+    });
   }
 </script>

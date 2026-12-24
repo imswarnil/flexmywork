@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Publish the guestlist API (services/api) to its Lambda function.
+# Run by a maintainer from their own machine with the `flexmywork` AWS profile.
+# It is deliberately NOT in GitHub Actions: the pipeline's role can only publish static files,
+# so nothing merged into this public repository can change code that touches email addresses.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export AWS_PROFILE="${AWS_PROFILE:-flexmywork}" AWS_REGION=ap-south-1 AWS_DEFAULT_REGION=ap-south-1
+FN=flexmywork-subscribe
+
+echo "==> Testing"
+(cd "$ROOT/services/api" && node --test "test/*.test.mjs" >/dev/null) || { echo "tests failed, not deploying" >&2; exit 1; }
+
+echo "==> Packaging"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+(cd "$ROOT/services/api" && zip -qr "$TMP/api.zip" index.mjs src package.json)   # the AWS SDK is part of the Lambda runtime
+
+echo "==> Uploading"
+aws lambda update-function-code --function-name "$FN" --zip-file "fileb://$TMP/api.zip" --query LastModified --output text
+aws lambda wait function-updated --function-name "$FN"
+aws lambda update-function-configuration --function-name "$FN" --runtime nodejs22.x --handler index.handler --timeout 10 --memory-size 256 \
+  --environment "Variables={TABLE_NAME=flexmywork-guestlist,SITE_URL=https://www.flexmywork.com,FROM_EMAIL=Flexmywork <admin@flexmywork.com>}" \
+  --query "[Runtime,Handler]" --output text
+aws lambda wait function-updated --function-name "$FN"
+echo "==> Done"

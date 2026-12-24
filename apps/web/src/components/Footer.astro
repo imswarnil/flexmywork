@@ -2,12 +2,13 @@
 import Logo from './Logo.astro';
 const year = new Date().getFullYear();
 ---
-<footer class="border-t border-line">
-  <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-7 text-sm text-muted">
-    <Logo size={24} />
+<!-- the ground the city above stands on -->
+<footer class="bg-ink text-white">
+  <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-7 text-sm text-white/70">
+    <Logo size={24} class="text-white" />
     <nav class="flex items-center gap-5">
-      <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="hover:text-ink">Open source</a>
-      <a href="/unsubscribe" class="hover:text-ink">Unsubscribe</a>
+      <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="hover:text-white">Open source</a>
+      <a href="/unsubscribe" class="hover:text-white">Unsubscribe</a>
       <span>© {year}</span>
     </nav>
   </div>

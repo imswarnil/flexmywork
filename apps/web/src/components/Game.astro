@@ -67,6 +67,7 @@
 </style>
 
 <script>
+  import { postJson } from '../lib/api';
   import { unlock, key, ding } from '../lib/typesound';
 
   type Word = { text: string; x: number; y: number; w: number; typo: boolean };
@@ -308,9 +309,9 @@
       saveMsg.textContent = 'Saving…';
       try {
         if (offline) throw new Error('offline');
-        const sub = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, source: 'game' }) });
+        const sub = await postJson('/api/subscribe', { email, source: 'game' });
         if (!sub.ok) throw new Error('failed');
-        const res = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, name, score, wpm: lastWpm }) });
+        const res = await postJson('/api/scores', { email, name, score, wpm: lastWpm });
         if (!res.ok) throw new Error('failed');
         saveMsg.textContent = 'Saved. You are on the list and in the running.';
         await loadTop();
