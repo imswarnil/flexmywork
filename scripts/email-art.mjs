@@ -55,7 +55,7 @@ const icons = {
 };
 
 // Flexa, waving: beside the founder's note
-const flexa = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -4 140 164" width="420" height="492">${flexaSvg('happy')}</svg>`;
+const flexa = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -6 140 140" width="420" height="420">${flexaSvg('happy')}</svg>`;
 await sharp(Buffer.from(flexa)).png({ compressionLevel: 9 }).toFile(join(OUT, 'flexa.png'));
 await sharp(Buffer.from(hero)).png({ compressionLevel: 9, palette: true, colours: 128 }).toFile(join(OUT, 'welcome.png'));
 for (const [name, svg] of Object.entries(icons)) await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true }).toFile(join(OUT, `${name}.png`));

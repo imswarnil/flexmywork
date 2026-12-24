@@ -116,7 +116,7 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs,
                 ${note.paragraphs.map((t) => `<p style="margin:12px 0 0;font-size:17px;line-height:1.6;font-style:italic;color:${C.ink};">${esc(t)}</p>`).join("")}
                 <p style="margin:16px 0 0;font-family:${MONO};font-size:11.5px;letter-spacing:0.12em;text-transform:uppercase;color:${C.soft};">${esc(note.sign)}</p>
               </td>
-              ${note.image ? `<td class="hide-s" width="132" valign="bottom" style="padding:20px 22px 18px 6px;"><img src="${esc(note.image)}" width="104" alt="Flexa, a small orange pencil, waving" style="display:block;border:0;width:104px;height:auto;" /></td>` : ""}
+              ${note.image ? `<td class="hide-s" width="132" valign="bottom" style="padding:20px 22px 18px 6px;"><img src="${esc(note.image)}" width="96" alt="Flexa, a small orange pencil, waving" style="display:block;border:0;width:96px;height:auto;" /></td>` : ""}
             </tr></table>
           </td></tr>` : ""}
           ${button ? `<tr><td class="px" align="center" style="padding:34px 44px 0;">
