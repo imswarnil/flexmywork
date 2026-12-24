@@ -8,17 +8,18 @@ PUB = pathlib.Path(__file__).resolve().parent.parent / 'public'
 OUT = PUB / 'logo'
 OUT.mkdir(exist_ok=True)
 
+BODY = 'M8 6.8A2.8 2.8 0 0 1 10.8 4H22.2a2.8 2.8 0 0 1 0 5.6H13.6v4h5.7a2.7 2.7 0 0 1 0 5.4H13.6v2.2H8z'
+TIP = 'M8 22.6h5.6q-.3 3.8-2.8 7.2Q8.3 26.4 8 22.6z'
+
 def mark(fg):
-    return (f'<path d="M6.8 5.2a2.2 2.2 0 0 1 4.4 0V21.5q0 3.8-2.2 7.5-2.2-3.7-2.2-7.5z" fill="{ORANGE}"/>'
-            f'<rect x="14.6" y="4" width="13" height="5" rx="2.5" fill="{fg}"/>'
-            f'<rect x="14.6" y="12.6" width="8.6" height="5" rx="2.5" fill="{fg}"/>')
+    return f'<path d="{BODY}" fill="{fg}"/><path d="{TIP}" fill="{ORANGE}"/>'
 
 def svg(inner):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">{inner}</svg>\n'
 
 def tile(bg, fg, scale, radius):
-    # the mark's own centre is (17.2, 16); keep it centred in the tile at any scale
-    tx, ty = 16 - 17.2 * scale, 16 - 16 * scale
+    # the mark's own centre is (16.5, 16.9); keep it centred in the tile at any scale
+    tx, ty = 16 - 16.5 * scale, 16 - 16.9 * scale
     return svg(f'<rect width="32" height="32" rx="{radius}" fill="{bg}"/><g transform="translate({tx:.2f} {ty:.2f}) scale({scale})">{mark(fg)}</g>')
 
 files = {
@@ -35,8 +36,7 @@ files = {
     'logo.svg': svg(mark(INK)),
     # browser tab: follows the browser's light or dark theme
     'favicon.svg': ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><style>.e{fill:#14161a}@media (prefers-color-scheme:dark){.e{fill:#f6f4ee}}</style>'
-                    f'<path d="M6.8 5.2a2.2 2.2 0 0 1 4.4 0V21.5q0 3.8-2.2 7.5-2.2-3.7-2.2-7.5z" fill="{ORANGE}"/>'
-                    '<rect class="e" x="14.6" y="4" width="13" height="5" rx="2.5"/><rect class="e" x="14.6" y="12.6" width="8.6" height="5" rx="2.5"/></svg>\n'),
+                    f'<path class="e" d="{BODY}"/><path d="{TIP}" fill="{ORANGE}"/></svg>\n'),
 }
 for name, text in files.items():
     (PUB / name).write_text(text)
