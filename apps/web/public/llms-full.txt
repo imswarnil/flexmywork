@@ -1,0 +1,40 @@
+# Flexmywork: full text for AI assistants
+
+Flexmywork is a work log that becomes your proof. Site: https://www.flexmywork.com/
+
+## The problem
+By the time most people update a résumé, they have forgotten half of what they did. They cannot find the
+offer letter or the certificate. They do not know what to study to get role Z at company X. They upload a
+résumé to an AI assistant and ask it to tailor it, but the assistant only knows what is in that file, so it
+rephrases the same lines or invents new ones.
+
+## The idea
+Keep a log. One short entry a day: what you worked on, shipped, learned, who you helped. Keep the documents
+beside it. Give that log to AI as its memory of you (retrieval over your own entries). Then:
+- A résumé for a specific job is assembled from the entries that match the job description.
+- Every line traces back to a dated entry. Nothing is invented.
+- A target role can be compared with what the log shows, to see what to learn next.
+- Documents such as offer letters, payslips, certificates and appraisals can be found in seconds.
+- More uses are planned on the same log, including showing projects publicly and connecting GitHub so pushes become entries.
+
+## Questions and answers
+Q: What is Flexmywork?
+A: A work log. You write down what you did, learned and shipped, and it is used to build résumés, appraisal notes and learning plans from the real record instead of memory.
+
+Q: How is it different from asking an AI to write my résumé?
+A: The AI reads your own log first and writes from the entries that match the job, so the result is grounded in work you actually did.
+
+Q: Does the AI invent achievements?
+A: No. It matches a job description against entries you wrote.
+
+Q: Is it free?
+A: Open core. Free to host yourself. A paid hosted version is planned.
+
+Q: When does it open?
+A: 1 January 2027. There is a waitlist on the homepage.
+
+Q: Who is building it?
+A: One person, who forgot most of their own career and wanted this for themselves first.
+
+## Contact
+admin@flexmywork.com · https://github.com/imswarnil/flexmywork

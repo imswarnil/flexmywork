@@ -1,23 +1,24 @@
 # Flexmywork
 
-> A daily work journal that quietly becomes your résumé, project portfolio and
-> career plan. Log what you did, learned and shipped in 60 seconds a day; the app
-> turns it into tailored résumé bullets, a portfolio, a learning record, and a
-> job-switch readiness roadmap. Open-source and self-hostable.
+> Flexmywork is a work log. You write down what you did, learned and shipped, about
+> a minute a day, and keep your career documents beside it. AI then reads that log as
+> its memory of you: it builds a résumé matched to a job from real entries, shows what
+> to study for a target role, and finds your documents. It never invents achievements.
 
 ## Status
-Early access. A waitlist is open on the homepage for product updates and the changelog.
-Available in English, Hindi and Spanish.
+Not open yet. The first version opens on 1 January 2027. A waitlist is on the homepage.
+Built by one person, for themselves first. Open core: free to self-host, paid hosted version planned.
 
-## What it does
-- Log: one short daily note — worked on, learned, shipped, impact.
-- Résumé: entries become tailored résumé bullets and a portfolio, generated not re-typed.
-- Learning: track courses, certifications and skills you are building.
-- Projects: work and side projects with the skills and tools used.
-- Job switch: target roles/companies, a readiness meter, and an AI roadmap of what to learn next.
-- Private: your career data stays on your own account; the app is open-source and self-hostable.
+## The idea
+- People forget most of their own work by the time they update a résumé.
+- AI can tailor a résumé, but it only knows what is in the file you upload.
+- A dated log of real work gives AI something true to retrieve from.
+- One log answers many questions: résumé for a job, what to learn next, where a document is, proof for an appraisal.
 
-## Links
-- Home: https://www.flexmywork.com/
-- Contact: admin@flexmywork.com
+## Pages
+- [Home](https://www.flexmywork.com/): the idea, a one minute film, a note from the founder, the waitlist
+- [Full text](https://www.flexmywork.com/llms-full.txt): the same content as plain text, with questions and answers
+
+## Contact
+- Email: admin@flexmywork.com
 - Source: https://github.com/imswarnil/flexmywork
