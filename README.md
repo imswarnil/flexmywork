@@ -12,7 +12,7 @@ matched to a job, what to study next, your documents found. It never invents.
 ```
 flexmywork/
 ├─ apps/web/       # the public site: Astro (static) + Tailwind + GSAP
-├─ services/api/   # the guestlist API: signup, unsubscribe, wall notes, welcome email (one Lambda)
+├─ services/api/   # the newsletter API: signup, preferences, unsubscribe, wall notes, welcome email (one Lambda)
 ├─ infra/          # environments, CloudFront function, GitHub deploy role template
 ├─ scripts/        # deploys, the pre-deploy site check, newsletter and wall tools
 ├─ docs/           # deploying.md

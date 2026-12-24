@@ -12,7 +12,7 @@ You will get an answer within a few days.
   Secret scanning and push protection are on.
 - **The pipeline cannot reach anything private.** GitHub Actions deploys with a short-lived role
   (OIDC). That role can only write static files to the two website buckets and clear two CDN caches.
-  It cannot read the guestlist, send email, change functions or touch IAM.
+  It cannot read the newsletter list, send email, change functions or touch IAM.
 - **Only two branches deploy.** `staging` and `main`, through GitHub environments locked to those
   branches. Pull requests from forks run the build and tests only, with no cloud access.
 - **Code that touches email addresses is deployed by hand.** The API (`services/api`) is published

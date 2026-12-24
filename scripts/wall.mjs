@@ -4,7 +4,7 @@
 //   node scripts/wall.mjs remove 3        take note number 3 down (the person stays on the list)
 //   node scripts/wall.mjs close | open    stop or allow new notes
 import { execFileSync } from 'node:child_process';
-const TABLE = 'flexmywork-guestlist', FN = 'flexmywork-subscribe';
+const TABLE = 'flexmywork-newsletter', FN = 'flexmywork-subscribe';
 const aws = (args) => JSON.parse(execFileSync('aws', [...args, '--profile', 'flexmywork', '--region', 'ap-south-1', '--output', 'json'], { encoding: 'utf8' }) || '{}');
 const [cmd, arg] = process.argv.slice(2);
 

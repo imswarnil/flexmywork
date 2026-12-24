@@ -16,9 +16,10 @@ self-host, paid hosted version.
 - For search and AI assistants: generated `robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
   JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in
   `Faq.astro`). When the copy changes, change the visible text, the JSON-LD and the two llms files together.
-- `services/api/` is the guestlist API, one Lambda (`flexmywork-subscribe`) behind CloudFront `/api/*`:
-  subscribe, unsubscribe, wall, scores. One DynamoDB table, `flexmywork-guestlist`, one row per email:
-  it is the newsletter list and also holds that person's wall note (text + optional GIF) and best score.
+- `services/api/` is the newsletter API, one Lambda (`flexmywork-subscribe`) behind CloudFront `/api/*`:
+  subscribe, unsubscribe, preferences, wall, scores. One DynamoDB table, `flexmywork-newsletter`, one row
+  per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
+  person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
 - The API never answers 403 or 404 (CloudFront replaces those with the 404 page): it uses 422 and 400.
 - API calls from the page go through `src/lib/api.ts` (`postJson`): a POST to a Lambda URL behind CloudFront
@@ -44,7 +45,7 @@ self-host, paid hosted version.
 - Commits: plain messages, **no Co-Authored-By or AI attribution**.
 - Secrets live outside the repository, **never in it** (`.env*` is gitignored). The repo is public:
   no keys, tokens, personal email addresses or local file paths in any file or commit message.
-- Never print or log an email address from the guestlist.
+- Never print or log an email address from the newsletter list.
 - Treat the maker's name/email as private — don't put them in external requests or published
   content. Public/outward actions (deploys, deletes, sends) need a clear go-ahead.
 - Keep it **simple, sweet, generic**.

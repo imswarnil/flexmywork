@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish the guestlist API (services/api) to its Lambda function.
+# Publish the newsletter API (services/api) to its Lambda function.
 # Run by a maintainer from their own machine with the `flexmywork` AWS profile.
 # It is deliberately NOT in GitHub Actions: the pipeline's role can only publish static files,
 # so nothing merged into this public repository can change code that touches email addresses.
@@ -19,7 +19,7 @@ echo "==> Uploading"
 aws lambda update-function-code --function-name "$FN" --zip-file "fileb://$TMP/api.zip" --architectures arm64 --query LastModified --output text
 aws lambda wait function-updated --function-name "$FN"
 aws lambda update-function-configuration --function-name "$FN" --runtime nodejs22.x --handler index.handler --timeout 10 --memory-size 256 \
-  --environment "Variables={TABLE_NAME=flexmywork-guestlist,SITE_URL=https://www.flexmywork.com,FROM_EMAIL=Flexmywork <admin@flexmywork.com>}" \
+  --environment "Variables={TABLE_NAME=flexmywork-newsletter,SITE_URL=https://www.flexmywork.com,FROM_EMAIL=Flexmywork <admin@flexmywork.com>}" \
   --query "[Runtime,Handler]" --output text
 aws lambda wait function-updated --function-name "$FN"
 # logs are for debugging, not for keeping: a month is enough

@@ -1,11 +1,16 @@
 #!/usr/bin/env node
-// Send an email to the guestlist, by hand, from a maintainer's machine.
+// Send an email to the newsletter list, by hand, from a maintainer's machine.
 //
 //   node scripts/newsletter.mjs preview update            write the email to /tmp and print the path
 //   node scripts/newsletter.mjs test update you@mail.com  send it to one address
 //   node scripts/newsletter.mjs send update               show how many people would get it (dry run)
 //   node scripts/newsletter.mjs send update --yes         really send, to every active guest
 //   node scripts/newsletter.mjs send welcome --missing --yes   only to guests who never got the welcome email
+//   node scripts/newsletter.mjs send update --topic tips --yes     only to people who chose that topic
+//   node scripts/newsletter.mjs send update --segment wall --yes   only to people we labelled that way
+//
+// Topics and segments are listed in services/api/src/topics.mjs. Without --topic, an email goes to the
+// topic its file names (`export const topic = "product"`), and the welcome email goes to everyone active.
 //
 // "update" is a file in services/api/src/emails/ (update.mjs). Copy it to write a new one.
 // Uses the `flexmywork` AWS profile. Sending is slow on purpose: one email a second.
@@ -16,7 +21,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TABLE = 'flexmywork-guestlist', SITE = 'https://www.flexmywork.com', FROM = 'Flexmywork <admin@flexmywork.com>';
+const TABLE = 'flexmywork-newsletter', SITE = 'https://www.flexmywork.com', FROM = 'Flexmywork <admin@flexmywork.com>';
 const [cmd, name, ...rest] = process.argv.slice(2);
 if (!['preview', 'test', 'send'].includes(cmd) || !/^[a-z0-9-]+$/.test(name || '')) {
   console.error('usage: newsletter.mjs preview|test|send <email-file> [address] [--yes]'); process.exit(2);
@@ -25,6 +30,10 @@ const aws = (args, input) => JSON.parse(execFileSync('aws', [...args, '--profile
 
 const mod = await import(pathToFileURL(join(ROOT, 'services/api/src/emails', `${name}.mjs`)).href);
 const render = Object.values(mod).find((f) => typeof f === 'function');
+const { ALL_TOPICS, SEGMENTS } = await import(pathToFileURL(join(ROOT, 'services/api/src/topics.mjs')).href);
+const flag = (n) => (rest.includes(n) ? rest[rest.indexOf(n) + 1] : undefined);
+const topic = flag('--topic') ?? (name === 'welcome' ? undefined : mod.topic ?? 'product'), segment = flag('--segment');
+if ((topic && !ALL_TOPICS.includes(topic)) || (segment && !SEGMENTS.includes(segment))) { console.error(`unknown topic or segment. Topics: ${ALL_TOPICS.join(', ')}. Segments: ${SEGMENTS.join(', ')}.`); process.exit(2); }
 const unsubLink = (email, token) => `${SITE}/unsubscribe?e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}`;
 
 const sendOne = (email, token) => {
@@ -53,15 +62,17 @@ if (cmd === 'preview') {
   const guests = [];
   let start;
   do {
-    const page = aws(['dynamodb', 'scan', '--table-name', TABLE, '--filter-expression', '#s = :a', '--projection-expression', 'email, #t, welcomeSentAt',
-      '--expression-attribute-names', '{"#s":"status","#t":"token"}', '--expression-attribute-values', '{":a":{"S":"active"}}',
+    const page = aws(['dynamodb', 'scan', '--table-name', TABLE, '--projection-expression', 'email, #t, welcomeSentAt',
+      '--filter-expression', '#s = :a' + (topic ? ' AND contains(topics, :tp)' : '') + (segment ? ' AND contains(#g, :sg)' : ''),
+      '--expression-attribute-names', JSON.stringify({ '#s': 'status', '#t': 'token', ...(segment ? { '#g': 'segments' } : {}) }),   // "segments" is a reserved word
+      '--expression-attribute-values', JSON.stringify({ ':a': { S: 'active' }, ...(topic ? { ':tp': { S: topic } } : {}), ...(segment ? { ':sg': { S: segment } } : {}) }),
       ...(start ? ['--exclusive-start-key', JSON.stringify(start)] : [])]);
     for (const it of page.Items || []) if (!rest.includes('--missing') || !it.welcomeSentAt) guests.push({ email: it.email.S, token: it.token?.S || '' });
     start = page.LastEvaluatedKey;
   } while (start);
   const quota = aws(['sesv2', 'get-account']).SendQuota || {};
   const room = Math.floor((quota.Max24HourSend ?? 0) - (quota.SentLast24Hours ?? 0));
-  console.log(`${guests.length} active guests. SES allows ${room} more emails in the next 24 hours.`);
+  console.log(`${guests.length} active guests${topic ? `, topic ${topic}` : ''}${segment ? `, segment ${segment}` : ''}. SES allows ${room} more emails in the next 24 hours.`);
   if (!rest.includes('--yes')) { console.log('Dry run. Add --yes to send.'); process.exit(0); }
   if (guests.length > room) { console.error('That is more than SES allows today. Not sending.'); process.exit(1); }
   let ok = 0, failed = 0;

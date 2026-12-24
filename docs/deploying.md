@@ -58,7 +58,7 @@ ALIAS, both to `d3qanum1ftbksl.cloudfront.net`. The certificate is in ACM (us-ea
 long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `flexmywork-rewrite`
 (`infra/cf-rewrite.js`) sends `flexmywork.com` to `www`. The MX records carry the mailbox: leave them alone.
 
-## The API (guestlist, wall, welcome email)
+## The API (newsletter list, wall, welcome email)
 
 `services/api` is one Lambda function. It is **not** deployed by GitHub Actions, on purpose: the
 pipeline's role can only publish static files, so nothing merged into the public repository can change
@@ -69,10 +69,26 @@ pnpm --filter @flexmywork/api test
 scripts/deploy-api.sh
 ```
 
-- Table `flexmywork-guestlist`: one row per email (`status`, `token`, `source`, dates), plus that
-  person's wall note (`message`, `gif`, `noteAt`, `wall`) and best score. Indexes `wall-index` and
-  `score-index` list notes and scores without reading addresses. Encrypted, point-in-time recovery,
-  delete protection.
+- Table `flexmywork-newsletter`: one row per email. Encrypted, point-in-time recovery, delete protection.
+
+  | Field | What it holds |
+  | --- | --- |
+  | `email` | the key, lower case |
+  | `status` | `active` or `unsubscribed` |
+  | `topics` | set of the emails the person chose to get: `product`, `launch`, `tips` |
+  | `segments` | set of labels we put on them: `waitlist`, `wall`, `player`, later `user` |
+  | `token` | the secret in their email links |
+  | `source`, `consentAt`, `createdAt`, `updatedAt`, `unsubscribedAt`, `welcomeSentAt` | where and when |
+  | `message`, `gif`, `noteAt`, `wall` | their wall note |
+  | `score`, `wpm`, `player`, `game`, `scoreAt` | their best score |
+
+  Indexes `wall-index` and `score-index` list notes and scores without reading addresses. Rows whose
+  key starts with `#` are counters (the daily welcome-email count) and delete themselves (`expiresAt`).
+- Topics and segments are defined once, in `services/api/src/topics.mjs`. To add a topic, add it there
+  and deploy the API: the preferences page and the send script pick it up.
+- Every email links to `/unsubscribe`, where a person ticks the topics they want or leaves entirely.
+- The welcome email stops after `WELCOME_DAILY_CAP` sends a day (300), so the form cannot be used to
+  flood strangers. People past the cap still join: `node scripts/newsletter.mjs send welcome --missing --yes`.
 - The function's role is in `infra/api-role-policy.json`: single-row reads and writes on that table,
   queries on the two indexes, and `ses:SendEmail` from `@flexmywork.com` only.
 - Look after the wall with `node scripts/wall.mjs list | remove <n> | close | open`.

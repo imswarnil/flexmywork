@@ -2,18 +2,18 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "GuestlistRows",
+      "Sid": "NewsletterRows",
       "Effect": "Allow",
       "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"],
-      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-guestlist"
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-newsletter"
     },
     {
       "Sid": "WallAndScoreLists",
       "Effect": "Allow",
       "Action": "dynamodb:Query",
       "Resource": [
-        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-guestlist/index/wall-index",
-        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-guestlist/index/score-index"
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-newsletter/index/wall-index",
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-newsletter/index/score-index"
       ]
     },
     {
