@@ -1,26 +1,35 @@
 ---
 // Paper cut-out icons: flat layers of "paper", a darker sheet under a lighter one.
-interface Props { id: 'laptop' | 'notebook' | 'mug' | 'resume' | 'pencil' | 'trophy' }
+// Each one has a small looping animation that runs when an ancestor has the class "ci-on".
+interface Props { id: 'laptop' | 'notebook' | 'mug' | 'resume' | 'pencil' | 'trophy' | 'folder' | 'plane' }
 const { id } = Astro.props;
+const C = ['#ff5a1f', '#1fa59c', '#f2b705'];
 ---
-<svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">
+<svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true" class="ci">
   {id === 'laptop' && <>
     <rect x="20" y="29" width="84" height="56" rx="8" fill="#0b0c0f" opacity=".22" />
     <rect x="17" y="24" width="84" height="56" rx="8" fill="#14161a" />
-    <rect x="24" y="31" width="70" height="42" rx="4" fill="#f6f4ee" />
-    <rect x="30" y="38" width="30" height="6" rx="3" fill="#ff5a1f" />
-    <rect x="30" y="49" width="46" height="5" rx="2.5" fill="#c9c5ba" />
-    <rect x="30" y="59" width="36" height="5" rx="2.5" fill="#c9c5ba" />
+    <rect x="24" y="31" width="70" height="42" rx="4" fill="#23272e" />
+    {[[30, 37, 24, C[0]], [36, 45, 40, '#f6f4ee'], [36, 53, 28, C[1]], [30, 61, 34, C[2]]].map(([x, y, w, f], i) => (
+      <rect class="lp-line" style={`--i:${i}`} x={x} y={y} width={w} height="4.5" rx="2.25" fill={f as string} />
+    ))}
+    <rect class="lp-cur" x="68" y="60" width="4" height="7" rx="1" fill="#f6f4ee" />
     <path d="M7 84h106l-7 11a6 6 0 0 1-5 3H19a6 6 0 0 1-5-3z" fill="#2c3038" />
     <rect x="48" y="86" width="24" height="4" rx="2" fill="#4a4e57" />
   </>}
   {id === 'notebook' && <>
     <rect x="29" y="19" width="70" height="90" rx="8" fill="#0b0c0f" opacity=".2" />
     <rect x="25" y="14" width="70" height="90" rx="8" fill="#0f6b66" />
-    <rect x="34" y="14" width="61" height="90" rx="6" fill="#1fa59c" />
-    <rect x="44" y="30" width="40" height="22" rx="4" fill="#f6f4ee" />
-    <rect x="50" y="37" width="28" height="4" rx="2" fill="#14161a" />
-    <rect x="50" y="44" width="18" height="3" rx="1.5" fill="#9aa1ad" />
+    <rect x="34" y="14" width="61" height="90" rx="6" fill="#f6f4ee" />
+    {[[30, 40, C[0]], [44, 30, '#14161a'], [58, 36, '#14161a'], [72, 24, '#14161a'], [86, 32, '#c9c5ba']].map(([y, w, f], i) => (
+      <rect class="nb-line" style={`--i:${i}`} x="44" y={y} width={w} height="5" rx="2.5" fill={f as string} />
+    ))}
+    <g class="nb-cover">
+      <rect x="34" y="14" width="61" height="90" rx="6" fill="#1fa59c" />
+      <rect x="44" y="30" width="40" height="22" rx="4" fill="#f6f4ee" />
+      <rect x="50" y="37" width="28" height="4" rx="2" fill="#14161a" />
+      <rect x="50" y="44" width="18" height="3" rx="1.5" fill="#9aa1ad" />
+    </g>
     {[26, 44, 62, 80].map((y) => <rect x="19" y={y + 2} width="14" height="6" rx="3" fill="#f6f4ee" />)}
   </>}
   {id === 'mug' && <>
@@ -29,36 +38,113 @@ const { id } = Astro.props;
     <path d="M31 47h56v40a17 17 0 0 1-17 17H48a17 17 0 0 1-17-17z" fill="#ff5a1f" />
     <rect x="31" y="47" width="56" height="11" rx="2" fill="#d94a16" />
     <rect x="42" y="68" width="34" height="14" rx="3" fill="#f6f4ee" />
-    <path d="M48 36c-5-7 5-9 0-17M64 36c-5-7 5-9 0-17" fill="none" stroke="#9aa1ad" stroke-width="4" stroke-linecap="round" />
+    <path class="mg-steam" d="M46 38c-5-7 5-9 0-17" fill="none" stroke="#9aa1ad" stroke-width="4" stroke-linecap="round" />
+    <path class="mg-steam" style="--i:1" d="M59 38c-5-7 5-9 0-17" fill="none" stroke="#9aa1ad" stroke-width="4" stroke-linecap="round" />
+    <path class="mg-steam" style="--i:2" d="M72 38c-5-7 5-9 0-17" fill="none" stroke="#9aa1ad" stroke-width="4" stroke-linecap="round" />
   </>}
   {id === 'resume' && <>
     <rect x="29" y="17" width="70" height="92" rx="7" fill="#0b0c0f" opacity=".18" />
     <rect x="24" y="12" width="70" height="92" rx="7" fill="#ffffff" />
     <path d="M76 12h11a7 7 0 0 1 7 7v11H83a7 7 0 0 1-7-7z" fill="#dedad0" />
-    <circle cx="42" cy="34" r="9" fill="#f2b705" />
-    <rect x="56" y="28" width="16" height="5" rx="2.5" fill="#14161a" />
-    <rect x="56" y="37" width="12" height="4" rx="2" fill="#9aa1ad" />
-    {[54, 66, 78].map((y, k) => <>
-      <rect x="33" y={y} width="6" height="6" rx="2" fill={['#ff5a1f', '#1fa59c', '#f2b705'][k]} />
-      <rect x="44" y={y + 0.5} width={[40, 32, 37][k]} height="5" rx="2.5" fill="#14161a" />
-    </>)}
-    <rect x="33" y="90" width="30" height="4" rx="2" fill="#c9c5ba" />
+    <g class="rs-a">
+      <circle cx="42" cy="34" r="9" fill="#f2b705" />
+      <rect x="56" y="28" width="16" height="5" rx="2.5" fill="#14161a" />
+      <rect x="56" y="37" width="12" height="4" rx="2" fill="#9aa1ad" />
+      {[54, 66, 78].map((y, k) => <>
+        <rect x="33" y={y} width="6" height="6" rx="2" fill={C[k]} />
+        <rect class={k === 1 ? 'rs-new' : ''} x="44" y={y + 0.5} width={[40, 32, 37][k]} height="5" rx="2.5" fill="#14161a" />
+      </>)}
+      <rect x="33" y="90" width="30" height="4" rx="2" fill="#c9c5ba" />
+    </g>
+    <g class="rs-b">
+      <rect x="30" y="20" width="22" height="78" rx="4" fill="#14161a" />
+      <circle cx="41" cy="33" r="7" fill="#f2b705" />
+      {[48, 57, 66].map((y) => <rect x="34" y={y} width="14" height="3.5" rx="1.75" fill="#9aa1ad" />)}
+      <rect x="58" y="34" width="24" height="5" rx="2.5" fill="#ff5a1f" />
+      {[46, 56, 66, 76, 86].map((y, k) => <rect x="58" y={y} width={[30, 24, 28, 20, 26][k]} height="4.500" rx="2.25" fill={k === 3 ? '#1fa59c' : '#14161a'} />)}
+    </g>
   </>}
-  {id === 'pencil' && <g transform="rotate(38 60 60)">
-    <rect x="52" y="12" width="22" height="88" rx="4" fill="#0b0c0f" opacity=".2" />
-    <rect x="48" y="8" width="22" height="14" rx="5" fill="#ff5a1f" />
-    <rect x="48" y="20" width="22" height="8" fill="#9aa1ad" />
-    <rect x="48" y="28" width="22" height="56" fill="#f2b705" />
-    <rect x="55.5" y="28" width="7" height="56" fill="#d9a200" />
-    <path d="M48 84h22l-11 22z" fill="#eadfc8" />
-    <path d="M54.5 97h9L59 106z" fill="#14161a" />
-  </g>}
+  {id === 'pencil' && <>
+    <path class="pc-ink" pathLength="1" d="M12 110q4-8 8 0t8 0 8 0 8 0" fill="none" stroke="#14161a" stroke-width="3.5" stroke-linecap="round" />
+    <g class="pc-pen"><g transform="rotate(38 60 60)">
+      <rect x="52" y="12" width="22" height="88" rx="4" fill="#0b0c0f" opacity=".2" />
+      <rect x="48" y="8" width="22" height="14" rx="5" fill="#ff5a1f" />
+      <rect x="48" y="20" width="22" height="8" fill="#9aa1ad" />
+      <rect x="48" y="28" width="22" height="56" fill="#f2b705" />
+      <rect x="55.5" y="28" width="7" height="56" fill="#d9a200" />
+      <path d="M48 84h22l-11 22z" fill="#eadfc8" />
+      <path d="M54.5 97h9L59 106z" fill="#14161a" />
+    </g></g>
+  </>}
   {id === 'trophy' && <>
     <path d="M36 20h52v26a26 26 0 0 1-52 0z" fill="#0b0c0f" opacity=".2" transform="translate(4 5)" />
     <path d="M36 28H24a14 14 0 0 0 14 22M84 28h12a14 14 0 0 1-14 22" fill="none" stroke="#d9a200" stroke-width="8" stroke-linecap="round" />
     <path d="M36 20h52v26a26 26 0 0 1-52 0z" fill="#f2b705" />
     <rect x="55" y="70" width="14" height="16" fill="#d9a200" />
     <rect x="38" y="86" width="48" height="14" rx="5" fill="#14161a" />
-    <text x="62" y="53" text-anchor="middle" font-size="26" font-weight="800" fill="#14161a" style="font-family:var(--font-display)">1</text>
+    {[1, 2, 3].map((n) => <text class={`tr-n tr-${n}`} x="62" y="53" text-anchor="middle" font-size="26" font-weight="800" fill="#14161a" style="font-family:var(--font-display)">{n}</text>)}
+  </>}
+  {id === 'folder' && <>
+    <path d="M18 38a6 6 0 0 1 6-6h24l8 9h40a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6z" fill="#0b0c0f" opacity=".2" transform="translate(4 5)" />
+    <path d="M18 38a6 6 0 0 1 6-6h24l8 9h40a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6z" fill="#d9a200" />
+    <g class="fd-doc"><rect x="30" y="30" width="34" height="48" rx="4" fill="#ffffff" /><rect x="36" y="38" width="20" height="4" rx="2" fill="#ff5a1f" /><rect x="36" y="46" width="22" height="3.5" rx="1.75" fill="#c9c5ba" /></g>
+    <g class="fd-doc" style="--i:1"><rect x="56" y="34" width="34" height="46" rx="4" fill="#f6f4ee" /><rect x="62" y="42" width="20" height="4" rx="2" fill="#1fa59c" /><rect x="62" y="50" width="22" height="3.5" rx="1.75" fill="#c9c5ba" /></g>
+    <path d="M12 60a6 6 0 0 1 6-7h84a6 6 0 0 1 6 7l-5 34a6 6 0 0 1-6 5H23a6 6 0 0 1-6-5z" fill="#f2b705" />
+    <rect x="46" y="72" width="28" height="8" rx="4" fill="#d9a200" />
+  </>}
+  {id === 'plane' && <>
+    <path class="pl-trail" d="M8 104q24 8 40-12" fill="none" stroke="#9aa1ad" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="3 9" />
+    <g class="pl-body">
+      <path d="M16 56l92-36-28 80-22-28z" fill="#0b0c0f" opacity=".2" transform="translate(4 5)" />
+      <path d="M16 56l92-36-28 80-22-28z" fill="#1fa59c" />
+      <path d="M58 72l50-52-36 68z" fill="#0f6b66" />
+      <path d="M58 72l8 22 6-14z" fill="#0b4f4b" />
+    </g>
   </>}
 </svg>
+
+<style is:global>
+  .ci * { transform-box: fill-box; }
+  .ci .tr-2, .ci .tr-3 { opacity: 0; }
+  .ci .rs-b { opacity: 0; }
+  .ci .pc-ink { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    /* laptop: code being written */
+    .ci-on .lp-line { transform-origin: left center; animation: ci-line 6s calc(var(--i, 0) * 0.45s) ease-out infinite both; }
+    .ci-on .lp-cur { animation: ci-blink 0.9s steps(1) infinite; }
+    /* notebook: the cover opens on today's log lines */
+    .ci-on .nb-cover { transform-origin: left center; animation: ci-cover 7s ease-in-out infinite; }
+    .ci-on .nb-line { transform-origin: left center; animation: ci-nbline 7s calc(var(--i, 0) * 0.28s) ease-out infinite both; }
+    /* mug: steam rising */
+    .ci-on .mg-steam { animation: ci-steam 2.4s calc(var(--i, 0) * -0.8s) ease-in-out infinite; }
+    /* résumé: one column, then two */
+    .ci-on .rs-a { animation: ci-swap 8s ease-in-out infinite; }
+    .ci-on .rs-b { animation: ci-swap 8s -4s ease-in-out infinite; }
+    .ci-on .rs-new { transform-origin: left center; animation: ci-new 8s ease-in-out infinite; }
+    /* pencil: writing a line */
+    .ci-on .pc-pen { transform-box: view-box; animation: ci-write 4.4s ease-in-out infinite; }
+    .ci-on .pc-ink { animation: ci-ink 4.4s ease-in-out infinite; }
+    /* trophy: the rank changes */
+    .ci-on .tr-n { animation: ci-rank 4.5s steps(1) infinite; }
+    .ci-on .tr-2 { animation-delay: -3s; }
+    .ci-on .tr-3 { animation-delay: -1.5s; }
+    /* folder: papers going in and out */
+    .ci-on .fd-doc { animation: ci-doc 4s calc(var(--i, 0) * -2s) ease-in-out infinite; }
+    /* plane: on its way */
+    .ci-on .pl-body { animation: ci-fly 3.2s ease-in-out infinite; }
+    .ci-on .pl-trail { animation: ci-trail 1.2s linear infinite; }
+  }
+  @keyframes ci-line { 0% { transform: scaleX(0); } 12%, 82% { transform: scaleX(1); } 90%, 100% { transform: scaleX(0); } }
+  @keyframes ci-blink { 50% { opacity: 0; } }
+  @keyframes ci-cover { 0%, 12% { transform: scaleX(1); } 24%, 80% { transform: scaleX(0.07); } 92%, 100% { transform: scaleX(1); } }
+  @keyframes ci-nbline { 0%, 24% { transform: scaleX(0); } 34%, 100% { transform: scaleX(1); } }
+  @keyframes ci-steam { 0% { transform: translateY(7px); opacity: 0; } 45% { opacity: 1; } 100% { transform: translateY(-9px); opacity: 0; } }
+  @keyframes ci-swap { 0%, 42% { opacity: 1; } 50%, 92% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes ci-new { 0%, 10% { transform: scaleX(0.35); fill: #ff5a1f; } 24%, 100% { transform: scaleX(1); fill: #14161a; } }
+  @keyframes ci-write { 0% { transform: translate(-19px, 12px); } 50% { transform: translate(13px, 12px); } 62%, 88% { transform: translate(15px, 5px); } 100% { transform: translate(-19px, 12px); } }
+  @keyframes ci-ink { 0% { stroke-dashoffset: 1; opacity: 1; } 50%, 80% { stroke-dashoffset: 0; opacity: 1; } 92%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes ci-rank { 0% { opacity: 1; } 33.3% { opacity: 0; } 100% { opacity: 0; } }
+  @keyframes ci-doc { 0%, 100% { transform: translateY(12px); } 50% { transform: translateY(-7px); } }
+  @keyframes ci-fly { 0%, 100% { transform: translate(-3px, 4px) rotate(-2deg); } 50% { transform: translate(5px, -6px) rotate(3deg); } }
+  @keyframes ci-trail { to { stroke-dashoffset: -24; } }
+</style>

@@ -4,54 +4,56 @@ import WaitlistForm from './WaitlistForm.astro';
 
 const units = ['days', 'hours', 'minutes', 'seconds'];
 ---
-<section class="relative overflow-hidden" data-hero>
+<section class="relative flex min-h-[100svh] flex-col overflow-hidden" data-hero>
   <div class="grid-bg" aria-hidden="true"></div>
 
-  <header class="relative mx-auto flex w-full max-w-5xl items-center justify-between px-6 pt-7">
+  <header class="relative mx-auto flex w-full max-w-5xl items-center justify-between px-6 pt-5">
     <a href="/" aria-label="Flexmywork home"><Logo /></a>
     <a href="#wall" class="text-sm font-semibold text-soft hover:text-ink">Leave a note</a>
   </header>
 
-  <div class="relative mx-auto max-w-4xl px-6 pb-20 pt-16 text-center sm:pt-20">
+  <div class="relative mx-auto my-auto w-full max-w-4xl px-6 py-[clamp(0.75rem,2.5vh,2.5rem)] text-center">
     <p class="rv inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 font-mono text-[0.72rem] uppercase tracking-[0.14em] text-soft">
       <span class="h-1.5 w-1.5 rounded-full bg-accent"></span>
       First launch 1 January 2027
     </p>
 
-    <div class="rv mt-9 flex items-center justify-center gap-3 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-muted" style="--d:.04s">
+    <div class="rv mt-[clamp(0.7rem,2.4vh,1.8rem)] flex items-center justify-center gap-3 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-muted" style="--d:.04s">
       <span>Log entry 001</span>
       <button type="button" data-retype class="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-[0.66rem] font-semibold tracking-[0.12em] text-soft hover:border-ink hover:text-ink">
         <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M1 4.2h2.2L6.4 1.6v8.8L3.2 7.8H1z" /><path d="M8.2 3.6a3.4 3.4 0 0 1 0 4.8M9.8 2a5.6 5.6 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
         Hear it typed
       </button>
     </div>
-    <h1 class="typed typed-bold mt-4 text-ink text-[clamp(2.5rem,8.4vw,5.6rem)]" data-typed aria-label="You did the work. Keep the proof.">
+    <h1 class="typed typed-bold mt-[clamp(0.4rem,1.4vh,1rem)] text-ink text-[clamp(2.3rem,min(8.4vw,11.5vh),5.6rem)]" data-typed aria-label="You did the work. Keep the proof.">
       <span class="typed-line" aria-hidden="true">You did the work.</span>
       <span class="typed-line" aria-hidden="true">Keep the proof.</span>
     </h1>
 
-    <p class="rv mx-auto mt-7 max-w-[38ch] text-[clamp(1.08rem,2.2vw,1.32rem)] leading-relaxed text-soft" style="--d:.12s">
+    <p class="rv mx-auto mt-[clamp(0.7rem,2.2vh,1.6rem)] max-w-[38ch] text-[clamp(1.02rem,min(2.2vw,2.6vh),1.3rem)] leading-snug text-soft" style="--d:.12s">
       A work log that builds your résumé from what really happened, matched to the job you want.
     </p>
 
-    <div class="rv mt-10 flex justify-center gap-2.5 sm:gap-3.5" style="--d:.18s" data-countdown aria-label="Time until launch">
+    <div class="rv mt-[clamp(0.8rem,2.6vh,2rem)] flex justify-center gap-2.5 sm:gap-3" style="--d:.18s" data-countdown aria-label="Time until launch">
       {units.map((u) => (
-        <div class="w-[4.6rem] rounded-2xl border border-line bg-card py-3 sm:w-24 sm:py-4">
-          <div class="tnum font-display text-[1.9rem] font-bold leading-none tracking-[-0.03em] sm:text-[2.5rem]" data-unit={u}>00</div>
+        <div class="w-[4.4rem] rounded-2xl border border-line bg-card py-2.5 sm:w-[5.4rem] sm:py-3">
+          <div class="tnum font-display text-[1.9rem] font-bold leading-none tracking-[-0.03em] sm:text-[2.1rem]" data-unit={u}>00</div>
           <div class="mt-1.5 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-muted">{u}</div>
         </div>
       ))}
     </div>
 
-    <div class="rv mt-9" style="--d:.24s">
+    <div class="rv mt-[clamp(0.8rem,2.6vh,2rem)]" style="--d:.24s">
       <WaitlistForm />
     </div>
 
-    <div class="rv mt-4 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 text-sm text-muted" style="--d:.3s" data-share>
-      <span class="mr-1">Know someone who needs this?</span>
-      <button type="button" data-share-native class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">Share</button>
+    <div class="rv mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 text-sm text-muted" style="--d:.3s" data-share>
+      <span class="mr-1">Know someone who rewrites their résumé from memory?</span>
+      <button type="button" data-share-native class="rounded-full bg-ink px-3 py-1 font-semibold text-bg hover:bg-accent">Send it to them</button>
       <a data-share-li target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">LinkedIn</a>
       <a data-share-x target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">X</a>
+      <a data-share-wa target="_blank" rel="noopener" class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">WhatsApp</a>
+      <button type="button" data-share-copy class="rounded-full border border-line bg-card px-3 py-1 font-semibold text-ink hover:border-ink">Copy</button>
       <span data-share-msg class="ml-1 text-teal" role="status" aria-live="polite"></span>
     </div>
   </div>
@@ -122,7 +124,7 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
         }
         if (i >= chars.length) { chars[chars.length - 1].classList.add('cur', 'rest'); return; }
         chars[i].classList.add('cur');
-        const pause = chars[i].dataset.eol ? 520 : 55 + Math.random() * 95;
+        const pause = chars[i].dataset.eol ? 240 : 26 + Math.random() * 38;
         i += 1;
         setTimeout(step, pause);
       };
@@ -130,7 +132,14 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
     };
 
     if (still) chars.forEach((c) => c.classList.add('on'));
-    else setTimeout(play, 500);
+    else {
+      // sound from the first letter where the browser allows it; otherwise from the visitor's first click or key
+      unlock();
+      const wake = () => { unlock(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
+      window.addEventListener('pointerdown', wake);
+      window.addEventListener('keydown', wake);
+      setTimeout(play, 120);
+    }
 
     // sound needs a click first (browser rule), so the button both unlocks it and types the line again
     document.querySelector<HTMLButtonElement>('[data-retype]')?.addEventListener('click', () => { unlock(); play(); });
@@ -140,14 +149,19 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
   const share = document.querySelector<HTMLElement>('[data-share]');
   if (share) {
     const url = 'https://www.flexmywork.com';
-    const text = 'Flexmywork: a work log that builds your résumé from what you really did. Launching 1 January.';
+    // written as something a person would actually send to a friend
+    const text = 'You know how we forget half of what we did at work by the time we update the résumé? This logs it as you go and builds the résumé from the real thing. Opens 1 January.';
     const note = share.querySelector<HTMLElement>('[data-share-msg]')!;
     share.querySelector<HTMLAnchorElement>('[data-share-li]')!.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
     share.querySelector<HTMLAnchorElement>('[data-share-x]')!.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+    share.querySelector<HTMLAnchorElement>('[data-share-wa]')!.href = `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+    share.querySelector<HTMLButtonElement>('[data-share-copy]')!.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(`${text} ${url}`); note.textContent = 'Copied, ready to paste'; setTimeout(() => { note.textContent = ''; }, 2200); } catch { /* clipboard blocked */ }
+    });
     share.querySelector<HTMLButtonElement>('[data-share-native]')!.addEventListener('click', async () => {
       try {
         if (navigator.share) { await navigator.share({ title: 'Flexmywork', text, url }); return; }
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(`${text} ${url}`);
         note.textContent = 'Link copied';
         setTimeout(() => { note.textContent = ''; }, 2200);
       } catch { /* share sheet dismissed */ }
