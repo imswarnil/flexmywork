@@ -35,9 +35,9 @@ JD_Y = [318, 378, 438]
 MATCH = [0, 1, 3]  # which log row answers each job line
 CV = ['Shipped billing fix early', 'Built request signing', 'Made search 40% faster']
 
-# the logo: a pen for the stem of the F, two log entries for its arms
-mark = lambda fg: ('<svg viewBox="0 0 32 32" fill="none"><path d="M6.8 5.2a2.2 2.2 0 0 1 4.4 0V21.5q0 3.8-2.2 7.5-2.2-3.7-2.2-7.5z" fill="#ff5a1f"/>'
-                   f'<rect x="14.6" y="4" width="13" height="5" rx="2.5" fill="{fg}"/><rect x="14.6" y="12.6" width="8.6" height="5" rx="2.5" fill="{fg}"/></svg>')
+# the logo: a soft F whose stem ends in an orange pen point
+mark = lambda fg: ('<svg viewBox="0 0 32 32" fill="none">'
+                   f'<path d="M8 6.8A2.8 2.8 0 0 1 10.8 4H22.2a2.8 2.8 0 0 1 0 5.6H13.6v4h5.7a2.7 2.7 0 0 1 0 5.4H13.6v2.2H8z" fill="{fg}"/><path d="M8 22.6h5.6q-.3 3.8-2.8 7.2Q8.3 26.4 8 22.6z" fill="#ff5a1f"/></svg>')
 
 def cap(i, text, s, e, dark):
     words = []
