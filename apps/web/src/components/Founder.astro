@@ -1,15 +1,230 @@
 ---
+// The founder's note as a letter. On wide screens it is a scroll scene:
+// the envelope opens, the sheet feeds into a typewriter, the letter types as you scroll,
+// then it folds, goes back in the envelope and leaves.
+// On phones and for reduced motion it is simply the letter, fully written.
+const keys = [10, 9, 8]; // keys per row
 ---
-<section class="mx-auto w-full max-w-5xl px-6 pb-28" aria-labelledby="founder-title">
-  <div class="rv rounded-[1.6rem] border border-line bg-card px-7 py-10 sm:px-12 sm:py-14">
-    <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">A note from the founder</p>
-    <h2 id="founder-title" class="typed mt-4 text-[clamp(1.5rem,3.6vw,2.3rem)]">I forgot most of my own career.</h2>
-    <div class="mt-6 max-w-[58ch] space-y-4 text-[1.06rem] leading-relaxed text-soft">
-      <p>Eight years of work. Dashboards, automations, fixes at two in the morning. When I sat down to update my résumé, I could remember about three of them.</p>
-      <p>I have tried a lot of tools. The one I wanted was always missing: a single place for a person who works. Log it, prove it, grow from it.</p>
-      <p>So I am building it, for myself first. I am also using it to learn what I kept postponing: how RAG and MCP really work, how far the AWS free tier stretches, and how to build with Claude Code.</p>
-      <p class="text-ink">I have no idea if it will work. If it does, it is yours on 1 January.</p>
+<section class="letter" aria-labelledby="founder-title" data-letter>
+  <div class="letter-pin">
+    <div class="letter-stage" data-letter-stage>
+      <!-- envelope, back -->
+      <div class="env env-back" data-env>
+        <svg viewBox="0 0 440 400" aria-hidden="true">
+          <rect x="0" y="150" width="440" height="250" rx="14" fill="#d9d0bb" />
+        </svg>
+      </div>
+      <div class="env env-flap" data-env data-flap aria-hidden="true">
+        <svg viewBox="0 0 440 400"><path d="M6 152h428L232 292a20 20 0 0 1-24 0z" fill="#e6dec9" stroke="#c9bfa6" stroke-width="2" stroke-linejoin="round" /><circle cx="220" cy="262" r="15" fill="#ff5a1f" /><path d="M213.5 262l4.5 4.5 9-10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </div>
+
+      <!-- the sheet -->
+      <div class="sheet-clip" data-clip>
+        <div class="sheet" data-sheet>
+          <div class="sheet-roll" data-roll>
+            <article class="sheet-in" data-letter-text>
+              <div class="sheet-head"><span>A note from the founder</span><span>December 2026</span></div>
+              <figure class="photo" aria-label="Photo placeholder">
+                <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="17" fill="#cfc8b8" /><path d="M16 100c0-24 15-37 34-37s34 13 34 37z" fill="#cfc8b8" /></svg>
+                <figcaption>photo goes here</figcaption>
+              </figure>
+              <h2 id="founder-title" data-t>I forgot most of my own career.</h2>
+              <p data-t>Eight years of work. Dashboards, automations, fixes at two in the morning. When I sat down to update my résumé, I could remember about three of them.</p>
+              <p data-t>I have tried a lot of tools. The one I wanted was always missing: a single place for a person who works. Log it, prove it, grow from it.</p>
+              <p data-t>So I am building it, for myself first, and learning what I kept postponing: RAG, MCP, the AWS free tier and Claude Code.</p>
+              <p data-t>I have no idea if it will work. If it does, it is yours on 1 January.</p>
+              <p class="sign" data-t>The founder, Flexmywork</p>
+            </article>
+          </div>
+          <i class="crease" style="top:33.3%"></i><i class="crease" style="top:66.6%"></i>
+        </div>
+      </div>
+
+      <!-- envelope, front pocket -->
+      <div class="env env-front" data-env aria-hidden="true">
+        <svg viewBox="0 0 440 400"><path d="M0 164a14 14 0 0 1 22-11l186 128a20 20 0 0 0 24 0l186-128a14 14 0 0 1 22 11v222a14 14 0 0 1-14 14H14a14 14 0 0 1-14-14z" fill="#efe8d6" stroke="#c9bfa6" stroke-width="2" /><path d="M2 392l150-118M438 392L288 274" stroke="#c9bfa6" stroke-width="2" fill="none" /></svg>
+      </div>
+
+      <!-- the typewriter -->
+      <div class="tw" data-tw aria-hidden="true">
+        <svg viewBox="0 0 480 250">
+          <circle cx="22" cy="28" r="16" fill="#14161a" /><circle cx="458" cy="28" r="16" fill="#14161a" />
+          <rect x="30" y="10" width="420" height="36" rx="18" fill="#2a2e36" />
+          <rect x="30" y="16" width="420" height="6" rx="3" fill="#4a4e57" />
+          <rect x="70" y="40" width="340" height="10" rx="3" fill="#8a8f99" />
+          <path d="M52 62h376l34 150a22 22 0 0 1-22 26H40a22 22 0 0 1-22-26z" fill="#14161a" />
+          <path d="M150 62h180l-14 46H164z" fill="#0b0c0f" />
+          <g stroke="#8a8f99" stroke-width="2.2" stroke-linecap="round">{Array.from({ length: 13 }, (_, i) => <path d={`M${176 + i * 10.6} 104L${196 + i * 7.4} 70`} />)}</g>
+          <rect x="58" y="74" width="74" height="12" rx="6" fill="#ff5a1f" />
+          <rect x="348" y="74" width="74" height="12" rx="6" fill="#2a2e36" />
+          {keys.map((n, r) => Array.from({ length: n }, (_, i) => (
+            <g class="tw-key" data-key><circle cx={240 - ((n - 1) * 38) / 2 + i * 38} cy={136 + r * 30} r="12.5" fill="#f6f4ee" stroke="#8a8f99" stroke-width="2" /><circle cx={240 - ((n - 1) * 38) / 2 + i * 38} cy={136 + r * 30} r="7" fill="none" stroke="#dedad0" stroke-width="1.5" /></g>
+          )))}
+          <rect x="150" y="216" width="180" height="14" rx="7" fill="#f6f4ee" stroke="#8a8f99" stroke-width="2" />
+        </svg>
+      </div>
+
+      <p class="letter-end" data-end>Sealed. See you on 1 January.</p>
     </div>
-    <p class="mt-7 font-mono text-[0.78rem] uppercase tracking-[0.12em] text-muted">The founder, Flexmywork</p>
+    <p class="letter-hint" data-hint aria-hidden="true">Keep scrolling. It types as you go.</p>
   </div>
 </section>
+
+<style is:global>
+  /* ---- plain letter: phones, reduced motion, no JS ---- */
+  .letter { padding: 0 1.5rem 7rem; }
+  .letter .env, .letter .tw, .letter .letter-end, .letter .letter-hint, .letter .crease { display: none; }
+  .sheet { position: relative; max-width: 36rem; margin: 0 auto; background: #fffdf8; border: 1px solid var(--line); border-radius: 0.6rem; box-shadow: 0 30px 60px -34px rgb(20 22 26 / 0.45); }
+  .sheet-in { position: relative; padding: 2.6rem 2.4rem 2.2rem; font-family: var(--font-type); color: var(--ink); font-size: 0.96rem; line-height: 1.58; }
+  .sheet-head { display: flex; justify-content: space-between; gap: 1rem; font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px dashed var(--line); padding-bottom: 0.7rem; margin-bottom: 1.1rem; }
+  .sheet-in h2 { font-size: 1.5rem; line-height: 1.2; margin-bottom: 0.8rem; font-weight: 400; }
+  .sheet-in p { margin-bottom: 0.7rem; }
+  .sheet-in .sign { margin: 1.1rem 0 0; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .photo { float: right; width: 6.6rem; margin: 0.1rem -0.5rem 0.6rem 1.1rem; padding: 0.4rem 0.4rem 0.3rem; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 18px -10px rgb(20 22 26 / 0.4); rotate: 4deg; }
+  .photo svg { display: block; width: 100%; aspect-ratio: 1; background: #ece7da; border: 1.5px dashed #b9b2a0; }
+  .photo figcaption { font-family: var(--font-mono); font-size: 0.52rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: center; padding-top: 0.3rem; }
+  .photo::before { content: ""; position: absolute; left: 50%; top: -0.55rem; width: 2.6rem; height: 1rem; translate: -50% 0; rotate: -5deg; background: rgb(242 183 5 / 0.55); }
+
+  /* ---- the scroll scene ---- */
+  .letter-on .letter { padding: 0; height: calc(100vh + 3000px); }
+  .letter-on .letter-pin { position: sticky; top: 0; height: 100vh; display: grid; place-items: center; overflow: hidden; }
+  .letter-on .letter-stage { position: relative; width: 720px; height: 800px; flex: none; scale: var(--s, 1); }
+  .letter-on .env, .letter-on .tw { display: block; position: absolute; }
+  .letter-on .env { left: 140px; top: 120px; width: 440px; height: 400px; }
+  .letter-on .env svg, .letter-on .tw svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .letter-on .env-back { z-index: 1; }
+  .letter-on .env-flap { z-index: 4; transform-origin: 50% 38%; }
+  .letter-on .env-front { z-index: 3; }
+  .letter-on .sheet-clip { position: absolute; left: 0; top: 0; width: 720px; height: 800px; overflow: hidden; z-index: 2; }
+  .letter-on .sheet { position: absolute; left: 70px; top: 18px; width: 580px; height: 562px; max-width: none; margin: 0; overflow: hidden; }
+  .letter-on .sheet-roll { transition: transform 0.16s ease-out; }
+  .letter-on .sheet-clip.rolling { overflow: visible; }
+  .letter-on .sheet-clip.rolling .sheet { overflow: visible; background: none; border-color: transparent; box-shadow: none; }
+  .letter-on .sheet-clip.rolling .sheet-roll { background: #fffdf8; border: 1px solid var(--line); border-radius: 0.6rem; height: 562px; }
+  .letter-on .sheet-clip.rolling { clip-path: inset(-40px -40px 232px -40px); }
+  .letter-on .crease { display: block; position: absolute; left: 0; right: 0; height: 2px; background: rgb(20 22 26 / 0.16); opacity: 0; }
+  .letter-on .tw { left: 120px; top: 548px; width: 480px; height: 250px; z-index: 5; }
+  .letter-on .tw-key { transition: transform 0.07s; }
+  .letter-on .tw-key.dn { transform: translateY(5px); }
+  .letter-on [data-t] .lc { color: transparent; }
+  .letter-on [data-t] .lc.on { color: inherit; }
+  .letter-on [data-t] .lc.cur { background: var(--accent); }
+  .letter-on .letter-end { display: block; position: absolute; left: 0; right: 0; top: 330px; text-align: center; font-family: var(--font-type); font-size: 1.9rem; color: var(--ink); opacity: 0; }
+  .letter-on .letter-hint { display: block; position: absolute; left: 0; right: 0; top: 1.1rem; text-align: center; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { key, ding, soundOn } from '../lib/typesound';
+  gsap.registerPlugin(ScrollTrigger);
+
+  const root = document.querySelector<HTMLElement>('[data-letter]');
+  const ok = window.matchMedia('(min-width: 768px) and (min-height: 560px)');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (root && ok.matches && !reduce) {
+    document.documentElement.classList.add('letter-on');
+    const $ = <T extends Element = HTMLElement>(q: string) => root.querySelector<T>(q)!;
+    const stage = $('[data-letter-stage]'), clip = $('[data-clip]'), sheet = $('[data-sheet]'), roll = $('[data-roll]');
+    const flap = $('[data-flap]'), tw = $('[data-tw]'), end = $('[data-end]'), hint = $('[data-hint]');
+    const envs = [...root.querySelectorAll<HTMLElement>('[data-env]')];
+    const keyEls = [...root.querySelectorAll<SVGGElement>('[data-key]')];
+    const creases = root.querySelectorAll('.crease');
+
+    // every letter becomes a span that already holds its place, so nothing reflows while it types
+    const chars: HTMLElement[] = [];
+    root.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => {
+      const text = el.textContent || '';
+      el.textContent = '';
+      for (const ch of text) {
+        const s = document.createElement('span');
+        s.className = 'lc';
+        s.textContent = ch;
+        el.append(s);
+        chars.push(s);
+      }
+    });
+    const N = chars.length;
+    let tops: number[] = [];
+    // offsetTop ignores transforms, so this is right even while the sheet is folded or scaled
+    const measure = () => { tops = chars.map((c) => c.offsetTop); };
+    const fit = () => {
+      stage.style.setProperty('--s', String(Math.min(1, (window.innerWidth - 24) / 720, (window.innerHeight - 16) / 800)));
+      measure();
+    };
+
+    // how far the sheet is wound down into the machine so that letter n sits just above the roller
+    const LINE = 500; // where the line being typed sits, in sheet coordinates
+    const wind = (n: number) => Math.max(0, LINE - (tops[Math.min(n, N - 1)] ?? 0) - 24);
+    const st = { n: 0, feed: 0 };
+    let shown = 0, lastKey = 0;
+    const draw = () => {
+      const n = Math.round(st.n);
+      if (n !== shown) {
+        const lo = Math.min(n, shown), hi = Math.max(n, shown);
+        for (let i = lo; i < hi; i++) chars[i].classList.toggle('on', i < n);
+        chars[shown]?.classList.remove('cur');
+        if (n < N && n > 0) chars[n].classList.add('cur');
+        if (n > shown) {
+          const now = performance.now();
+          if (now - lastKey > 55) {
+            lastKey = now;
+            const k = keyEls[(chars[n - 1].textContent || 'a').charCodeAt(0) % keyEls.length];
+            k.classList.add('dn');
+            setTimeout(() => k.classList.remove('dn'), 90);
+            if (soundOn()) { if (tops[n] !== undefined && tops[n] > tops[n - 1] + 4) ding(); else key(chars[n - 1].textContent === ' '); }
+          }
+        }
+        shown = n;
+      }
+      roll.style.transform = `translateY(${wind(n) * st.feed}px)`;
+    };
+
+    fit();
+    gsap.set(sheet, { scaleX: 0.62, scaleY: 0.3, y: 96, transformOrigin: '50% 50%' });
+    gsap.set(creases, { opacity: 1 });
+    gsap.set(tw, { y: 330, autoAlpha: 0 });
+
+    const tl = gsap.timeline({
+      defaults: { ease: 'power2.inOut' },
+      scrollTrigger: { trigger: root, start: 'top 70%', end: 'bottom bottom', scrub: 0.5, onRefresh: fit },
+    });
+    tl
+      // the envelope opens
+      .to(flap, { rotationX: 180, duration: 0.9 }, 0)
+      .set(flap, { zIndex: 0 }, 0.45)
+      // the sheet comes out and unfolds, the envelope steps aside
+      .to(sheet, { y: -150, duration: 0.6 }, 0.8)
+      .to(sheet, { scaleX: 1, scaleY: 1, y: 0, duration: 0.8 }, 1.4)
+      .to(creases, { opacity: 0, duration: 0.5 }, 1.6)
+      .to(envs, { y: 520, autoAlpha: 0, duration: 0.8 }, 1.4)
+      // the typewriter arrives and the sheet winds into it
+      .to(tw, { y: 0, autoAlpha: 1, duration: 0.7 }, 2.1)
+      .call(() => clip.classList.remove('rolling'), [], 2.15)
+      .call(() => clip.classList.add('rolling'), [], 2.2)
+      .to(st, { feed: 1, duration: 0.7, onUpdate: draw }, 2.2)
+      // typing, one letter at a time
+      .to(st, { n: N, duration: 5.2, ease: 'none', onUpdate: draw }, 3)
+      .to(hint, { autoAlpha: 0, duration: 0.3 }, 7.6)
+      // done: the machine leaves, the letter folds and goes back in its envelope
+      .to(st, { feed: 0, duration: 0.5, onUpdate: draw }, 8.2)
+      .to(tw, { y: 330, autoAlpha: 0, duration: 0.7 }, 8.3)
+      .call(() => clip.classList.add('rolling'), [], 8.85)
+      .call(() => clip.classList.remove('rolling'), [], 8.9)
+      .to(creases, { opacity: 1, duration: 0.3 }, 9)
+      .to(sheet, { scaleX: 0.62, scaleY: 0.3, y: -150, duration: 0.7 }, 9)
+      .to(envs, { y: 0, autoAlpha: 1, duration: 0.7 }, 9)
+      .to(sheet, { y: 96, duration: 0.5 }, 9.7)
+      .set(flap, { zIndex: 4 }, 10.45)
+      .to(flap, { rotationX: 0, duration: 0.6 }, 10.2)
+      .set(sheet, { autoAlpha: 0 }, 10.8)
+      // and off it goes
+      .to(envs, { x: 620, y: -380, rotation: 14, scale: 0.5, autoAlpha: 0, duration: 1, ease: 'power2.in' }, 10.9)
+      .to(end, { autoAlpha: 1, duration: 0.5 }, 11.5)
+      .to({}, { duration: 0.5 }, 12);
+
+    document.fonts?.ready.then(() => { fit(); ScrollTrigger.refresh(); });
+    window.addEventListener('resize', () => { fit(); draw(); });
+  }
+</script>
