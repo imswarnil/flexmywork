@@ -18,7 +18,7 @@
     "@fontsource/special-elite": "^5.3.1",
     "@fontsource/young-serif": "^5.3.1",
     "@tailwindcss/vite": "^4",
-    "astro": "^5",
+    "astro": "^7",
     "gsap": "^3",
     "tailwindcss": "^4"
   },
