@@ -1,0 +1,84 @@
+---
+// Internal review page: ten takes on one idea, a compact F whose stem ends in a pen point.
+// Not linked from the site, kept out of the sitemap and marked noindex.
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/hanken-grotesk';
+import '../../styles/global.css';
+
+const A = 'var(--accent)', P = 'var(--panel)';
+// the F down to where the point begins (yb), as one solid shape
+const body = (yb: number, fill = 'currentColor') => `<path d="M8 4H25V9.6H14V13.6H22V19H14V${yb}H8Z" fill="${fill}" stroke="${fill}" stroke-width="1" stroke-linejoin="round"/>`;
+const pt = (d: string, fill = A) => `<path d="${d}" fill="${fill}" stroke="${fill}" stroke-width="1" stroke-linejoin="round"/>`;
+
+const v: [string, string, string][] = [
+  ['Sharp point', 'A solid F. The stem ends in a separate orange point.',
+    body(21.6) + pt('M8 23.6h6l-3 6z')],
+  ['One piece', 'The stem sharpens into the point with no break. Only the very tip is orange.',
+    `<path d="M8 4H25V9.6H14V13.6H22V19H14V22.4L11 29.6L8 22.4Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>` + pt('M9.9 26.9h2.2L11 29.6z')],
+  ['Soft', 'Rounded ends everywhere and a soft tapered point.',
+    `<path d="M8 6.8A2.8 2.8 0 0 1 10.8 4H22.2a2.8 2.8 0 0 1 0 5.6H13.6v4h5.7a2.7 2.7 0 0 1 0 5.4H13.6v2.200H8z" fill="currentColor"/><path d="M8 22.600h5.600q-.3 3.800-2.800 7.200Q8.300 26.400 8 22.600z" fill="${A}"/>`],
+  ['Pen stem', 'The whole stem is the pen, in orange, joined to two ink arms.',
+    `<rect x="12" y="4" width="13" height="5.600" rx="2.800" fill="currentColor"/><rect x="12" y="13.600" width="9.600" height="5.400" rx="2.700" fill="currentColor"/><path d="M8 7a3 3 0 0 1 6 0V21.500q0 4-3 8.100-3-4.100-3-8.100z" fill="${A}"/>`],
+  ['Calligraphy', 'The stem ends in a slanted calligraphy cut.',
+    `<path d="M8 4H25V9.600H14V13.600H22V19H14V24.400L8 19.800Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>` + pt('M8 22.200L14 26.800 8 29.800z')],
+  ['Fountain nib', 'A fountain-pen nib with its slit, for a more classic feel.',
+    body(19.6) + pt('M7.200 21.600h7.600l.6 2.400L11 30l-4.400-6z') + `<path d="M11 29V25.400" stroke="${P}" stroke-width="1.100" stroke-linecap="round"/><circle cx="11" cy="24.600" r="1" fill="${P}"/>`],
+  ['In a tile', 'The sharp point version inside a tile, ready for app icons.',
+    `<rect width="32" height="32" rx="8" fill="currentColor"/><g transform="translate(4.600 4.200) scale(0.7)">${body(21.6, P)}${pt('M8 23.600h6l-3 6z')}</g>`],
+  ['Line', 'Drawn as one even line with round ends, like a pen stroke.',
+    `<path d="M11 21.400V6.400H23.600M11 14.800H20" fill="none" stroke="currentColor" stroke-width="4.400" stroke-linecap="round" stroke-linejoin="round"/>` + pt('M8.900 24h4.200L11 29.800z')],
+  ['Italic', 'Leaning forward, as if mid-sentence.',
+    `<g transform="translate(4.200 0) skewX(-11)">${body(21.6)}${pt('M8 23.600h6l-3 6z')}</g>`],
+  ['Pencil', 'A pencil end: a lighter sharpened section, then the lead.',
+    body(20.4) + `<path d="M8 21.800h6l-1.700 4.600H9.700z" fill="${A}" opacity=".5"/>` + pt('M9.800 27h2.400L11 29.800z')],
+].map(([n, d, s]) => [n, d, s.replace(/(\.\d)00/g, '$1')]) as [string, string, string][];
+const svg = (size: number, inner: string) => `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none">${inner}</svg>`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>F with a pen point (internal)</title>
+  </head>
+  <body>
+    <main class="mx-auto max-w-6xl px-6 py-12">
+      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">Internal · not linked from the site</p>
+      <h1 class="mt-2 font-display text-4xl font-extrabold tracking-[-0.035em]">One F, ending in a pen point</h1>
+      <p class="mt-2 max-w-[62ch] text-soft">Ten versions of the same idea. Each shows the mark large, at three small sizes, and beside the name, on light and dark. Tell me a number.</p>
+
+      <div class="mt-10 grid gap-5 md:grid-cols-2">
+        {v.map(([name, idea, inner], i) => (
+          <section class="fcard">
+            <div class="fhead"><b>{i + 1}</b><div><h2>{name}</h2><p>{idea}</p></div></div>
+            <div class="frow">
+              {['light', 'dark'].map((mode) => (
+                <div class:list={['fpanel', mode]}>
+                  <div set:html={svg(92, inner)} />
+                  <div class="fsmall"><span set:html={svg(40, inner)} /><span set:html={svg(24, inner)} /><span set:html={svg(16, inner)} /></div>
+                  <div class="flock"><span set:html={svg(26, inner)} /><em>flexmywork</em></div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  .fcard { border: 1px solid var(--line); border-radius: 1.4rem; background: var(--card); padding: 1.2rem; }
+  .fhead { display: flex; gap: 0.9rem; align-items: flex-start; margin-bottom: 1rem; }
+  .fhead b { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 0.9; letter-spacing: -0.04em; color: var(--accent); min-width: 2.2rem; }
+  .fhead h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: -0.02em; }
+  .fhead p { font-size: 0.88rem; line-height: 1.35; color: var(--soft); }
+  .frow { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+  .fpanel { --panel: #f6f4ee; background: var(--panel); color: #14161a; border-radius: 1rem; padding: 1.4rem 1rem 1rem; display: grid; justify-items: center; gap: 1rem; }
+  .fpanel.dark { --panel: #14161a; color: #f6f4ee; }
+  .fsmall { display: flex; align-items: flex-end; gap: 0.9rem; }
+  .fsmall span, .flock span { display: block; line-height: 0; }
+  .flock { display: flex; align-items: center; gap: 0.35rem; }
+  .flock em { font-style: normal; font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; letter-spacing: -0.03em; }
+</style>
