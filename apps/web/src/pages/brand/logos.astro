@@ -14,11 +14,17 @@ const A = 'var(--accent)';
 const arms = (y: number) => `<rect x="14.6" y="${y}" width="13" height="5" rx="2.5" fill="currentColor"/><rect x="14.6" y="${y + 8.6}" width="8.6" height="5" rx="2.5" fill="currentColor"/>`;
 const tri = (d: string) => `<path d="${d}" fill="${A}" stroke="${A}" stroke-width="0.8" stroke-linejoin="round"/>`;
 const marks = {
-  downSharp: `<rect x="6.8" y="3" width="4.4" height="19.4" rx="2.2" fill="${A}"/>${tri('M7 24h4l-2 5.2z')}${arms(4)}`,
-  upSharp: `${tri('M7 8.2h4l-2-5.2z')}<rect x="6.8" y="9.8" width="4.4" height="19.2" rx="2.2" fill="${A}"/>${arms(9.8)}`,
-  downRound: `<path d="M6.8 5.2a2.2 2.2 0 0 1 4.4 0V21.5q0 3.8-2.2 7.5-2.2-3.7-2.2-7.5z" fill="${A}"/>${arms(4)}`,
-  upRound: `<path d="M6.8 26.8a2.2 2.2 0 0 0 4.4 0V10.5q0-3.8-2.2-7.5-2.2 3.7-2.2 7.5z" fill="${A}"/>${arms(9.8)}`,
-  capped: `<rect x="6.8" y="3" width="4.4" height="4.6" rx="2.2" fill="${A}"/><rect x="6.8" y="8.8" width="4.4" height="13.6" rx="1.2" fill="${A}"/>${tri('M7 24h4l-2 5.2z')}${arms(4)}`,
+  // kept from the last round: the pen, tip down, rounded
+  pen: `<path d="M6.8 5.2a2.2 2.2 0 0 1 4.4 0V21.5q0 3.8-2.2 7.5-2.2-3.7-2.2-7.5z" fill="${A}"/>${arms(4)}`,
+  // a month of days as squares, the way a commit graph shows work. The filled ones spell F, today is orange.
+  grid: [[1, 1, 1], [1, 0, 0], [1, 2, 0], [1, 0, 0], [1, 0, 0]].map((row, r) => row.map((v, c) =>
+    `<rect x="${7.6 + c * 6}" y="${1.6 + r * 6}" width="4.8" height="4.8" rx="1.3" fill="${v === 2 ? A : 'currentColor'}"${v ? '' : ' opacity=".13"'}/>`).join('')).join(''),
+  // a plain F whose crossbar is a tick: the work is on record, and it checks out
+  tick: `<path d="M7.4 4.4H25v5.2H13v18H7.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M15.6 17.2l3.1 3.1 6.3-7.3" fill="none" stroke="${A}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+  // an F cut like a bookmark ribbon: keep your place, keep the proof
+  mark: `<path d="M7.4 4.4H25v5.2H13v4.2h8.6v5.2H13V28l-2.8-3.3L7.4 28z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+    <rect x="13.6" y="13.6" width="8" height="5.2" fill="${A}" stroke="${A}" stroke-width="1.2" stroke-linejoin="round"/>`,
 };
 
 const make = (inner: string) => ({
@@ -28,11 +34,10 @@ const make = (inner: string) => ({
 });
 
 const options = [
-  { key: '1', name: 'Tip down, sharp', idea: 'The pen stands on a sharp triangular point, mid-word.', l: make(marks.downSharp) },
-  { key: '2', name: 'Tip up, sharp', idea: 'The same pen pointing up, like one resting in a cup. The entries sit level with the barrel.', l: make(marks.upSharp) },
-  { key: '3', name: 'Tip down, rounded', idea: 'One continuous shape that tapers to a soft point. The calmest of the five.', l: make(marks.downRound) },
-  { key: '4', name: 'Tip up, rounded', idea: 'The soft point, pointing up.', l: make(marks.upRound) },
-  { key: '5', name: 'Capped', idea: 'Sharp point down, with a small cap at the top so it reads as a pen even at a glance.', l: make(marks.capped) },
+  { key: '1', name: 'Days', idea: 'A grid of days, like the activity graph developers already know. The days you logged spell F, and today is the orange one. It is the product in one picture: show up daily and the record builds itself.', l: make(marks.grid) },
+  { key: '2', name: 'Proof', idea: 'My pick. A plain F whose crossbar is a tick. The work is on record and it checks out.', l: make(marks.tick) },
+  { key: '3', name: 'Bookmark', idea: 'An F cut like a bookmark ribbon, with the newest line in orange. Keep your place, keep the proof.', l: make(marks.mark) },
+  { key: '4', name: 'Pen (kept)', idea: 'From the last round: the pen with the rounded tip and two log entries.', l: make(marks.pen) },
 ];
 ---
 <!doctype html>
@@ -46,7 +51,7 @@ const options = [
   <body>
     <main class="mx-auto max-w-6xl px-6 py-12">
       <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">Internal · not linked from the site</p>
-      <h1 class="mt-2 font-display text-4xl font-extrabold tracking-[-0.035em]">Logo B: five pens</h1>
+      <h1 class="mt-2 font-display text-4xl font-extrabold tracking-[-0.035em]">An F that says what the product does</h1>
       <p class="mt-2 max-w-[60ch] text-soft">Each one is shown the way it would respond: full on desktop, shortened on tablet, icon only on a phone, and as a browser tab icon. Tell me a number.</p>
 
       <div class="mt-8 flex flex-wrap gap-4">
