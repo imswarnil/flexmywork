@@ -1,15 +1,25 @@
 # Flexmywork — notes for Claude Code
 
 A fresh start (Dec 2026): the career-workspace product, rebuilt to run cheaply on
-**AWS, pay-per-use**, as **plain HTML/CSS/JS** (no framework). Open-core: free to
+**AWS, pay-per-use**, as a **static Astro site** plus small Lambdas. Open-core: free to
 self-host, paid hosted version. Full plan lives in [`aws.md`](./aws.md).
 
 ## Current state
-- `web/` is a static **waitlist landing** (plain HTML/CSS/JS, single-file `index.html`).
-  It captures emails for product updates + changelog; `unsubscribe.html` handles opt-out.
-- No framework, no build step. SEO + AI-crawler friendly (`robots.txt`, `sitemap.xml`,
-  `llms.txt`, JSON-LD in `index.html`).
-- `infra/` (IaC) and `api/` (Lambda subscribe/unsubscribe) are the next pieces.
+- `apps/web/` is the public site: **Astro 5 (static) + Tailwind v4 + GSAP**, one page built from
+  `src/components/*.astro` (Hero, Film, Idea, Founder, Game, Wall, Faq, Share). Build with
+  `cd apps/web && pnpm exec astro build`; preview with `pnpm exec astro preview --port 4399`.
+- The idea in one line: a work log of what you really did, which AI reads as its memory of you
+  (retrieval over your own entries) to build résumés, learning plans and find documents. It never invents.
+- For search and AI assistants: `public/robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
+  JSON-LD (Organization, WebSite, SoftwareApplication in `layouts/Base.astro`; FAQPage in `Faq.astro`;
+  VideoObject in `Film.astro`). When the copy changes, change the visible text, the JSON-LD and the two
+  llms files together.
+- `video/film-ae/` holds the one minute film: `build.py h|v` writes the After Effects project JSON for the
+  16:9 film and the 9:16 reel, `make-sfx.py` makes the sound effects. Renders go to
+  `video/film-ae/renders/` (gitignored, never pushed).
+- `services/api/` (subscribe, wall) is written but not deployed. `web/` is the old plain HTML landing.
+- Later: a Claude connector (MCP server) so a person can log work and query their log from Claude.
+  Not started; keep data shapes simple (dated entries with text, tags and links) so it stays easy.
 
 ## AWS
 - Account `424052746059`, **region ap-south-1 (Mumbai)** — an org **SCP region-locks**

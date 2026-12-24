@@ -1,0 +1,43 @@
+---
+// Plain questions and answers, visible on the page and mirrored as FAQPage data,
+// so search engines and AI assistants can quote the answer directly.
+const faqs: { q: string; a: string }[] = [
+  { q: 'What is Flexmywork?', a: 'Flexmywork is a work log. You write down what you did, learned and shipped, about a minute a day, and keep your career documents beside it. When you need a résumé, an appraisal note or a plan for your next role, it is built from that log instead of from memory.' },
+  { q: 'How is it different from asking AI to write my résumé?', a: 'An AI assistant only knows what is in the résumé you upload, so it rephrases the same lines or makes things up. Flexmywork gives the AI your own log to read first. It retrieves the entries that match the job and writes from those, so every line traces back to a day you actually logged.' },
+  { q: 'Does the AI invent achievements?', a: 'No. The AI matches a job description against entries you wrote. If you never did something, it is not in your log and it does not go in your résumé.' },
+  { q: 'What can I keep in it?', a: 'Daily work notes, things you learned, projects, and documents such as offer letters, payslips, certificates and appraisals, so you can find them in seconds.' },
+  { q: 'Can it tell me what to study for a role?', a: 'That is the plan. Given a target role or company, it compares what the role asks for with what your log shows you have done, and points at the gaps.' },
+  { q: 'Is Flexmywork free?', a: 'It is open core. The code is open and free to host yourself. A paid hosted version is planned for people who do not want to run it.' },
+  { q: 'When does it open, and who is building it?', a: 'The first version opens on 1 January 2027. It is built by one person who forgot most of their own career and wanted this for themselves first. Join the waitlist on this page to hear when it opens.' },
+];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+};
+---
+<section class="mx-auto w-full max-w-3xl px-6 pb-28" aria-labelledby="faq-title" id="faq">
+  <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">Questions</p>
+  <h2 id="faq-title" class="mt-2 font-display text-[clamp(1.9rem,4.4vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">The short answers.</h2>
+  <div class="faq mt-8">
+    {faqs.map((f, i) => (
+      <details open={i === 0}>
+        <summary><h3>{f.q}</h3></summary>
+        <p>{f.a}</p>
+      </details>
+    ))}
+  </div>
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+</section>
+
+<style>
+  .faq details { border-top: 1px solid var(--line); }
+  .faq details:last-child { border-bottom: 1px solid var(--line); }
+  .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 0; cursor: pointer; list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; flex: none; font-family: var(--font-display); font-size: 1.5rem; line-height: 1; color: var(--accent); transition: transform 0.2s; }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: -0.02em; }
+  .faq p { padding: 0 2.5rem 1.2rem 0; color: var(--soft); line-height: 1.55; max-width: 62ch; }
+  .faq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 0.4rem; }
+</style>

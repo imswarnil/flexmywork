@@ -11,7 +11,7 @@ interface Props {
 }
 const {
   title = 'Flexmywork: you did the work, keep the proof',
-  description = 'A work log that turns what you really did into your résumé, matched to the job you want. First launch 1 January 2027.',
+  description = 'A work log of what you really did, learned and shipped. AI reads it as its memory of you: résumés matched to a job, what to study next, your documents found. Opens 1 January 2027.',
   path = '',
 } = Astro.props;
 
@@ -45,6 +45,10 @@ const jsonLd = {
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Flexmywork: you did the work, keep the proof" />
+    <meta property="og:locale" content="en" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -55,6 +59,7 @@ const jsonLd = {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+    <link rel="alternate" type="text/markdown" href="/llms-full.txt" title="Full text for AI assistants" />
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <script is:inline>document.documentElement.classList.replace('no-js', 'js');</script>

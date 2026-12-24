@@ -1,6 +1,7 @@
 ---
 // The closing section: pass the page on. Also wires every [data-share] block on the page,
 // including the single "Send it to them" button under the hero.
+import Logo from './Logo.astro';
 import { siX, siWhatsapp, siTelegram, siReddit, siFacebook } from 'simple-icons';
 
 const linkedin = 'M4.2 8.6h3.3V20H4.2zM5.85 3.2a1.95 1.95 0 1 1 0 3.9 1.95 1.95 0 0 1 0-3.9zM9.7 8.6h3.15v1.56h.05c.44-.83 1.52-1.86 3.3-1.86 3.52 0 4.17 2.1 4.17 5.1V20h-3.3v-5.9c0-1.4-.03-2.86-1.7-2.86-1.72 0-1.98 1.34-1.98 2.77V20H9.7z';
@@ -15,18 +16,18 @@ const nets = [
   { k: 'fb', name: 'Facebook', d: siFacebook.path },
   { k: 'mail', name: 'Email', d: mail },
 ];
-// what a career looks like once memory has had its way with it
-const lost = ['Cut the release time from 4 hours to 20 minutes', 'Trained three new joiners in their first month', 'Fixed the outage at 2am, alone', 'Built the dashboard the whole team still uses'];
+// the post a visitor is about to share, shown so they know what goes out under their name
+const post = 'You know how we forget half of what we did at work by the time we update the résumé? This logs it as you go and builds the résumé from the real thing.';
 ---
 <section class="plea" id="share">
   <div class="plea-in" data-share>
     <div class="plea-copy">
-      <p class="plea-kicker">Before you go</p>
-      <h2 class="plea-h">Right now, someone you know is staring at a <span>blank résumé.</span></h2>
-      <p class="plea-p">They did the work. Years of it. Late nights, hard fixes, people they helped. And today, with jobs disappearing around them, they cannot remember enough of it to fill one page.</p>
-      <p class="plea-p strong">You already know who it is. Send them this before they need it.</p>
+      <p class="plea-kicker">Share Flexmywork</p>
+      <h2 class="plea-h">Help this reach <span>the people who need it.</span></h2>
+      <p class="plea-p">I am building this alone, with no ad budget. If the idea made sense to you, post it where your people are. One share does more for this project than any ad I could buy.</p>
+      <p class="plea-p strong">Pick a platform. The post is already written.</p>
       <div class="plea-row">
-        <button type="button" data-share-native class="plea-main">Send it to them <span aria-hidden="true">→</span></button>
+        <button type="button" data-share-native class="plea-main">Share Flexmywork <span aria-hidden="true">→</span></button>
         {nets.map((n) => (
           <a {...{ [`data-share-${n.k}`]: '' }} target={n.k === 'mail' ? undefined : '_blank'} rel="noopener" class="plea-ic" aria-label={`Share on ${n.name}`} title={n.name}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={n.d} /></svg>
@@ -39,11 +40,12 @@ const lost = ['Cut the release time from 4 hours to 20 minutes', 'Trained three 
       <p data-share-msg class="plea-msg" role="status" aria-live="polite"></p>
     </div>
 
-    <div class="plea-page" aria-hidden="true">
-      <p class="plea-page-h">Experience</p>
-      {lost.map((t, i) => <p class="plea-line" style={`--i:${i}`}><i></i><span>{t}</span></p>)}
-      <p class="plea-left">Responsible for various tasks.</p>
-    </div>
+    <figure class="plea-post">
+      <figcaption>What gets posted</figcaption>
+      <div class="plea-post-head"><Logo size={30} wordmark={false} /><div><b>You</b><small>just now</small></div></div>
+      <p>{post}</p>
+      <div class="plea-link"><span>flexmywork.com</span><b>Flexmywork: you did the work, keep the proof</b></div>
+    </figure>
   </div>
 </section>
 
@@ -64,18 +66,17 @@ const lost = ['Cut the release time from 4 hours to 20 minutes', 'Trained three 
   .plea-ic:hover { background: var(--bg); color: var(--ink); border-color: var(--bg); translate: 0 -3px; }
   .plea-msg { margin-top: 0.8rem; min-height: 1.3rem; font-size: 0.9rem; font-weight: 600; color: #5fd3ca; }
 
-  /* a résumé page whose real lines fade, leaving the sentence everyone ends up writing */
-  .plea-page { justify-self: center; width: min(100%, 21rem); rotate: 3deg; border-radius: 0.9rem; background: #fffdf8; color: var(--ink); padding: 1.6rem 1.5rem 1.8rem; box-shadow: 0 40px 70px -30px #000; }
-  .plea-page-h { font-family: ui-monospace, monospace; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 0.6rem; margin-bottom: 0.9rem; }
-  .plea-line { display: flex; gap: 0.6rem; align-items: baseline; font-size: 0.92rem; line-height: 1.35; margin-bottom: 0.7rem; }
-  .plea-line i { flex: none; width: 0.42rem; height: 0.42rem; border-radius: 99px; background: var(--accent); translate: 0 -0.1rem; }
-  .plea-left { margin-top: 1rem; font-size: 0.92rem; color: var(--muted); font-style: italic; }
-  @media (prefers-reduced-motion: no-preference) {
-    .plea-line { animation: plea-fade 9s ease-in-out infinite; animation-delay: calc(var(--i) * 1.1s); }
-    .plea-left { animation: plea-stay 9s ease-in-out infinite; }
-  }
-  @keyframes plea-fade { 0%, 12% { opacity: 1; filter: blur(0); } 38%, 82% { opacity: 0.07; filter: blur(2.5px); } 96%, 100% { opacity: 1; filter: blur(0); } }
-  @keyframes plea-stay { 0%, 30% { opacity: 0; } 55%, 85% { opacity: 1; } 96%, 100% { opacity: 0; } }
+  /* a preview of the post, so sharing feels safe */
+  .plea-post { justify-self: center; width: min(100%, 23rem); rotate: 2deg; border-radius: 1.1rem; background: #fffdf8; color: var(--ink); padding: 1.3rem 1.3rem 1.4rem; box-shadow: 0 40px 70px -30px #000; }
+  .plea-post figcaption { font-family: ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.9rem; }
+  .plea-post-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
+  .plea-post-head div { display: grid; line-height: 1.15; }
+  .plea-post-head b { font-size: 0.95rem; }
+  .plea-post-head small { font-size: 0.75rem; color: var(--muted); }
+  .plea-post > p { font-size: 0.98rem; line-height: 1.45; color: var(--soft); }
+  .plea-link { margin-top: 1rem; display: grid; gap: 0.15rem; border: 1px solid var(--line); border-radius: 0.8rem; background: var(--bg); padding: 0.8rem 0.9rem; }
+  .plea-link span { font-size: 0.72rem; color: var(--muted); }
+  .plea-link b { font-size: 0.9rem; line-height: 1.25; }
 </style>
 
 <script>
