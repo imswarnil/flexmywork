@@ -30,3 +30,8 @@ cdk.out/
 
 # local design references (not published)
 design-refs/
+
+# film project build output
+video/film/renders/
+video/film/.hyperframes/
+video/film/node_modules/
