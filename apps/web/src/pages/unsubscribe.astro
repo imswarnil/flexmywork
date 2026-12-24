@@ -46,8 +46,11 @@ import '@fontsource-variable/hanken-grotesk';
       btn.addEventListener('click', async () => {
         btn.disabled = true; show('Working…');
         try {
-          const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, token }) });
-          if (res.ok) show("You're unsubscribed. Sorry to see you go.", 'ok');
+          const body = JSON.stringify({ email, token });
+          const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+          const hash = Array.from(new Uint8Array(digest), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+          const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-amz-content-sha256': hash }, body: body });
+          if (res.ok && (res.headers.get('content-type') || '').indexOf('json') > -1) show("You're unsubscribed. Sorry to see you go.", 'ok');
           else { show('Could not unsubscribe — email admin@flexmywork.com and we will sort it.', 'err'); btn.disabled = false; }
         } catch (_) { show('Network error — please try again.', 'err'); btn.disabled = false; }
       });

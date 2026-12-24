@@ -1,0 +1,44 @@
+// robots.txt is generated so that staging can never be crawled, while production
+// welcomes every crawler, search and AI alike.
+import type { APIRoute } from 'astro';
+
+const live = (import.meta.env.PUBLIC_SITE_ENV ?? 'production') === 'production';
+
+const production = `# Flexmywork: everyone is welcome, search engines and AI assistants alike.
+User-agent: *
+Allow: /
+Disallow: /brand/
+Disallow: /unsubscribe
+Disallow: /api/
+
+# Named so there is no doubt: AI crawlers and assistants may read and quote this site.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bingbot
+User-agent: DuckAssistBot
+User-agent: CCBot
+User-agent: meta-externalagent
+User-agent: Amazonbot
+Allow: /
+Disallow: /brand/
+Disallow: /unsubscribe
+Disallow: /api/
+
+Sitemap: https://www.flexmywork.com/sitemap-index.xml
+`;
+
+const staging = `# Staging: not for indexing.
+User-agent: *
+Disallow: /
+`;
+
+export const GET: APIRoute = () =>
+  new Response(live ? production : staging, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

@@ -1,0 +1,71 @@
+# The marketing site ships from two branches:
+#   staging -> the staging environment (not indexed), for looking before it is public
+#   main    -> production
+# AWS access is a short-lived role assumed through GitHub's OIDC token. No AWS keys are stored in GitHub.
+name: Deploy site
+
+on:
+  push:
+    branches: [main, staging]
+    paths:
+      - 'apps/web/**'
+      - 'scripts/**'
+      - 'infra/environments.sh'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+concurrency:
+  group: deploy-web-${{ github.event.inputs.environment || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      TARGET: ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
+    steps:
+      - name: Production only ships from main
+        if: env.TARGET == 'production' && github.ref_name != 'main'
+        run: |
+          echo "Production can only be deployed from the main branch." >&2
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Build, check and publish
+        id: deploy
+        run: |
+          scripts/deploy-web.sh "$TARGET"
+          source infra/environments.sh "$TARGET"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        run: |
+          source infra/environments.sh "$TARGET"
+          sleep 20
+          curl -fsS -o /dev/null -w "home %{http_code}\n" "$URL/"
+          curl -fsS -o /dev/null -w "robots %{http_code}\n" "$URL/robots.txt"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/this-page-does-not-exist")" = "404"
