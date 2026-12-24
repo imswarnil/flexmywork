@@ -1,28 +1,61 @@
 ---
+// The idea, as a bento grid: three wide cards carry the main story, small ones fill in around them.
 import CutIcon from './CutIcon.astro';
 
-const cards = [
-  { id: 'notebook', title: 'Log the work', text: 'One minute a day. What you shipped, learned and fixed. Future you will send a thank-you note.' },
+type Card = { id: 'laptop' | 'notebook' | 'mug' | 'resume' | 'pencil' | 'trophy' | 'folder' | 'plane'; title: string; text: string; wide?: boolean; tone?: 'ink' | 'sun' | 'teal' | 'accent'; chips?: string[] };
+const cards: Card[] = [
+  { id: 'notebook', wide: true, tone: 'ink', title: 'Log the work', text: 'One minute a day. What you shipped, learned and fixed. Future you will send a thank-you note.', chips: ['Shipped', 'Learned', 'Helped'] },
   { id: 'mug', title: 'Or let it log itself', text: 'Connect GitHub. Every push becomes an entry while your coffee is still warm.' },
-  { id: 'resume', title: 'A résumé for each job', text: 'Paste a job description. It pulls the entries that match. Real work only, nothing invented.' },
-  { id: 'pencil', title: 'Know what to learn next', text: 'It reads your history, spots the gaps, and suggests the next skill or project to close them.' },
-  { id: 'laptop', title: 'Show your work', text: 'One page for your projects and the proof behind them. Easier to share than "trust me".' },
-  { id: 'folder', title: 'Keep the paperwork', text: 'Offer letters, certificates, appraisals. Upload once, find in seconds, never again in a 2021 email thread.' },
-  { id: 'plane', title: 'Apply with proof', text: 'Send the résumé built for that job. Every line traces back to a day you logged.' },
-  { id: 'trophy', title: 'Get your side project seen', text: 'Most side projects never find users. Makers bid for the top spot, and rank 1 is featured everywhere.' },
-] as const;
+  { id: 'resume', title: 'A résumé for each job', text: 'Paste a job description. It pulls the entries that match. Real work only.' },
+  { id: 'pencil', title: 'Know what to learn next', text: 'It reads your history, spots the gaps and suggests the next skill.' },
+  { id: 'laptop', title: 'Show your work', text: 'One page for your projects and the proof behind them.' },
+  { id: 'trophy', wide: true, tone: 'accent', title: 'Get your side project seen', text: 'Most side projects never find users. Makers bid for the top spot, and rank 1 is featured everywhere.' },
+  { id: 'folder', wide: true, tone: 'sun', title: 'Keep the paperwork', text: 'Offer letters, certificates, appraisals. Upload once, find in seconds, never again in a 2021 email thread.' },
+  { id: 'plane', wide: true, tone: 'teal', title: 'Apply with proof', text: 'Send the résumé built for that job. Every line traces back to a day you logged.' },
+];
 ---
 <section class="mx-auto w-full max-w-6xl px-6 pb-28" aria-labelledby="idea-title" data-idea>
   <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">The idea</p>
   <h2 id="idea-title" class="mt-2 max-w-[18ch] font-display text-[clamp(1.9rem,4.4vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">One log. Everything else follows.</h2>
 
-  <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <ul class="bento mt-10">
     {cards.map((c) => (
-      <li class="rounded-3xl border border-line bg-card p-5">
-        <div class="ci-on h-[4.5rem] w-[4.5rem]" data-slot={c.id}><CutIcon id={c.id} /></div>
-        <h3 class="mt-5 font-display text-[1.22rem] font-bold leading-tight tracking-[-0.025em]">{c.title}</h3>
-        <p class="mt-2 text-[0.93rem] leading-snug text-soft">{c.text}</p>
+      <li class:list={['bento-card', c.wide && 'wide', c.tone && `tone-${c.tone}`]}>
+        <div class="bento-copy">
+          <h3>{c.title}</h3>
+          <p>{c.text}</p>
+          {c.chips && <div class="bento-chips">{c.chips.map((t, i) => <span style={`--c:${['#ff5a1f', '#1fa59c', '#f2b705'][i]}`}>{t}</span>)}</div>}
+        </div>
+        <div class="bento-icon ci-on" data-slot={c.id}><CutIcon id={c.id} /></div>
       </li>
     ))}
   </ul>
 </section>
+
+<style is:global>
+  .bento { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  .bento-card { position: relative; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 1.1rem; min-height: 13.5rem; border-radius: 1.75rem; border: 1px solid var(--line); background: var(--card); padding: 1.5rem; overflow: hidden; }
+  .bento-card h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.28rem; line-height: 1.12; letter-spacing: -0.025em; }
+  .bento-card p { margin-top: 0.45rem; font-size: 0.95rem; line-height: 1.38; color: var(--soft); max-width: 34ch; }
+  .bento-icon { width: 4.75rem; height: 4.75rem; flex: none; }
+  .bento-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
+  .bento-chips span { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 99px; background: rgb(255 255 255 / 0.1); padding: 0.28rem 0.7rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .bento-chips span::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 0.16rem; background: var(--c); }
+
+  .tone-ink { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .tone-ink p { color: rgb(255 255 255 / 0.72); }
+  .tone-accent { background: #ffe6da; border-color: #ffd2bf; }
+  .tone-sun { background: #fdf1c7; border-color: #f6e3a1; }
+  .tone-teal { background: #d9f1ee; border-color: #bfe5e0; }
+
+  @media (min-width: 640px) {
+    .bento { grid-template-columns: repeat(2, 1fr); }
+    .bento-card.wide { grid-column: span 2; flex-direction: row; align-items: center; justify-content: space-between; gap: 2rem; padding: 2rem; }
+    .bento-card.wide h3 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); }
+    .bento-card.wide p { font-size: 1.02rem; }
+    .bento-card.wide .bento-icon { width: 8rem; height: 8rem; }
+  }
+  @media (min-width: 1024px) {
+    .bento { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
