@@ -7,6 +7,7 @@ export default defineConfig({
   site: 'https://www.flexmywork.com',
   output: 'static',
   trailingSlash: 'ignore',
-  integrations: [sitemap()],
+  // /brand/* are internal review pages (logo options, social images): never in the sitemap
+  integrations: [sitemap({ filter: (page) => !page.includes('/brand/') })],
   vite: { plugins: [tailwindcss()] },
 });
