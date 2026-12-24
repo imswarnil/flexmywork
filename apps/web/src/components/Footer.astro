@@ -2,13 +2,10 @@
 const year = new Date().getFullYear();
 ---
 <footer
-  class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-6 pb-7 pt-4 text-[13px] text-muted"
+  class="mx-auto flex w-full max-w-6xl flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 pb-6 pt-4 font-type text-[0.74rem] tracking-[0.04em] text-muted"
   data-reveal
-  data-reveal-delay="0.4"
+  data-reveal-delay="0.9"
 >
-  <span>© {year} Flexmywork</span>
-  <span aria-hidden="true" class="text-line">·</span>
-  <a href="/unsubscribe" class="transition-colors hover:text-ink">Unsubscribe</a>
-  <span aria-hidden="true" class="text-line">·</span>
-  <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="transition-colors hover:text-ink">Open source</a>
+  <span>© {year} Flexmywork — made by someone who forgot what they shipped last quarter.</span>
+  <a href="/unsubscribe" class="underline decoration-dotted underline-offset-4 hover:text-red">unsubscribe</a>
 </footer>
