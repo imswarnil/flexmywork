@@ -11,5 +11,5 @@
     "deploy:production": "scripts/deploy-web.sh production",
     "check:site": "node scripts/check-site.mjs apps/web/dist"
   },
-  "packageManager": "pnpm@12.3.4"
+  "packageManager": "pnpm@12.22.0"
 }
