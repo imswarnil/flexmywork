@@ -10,12 +10,14 @@ import CutIcon from './CutIcon.astro';
 // The two sides mirror each other and curve gently around the text.
 // edge: which edge of the video it hides behind, and how far along that edge (0 to 1)
 const items = [
-  { id: 'laptop', rot: -8, home: [-1, 548, 0.24], edge: ['left', 0.24], ease: 'power1.in' },
-  { id: 'notebook', rot: 6, home: [-1, 610, 0.5], edge: ['left', 0.72], ease: 'sine.inOut' },
-  { id: 'mug', rot: -6, home: [-1, 548, 0.76], edge: ['bottom', 0.16], ease: 'power2.in' },
-  { id: 'resume', rot: 8, home: [1, 548, 0.24], edge: ['right', 0.3], ease: 'sine.inOut' },
-  { id: 'pencil', rot: -6, home: [1, 610, 0.5], edge: ['top', 0.84], ease: 'power1.in' },
-  { id: 'trophy', rot: 6, home: [1, 548, 0.76], edge: ['right', 0.78], ease: 'power2.in' },
+  { id: 'laptop', rot: -8, home: [-1, 540, 0.15], edge: ['left', 0.2], ease: 'power1.in' },
+  { id: 'notebook', rot: 6, home: [-1, 615, 0.38], edge: ['left', 0.74], ease: 'sine.inOut' },
+  { id: 'mug', rot: -6, home: [-1, 615, 0.62], edge: ['bottom', 0.14], ease: 'power2.in' },
+  { id: 'folder', rot: 7, home: [-1, 540, 0.85], edge: ['top', 0.18], ease: 'sine.inOut' },
+  { id: 'resume', rot: 8, home: [1, 540, 0.15], edge: ['right', 0.26], ease: 'sine.inOut' },
+  { id: 'pencil', rot: -6, home: [1, 615, 0.38], edge: ['top', 0.84], ease: 'power1.in' },
+  { id: 'plane', rot: 5, home: [1, 615, 0.62], edge: ['bottom', 0.86], ease: 'power2.in' },
+  { id: 'trophy', rot: -7, home: [1, 540, 0.85], edge: ['right', 0.78], ease: 'power2.in' },
 ] as const;
 ---
 <div class="cutouts" aria-hidden="true" data-cutouts>
@@ -35,6 +37,7 @@ const items = [
   }
   .cutout { position: absolute; left: 0; top: 0; width: 104px; height: 104px; will-change: transform; }
   .cut-art { position: absolute; inset: 0; filter: drop-shadow(0 10px 10px rgb(20 22 26 / 0.18)); animation: bob var(--bob, 6s) ease-in-out var(--bob-delay, 0s) infinite alternate; }
+  .cutouts.ci-on .cut-art { animation-play-state: paused; filter: none; }
   @keyframes bob { from { transform: translateY(-5px) rotate(-1.5deg); } to { transform: translateY(6px) rotate(1.5deg); } }
 </style>
 
@@ -76,7 +79,8 @@ const items = [
       const s3 = Math.max(s2 + 240, cardsY - vh * 0.45);
       const roomy = vw >= 1280; // under this the margins beside the hero are too thin to float in
 
-      tl = gsap.timeline({ scrollTrigger: { start: 0, end: s3, scrub: 0.6 } });
+      // once every icon has landed in its card, its own little animation starts
+      tl = gsap.timeline({ scrollTrigger: { start: 0, end: s3, scrub: 0.6, onUpdate: (self) => layer.classList.toggle('ci-on', self.progress > 0.985) } });
 
       layer.querySelectorAll<HTMLElement>('[data-cut]').forEach((el) => {
         const [side, dist, hy] = el.dataset.home!.split(',').map(Number);
@@ -88,10 +92,12 @@ const items = [
 
         // never closer than 76px to the window edge
         const a = { x: vw / 2 + side * Math.min(dist, vw / 2 - 76), y: H.y + hy * Math.min(H.h, vh) };
-        const b = edge === 'left' ? { x: S.x, y: S.y + f * S.h }
-          : edge === 'right' ? { x: S.x + S.w, y: S.y + f * S.h }
-          : edge === 'top' ? { x: S.x + f * S.w, y: S.y }
-          : { x: S.x + f * S.w, y: S.y + S.h };
+        // at the video: tucked behind its edge with about two thirds of the icon showing
+        const OUT = SIZE * 0.2;
+        const b = edge === 'left' ? { x: S.x - OUT, y: S.y + f * S.h }
+          : edge === 'right' ? { x: S.x + S.w + OUT, y: S.y + f * S.h }
+          : edge === 'top' ? { x: S.x + f * S.w, y: S.y - OUT }
+          : { x: S.x + f * S.w, y: S.y + S.h + OUT };
         const c = { x: C.x + C.w / 2, y: C.y + C.h / 2 };
         const at = (p: { x: number; y: number }) => ({ x: p.x - SIZE / 2, y: p.y - SIZE / 2 });
 

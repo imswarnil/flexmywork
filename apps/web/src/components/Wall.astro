@@ -1,16 +1,30 @@
 ---
-// The wall. On wide screens the form sits in the middle like a sun and the notes orbit it on two rings.
-// On small screens the notes are a plain list under the form.
+// The wall: the form in the middle, notes resting on either side (they sway a little, they do not travel),
+// and an original mascot at work on top of the card.
 ---
 <section id="wall" class="wall border-t border-line bg-card/60 scroll-mt-6">
-  <div class="wall-space" data-wall-space>
-    <svg class="wall-rings" aria-hidden="true" data-wall-rings><ellipse /><ellipse /></svg>
-
+  <div class="wall-space">
     <div class="wall-core rv">
+      <svg class="wall-buddy" viewBox="0 0 160 124" aria-hidden="true">
+        <path d="M40 124q0-44 40-44t40 44z" fill="#ff5a1f" />
+        <path d="M70 84v14M90 84v14" stroke="#f6f4ee" stroke-width="3" stroke-linecap="round" />
+        <g class="buddy-head">
+          <circle cx="80" cy="46" r="36" fill="#ff5a1f" />
+          <path d="M48 62a36 36 0 0 0 64 0q-32 16-64 0z" fill="#d94a16" />
+          <ellipse cx="80" cy="50" rx="24" ry="21" fill="#f2c9a0" />
+          <path d="M57 44q23-20 46 0-23-9-46 0z" fill="#14161a" />
+          <g class="buddy-eyes"><circle cx="70" cy="52" r="3.4" fill="#14161a" /><circle cx="90" cy="52" r="3.4" fill="#14161a" /></g>
+          <circle cx="70" cy="52" r="8.5" fill="none" stroke="#14161a" stroke-width="2.4" /><circle cx="90" cy="52" r="8.5" fill="none" stroke="#14161a" stroke-width="2.4" /><path d="M78.5 52h3" stroke="#14161a" stroke-width="2.4" />
+          <path d="M73 63q7 5 14 0" stroke="#14161a" stroke-width="2.4" fill="none" stroke-linecap="round" />
+        </g>
+        <rect x="44" y="88" width="72" height="36" rx="6" fill="#14161a" />
+        <rect x="74.5" y="97" width="2.6" height="13" rx="1.3" fill="#ff5a1f" /><rect x="79.5" y="98" width="8" height="3" rx="1.5" fill="#f6f4ee" /><rect x="79.5" y="103.5" width="5.4" height="3" rx="1.5" fill="#f6f4ee" />
+        <circle cx="44" cy="92" r="7" fill="#f2c9a0" /><circle cx="116" cy="92" r="7" fill="#f2c9a0" />
+      </svg>
       <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">The wall</p>
       <h2 class="mt-2 font-display text-[clamp(2rem,4.4vw,2.7rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
       <p class="mx-auto mt-3 max-w-[32ch] text-[0.98rem] leading-relaxed text-soft">
-        Wish me luck. Pitch an idea. Tell me why it will fail. Your note joins the orbit.
+        Wish me luck. Pitch an idea. Tell me why it will fail. The intern on the laptop reads every one.
       </p>
 
       <form class="mt-5 space-y-2.5 text-left" data-wall-form novalidate>
@@ -36,32 +50,44 @@
 
     <ul class="wall-list" data-wall-list aria-live="polite"></ul>
   </div>
-  <p class="mx-auto mb-10 hidden w-fit rounded-lg border border-dashed border-line px-3 py-2 text-center font-mono text-[0.68rem] uppercase tracking-[0.08em] text-muted" data-wall-local>Preview: the wall service is offline, so notes are kept in this browser only.</p>
 </section>
 
 <style is:global>
-  .wall-space { position: relative; max-width: 72rem; margin: 0 auto; padding: 4.5rem 1.5rem 3rem; }
-  .wall-rings { display: none; }
-  .wall-core { position: relative; z-index: 3; max-width: 26rem; margin: 0 auto; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 1.6rem; padding: 2rem 1.6rem 1.4rem; box-shadow: 0 30px 70px -40px rgb(20 22 26 / 0.4); }
-  .wall-list { display: grid; gap: 0.6rem; margin: 1.6rem auto 0; max-width: 40rem; }
+  .wall-space { max-width: 72rem; margin: 0 auto; padding: 8.5rem 1.5rem 5rem; }
+  .wall-core { position: relative; max-width: 26rem; margin: 0 auto; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 1.6rem; padding: 1.8rem 1.6rem 1.4rem; box-shadow: 0 30px 70px -40px rgb(20 22 26 / 0.4); }
+  .wall-buddy { position: absolute; left: 50%; bottom: 100%; width: 8.5rem; translate: -50% 1px; overflow: visible; }
+  .wall-list { display: grid; gap: 0.7rem; margin: 1.6rem auto 0; max-width: 40rem; }
   @media (min-width: 640px) { .wall-list { grid-template-columns: 1fr 1fr; } }
-  .wall-note { display: flex; align-items: flex-start; gap: 0.6rem; border-radius: 0.95rem; border: 1px solid var(--line); background: var(--card); padding: 0.6rem 0.75rem; }
+  .wall-note { display: flex; align-items: flex-start; gap: 0.6rem; border-radius: 0.95rem; border: 1px solid var(--line); background: var(--card); padding: 0.65rem 0.8rem; }
   .wall-note svg { width: 2rem; height: 2rem; flex: none; }
   .wall-note .txt { font-size: 0.86rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .wall-note .meta { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.35rem; margin-left: 0.35rem; }
 
-  /* the solar system */
+  /* wide screens: form in the middle column, notes down each side */
   @media (min-width: 1024px) {
-    .wall-orbit .wall-space { height: 980px; padding: 0; display: grid; place-items: center; max-width: none; overflow: hidden; }
-    .wall-orbit .wall-space::before { content: ""; position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 90 31 / 0.13), transparent); }
-    .wall-orbit .wall-rings { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-    .wall-orbit .wall-rings ellipse { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 9; stroke-linecap: round; }
-    .wall-orbit .wall-core { width: 26rem; margin: 0; }
-    .wall-orbit .wall-list { position: absolute; inset: 0; display: block; margin: 0; max-width: none; }
-    .wall-orbit .wall-note { position: absolute; left: 0; top: 0; width: 232px; will-change: transform; box-shadow: 0 14px 30px -20px rgb(20 22 26 / 0.45); }
-    .wall-orbit .wall-note .txt { -webkit-line-clamp: 2; }
+    .wall-space { display: grid; grid-template-columns: 1fr 26rem 1fr; column-gap: 2.5rem; row-gap: 1.1rem; align-items: center; }
+    .wall-core { grid-column: 2; grid-row: 1 / span 4; margin: 0; }
+    .wall-list { display: contents; }
+    .wall-note { grid-column: 1; justify-self: end; width: 100%; max-width: 17rem; box-shadow: 0 14px 30px -22px rgb(20 22 26 / 0.45); rotate: var(--tilt, 0deg); translate: var(--nudge, 0) 0; }
+    .wall-note:nth-child(even) { grid-column: 3; justify-self: start; }
+    .wall-note:nth-child(4n + 1) { --tilt: -1.6deg; --nudge: -1.2rem; }
+    .wall-note:nth-child(4n + 2) { --tilt: 1.4deg; --nudge: 1.2rem; }
+    .wall-note:nth-child(4n + 3) { --tilt: 1.2deg; --nudge: 0.6rem; }
+    .wall-note:nth-child(4n + 4) { --tilt: -1.3deg; --nudge: -0.6rem; }
   }
+  @media (prefers-reduced-motion: no-preference) {
+    @media (min-width: 1024px) {
+      .wall-note { animation: wall-sway 6s ease-in-out infinite alternate; }
+      .wall-note:nth-child(3n + 2) { animation-duration: 7.4s; animation-delay: -2s; }
+      .wall-note:nth-child(3n) { animation-duration: 5.2s; animation-delay: -3.4s; }
+    }
+    .buddy-head { transform-box: fill-box; transform-origin: 50% 100%; animation: buddy-nod 5s ease-in-out infinite; }
+    .buddy-eyes { transform-box: fill-box; transform-origin: center; animation: buddy-blink 4.2s infinite; }
+  }
+  @keyframes wall-sway { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
+  @keyframes buddy-nod { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+  @keyframes buddy-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 </style>
 
 <script>
@@ -70,7 +96,6 @@
   const form = document.querySelector<HTMLFormElement>('[data-wall-form]');
   const list = document.querySelector<HTMLElement>('[data-wall-list]');
   if (form && list) {
-    const localTag = document.querySelector<HTMLElement>('[data-wall-local]')!;
     const msg = form.querySelector<HTMLElement>('[data-wall-msg]')!;
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -175,68 +200,11 @@
       return li;
     };
     const render = (notes: Note[]) => {
-      // the orbit holds the ten newest; with only a few notes the samples fill the empty seats
-      const real = notes.slice(0, 10);
-      const shown = real.length >= 4 ? real : [...real, ...SAMPLES];
+      // eight seats, four on each side; with only a few notes the samples fill the empty ones
+      const real = notes.slice(0, 8);
+      const shown = real.length >= 4 ? real : [...real, ...SAMPLES].slice(0, 8);
       list.replaceChildren(...shown.map(card));
-      localTag.classList.toggle('hidden', !offline);
-      seat();
     };
-
-    // ---- orbit: two rings turning in opposite directions around the form ----
-    const space = document.querySelector<HTMLElement>('[data-wall-space]')!;
-    const ringEls = document.querySelectorAll<SVGEllipseElement>('[data-wall-rings] ellipse');
-    const wide = window.matchMedia('(min-width: 1024px)');
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    type Seat = { el: HTMLElement; ring: number; a: number };
-    let seats: Seat[] = [];
-    let rings = [{ rx: 0, ry: 0, period: 90 }, { rx: 0, ry: 0, period: -130 }];
-    let clock = 0, last = 0, paused = false, visible = false, raf = 0;
-
-    const place = () => {
-      const W = space.clientWidth, H = space.clientHeight;
-      for (const s of seats) {
-        const r = rings[s.ring];
-        const th = s.a + (clock / 1000 / r.period) * Math.PI * 2;
-        const depth = (Math.sin(th) + 1) / 2; // 0 at the far side (top), 1 at the near side
-        const x = W / 2 + r.rx * Math.cos(th) - s.el.offsetWidth / 2;
-        const y = H / 2 + r.ry * Math.sin(th) - s.el.offsetHeight / 2;
-        s.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${(0.84 + 0.16 * depth).toFixed(3)})`;
-        s.el.style.opacity = (0.6 + 0.4 * depth).toFixed(2);
-        s.el.style.zIndex = depth > 0.5 ? '2' : '1';
-      }
-    };
-    const tick = (t: number) => {
-      if (!paused) clock += Math.min(64, t - last);
-      last = t;
-      place();
-      raf = visible && !still ? requestAnimationFrame(tick) : 0;
-    };
-    const start = () => { if (!raf && visible && !still && wide.matches) { last = performance.now(); raf = requestAnimationFrame(tick); } };
-    function seat() {
-      const on = wide.matches;
-      document.documentElement.classList.toggle('wall-orbit', on);
-      const els = [...list.children] as HTMLElement[];
-      if (!on) { els.forEach((el) => { el.style.transform = ''; el.style.opacity = ''; }); seats = []; return; }
-      const W = space.clientWidth;
-      rings[0] = { ...rings[0], rx: Math.min(W * 0.34, 440), ry: 345 };
-      rings[1] = { ...rings[1], rx: Math.min(W * 0.47, W / 2 - 150, 640), ry: 430 };
-      ringEls.forEach((e, i) => { e.setAttribute('cx', '50%'); e.setAttribute('cy', '50%'); e.setAttribute('rx', String(rings[i].rx)); e.setAttribute('ry', String(rings[i].ry)); });
-      const inner = Math.min(4, Math.ceil(els.length * 0.4));
-      seats = els.map((el, i) => {
-        const ring = i < inner ? 0 : 1;
-        const count = ring === 0 ? inner : els.length - inner;
-        const k = ring === 0 ? i : i - inner;
-        return { el, ring, a: (k / count) * Math.PI * 2 + (ring ? 0.5 : -0.4) };
-      });
-      place();
-      start();
-    }
-    list.addEventListener('pointerover', (e) => { if ((e.target as Element).closest('.wall-note')) paused = true; });
-    list.addEventListener('pointerout', () => { paused = false; });
-    new IntersectionObserver(([en]) => { visible = en.isIntersecting; start(); }, { rootMargin: '100px' }).observe(space);
-    wide.addEventListener('change', seat);
-    window.addEventListener('resize', () => { if (wide.matches) seat(); });
 
     const load = async () => {
       try {
