@@ -79,3 +79,11 @@ test("unknown routes and oversized bodies are refused", async () => {
   const big = await handler({ requestContext: { http: { method: "POST" } }, rawPath: "/api/subscribe", body: JSON.stringify({ email: "a@b.co", pad: "x".repeat(5000) }) });
   assert.equal(big.statusCode, 400);
 });
+
+test("public lists may be cached by the CDN, everything else may not", async () => {
+  const { handler } = await import("../src/handler.mjs");
+  const get = (path) => handler({ requestContext: { http: { method: "GET" } }, rawPath: path });
+  assert.match((await get("/api/wall")).headers["cache-control"], /s-maxage=30/);
+  assert.match((await get("/api/scores")).headers["cache-control"], /s-maxage=30/);
+  assert.equal((await get("/api/nope")).headers["cache-control"], "no-store");
+});

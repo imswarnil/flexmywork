@@ -1,0 +1,3 @@
+{"Name":"flexmywork-api-short","Comment":"API: cache only what the function marks as shared, for at most a minute","MinTTL":0,"DefaultTTL":0,"MaxTTL":60,
+ "ParametersInCacheKeyAndForwardedToOrigin":{"EnableAcceptEncodingGzip":true,"EnableAcceptEncodingBrotli":true,
+  "HeadersConfig":{"HeaderBehavior":"none"},"CookiesConfig":{"CookieBehavior":"none"},"QueryStringsConfig":{"QueryStringBehavior":"whitelist","QueryStrings":{"Quantity":1,"Items":["fresh"]}}}}
