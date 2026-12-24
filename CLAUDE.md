@@ -17,6 +17,10 @@ self-host, paid hosted version. Full plan lives in [`aws.md`](./aws.md).
 - `video/film-ae/` holds the one minute film: `build.py h|v` writes the After Effects project JSON for the
   16:9 film and the 9:16 reel, `make-sfx.py` makes the sound effects. Renders go to
   `video/film-ae/renders/` (gitignored, never pushed).
+- Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). Deploy with
+  `pnpm deploy:staging` / `pnpm deploy:production`; the full flow is in `docs/deploying.md`.
+- API calls from the page go through `src/lib/api.ts` (`postJson`): a POST to a Lambda URL behind CloudFront
+  must carry `x-amz-content-sha256`, or AWS rejects it.
 - `services/api/` (subscribe, wall) is written but not deployed. `web/` is the old plain HTML landing.
 - Later: a Claude connector (MCP server) so a person can log work and query their log from Claude.
   Not started; keep data shapes simple (dated entries with text, tags and links) so it stays easy.
