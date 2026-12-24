@@ -1,0 +1,145 @@
+---
+// Paper cut-out icons that float beside the hero, drift at different speeds as you scroll (parallax),
+// then settle into the margins as dashed, labelled placeholders: the slots your work will fill.
+// Each icon is flat layers of "paper": a darker sheet underneath, a lighter one on top, and a soft shadow.
+// Positions are in vw / vh. `speed` is how far the icon drifts while the hero scrolls away.
+const items = [
+  { id: 'laptop', label: 'projects', home: [5, 20], dock: [2.2, 16], speed: 0.55, rot: -9 },
+  { id: 'notebook', label: 'work log', home: [11.5, 50], dock: [2.2, 44], speed: 0.25, rot: 7 },
+  { id: 'mug', label: 'daily', home: [4, 76], dock: [2.2, 72], speed: 0.8, rot: -5 },
+  { id: 'resume', label: 'résumé', home: [86.5, 18], dock: [92.2, 16], speed: 0.35, rot: 8 },
+  { id: 'pencil', label: 'notes', home: [81, 49], dock: [92.2, 44], speed: 0.7, rot: -14 },
+  { id: 'trophy', label: 'featured', home: [89, 74], dock: [92.2, 72], speed: 0.45, rot: 6 },
+];
+---
+<div class="cutouts" aria-hidden="true" data-cutouts>
+  {items.map((it, i) => (
+    <div
+      class="cutout"
+      style={`left:${it.home[0]}vw;top:${it.home[1]}vh`}
+      data-cut
+      data-dx={it.dock[0] - it.home[0]}
+      data-dy={it.dock[1] - it.home[1]}
+      data-speed={it.speed}
+      data-rot={it.rot}
+    >
+      <div class="cut-art" style={`--bob:${5 + (i % 3) * 1.3}s;--bob-delay:${-i * 0.9}s`}>
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          {it.id === 'laptop' && <>
+            <rect x="20" y="29" width="84" height="56" rx="8" fill="#0b0c0f" opacity=".22" />
+            <rect x="17" y="24" width="84" height="56" rx="8" fill="#14161a" />
+            <rect x="24" y="31" width="70" height="42" rx="4" fill="#f6f4ee" />
+            <rect x="30" y="38" width="30" height="6" rx="3" fill="#ff5a1f" />
+            <rect x="30" y="49" width="46" height="5" rx="2.5" fill="#c9c5ba" />
+            <rect x="30" y="59" width="36" height="5" rx="2.5" fill="#c9c5ba" />
+            <path d="M7 84h106l-7 11a6 6 0 0 1-5 3H19a6 6 0 0 1-5-3z" fill="#2c3038" />
+            <rect x="48" y="86" width="24" height="4" rx="2" fill="#4a4e57" />
+          </>}
+          {it.id === 'notebook' && <>
+            <rect x="29" y="19" width="70" height="90" rx="8" fill="#0b0c0f" opacity=".2" />
+            <rect x="25" y="14" width="70" height="90" rx="8" fill="#0f6b66" />
+            <rect x="34" y="14" width="61" height="90" rx="6" fill="#1fa59c" />
+            <rect x="44" y="30" width="40" height="22" rx="4" fill="#f6f4ee" />
+            <rect x="50" y="37" width="28" height="4" rx="2" fill="#14161a" />
+            <rect x="50" y="44" width="18" height="3" rx="1.5" fill="#9aa1ad" />
+            {[26, 44, 62, 80].map((y) => <rect x="19" y={y + 2} width="14" height="6" rx="3" fill="#f6f4ee" />)}
+          </>}
+          {it.id === 'mug' && <>
+            <path d="M31 47h56v40a17 17 0 0 1-17 17H48a17 17 0 0 1-17-17z" fill="#0b0c0f" opacity=".2" transform="translate(4 5)" />
+            <path d="M84 56h10a12 12 0 0 1 0 24H84" fill="none" stroke="#d94a16" stroke-width="9" stroke-linecap="round" />
+            <path d="M31 47h56v40a17 17 0 0 1-17 17H48a17 17 0 0 1-17-17z" fill="#ff5a1f" />
+            <rect x="31" y="47" width="56" height="11" rx="2" fill="#d94a16" />
+            <rect x="42" y="68" width="34" height="14" rx="3" fill="#f6f4ee" />
+            <path d="M48 36c-5-7 5-9 0-17M64 36c-5-7 5-9 0-17" fill="none" stroke="#9aa1ad" stroke-width="4" stroke-linecap="round" />
+          </>}
+          {it.id === 'resume' && <>
+            <rect x="29" y="17" width="70" height="92" rx="7" fill="#0b0c0f" opacity=".18" />
+            <rect x="24" y="12" width="70" height="92" rx="7" fill="#ffffff" />
+            <path d="M76 12h11a7 7 0 0 1 7 7v11H83a7 7 0 0 1-7-7z" fill="#dedad0" />
+            <circle cx="42" cy="34" r="9" fill="#f2b705" />
+            <rect x="56" y="28" width="16" height="5" rx="2.5" fill="#14161a" />
+            <rect x="56" y="37" width="12" height="4" rx="2" fill="#9aa1ad" />
+            {[54, 66, 78].map((y, k) => <>
+              <rect x="33" y={y} width="6" height="6" rx="2" fill={['#ff5a1f', '#1fa59c', '#f2b705'][k]} />
+              <rect x="44" y={y + 0.5} width={[40, 32, 37][k]} height="5" rx="2.5" fill="#14161a" />
+            </>)}
+            <rect x="33" y="90" width="30" height="4" rx="2" fill="#c9c5ba" />
+          </>}
+          {it.id === 'pencil' && <g transform="rotate(38 60 60)">
+            <rect x="52" y="12" width="22" height="88" rx="4" fill="#0b0c0f" opacity=".2" />
+            <rect x="48" y="8" width="22" height="14" rx="5" fill="#ff5a1f" />
+            <rect x="48" y="20" width="22" height="8" fill="#9aa1ad" />
+            <rect x="48" y="28" width="22" height="56" fill="#f2b705" />
+            <rect x="55.5" y="28" width="7" height="56" fill="#d9a200" />
+            <path d="M48 84h22l-11 22z" fill="#eadfc8" />
+            <path d="M54.5 97h9L59 106z" fill="#14161a" />
+          </g>}
+          {it.id === 'trophy' && <>
+            <path d="M36 20h52v26a26 26 0 0 1-52 0z" fill="#0b0c0f" opacity=".2" transform="translate(4 5)" />
+            <path d="M36 28H24a14 14 0 0 0 14 22M84 28h12a14 14 0 0 1-14 22" fill="none" stroke="#d9a200" stroke-width="8" stroke-linecap="round" />
+            <path d="M36 20h52v26a26 26 0 0 1-52 0z" fill="#f2b705" />
+            <rect x="55" y="70" width="14" height="16" fill="#d9a200" />
+            <rect x="38" y="86" width="48" height="14" rx="5" fill="#14161a" />
+            <text x="62" y="53" text-anchor="middle" font-size="26" font-weight="800" fill="#14161a" style="font-family:var(--font-display)">1</text>
+          </>}
+        </svg>
+      </div>
+      <div class="cut-slot"><span>{it.label}</span></div>
+    </div>
+  ))}
+</div>
+
+<style>
+  /* only where the margins are wide enough to hold them without touching the copy */
+  .cutouts { display: none; }
+  @media (min-width: 1240px) {
+    .cutouts { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  }
+  .cutout { position: absolute; width: clamp(84px, 7.2vw, 118px); aspect-ratio: 1; will-change: transform; }
+  .cut-art { position: absolute; inset: 0; filter: drop-shadow(0 10px 10px rgb(20 22 26 / 0.18)); animation: bob var(--bob, 6s) ease-in-out var(--bob-delay, 0s) infinite alternate; }
+  @keyframes bob { from { transform: translateY(-5px) rotate(-1.5deg); } to { transform: translateY(6px) rotate(1.5deg); } }
+  .cut-slot {
+    position: absolute; inset: 12%; opacity: 0; border-radius: 16px;
+    border: 1.5px dashed rgb(20 22 26 / 0.28);
+    display: grid; place-items: end center; padding-bottom: 8%;
+  }
+  .cut-slot span { font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(20 22 26 / 0.42); }
+  @media (prefers-reduced-motion: reduce) { .cut-art { animation: none; } }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  gsap.registerPlugin(ScrollTrigger);
+
+  const layer = document.querySelector<HTMLElement>('[data-cutouts]');
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (layer && hero && !reduce) {
+    gsap.matchMedia().add('(min-width: 1240px)', () => {
+      layer.querySelectorAll<HTMLElement>('[data-cut]').forEach((el) => {
+        const d = el.dataset;
+        const speed = Number(d.speed);
+        const art = el.querySelector('.cut-art');
+        const slot = el.querySelector('.cut-slot');
+        gsap.set(el, { rotation: Number(d.rot) });
+
+        const tl = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.8, invalidateOnRefresh: true },
+        });
+        // 1. parallax: each icon drifts up at its own speed while the hero scrolls away
+        tl.to(el, { y: () => -speed * window.innerHeight * 0.32, rotation: Number(d.rot) * -0.6, duration: 0.6 })
+          // 2. settle into the margin and turn into a labelled placeholder
+          .to(el, {
+            x: () => (Number(d.dx) * window.innerWidth) / 100,
+            y: () => (Number(d.dy) * window.innerHeight) / 100,
+            rotation: 0, scale: 0.78, duration: 0.4, ease: 'power2.inOut',
+          })
+          .to(art, { autoAlpha: 0, duration: 0.16 }, '-=0.16')
+          .to(slot, { opacity: 1, duration: 0.16 }, '<');
+      });
+    });
+  }
+</script>

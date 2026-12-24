@@ -3,15 +3,21 @@ import Base from '../layouts/Base.astro';
 import Hero from '../components/Hero.astro';
 import Explainer from '../components/Explainer.astro';
 import Steps from '../components/Steps.astro';
+import Game from '../components/Game.astro';
+import Cutouts from '../components/Cutouts.astro';
 import Wall from '../components/Wall.astro';
 import Footer from '../components/Footer.astro';
 ---
 <Base>
-  <Hero />
-  <main>
-    <Explainer />
-    <Steps />
-    <Wall />
-  </main>
-  <Footer />
+  <Cutouts />
+  <div class="relative z-10">
+    <Hero />
+    <main>
+      <Explainer />
+      <div class="pt-24"><Steps /></div>
+      <Game />
+      <Wall />
+    </main>
+    <Footer />
+  </div>
 </Base>

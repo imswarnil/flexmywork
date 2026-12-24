@@ -1,14 +1,21 @@
 ---
-// The mark: three log lines that are also three steps up.
-// Each entry you write is a line; stacked over time they become a staircase.
+// The mark: a lowercase "f" built from log lines, with a cursor after the last line.
+// The stem is the timeline, the two bars are entries, the orange block is the entry being written now.
 interface Props { size?: number; wordmark?: boolean }
 const { size = 28, wordmark = true } = Astro.props;
 ---
 <span class="inline-flex items-center gap-2.5">
   <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-    <rect x="3" y="21.5" width="14" height="5.5" rx="2.75" fill="var(--ink)" />
-    <rect x="9" y="13.25" width="14" height="5.5" rx="2.75" fill="var(--ink)" />
-    <rect x="15" y="5" width="14" height="5.5" rx="2.75" fill="var(--accent)" />
+    <rect x="5" y="4" width="6" height="24" rx="3" fill="var(--ink)" />
+    <rect x="5" y="4" width="21" height="6" rx="3" fill="var(--ink)" />
+    <rect x="5" y="14" width="13" height="6" rx="3" fill="var(--ink)" />
+    <rect class="logo-cursor" x="20.5" y="14" width="6" height="6" rx="1.6" fill="var(--accent)" />
   </svg>
   {wordmark && <span class="font-display text-[1.28rem] font-bold tracking-[-0.03em] text-ink">flexmywork</span>}
 </span>
+
+<style>
+  .logo-cursor { animation: blink 1.2s steps(1) infinite; }
+  @keyframes blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .logo-cursor { animation: none; } }
+</style>
