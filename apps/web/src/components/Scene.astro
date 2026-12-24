@@ -1,7 +1,7 @@
 ---
 // The street at the bottom of the page tells the product's story, left to right, in a flat 2D city:
 //   1 you log what you did   2 the assistant reads your log   3 a résumé is built from real work
-//   4 you walk into the interview with proof.
+//   4 you walk into the interview ready.
 // The same person appears in 1, 3 and 4. It stands on the footer, which is the ground.
 import { INK, OR, TEAL, SUN, PAPER, SKIN, HERO, upper, stand, robot, books, chip, entry } from '../lib/people';
 
@@ -64,7 +64,7 @@ const win = (x: number, y: number, cols: number, rows: number, c: string) =>
   <!-- 3 and 4: the résumé built from those entries, and walking in with it -->
   <svg class="scene-right" viewBox="-24 0 600 300" preserveAspectRatio="xMaxYMax meet">
     <g transform="translate(0 300)">
-      <Fragment set:html={chip(96, -282, 3, 'RÉSUMÉ FROM REAL WORK') + chip(410, -282, 4, 'WALK IN WITH PROOF')} />
+      <Fragment set:html={chip(96, -282, 3, 'RÉSUMÉ FROM REAL WORK') + chip(410, -282, 4, 'WALK IN READY')} />
       <!-- the résumé on its stand: every line points back to an entry -->
       <ellipse cx="62" cy="1" rx="62" ry="5" fill={INK} opacity=".12" />
       <path d="M34 -40l-14 40M90 -40l14 40M62 -40v40" stroke={INK} stroke-width="5" stroke-linecap="round" />
@@ -75,7 +75,7 @@ const win = (x: number, y: number, cols: number, rows: number, c: string) =>
       <g transform="translate(98 -76)"><circle r="19" fill={TEAL} stroke={INK} stroke-width="2.5" /><path d="M-8 0l6 6l11 -12" fill="none" stroke={PAPER} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /></g>
       <Fragment set:html={stand(176, { ...HERO, right: 'wave', flip: true })} />
 
-      <!-- the interview door, and someone glad to see proof -->
+      <!-- the interview door, and someone glad to see real work -->
       <g transform="translate(494 0)">
         <rect x="-48" y="-182" width="96" height="182" rx="6" fill={INK} /><rect x="-38" y="-172" width="76" height="172" rx="3" fill={PAPER} />
         <rect x="-28" y="-160" width="56" height="50" rx="4" fill={TEAL} opacity=".22" /><circle cx="26" cy="-82" r="5" fill={INK} />

@@ -1,6 +1,6 @@
 # Flexmywork
 
-**You did the work. Keep the proof.**
+**Log what you did. AI remembers the rest.**
 
 A work log of what you really did, learned and shipped. AI reads it as its memory of you: a résumé
 matched to a job, what to study next, your documents found. It never invents.

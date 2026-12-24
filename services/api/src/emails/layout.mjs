@@ -69,7 +69,7 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs,
       <tr><td style="padding:0 6px 16px;font-family:${FONT};">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
           <td valign="middle"><a href="${esc(siteUrl)}" style="text-decoration:none;color:${C.ink};"><img src="${esc(siteUrl)}/logo/mark-128.png" width="26" height="26" alt="" style="vertical-align:middle;border:0;width:26px;height:26px;" /><span style="font-size:19px;font-weight:bold;letter-spacing:-0.02em;color:${C.ink};vertical-align:middle;padding-left:6px;">flexmywork</span></a></td>
-          <td valign="middle" align="right" style="font-family:${MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:${C.muted};">Keep the proof</td>
+          <td valign="middle" align="right" style="font-family:${MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:${C.muted};">Log it. Remember it.</td>
         </tr></table>
       </td></tr>
       <tr><td style="background:${C.accent};border-radius:22px;padding:0 0 6px 0;">
