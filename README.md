@@ -1,41 +1,37 @@
 # Flexmywork
 
-**Log your work. Get your next job.**
+**You did the work. Keep the proof.**
 
-A daily work journal that quietly becomes your résumé, project portfolio and career
-plan. Open-source and self-hostable, built to run cheaply on AWS (pay-per-use).
+A work log of what you really did, learned and shipped. AI reads it as its memory of you: a résumé
+matched to a job, what to study next, your documents found. It never invents.
 
-> **Status:** early access. The landing page (`web/`) is a waitlist for product
-> updates and the changelog. The full app follows.
+> **Status:** not open yet. The site at https://www.flexmywork.com is a waitlist. The app follows.
 
 ## Structure
 
 ```
 flexmywork/
-├─ web/            # static site — plain HTML/CSS/JS (the landing/waitlist for now)
-│  ├─ index.html       # waitlist landing (email capture → subscribe API)
-│  ├─ unsubscribe.html # one-click unsubscribe
-│  ├─ robots.txt  sitemap.xml  llms.txt   # SEO + AI-crawler friendly
-├─ infra/          # infrastructure as code (coming) — S3 + CloudFront + Lambda + DynamoDB
-├─ api/            # serverless handlers (coming) — subscribe / unsubscribe
-├─ aws.md          # architecture, pricing, GTM & open-source plan
-└─ README.md
+├─ apps/web/       # the public site: Astro (static) + Tailwind + GSAP
+├─ services/api/   # Lambda handlers: subscribe / unsubscribe (live), wall (not deployed)
+├─ infra/          # environments, CloudFront function, GitHub deploy role template
+├─ scripts/        # deploy-web.sh and the pre-deploy site check
+├─ video/          # film sources (After Effects generator), not part of the site
+├─ docs/           # deploying.md
+└─ web/            # the first plain HTML landing, kept for reference
 ```
 
 ## Run locally
 
-It's static — open `web/index.html` in a browser, or serve it:
-
 ```bash
-npx serve web      # or: python3 -m http.server -d web 8080
+pnpm install
+pnpm dev          # http://localhost:4321
+pnpm build && pnpm preview
 ```
 
-## Host (AWS, ap-south-1)
+## Branches and deploys
 
-The site is designed for **S3 + CloudFront** (cheapest sensible static hosting).
-The email waitlist is backed by a small **Lambda + DynamoDB** behind a Function URL;
-set the deployed URL into `SUBSCRIBE_ENDPOINT` in `web/index.html`. See
-[`aws.md`](./aws.md) for the full architecture and costs.
+`staging` deploys to the staging site, `main` to production. Work on a feature branch, open a pull
+request into `staging`, then one from `staging` into `main`. Details in [`docs/deploying.md`](./docs/deploying.md).
 
 ## License
 

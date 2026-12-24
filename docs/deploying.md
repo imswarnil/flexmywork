@@ -39,15 +39,17 @@ robots rules or structured data are wrong.
 - `/brand/*` pages are for local review and are never uploaded.
 - Unknown addresses return the 404 page with a real 404 status.
 
-## One-time setup for GitHub Actions
+## How GitHub gets into AWS
 
-The workflow has no AWS keys. It assumes a role through GitHub's identity token.
+The workflow stores no AWS keys. Each deploy job asks GitHub for a short-lived identity token and swaps
+it for the role `flexmywork-github-deploy`, which can only write the two site buckets and clear the two
+CloudFront caches. The role comes from the CloudFormation stack `flexmywork-github-deploy`
+(`infra/github-oidc.yml`) and trusts only this repository's `staging` and `production` environments.
+Its ARN is the repository variable `AWS_DEPLOY_ROLE_ARN`. The `production` environment accepts deploys
+only from `main`, `staging` only from `staging`.
 
-1. An account admin runs the command at the top of `infra/github-oidc.yml` (the everyday deploy user
-   is not allowed to create roles).
-2. In the GitHub repository, add the variable `AWS_DEPLOY_ROLE_ARN` with the role's ARN.
-3. Create two GitHub environments, `staging` and `production`. Limit `production` to the `main` branch
-   and, if you want a pause before going live, add yourself as a required reviewer.
+If the repository is ever deleted and recreated, its ID changes: redeploy the stack with the new name
+(the template's header says how to read it).
 
 ## The domain
 
