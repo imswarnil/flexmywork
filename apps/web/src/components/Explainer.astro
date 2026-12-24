@@ -1,5 +1,5 @@
 ---
-// The idea, told by scrolling. The stage pins and one GSAP timeline is scrubbed by scroll position.
+// The idea as a short looping animation, drawn in SVG and driven by one GSAP timeline.
 // Every square is one thing you did at work. Orange = shipped, teal = learned, yellow = helped.
 const COLORS = ['#ff5a1f', '#1fa59c', '#f2b705'];
 const LINE_Y = 440;
@@ -30,7 +30,7 @@ const scenes = [
 ];
 ---
 <section class="relative" aria-labelledby="explainer-title" data-explainer>
-  <div class="mx-auto flex min-h-[100svh] w-full max-w-5xl flex-col justify-center px-6 py-6">
+  <div class="mx-auto w-full max-w-5xl px-6 pb-24">
     <h2 id="explainer-title" class="sr-only">How Flexmywork works</h2>
 
     <div class="relative overflow-hidden rounded-[1.6rem] bg-stage shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]">
@@ -84,7 +84,10 @@ const scenes = [
       </svg>
 
       <div class="flex items-center gap-3 px-[4.5%] pb-5 pt-1">
-        <span class="shrink-0 font-mono text-[0.66rem] uppercase tracking-[0.1em] text-white/55" data-hint>Scroll</span>
+        <button type="button" data-toggle aria-label="Pause animation" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+          <svg data-icon-pause width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1" width="3.2" height="10" rx="1" /><rect x="7.3" y="1" width="3.2" height="10" rx="1" /></svg>
+          <svg data-icon-play width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="display:none"><path d="M2.5 1.2v9.6L10.6 6z" /></svg>
+        </button>
         <div class="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div class="h-full w-full origin-left rounded-full bg-accent" style="transform:scaleX(0)" data-bar></div></div>
         <div class="hidden items-center gap-3 font-mono text-[0.66rem] uppercase tracking-[0.1em] text-white/55 sm:flex">
           <span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-[3px] bg-accent"></i>shipped</span>
@@ -98,8 +101,6 @@ const scenes = [
 
 <script>
   import { gsap } from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-  gsap.registerPlugin(ScrollTrigger);
 
   const root = document.querySelector<HTMLElement>('[data-explainer]');
   if (root) {
@@ -126,16 +127,13 @@ const scenes = [
     gsap.set(q('.cv-row, .clone, .future, .ring'), { autoAlpha: 0 });
 
     const tl = gsap.timeline({
-      defaults: { ease: 'none' },
-      paused: reduce,
-      scrollTrigger: reduce ? undefined : {
-        trigger: root,
-        start: 'top top',
-        end: '+=3200',
-        pin: true,
-        scrub: 0.6,
-        onUpdate: (st) => { bar.style.transform = `scaleX(${st.progress})`; },
-      },
+      defaults: { ease: 'power2.out' },
+      paused: true,
+      repeat: -1,
+      repeatDelay: 1.4,
+      onUpdate: () => { bar.style.transform = `scaleX(${tl.progress()})`; },
+      // back to the first caption for the next loop
+      onRepeat: () => { gsap.set(caps, { autoAlpha: 0, y: 8 }); gsap.set(caps[0], { autoAlpha: 1, y: 0 }); },
     });
     const hold = (s: number) => tl.to({}, { duration: s });
     // captions are tweens (not callbacks) so they stay right when scrolling backwards
@@ -146,7 +144,7 @@ const scenes = [
     // 1. year one
     tl.to(year(0), { autoAlpha: 1, duration: 0.3 })
       .to(blocks(0), { scale: 1, duration: 0.45, ease: 'back.out(2.2)', stagger: 0.2 });
-    hold(0.8);
+    hold(1.2);
 
     // 2. the years pile up
     say(1);
@@ -159,18 +157,18 @@ const scenes = [
     // 3. the early years fade
     say(2);
     tl.to(old, { fill: '#2b2f37', duration: 0.7, stagger: 0.03 });
-    hold(0.8);
+    hold(1.2);
 
     // 4. the job description
     say(3);
     tl.to(q('.jd'), { autoAlpha: 1, y: 0, duration: 0.5 })
       .to(q('.jd-line'), { scaleX: 1, duration: 0.35, stagger: 0.12 });
-    hold(1);
+    hold(1.4);
 
     // 5. with a log
     say(4);
     tl.to(old, { fill: ownFill, duration: 0.45, stagger: 0.02 });
-    hold(0.9);
+    hold(1.2);
 
     // 6. match: each job line finds a real entry, which becomes a résumé line
     say(5);
@@ -183,19 +181,35 @@ const scenes = [
         .to(c, { attr: { x: 466, y: rowY[i] - 6, width: 12, height: 12, rx: 3.5 }, duration: 0.55, ease: 'power2.inOut' })
         .to(cvRows[i], { autoAlpha: 1, duration: 0.25 }, '-=0.12');
     });
-    hold(1);
+    hold(1.6);
 
     // 7. what next
     say(6);
     tl.to(q('.conn, .ring'), { autoAlpha: 0, duration: 0.3 })
       .to(q('.future'), { autoAlpha: 1, duration: 0.3, stagger: 0.22 });
-    hold(1);
+    hold(2.2);
+
+    const toggle = root.querySelector<HTMLButtonElement>('[data-toggle]')!;
+    const iconPause = root.querySelector<SVGElement>('[data-icon-pause]')!;
+    const iconPlay = root.querySelector<SVGElement>('[data-icon-play]')!;
+    const setIcon = () => {
+      const paused = tl.paused();
+      iconPause.style.display = paused ? 'none' : '';
+      iconPlay.style.display = paused ? '' : 'none';
+      toggle.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
+    };
+    let userPaused = reduce;
+    toggle.addEventListener('click', () => { userPaused = !tl.paused(); tl.paused(userPaused); setIcon(); });
 
     if (reduce) {
-      // no pinning: show the finished picture
-      tl.progress(1);
-      bar.style.transform = 'scaleX(1)';
-      root.querySelector<HTMLElement>('[data-hint]')!.textContent = '';
+      // show the finished picture and leave play to the visitor
+      tl.pause(tl.duration() - 0.05);
+    } else {
+      new IntersectionObserver((entries) => {
+        if (!userPaused) tl.paused(!entries[0].isIntersecting);
+        setIcon();
+      }, { threshold: 0.35 }).observe(root);
     }
+    setIcon();
   }
 </script>

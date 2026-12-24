@@ -18,8 +18,10 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
       First launch 1 January 2027
     </p>
 
-    <h1 class="rv mt-7 font-display font-extrabold leading-[0.98] tracking-[-0.04em] text-ink text-[clamp(2.7rem,8.4vw,5.6rem)]" style="--d:.05s">
-      You did the work.<br /><span class="mark">Keep the proof.</span>
+    <p class="rv mt-9 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-muted" style="--d:.04s">Log entry 001</p>
+    <h1 class="typed mt-3 text-ink text-[clamp(2.1rem,6.6vw,4.5rem)]" data-typed aria-label="You did the work. Keep the proof.">
+      <span class="typed-line" aria-hidden="true">You did the work.</span>
+      <span class="typed-line" aria-hidden="true">Keep the proof.</span>
     </h1>
 
     <p class="rv mx-auto mt-7 max-w-[38ch] text-[clamp(1.08rem,2.2vw,1.32rem)] leading-relaxed text-soft" style="--d:.12s">
@@ -66,6 +68,38 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
     };
     tick();
     setInterval(tick, 1000);
+  }
+
+  // headline: typed out like an entry on an old typewriter. Every letter already holds its place,
+  // so nothing shifts while it types; the orange block is the carriage.
+  const typed = document.querySelector<HTMLElement>('[data-typed]');
+  if (typed) {
+    const chars: HTMLElement[] = [];
+    typed.querySelectorAll<HTMLElement>('.typed-line').forEach((line) => {
+      const text = line.textContent || '';
+      line.textContent = '';
+      [...text, '\u00a0'].forEach((ch) => {
+        const s = document.createElement('span');
+        s.textContent = ch === ' ' ? '\u00a0' : ch;
+        s.className = 'ch';
+        line.append(s);
+        chars.push(s);
+      });
+    });
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) chars.forEach((c) => c.classList.add('on'));
+    else {
+      let i = 0;
+      const step = () => {
+        if (i > 0) { chars[i - 1].classList.remove('cur'); chars[i - 1].classList.add('on'); }
+        if (i >= chars.length) { chars[chars.length - 1].classList.add('cur', 'rest'); return; }
+        chars[i].classList.add('cur');
+        const endOfLine = chars[i].textContent === '\u00a0' && chars[i].nextSibling === null;
+        i += 1;
+        setTimeout(step, endOfLine ? 420 : 45 + Math.random() * 85);
+      };
+      setTimeout(step, 500);
+    }
   }
 
   // share

@@ -1,183 +1,223 @@
 ---
-// "Keep it": a small catch game about the idea. Work falls, your log catches it.
-// Miss a win and it is forgotten. Catch busywork (grey, crossed) and you lose focus.
+// "Type it before it is forgotten": a typing game about logging.
+// Work words fall. Type a word to log it. A word that lands on the bar is forgotten; three and it is over.
+// The faster and cleaner you type, the better your log, and the more an AI has to work with.
 ---
 <section class="mx-auto w-full max-w-5xl px-6 pb-24" aria-labelledby="game-title" data-game>
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">A one minute game</p>
-      <h2 id="game-title" class="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold leading-none tracking-[-0.035em]">How much can you keep?</h2>
+      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">The logging game</p>
+      <h2 id="game-title" class="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold leading-none tracking-[-0.035em]">How fast can you log?</h2>
+      <p class="mt-2 max-w-[46ch] text-[0.98rem] text-soft">The better you type, the better your log. Top 3 scores with an email on the list get 1 month free at launch.</p>
     </div>
-    <dl class="flex gap-6 font-mono text-[0.7rem] uppercase tracking-[0.12em] text-muted">
-      <div><dt>Kept</dt><dd class="tnum font-display text-2xl font-bold tracking-[-0.03em] text-ink" data-score>0</dd></div>
-      <div><dt>Streak</dt><dd class="tnum font-display text-2xl font-bold tracking-[-0.03em] text-ink" data-streak>x1</dd></div>
-      <div><dt>Best</dt><dd class="tnum font-display text-2xl font-bold tracking-[-0.03em] text-ink" data-best>0</dd></div>
-      <div><dt>Memory</dt><dd class="mt-1.5 flex gap-1.5" data-lives><i></i><i></i><i></i></dd></div>
-    </dl>
+    <ol class="min-w-[13rem] rounded-2xl border border-line bg-card px-4 py-3 text-[0.9rem]" data-top aria-label="Top 3 scores"></ol>
   </div>
 
-  <div class="relative overflow-hidden rounded-[1.6rem] bg-stage" data-board>
-    <canvas class="block h-[340px] w-full sm:h-[400px]" style="touch-action:pan-y" aria-label="Catch game. Move the log left and right to catch falling work."></canvas>
-    <div class="absolute inset-0 grid place-items-center bg-stage/80 p-6 text-center" data-overlay>
-      <div>
-        <p class="font-display text-[clamp(1.3rem,3.4vw,2rem)] font-bold tracking-[-0.03em] text-white" data-title>Catch your work before it is forgotten.</p>
-        <p class="mx-auto mt-2 max-w-[40ch] text-[0.95rem] text-white/65" data-text>Move with your mouse, finger or arrow keys. Catch the colours. Skip the grey busywork.</p>
+  <div class="board relative overflow-hidden rounded-[1.6rem] bg-stage" data-board>
+    <dl class="absolute inset-x-0 top-0 z-30 flex items-center gap-5 px-5 pt-4 font-mono text-[0.66rem] uppercase tracking-[0.12em] text-white/50">
+      <div><dt>Score</dt><dd class="tnum font-display text-xl font-bold tracking-[-0.02em] text-white" data-score>0</dd></div>
+      <div><dt>WPM</dt><dd class="tnum font-display text-xl font-bold tracking-[-0.02em] text-white" data-wpm>0</dd></div>
+      <div><dt>Accuracy</dt><dd class="tnum font-display text-xl font-bold tracking-[-0.02em] text-white" data-acc>100%</dd></div>
+      <div><dt>Forgotten</dt><dd class="mt-1.5 flex gap-1.5" data-lives><i></i><i></i><i></i></dd></div>
+      <button type="button" data-full class="ml-auto rounded-full bg-white/10 px-3 py-1.5 text-[0.66rem] font-semibold uppercase tracking-[0.1em] text-white hover:bg-white/20">Full screen</button>
+    </dl>
+
+    <canvas class="block w-full" aria-label="Typing game. Type the falling words before they land on the bar."></canvas>
+    <!-- takes the typing: keeps phone keyboards open and keeps keystrokes off the page -->
+    <input data-keys type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the falling words" class="absolute bottom-0 left-0 h-px w-px opacity-0" />
+
+    <div class="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-stage/85 p-6 pt-16 text-center" data-overlay>
+      <div class="w-full max-w-md">
+        <p class="font-display text-[clamp(1.3rem,3.4vw,2rem)] font-bold tracking-[-0.03em] text-white" data-title>Type it before it is forgotten.</p>
+        <p class="mx-auto mt-2 max-w-[42ch] text-[0.95rem] text-white/65" data-text>Words fall. Type one to log it. If three land on the bar, they are forgotten and the game ends. It gets faster.</p>
         <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-          <button type="button" data-start class="rounded-full bg-accent px-6 py-3 text-[0.95rem] font-semibold text-white transition hover:brightness-110">Play</button>
-          <button type="button" data-share-score hidden class="rounded-full bg-white/10 px-5 py-3 text-[0.95rem] font-semibold text-white hover:bg-white/20">Copy my score</button>
+          <button type="button" data-start class="rounded-full bg-accent px-6 py-3 text-[0.95rem] font-semibold text-white transition hover:brightness-110">Start typing</button>
         </div>
+        <form class="mx-auto mt-5 hidden max-w-sm space-y-2" data-save novalidate>
+          <div class="grid grid-cols-2 gap-2">
+            <input name="name" maxlength="24" autocomplete="nickname" placeholder="Name" aria-label="Name for the scoreboard" class="min-w-0 rounded-full bg-white/10 px-4 py-2.5 text-[0.92rem] text-white outline-none placeholder:text-white/45 focus:bg-white/15" />
+            <input name="email" type="email" autocomplete="email" placeholder="Email (never shown)" aria-label="Email" class="min-w-0 rounded-full bg-white/10 px-4 py-2.5 text-[0.92rem] text-white outline-none placeholder:text-white/45 focus:bg-white/15" />
+          </div>
+          <button type="submit" class="w-full rounded-full bg-white px-5 py-2.5 text-[0.92rem] font-semibold text-ink hover:bg-white/90 disabled:opacity-60">Save my score</button>
+          <p class="min-h-[1.2rem] text-[0.82rem] text-white/65" role="status" aria-live="polite" data-save-msg>Your email puts you on the update list and in the running for the free month.</p>
+        </form>
       </div>
     </div>
   </div>
 </section>
 
-<style>
-  [data-lives] i { width: 0.7rem; height: 0.7rem; border-radius: 3px; background: var(--accent); display: block; }
-  [data-lives] i.gone { background: var(--line); }
+<style is:global>
+  .board canvas { height: 420px; }
+  .board:fullscreen { border-radius: 0; }
+  .board:fullscreen canvas { height: 100vh; }
+  [data-lives] i { width: 0.6rem; height: 0.6rem; border-radius: 3px; background: rgb(255 255 255 / 0.18); display: block; }
+  [data-lives] i.gone { background: var(--accent); }
+  [data-top] li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.15rem 0; }
+  [data-top] li span:first-child { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-top] li b { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+  [data-top] .head { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 </style>
 
 <script>
+  type Word = { text: string; x: number; y: number; w: number; typo: boolean };
+  type Pop = { x: number; y: number; t: number; text: string };
+  type Top = { name: string; score: number; wpm: number };
+
   const root = document.querySelector<HTMLElement>('[data-game]');
   if (root) {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const board = $('[data-board]');
     const canvas = root.querySelector('canvas')!;
     const ctx = canvas.getContext('2d')!;
-    const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
-    const titleEl = root.querySelector<HTMLElement>('[data-title]')!;
-    const textEl = root.querySelector<HTMLElement>('[data-text]')!;
-    const startBtn = root.querySelector<HTMLButtonElement>('[data-start]')!;
-    const shareBtn = root.querySelector<HTMLButtonElement>('[data-share-score]')!;
-    const scoreEl = root.querySelector<HTMLElement>('[data-score]')!;
-    const streakEl = root.querySelector<HTMLElement>('[data-streak]')!;
-    const bestEl = root.querySelector<HTMLElement>('[data-best]')!;
+    const keysEl = $<HTMLInputElement>('[data-keys]');
+    const overlay = $('[data-overlay]');
+    const titleEl = $('[data-title]');
+    const textEl = $('[data-text]');
+    const startBtn = $<HTMLButtonElement>('[data-start]');
+    const saveForm = $<HTMLFormElement>('[data-save]');
+    const saveMsg = $('[data-save-msg]');
+    const topEl = $('[data-top]');
+    const scoreEl = $('[data-score]');
+    const wpmEl = $('[data-wpm]');
+    const accEl = $('[data-acc]');
     const lifeEls = root.querySelectorAll<HTMLElement>('[data-lives] i');
 
-    const COLORS = ['#ff5a1f', '#1fa59c', '#f2b705'];
-    const GREY = '#4a4e57';
-    const SIZE = 26;
-    const KEY = 'fmw-best';
-    type Item = { x: number; y: number; vy: number; kind: number; spin: number };
-    type Pop = { x: number; y: number; t: number; text: string; color: string };
+    // the vocabulary of a work log, short to long
+    const WORDS = [
+      'fix', 'ship', 'test', 'plan', 'demo', 'sync', 'merge', 'learn', 'build', 'debug', 'write', 'review', 'deploy',
+      'design', 'mentor', 'launch', 'refine', 'hotfix', 'report', 'shipped', 'learned', 'release', 'unblock', 'migrate',
+      'present', 'analyse', 'retro', 'standup', 'refactor', 'automate', 'document', 'pipeline', 'dashboard', 'feedback',
+      'estimate', 'optimise', 'onboarded', 'interview', 'prototype', 'benchmark', 'milestone', 'integration', 'postmortem',
+      'deployment', 'experiment', 'performance', 'architecture', 'certification',
+    ];
+    const FONT = '600 19px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+    const KEY_BEST = 'fmw-type-best';
+    const KEY_TOP = 'fmw-type-top';
+    const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-    let W = 0, H = 0, dpr = 1;
-    let trayX = 0, targetX = 0, trayW = 120;
-    let items: Item[] = [];
+    let W = 0, H = 0;
+    let words: Word[] = [];
+    let landed: Word[] = [];
     let pops: Pop[] = [];
-    let pile: number[] = [];
-    let score = 0, streak = 0, lives = 3, best = Number(localStorage.getItem(KEY) || 0);
-    let running = false, visible = true, last = 0, spawnIn = 0, elapsed = 0, raf = 0;
-    const keys = { left: false, right: false };
-    bestEl.textContent = String(best);
+    let buf = '';
+    let score = 0, hits = 0, misses = 0, logged = 0, elapsed = 0, spawnIn = 0, shake = 0;
+    let running = false, visible = true, last = 0, raf = 0, lastWpm = 0;
+    let offline = false;
 
+    const barY = () => H - 46;
     const resize = () => {
       const r = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = r.width; H = r.height;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      trayW = Math.max(84, Math.min(130, W * 0.16));
-      if (!running) { trayX = targetX = W / 2; draw(); }
+      draw();
     };
 
-    const rr = (x: number, y: number, w: number, h: number, r: number) => {
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
-    };
+    const wpm = () => (elapsed > 2 ? Math.round((hits / 5) / (elapsed / 60)) : 0);
+    const acc = () => (hits + misses ? Math.round((hits / (hits + misses)) * 100) : 100);
     const hud = () => {
       scoreEl.textContent = String(score);
-      streakEl.textContent = `x${mult()}`;
-      lifeEls.forEach((el, i) => el.classList.toggle('gone', i >= lives));
+      wpmEl.textContent = String(wpm());
+      accEl.textContent = `${acc()}%`;
+      lifeEls.forEach((el, i) => el.classList.toggle('gone', i < landed.length));
     };
-    const mult = () => 1 + Math.min(4, Math.floor(streak / 5));
 
     const spawn = () => {
-      const difficulty = Math.min(1, elapsed / 60);
-      const bad = Math.random() < 0.14 + difficulty * 0.14;
-      items.push({
-        x: SIZE + Math.random() * (W - SIZE * 2),
-        y: -SIZE,
-        vy: 150 + difficulty * 260 + Math.random() * 60,
-        kind: bad ? 3 : Math.floor(Math.random() * 3),
-        spin: (Math.random() - 0.5) * 0.6,
-      });
-      spawnIn = 0.95 - difficulty * 0.6 + Math.random() * 0.2;
-    };
-
-    const loseLife = (x: number, y: number, text: string) => {
-      lives -= 1; streak = 0;
-      pops.push({ x, y, t: 0, text, color: '#9aa1ad' });
-      if (lives <= 0) end();
+      const level = Math.min(1, elapsed / 90);
+      // longer words unlock as the game goes on
+      const pool = WORDS.slice(0, Math.round(12 + level * (WORDS.length - 12)));
+      let text = pool[Math.floor(Math.random() * pool.length)];
+      // no two falling words may start with the same letter, so every keystroke has one meaning
+      for (let i = 0; i < 12 && words.some((w) => w.text[0] === text[0]); i++) text = pool[Math.floor(Math.random() * pool.length)];
+      if (words.some((w) => w.text[0] === text[0])) { spawnIn = 0.25; return; }
+      ctx.font = FONT;
+      const w = ctx.measureText(text).width;
+      words.push({ text, w, x: 20 + Math.random() * Math.max(1, W - w - 40), y: 62, typo: false });
+      spawnIn = 2.0 - level * 1.25 + Math.random() * 0.3;
     };
 
     const update = (dt: number) => {
       elapsed += dt;
-      if (keys.left) targetX -= 620 * dt;
-      if (keys.right) targetX += 620 * dt;
-      targetX = Math.max(trayW / 2, Math.min(W - trayW / 2, targetX));
-      trayX += (targetX - trayX) * Math.min(1, dt * 18);
-
+      const speed = 34 + Math.min(1, elapsed / 90) * 96; // px per second, climbing slowly
       spawnIn -= dt;
       if (spawnIn <= 0) spawn();
+      shake = Math.max(0, shake - dt);
 
-      const trayY = H - 34;
-      items = items.filter((it) => {
-        it.y += it.vy * dt;
-        const caught = it.y + SIZE / 2 >= trayY && it.y - SIZE / 2 <= trayY + 10 && Math.abs(it.x - trayX) <= trayW / 2 + SIZE / 3;
-        if (caught) {
-          if (it.kind === 3) loseLife(it.x, trayY - 20, 'busywork');
-          else {
-            streak += 1;
-            const gain = mult();
-            score += gain;
-            pile = [...pile, it.kind].slice(-4);
-            pops.push({ x: it.x, y: trayY - 20, t: 0, text: `+${gain}`, color: COLORS[it.kind] });
-          }
-          return false;
+      const floor = barY() - 8 - landed.length * 24;
+      for (const w of [...words]) {
+        w.y += speed * dt;
+        if (w.y >= floor) {
+          words = words.filter((x) => x !== w);
+          landed.push({ ...w, y: floor });
+          if (buf && w.text.startsWith(buf)) buf = '';
+          pops.push({ x: w.x + w.w / 2, y: floor - 16, t: 0, text: 'forgotten' });
+          if (landed.length >= 3) { end(); return; }
         }
-        if (it.y - SIZE > H) {
-          if (it.kind !== 3) loseLife(it.x, H - 30, 'forgotten');
-          return false;
-        }
-        return true;
-      });
-      pops = pops.filter((p) => (p.t += dt) < 0.7);
+      }
+      pops = pops.filter((p) => (p.t += dt) < 0.8);
       hud();
     };
 
     const draw = () => {
       ctx.clearRect(0, 0, W, H);
-      // floor line
-      ctx.strokeStyle = '#3a3f49'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(24, H - 12); ctx.lineTo(W - 24, H - 12); ctx.stroke();
+      ctx.save();
+      if (shake > 0) ctx.translate((Math.random() - 0.5) * 6, 0);
+      const by = barY();
 
-      for (const it of items) {
-        ctx.save();
-        ctx.translate(it.x, it.y); ctx.rotate(it.spin * (it.y / H));
-        ctx.fillStyle = it.kind === 3 ? GREY : COLORS[it.kind];
-        rr(-SIZE / 2, -SIZE / 2, SIZE, SIZE, 7); ctx.fill();
-        if (it.kind === 3) {
-          ctx.strokeStyle = '#9aa1ad'; ctx.lineWidth = 2.4;
-          ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, 6); ctx.moveTo(6, -6); ctx.lineTo(-6, 6); ctx.stroke();
+      // the bar: anything that lands here is forgotten
+      ctx.fillStyle = '#2b2f37';
+      ctx.beginPath(); ctx.roundRect(16, by, W - 32, 8, 4); ctx.fill();
+      ctx.font = '600 10px ui-monospace, Menlo, monospace';
+      ctx.fillStyle = '#6b7280'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('FORGOTTEN BELOW THIS LINE', 18, by + 26);
+
+      ctx.font = FONT; ctx.textBaseline = 'middle';
+      for (const w of landed) { ctx.fillStyle = '#4a4e57'; ctx.fillText(w.text, w.x, w.y); }
+
+      const target = buf ? words.find((w) => w.text.startsWith(buf)) : undefined;
+      for (const w of words) {
+        if (w === target) {
+          ctx.fillStyle = 'rgb(255 90 31 / 0.14)';
+          ctx.beginPath(); ctx.roundRect(w.x - 8, w.y - 15, w.w + 16, 30, 8); ctx.fill();
+          const done = ctx.measureText(buf).width;
+          ctx.fillStyle = '#ff5a1f'; ctx.fillText(buf, w.x, w.y);
+          ctx.fillStyle = '#ffffff'; ctx.fillText(w.text.slice(buf.length), w.x + done, w.y);
+        } else {
+          ctx.fillStyle = '#e9e6de'; ctx.fillText(w.text, w.x, w.y);
         }
-        ctx.restore();
       }
 
-      // the log: a tray with the last few catches stacked on it
-      const trayY = H - 34;
-      pile.forEach((k, i) => {
-        ctx.fillStyle = COLORS[k];
-        rr(trayX - trayW / 2 + 10 + i * 22, trayY - 20, 18, 18, 5); ctx.fill();
-      });
-      ctx.fillStyle = '#f6f4ee';
-      rr(trayX - trayW / 2, trayY, trayW, 12, 6); ctx.fill();
-      ctx.fillStyle = '#ff5a1f';
-      rr(trayX + trayW / 2 - 26, trayY, 26, 12, 6); ctx.fill();
-
-      ctx.font = '700 15px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
+      ctx.font = '700 13px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
       for (const p of pops) {
-        ctx.globalAlpha = 1 - p.t / 0.7;
-        ctx.fillStyle = p.color;
-        ctx.fillText(p.text, Math.max(52, Math.min(W - 52, p.x)), p.y - p.t * 46);
+        ctx.globalAlpha = 1 - p.t / 0.8;
+        ctx.fillStyle = p.text === 'forgotten' ? '#9aa1ad' : '#1fa59c';
+        ctx.fillText(p.text, Math.max(50, Math.min(W - 50, p.x)), p.y - p.t * 40);
       }
       ctx.globalAlpha = 1;
+      ctx.restore();
+    };
+
+    const type = (ch: string) => {
+      if (!running) return;
+      const c = ch.toLowerCase();
+      if (!/^[a-z]$/.test(c)) return;
+      const next = buf + c;
+      // the lowest matching word is the most urgent one
+      const match = words.filter((w) => w.text.startsWith(next)).sort((a, b) => b.y - a.y)[0];
+      if (!match) {
+        misses += 1; shake = 0.12;
+        const cur = words.find((w) => buf && w.text.startsWith(buf));
+        if (cur) cur.typo = true;
+        return;
+      }
+      hits += 1; buf = next;
+      if (match.text === next) {
+        const gain = next.length * 10 + (match.typo ? 0 : next.length * 5);
+        score += gain; logged += 1; buf = '';
+        words = words.filter((w) => w !== match);
+        pops.push({ x: match.x + match.w / 2, y: match.y, t: 0, text: `logged +${gain}` });
+      }
     };
 
     const frame = (now: number) => {
@@ -189,11 +229,11 @@
     };
 
     const start = () => {
-      items = []; pops = []; pile = [];
-      score = 0; streak = 0; lives = 3; elapsed = 0; spawnIn = 0.5;
-      trayX = targetX = W / 2;
-      overlay.hidden = true; overlay.style.display = 'none';
+      words = []; landed = []; pops = []; buf = '';
+      score = 0; hits = 0; misses = 0; logged = 0; elapsed = 0; spawnIn = 0.4;
+      overlay.style.display = 'none';
       running = true; last = performance.now();
+      keysEl.value = ''; keysEl.focus({ preventScroll: true });
       hud();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
@@ -201,40 +241,87 @@
 
     const end = () => {
       running = false;
+      lastWpm = wpm();
+      const best = Number(localStorage.getItem(KEY_BEST) || 0);
       const record = score > best;
-      if (record) { best = score; localStorage.setItem(KEY, String(best)); bestEl.textContent = String(best); }
-      titleEl.textContent = record ? `New best. You kept ${score}.` : `You kept ${score}.`;
-      textEl.textContent = 'The rest is gone, like most of what we do at work. A log keeps all of it.';
+      if (record) localStorage.setItem(KEY_BEST, String(score));
+      titleEl.textContent = record && score > 0 ? `New best: ${score}` : `Score: ${score}`;
+      textEl.textContent = `${logged} entries logged at ${lastWpm} words a minute, ${acc()}% accurate. Three were forgotten.`;
       startBtn.textContent = 'Play again';
-      shareBtn.hidden = false;
-      overlay.hidden = false; overlay.style.display = '';
-      draw();
+      saveForm.classList.toggle('hidden', score <= 0);
+      overlay.style.display = '';
+      hud(); draw();
     };
 
-    const pointer = (e: PointerEvent) => { targetX = e.clientX - canvas.getBoundingClientRect().left; };
-    canvas.addEventListener('pointermove', pointer);
-    canvas.addEventListener('pointerdown', pointer);
-    window.addEventListener('keydown', (e) => {
-      if (!running || !visible) return;
-      if (e.key === 'ArrowLeft') { keys.left = true; e.preventDefault(); }
-      if (e.key === 'ArrowRight') { keys.right = true; e.preventDefault(); }
-    });
-    window.addEventListener('keyup', (e) => {
-      if (e.key === 'ArrowLeft') keys.left = false;
-      if (e.key === 'ArrowRight') keys.right = false;
-    });
-    startBtn.addEventListener('click', start);
-    shareBtn.addEventListener('click', async () => {
+    // --- top 3 ---
+    const readLocal = (): Top[] => { try { return JSON.parse(localStorage.getItem(KEY_TOP) || '[]'); } catch { return []; } };
+    const renderTop = (top: Top[]) => {
+      const head = document.createElement('li');
+      head.className = 'head';
+      head.textContent = offline ? 'Top 3 on this device' : 'Top 3';
+      const rows = [0, 1, 2].map((i) => {
+        const li = document.createElement('li');
+        const name = document.createElement('span');
+        const val = document.createElement('b');
+        name.textContent = `${i + 1}. ${top[i]?.name || 'Open spot'}`;
+        val.textContent = top[i] ? String(top[i].score) : '';
+        li.append(name, val);
+        return li;
+      });
+      topEl.replaceChildren(head, ...rows);
+    };
+    const loadTop = async () => {
       try {
-        await navigator.clipboard.writeText(`I kept ${score} work wins from being forgotten. Can you beat it? https://www.flexmywork.com`);
-        shareBtn.textContent = 'Copied';
-        setTimeout(() => { shareBtn.textContent = 'Copy my score'; }, 2000);
-      } catch { /* clipboard blocked */ }
+        const res = await fetch('/api/scores');
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error('offline');
+        const data = await res.json();
+        renderTop(Array.isArray(data.top) ? data.top : []);
+      } catch { offline = true; renderTop(readLocal()); }
+    };
+
+    saveForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(saveForm);
+      const name = String(fd.get('name') || '').trim() || 'Anonymous';
+      const email = String(fd.get('email') || '').trim();
+      if (!EMAIL_RE.test(email)) { saveMsg.textContent = 'Add a valid email to save your score.'; return; }
+      const btn = saveForm.querySelector('button')!;
+      btn.disabled = true;
+      saveMsg.textContent = 'Saving…';
+      try {
+        if (offline) throw new Error('offline');
+        const sub = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, source: 'game' }) });
+        if (!sub.ok) throw new Error('failed');
+        const res = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, name, score, wpm: lastWpm }) });
+        if (!res.ok) throw new Error('failed');
+        saveMsg.textContent = 'Saved. You are on the list and in the running.';
+        await loadTop();
+      } catch {
+        offline = true;
+        const top = [...readLocal(), { name, score, wpm: lastWpm }].sort((a, b) => b.score - a.score).slice(0, 3);
+        localStorage.setItem(KEY_TOP, JSON.stringify(top));
+        renderTop(top);
+        saveMsg.textContent = 'Saved on this device only. The score service is not reachable.';
+      } finally { btn.disabled = false; }
     });
 
-    // pause when scrolled away, so nothing is lost while you read the rest of the page
+    // --- input ---
+    keysEl.addEventListener('input', () => { for (const ch of keysEl.value) type(ch); keysEl.value = ''; });
+    keysEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace') { buf = buf.slice(0, -1); e.preventDefault(); }
+      if (e.key === 'Escape') buf = '';
+    });
+    canvas.addEventListener('pointerdown', () => { if (running) keysEl.focus({ preventScroll: true }); });
+    startBtn.addEventListener('click', start);
+    $<HTMLButtonElement>('[data-full]').addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else board.requestFullscreen?.().catch(() => {});
+      if (running) keysEl.focus({ preventScroll: true });
+    });
+
     new IntersectionObserver((en) => { visible = en[0].isIntersecting; last = performance.now(); }, { threshold: 0.3 }).observe(canvas);
     new ResizeObserver(resize).observe(canvas);
     resize();
+    loadTop();
   }
 </script>
