@@ -2,7 +2,13 @@
 # lets GitHub Actions in ONE repository assume a role that can only publish the marketing site.
 #
 #   aws cloudformation deploy --stack-name flexmywork-github-deploy --template-file infra/github-oidc.yml \
-#     --capabilities CAPABILITY_NAMED_IAM --region ap-south-1 --parameter-overrides Repo=OWNER/REPO
+#     --capabilities CAPABILITY_NAMED_IAM --region ap-south-1 \
+#     --parameter-overrides 'Repo=imswarnil@31561157/flexmywork@1510110637'
+#
+# Repo must be the name exactly as GitHub writes it in the token. This repository uses GitHub's
+# immutable subject, owner@ownerId/repo@repoId. Read it with:
+#   gh api repos/OWNER/REPO/actions/oidc/customization/sub --jq .sub_claim_prefix   (drop the leading "repo:")
+# A repository without that setting uses plain owner/repo.
 #
 # Then put the RoleArn output into the GitHub repository variable AWS_DEPLOY_ROLE_ARN.
 AWSTemplateFormatVersion: '2010-09-09'
@@ -11,7 +17,7 @@ Description: GitHub Actions deploy role for the Flexmywork marketing site (OIDC,
 Parameters:
   Repo:
     Type: String
-    Description: GitHub repository as owner/name
+    Description: Repository as it appears in the token subject (owner/name, or owner@id/name@id)
   CreateProvider:
     Type: String
     Default: 'true'
