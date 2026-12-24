@@ -1,0 +1,62 @@
+/* Flexa's moods. Her holder sets them:  <div data-flexa data-mood="idle"> <Flexa /> </div>
+   idle · happy · joy (she writes) · shy · watch · dizzy · dance.   See README.md. */
+[data-flexa] .flexa { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* which face is showing */
+[data-flexa] :is(.f-m, .f-shut, .f-cheeks) { opacity: 0; transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1); }
+[data-flexa] .f-pupils { transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform 0.18s ease-out; }
+[data-flexa] .f-open { transform-box: fill-box; transform-origin: center; transition: opacity 0.25s, transform 0.3s ease; }
+[data-flexa] :is(.f-smile, .f-grin) { transform-box: fill-box; transform-origin: 50% 0; }
+[data-flexa] .f-smile { transform: translateY(3px) scaleY(0.02); }
+[data-flexa] .f-grin { transform: scaleY(0.2); }
+[data-flexa] .f-dizzy { opacity: 0; fill: none; stroke: #14161a; stroke-width: 3.2; stroke-linecap: round; }
+[data-flexa] .f-dizzy path { transform-box: fill-box; transform-origin: center; }
+
+[data-flexa][data-mood="idle"] .f-smile { opacity: 1; transform: translateY(1px) scaleY(0.45); }
+[data-flexa]:is([data-mood="happy"], [data-mood="shy"], [data-mood="watch"]) .f-smile { opacity: 1; transform: none; }
+[data-flexa]:is([data-mood="joy"], [data-mood="dance"]) :is(.f-smile, .f-grin) { transform: none; }
+[data-flexa]:is([data-mood="joy"], [data-mood="dance"]) :is(.f-grin, .f-cheeks) { opacity: 1; }
+[data-flexa]:is([data-mood="happy"], [data-mood="watch"]) .f-cheeks { opacity: 1; }
+[data-flexa][data-mood="watch"] .f-pupils { transition: none; }
+[data-flexa][data-mood="shy"] :is(.f-shut, .f-cheeks) { opacity: 1; }
+[data-flexa][data-mood="shy"] .f-open { opacity: 0; transform: scaleY(0.1); }
+[data-flexa][data-mood="dizzy"] :is(.f-dizzy, .f-wavy) { opacity: 1; }
+[data-flexa][data-mood="dizzy"] .f-open { opacity: 0; }
+
+/* body language */
+[data-flexa] .fx-body { transform-box: fill-box; transform-origin: 50% 100%; }
+[data-flexa] .fx-arm { transform-box: fill-box; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+[data-flexa] .fx-arm-l { transform-origin: 100% 0; }
+[data-flexa] .fx-arm-r { transform-origin: 0 0; }
+[data-flexa] .fx-eraser { transform-box: fill-box; transform-origin: 50% 100%; }
+[data-flexa] .fx-line { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
+[data-flexa][data-mood="happy"] .flexa { transform: rotate(-4deg) scale(1.04); }
+[data-flexa][data-mood="happy"] .fx-arm-r { transform: rotate(-105deg); }
+[data-flexa]:is([data-mood="joy"], [data-mood="dance"]) .fx-arm-l { transform: rotate(105deg); }
+[data-flexa]:is([data-mood="joy"], [data-mood="dance"]) .fx-arm-r { transform: rotate(-105deg); }
+[data-flexa][data-mood="shy"] .fx-arm-l { transform: rotate(-28deg); }
+[data-flexa][data-mood="shy"] .fx-arm-r { transform: rotate(28deg); }
+[data-flexa][data-mood="shy"] .flexa { transform: rotate(5deg); }
+[data-flexa][data-mood="joy"] .fx-line { opacity: 0.55; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-flexa][data-mood="idle"] .fx-body { animation: fx-breathe 3.2s ease-in-out infinite alternate; }
+  [data-flexa][data-mood="idle"] .f-open { animation: fx-blink 5.5s infinite; }
+  [data-flexa][data-mood="happy"] .fx-arm-r { animation: fx-wave 0.5s ease-in-out infinite alternate; }
+  /* joy: she is writing. She rocks on her point and a line appears under it. */
+  [data-flexa][data-mood="joy"] .fx-body { animation: fx-write 0.42s ease-in-out infinite alternate; }
+  [data-flexa][data-mood="joy"] .fx-line { animation: fx-scribble 1.6s linear infinite; }
+  [data-flexa][data-mood="joy"] .fx-eraser { animation: fx-wiggle 0.42s ease-in-out infinite alternate; }
+  [data-flexa][data-mood="dance"] .flexa { animation: fx-dance 0.62s linear infinite; }
+  [data-flexa][data-mood="dizzy"] .flexa { animation: fx-dizzy 0.45s ease-in-out infinite alternate; }
+  [data-flexa][data-mood="dizzy"] .f-dizzy path { animation: fx-spin 0.7s linear infinite; }
+}
+@keyframes fx-breathe { from { transform: scale(1, 1); } to { transform: scale(1.015, 0.985); } }
+@keyframes fx-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes fx-wave { from { transform: rotate(-90deg); } to { transform: rotate(-125deg); } }
+@keyframes fx-write { from { transform: rotate(-7deg) translateX(-3px); } to { transform: rotate(7deg) translateX(3px); } }
+@keyframes fx-wiggle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes fx-scribble { 0% { stroke-dashoffset: 100; } 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes fx-dance { 0% { transform: translate(-9px, 0) rotate(-14deg); } 25% { transform: translate(0, -12px) rotate(0deg) scale(1.08); } 50% { transform: translate(9px, 0) rotate(14deg); } 75% { transform: translate(0, -12px) rotate(0deg) scale(1.08); } 100% { transform: translate(-9px, 0) rotate(-14deg); } }
+@keyframes fx-dizzy { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }

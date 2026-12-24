@@ -8,6 +8,8 @@ self-host, paid hosted version.
 - `apps/web/` is the public site: **Astro 5 (static) + Tailwind v4 + GSAP**, one page built from
   `src/components/*.astro` (Hero, Film, Idea, Founder, Game, Wall, Faq, Share with Scene). Build with
   `cd apps/web && pnpm exec astro build`; preview with `pnpm exec astro preview --port 4399`.
+- **Flexa** is the product's character, a chubby pencil who loves writing: drawing, moods and character
+  sheet live in `apps/web/src/flexa/` (read its README before using or changing her).
 - The idea in one line: a work log of what you really did, which AI reads as its memory of you
   (retrieval over your own entries) to build résumés, learning plans and find documents. It never invents.
 - For search and AI assistants: generated `robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,

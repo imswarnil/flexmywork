@@ -1,27 +1,14 @@
 ---
 // The wall: the form in the middle, notes resting on either side (they sway a little, they do not travel),
-// and an original mascot at work on top of the card.
+// and Flexa (src/flexa) at work on top of the card.
+import Flexa from '../flexa/Flexa.astro';
 ---
 <section id="wall" class="wall border-t border-line bg-card/60 scroll-mt-6">
   <div class="wall-space">
     <div class="wall-core rv">
-      <div class="wall-face" data-face data-mood="idle" aria-hidden="true">
-        <svg viewBox="0 0 120 120">
-          <circle cx="63" cy="66" r="50" fill="#14161a" opacity=".14" />
-          <circle cx="60" cy="62" r="50" fill="#ff5a1f" />
-          <path d="M22 44a42 42 0 0 1 40-26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".28" />
-          <g class="f-cheeks"><circle cx="30" cy="74" r="8" fill="#ffb199" /><circle cx="90" cy="74" r="8" fill="#ffb199" /></g>
-          <g class="f-open">
-            <ellipse cx="42" cy="54" rx="9" ry="11" fill="#fff" /><ellipse cx="78" cy="54" rx="9" ry="11" fill="#fff" />
-            <g class="f-pupils"><circle cx="42" cy="55" r="4.6" fill="#14161a" /><circle cx="78" cy="55" r="4.6" fill="#14161a" /></g>
-          </g>
-          <path class="f-shut" d="M33 56q9 7 18 0M69 56q9 7 18 0" fill="none" stroke="#14161a" stroke-width="4" stroke-linecap="round" />
-          <path class="f-m f-smile" d="M42 80q18 14 36 0" fill="none" stroke="#14161a" stroke-width="4.5" stroke-linecap="round" vector-effect="non-scaling-stroke" />
-          <g class="f-dizzy"><path d="M42 54m-8 0a8 8 0 1 1 8 8 5.5 5.5 0 1 1 5.5-5.5 3 3 0 1 1-3-3" /><path d="M78 54m-8 0a8 8 0 1 1 8 8 5.5 5.5 0 1 1 5.5-5.5 3 3 0 1 1-3-3" /></g>
-          <path class="f-m f-wavy" d="M42 84q4.5-6 9 0t9 0 9 0 9 0" fill="none" stroke="#14161a" stroke-width="4.5" stroke-linecap="round" />
-          <g class="f-m f-grin"><path d="M38 76h44a22 22 0 0 1-44 0z" fill="#14161a" /><path d="M48 91q12-8 24 0-12 9-24 0z" fill="#ff8a8a" /></g>
-        </svg>
-        <span class="wall-bubble">I won't spam.</span>
+      <div class="wall-face" data-face data-flexa data-mood="idle" aria-hidden="true">
+        <Flexa />
+        <span class="wall-bubble">I won't spam. Pencil's honour.</span>
       </div>
       <div class="wall-holder" data-holder aria-hidden="true"></div>
       <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">The wall</p>
@@ -61,40 +48,12 @@
 <style is:global>
   .wall-space { max-width: 72rem; margin: 0 auto; padding: 7.5rem 1.5rem 5rem; }
   .wall-core { position: relative; max-width: 26rem; margin: 0 auto; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 1.6rem; padding: 1.8rem 1.6rem 1.4rem; box-shadow: 0 30px 70px -40px rgb(20 22 26 / 0.4); }
-  .wall-face { position: relative; width: 6.4rem; height: 6.4rem; margin: -5rem auto 0.7rem; }
-  .wall-face svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  .wall-face .f-pupils { transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform 0.18s ease-out; }
-  .wall-face .f-m, .wall-face .f-shut, .wall-face .f-cheeks { opacity: 0; transition: opacity 0.18s; }
-  .wall-face .f-open { transition: opacity 0.12s; }
+  .wall-face { position: relative; width: 6rem; height: 7.8rem; margin: -6.3rem auto 0.5rem; }
   /* waiting: no expression */
-  .wall-face .f-m, .wall-face .f-shut, .wall-face .f-cheeks { transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1); }
-  .wall-face .f-smile, .wall-face .f-grin { transform-box: fill-box; transform-origin: 50% 0; }
-  .wall-face .f-smile { transform: translateY(3px) scaleY(0.02); }
-  .wall-face .f-grin { transform: scaleY(0.2); }
-  .wall-face .f-open { transform-box: fill-box; transform-origin: center; transition: opacity 0.25s, transform 0.3s ease; }
-  .wall-face[data-mood="idle"] .f-smile { opacity: 1; }
-  .wall-face:is([data-mood="happy"], [data-mood="shy"], [data-mood="watch"]) .f-smile { opacity: 1; transform: none; }
-  .wall-face:is([data-mood="joy"], [data-mood="dance"]) .f-smile { transform: none; }
-  .wall-face:is([data-mood="joy"], [data-mood="dance"]) .f-grin { transform: none; }
-  .wall-face[data-mood="shy"] .f-open { transform: scaleY(0.1); }
-  .wall-face[data-mood="watch"] .f-cheeks { opacity: 1; }
-  .wall-face[data-mood="watch"] .f-pupils { transition: none; }
   /* someone showed up */
-  .wall-face[data-mood="happy"] .f-smile { opacity: 1; }
-  .wall-face[data-mood="happy"] svg { transform: rotate(-4deg) scale(1.04); }
   /* they are typing: delighted, reading along */
-  .wall-face[data-mood="joy"] .f-grin, .wall-face[data-mood="joy"] .f-cheeks { opacity: 1; }
-  .wall-face[data-mood="joy"] svg { transform: scale(1.1); }
   /* the email field: eyes shut, promise made */
-  .wall-face[data-mood="shy"] .f-shut, .wall-face[data-mood="shy"] .f-smile, .wall-face[data-mood="shy"] .f-cheeks { opacity: 1; }
-  .wall-face[data-mood="shy"] .f-open { opacity: 0; }
-  /* dizzy: you waved the cursor about too fast */
-  .wall-face .f-dizzy { opacity: 0; fill: none; stroke: #14161a; stroke-width: 3.2; stroke-linecap: round; }
-  .wall-face .f-dizzy path { transform-box: fill-box; transform-origin: center; }
-  .wall-face[data-mood="dizzy"] .f-dizzy, .wall-face[data-mood="dizzy"] .f-wavy { opacity: 1; }
-  .wall-face[data-mood="dizzy"] .f-open { opacity: 0; }
   /* posted: dancing */
-  .wall-face[data-mood="dance"] .f-grin, .wall-face[data-mood="dance"] .f-cheeks { opacity: 1; }
   /* while a note is on its way to the board, the form steps aside and the face holds the card */
   .wall-holder { display: none; }
   .wall-core.sending form, .wall-core.sending > p, .wall-core.sending > h2 { display: none; }
@@ -138,18 +97,10 @@
       .wall-note:nth-child(3n + 2) { animation-duration: 7.4s; animation-delay: -2s; }
       .wall-note:nth-child(3n) { animation-duration: 5.2s; animation-delay: -3.4s; }
     }
-    .wall-face[data-mood="joy"] svg { animation: face-bob 0.7s ease-in-out infinite alternate; }
-    .wall-face[data-mood="dance"] svg { animation: face-dance 0.62s linear infinite; }
-    .wall-face[data-mood="dizzy"] svg { animation: face-dizzy 0.45s ease-in-out infinite alternate; }
-    .wall-face[data-mood="dizzy"] .f-dizzy path { animation: eye-spin 0.7s linear infinite; }
   }
   @keyframes wall-sway { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
   @keyframes held-in { from { scale: 0.2; opacity: 0; translate: 0 -3rem; } to { scale: 1; opacity: 1; translate: 0; } }
   @keyframes held-rock { from { rotate: -6deg; } to { rotate: 3deg; } }
-  @keyframes face-dance { 0% { transform: translate(-9px, 0) rotate(-14deg); } 25% { transform: translate(0, -12px) rotate(0deg) scale(1.1); } 50% { transform: translate(9px, 0) rotate(14deg); } 75% { transform: translate(0, -12px) rotate(0deg) scale(1.1); } 100% { transform: translate(-9px, 0) rotate(-14deg); } }
-  @keyframes face-dizzy { 0% { transform: rotate(-9deg); } 100% { transform: rotate(9deg); } }
-  @keyframes eye-spin { to { transform: rotate(360deg); } }
-  @keyframes face-bob { from { translate: 0 0; } to { translate: 0 -5px; } }
 </style>
 
 <script>
