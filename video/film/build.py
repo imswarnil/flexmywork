@@ -35,11 +35,9 @@ JD_Y = [318, 378, 438]
 MATCH = [0, 1, 3]  # which log row answers each job line
 CV = ['Shipped billing fix early', 'Built request signing', 'Made search 40% faster']
 
-MARK = ('<svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="9" fill="%s"/>'
-        '<path d="M7 9.4l2.3 2.3 4-4.6" stroke="#ff5a1f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<rect x="16.5" y="7.6" width="8.5" height="3.2" rx="1.6" fill="%s"/><rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="%s"/>'
-        '<rect x="7" y="21.2" width="12" height="3.2" rx="1.6" fill="%s"/></svg>')
-mark = lambda bg, fg: MARK % (bg, fg, fg, fg)
+# the logo: a pen for the stem of the F, two log entries for its arms
+mark = lambda fg: ('<svg viewBox="0 0 32 32" fill="none"><path d="M6.8 5.2a2.2 2.2 0 0 1 4.4 0V21.5q0 3.8-2.2 7.5-2.2-3.7-2.2-7.5z" fill="#ff5a1f"/>'
+                   f'<rect x="14.6" y="4" width="13" height="5" rx="2.5" fill="{fg}"/><rect x="14.6" y="12.6" width="8.6" height="5" rx="2.5" fill="{fg}"/></svg>')
 
 def cap(i, text, s, e, dark):
     words = []
@@ -264,7 +262,7 @@ page = f'''<!doctype html>
       <!-- scenes 3 to 6: the product -->
       <div id="product" class="clip" data-start="10.4" data-duration="19.4" data-track-index="1" data-track-kind="graphics">
         <div id="paper" style="position:absolute;inset:0">
-          <div id="lockup"><div id="lockmark">{mark(INK, PAPER)}</div><div id="lockword">flexmywork</div></div>
+          <div id="lockup"><div id="lockmark">{mark(INK)}</div><div id="lockword">flexmywork</div></div>
           <div id="win">
             <div id="winhead"><b>Work log</b><small>This week</small></div>
             {rows}
@@ -284,7 +282,7 @@ page = f'''<!doctype html>
           <div id="endwrap">
             <div id="end1">{split("You did the work.")}</div>
             <div id="end2">{split("Keep the proof.")}</div>
-            <div id="endmeta"><span class="mono">First launch · 1 January 2027</span><b><span id="endmark">{mark('#ffffff', INK)}</span>flexmywork.com</b></div>
+            <div id="endmeta"><span class="mono">First launch · 1 January 2027</span><b><span id="endmark">{mark('#ffffff')}</span>flexmywork.com</b></div>
           </div>
         </div>
       </div>

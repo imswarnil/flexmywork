@@ -1,9 +1,11 @@
 ---
-// The mark: one log entry. A tick (done) followed by the lines you wrote about it.
-interface Props { size?: number; wordmark?: boolean }
-const { size = 30, wordmark = true } = Astro.props;
+// The mark: a pen for the stem of the F, two log entries for its arms.
+// The entries use currentColor, so the logo follows the text colour around it (ink on light, cream on dark).
+// Assets for outside the site (favicons, app icons, PNGs) are made by scripts/make-logo-assets.py.
+interface Props { size?: number; wordmark?: boolean; class?: string }
+const { size = 30, wordmark = true, class: cls = 'text-ink' } = Astro.props;
 ---
-<span class="inline-flex items-center gap-2.5">
-  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#14161a"/><path d="M7 9.4l2.3 2.3 4-4.6" stroke="#ff5a1f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="16.5" y="7.6" width="8.5" height="3.2" rx="1.6" fill="#f6f4ee"/><rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="#f6f4ee"/><rect x="7" y="21.2" width="12" height="3.2" rx="1.6" fill="#f6f4ee"/></svg>
-  {wordmark && <span class="font-display text-[1.28rem] font-bold tracking-[-0.03em] text-ink">flexmywork</span>}
+<span class:list={['inline-flex items-center gap-2', cls]}>
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M6.8 5.2a2.2 2.2 0 0 1 4.4 0V21.5q0 3.8-2.2 7.5-2.2-3.7-2.2-7.5z" fill="#ff5a1f"/><rect x="14.6" y="4" width="13" height="5" rx="2.5" fill="currentColor"/><rect x="14.6" y="12.6" width="8.6" height="5" rx="2.5" fill="currentColor"/></svg>
+  {wordmark && <span class="font-display text-[1.28rem] font-bold tracking-[-0.03em] max-[340px]:hidden">flexmywork</span>}
 </span>
