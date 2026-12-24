@@ -7,7 +7,7 @@
 // and never stored with the note.
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { randomUUID } from "node:crypto";
 
 const TABLE = process.env.WALL_TABLE || "flexmywork-wall";
@@ -26,9 +26,72 @@ const json = (statusCode, obj) => ({
 const clean = (v, max) => String(v || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const LINK_RE = /(https?:\/\/|www\.)/i;
 
+// Is this email an active subscriber? Notes and scores are only accepted from people on the list.
+async function isSubscriber(email) {
+  if (!EMAIL_RE.test(email) || email.length > 254) return false;
+  const sub = await db.send(new GetCommand({ TableName: SUBSCRIBERS, Key: { email }, ProjectionExpression: "#s", ExpressionAttributeNames: { "#s": "status" } }));
+  return sub.Item?.status === "active";
+}
+
+// --- typing game scores: same table, pk "scores", one row per email holding their best ---
+//   GET  /scores                              -> { top: [{ name, score, wpm }] }  best three
+//   POST /scores { email, name?, score, wpm } -> keeps the score if it beats their previous best
+// Scores come from the browser, so they can be faked: check a winner before giving a prize.
+async function scores(event, method) {
+  if (method === "GET") {
+    try {
+      const out = await db.send(new QueryCommand({
+        TableName: TABLE,
+        KeyConditionExpression: "pk = :p",
+        ExpressionAttributeValues: { ":p": "scores" },
+        ProjectionExpression: "#n, score, wpm",
+        ExpressionAttributeNames: { "#n": "name" },
+      }));
+      const top = (out.Items || []).sort((a, b) => b.score - a.score).slice(0, 3)
+        .map((r) => ({ name: r.name || "Anonymous", score: r.score, wpm: r.wpm }));
+      return json(200, { ok: true, top });
+    } catch (err) {
+      console.error("scores read error", err?.name || err);
+      return json(500, { ok: false, error: "Could not load scores." });
+    }
+  }
+  if (method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+  let body = {};
+  try {
+    const raw = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
+    body = JSON.parse(raw || "{}");
+  } catch { return json(400, { ok: false, error: "Invalid JSON" }); }
+
+  const email = String(body.email || "").trim().toLowerCase();
+  const name = clean(body.name, 24);
+  const score = Math.floor(Number(body.score));
+  const wpm = Math.floor(Number(body.wpm));
+  if (!(score > 0 && score <= 200000) || !(wpm >= 0 && wpm <= 250) || LINK_RE.test(name)) {
+    return json(400, { ok: false, error: "That score could not be saved." });
+  }
+  try {
+    if (!(await isSubscriber(email))) return json(403, { ok: false, error: "Sign up with your email first." });
+    await db.send(new UpdateCommand({
+      TableName: TABLE,
+      Key: { pk: "scores", sk: email },
+      UpdateExpression: "SET score = :s, wpm = :w, #n = :n, updatedAt = :t",
+      ConditionExpression: "attribute_not_exists(score) OR score < :s",
+      ExpressionAttributeNames: { "#n": "name" },
+      ExpressionAttributeValues: { ":s": score, ":w": wpm, ":n": name, ":t": new Date().toISOString() },
+    }));
+    return json(200, { ok: true, best: true });
+  } catch (err) {
+    if (err?.name === "ConditionalCheckFailedException") return json(200, { ok: true, best: false });
+    console.error("scores write error", err?.name || err);
+    return json(500, { ok: false, error: "Could not save your score." });
+  }
+}
+
 export const handler = async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   if (method === "OPTIONS") return json(204, {});
+  const path = (event?.rawPath || "/").replace(/\/+$/, "");
+  if (path.endsWith("/scores")) return scores(event, method);
 
   if (method === "GET") {
     try {
@@ -66,13 +129,11 @@ export const handler = async (event) => {
   if (LINK_RE.test(message) || LINK_RE.test(name)) return json(400, { ok: false, error: "Links are not allowed on the wall." });
 
   const email = String(body.email || "").trim().toLowerCase();
-  if (!EMAIL_RE.test(email) || email.length > 254) return json(403, { ok: false, error: "Add your email to post a note." });
 
   const now = new Date();
   const createdAt = now.toISOString();
   try {
-    const sub = await db.send(new GetCommand({ TableName: SUBSCRIBERS, Key: { email }, ProjectionExpression: "#s", ExpressionAttributeNames: { "#s": "status" } }));
-    if (sub.Item?.status !== "active") return json(403, { ok: false, error: "Sign up with your email first, then post." });
+    if (!(await isSubscriber(email))) return json(403, { ok: false, error: "Sign up with your email first, then post." });
 
     await db.send(new PutCommand({
       TableName: TABLE,

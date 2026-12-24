@@ -4,12 +4,12 @@
 // Each icon is flat layers of "paper": a darker sheet underneath, a lighter one on top, and a soft shadow.
 // Positions are in vw / vh. `speed` is how far the icon drifts while the hero scrolls away.
 const items = [
-  { id: 'laptop', label: 'projects', home: [5, 20], dock: [2.2, 16], speed: 0.55, rot: -9 },
-  { id: 'notebook', label: 'work log', home: [11.5, 50], dock: [2.2, 44], speed: 0.25, rot: 7 },
-  { id: 'mug', label: 'daily', home: [4, 76], dock: [2.2, 72], speed: 0.8, rot: -5 },
-  { id: 'resume', label: 'résumé', home: [86.5, 18], dock: [92.2, 16], speed: 0.35, rot: 8 },
-  { id: 'pencil', label: 'notes', home: [81, 49], dock: [92.2, 44], speed: 0.7, rot: -14 },
-  { id: 'trophy', label: 'featured', home: [89, 74], dock: [92.2, 72], speed: 0.45, rot: 6 },
+  { id: 'laptop', label: 'projects', home: [4, 17], dock: [2.2, 16], speed: 0.55, rot: -9 },
+  { id: 'notebook', label: 'work log', home: [8.5, 45], dock: [2.2, 44], speed: 0.25, rot: 7 },
+  { id: 'mug', label: 'daily', home: [4, 73], dock: [2.2, 72], speed: 0.8, rot: -5 },
+  { id: 'resume', label: 'résumé', home: [88.5, 17], dock: [92.2, 16], speed: 0.35, rot: 8 },
+  { id: 'pencil', label: 'notes', home: [84, 45], dock: [92.2, 44], speed: 0.7, rot: -14 },
+  { id: 'trophy', label: 'featured', home: [88.5, 73], dock: [92.2, 72], speed: 0.45, rot: 6 },
 ];
 ---
 <div class="cutouts" aria-hidden="true" data-cutouts>
@@ -92,7 +92,7 @@ const items = [
 <style>
   /* only where the margins are wide enough to hold them without touching the copy */
   .cutouts { display: none; }
-  @media (min-width: 1240px) {
+  @media (min-width: 1280px) {
     .cutouts { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
   }
   .cutout { position: absolute; width: clamp(84px, 7.2vw, 118px); aspect-ratio: 1; will-change: transform; }
@@ -117,7 +117,7 @@ const items = [
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (layer && hero && !reduce) {
-    gsap.matchMedia().add('(min-width: 1240px)', () => {
+    gsap.matchMedia().add('(min-width: 1280px)', () => {
       layer.querySelectorAll<HTMLElement>('[data-cut]').forEach((el) => {
         const d = el.dataset;
         const speed = Number(d.speed);
