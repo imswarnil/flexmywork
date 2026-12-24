@@ -6,24 +6,25 @@
 // They live in page coordinates (not fixed), so "staying with the video" is free.
 import CutIcon from './CutIcon.astro';
 
-// home: [side (-1 left, 1 right), distance from the page centre in px, y as a fraction of the hero height]
-// The two sides mirror each other and curve gently around the text.
+// home: [x offset from the page centre in px, y as a fraction of the hero height, size]
+// Scattered around the text: close in where the text is narrow (top, beside the countdown),
+// further out beside the headline. Nothing sits over anything you read.
 // edge: which edge of the video it hides behind, and how far along that edge (0 to 1)
 const items = [
-  { id: 'laptop', rot: -8, home: [-1, 540, 0.15], edge: ['left', 0.2], ease: 'power1.in' },
-  { id: 'notebook', rot: 6, home: [-1, 615, 0.38], edge: ['left', 0.74], ease: 'sine.inOut' },
-  { id: 'mug', rot: -6, home: [-1, 615, 0.62], edge: ['bottom', 0.14], ease: 'power2.in' },
-  { id: 'folder', rot: 7, home: [-1, 540, 0.85], edge: ['top', 0.18], ease: 'sine.inOut' },
-  { id: 'resume', rot: 8, home: [1, 540, 0.15], edge: ['right', 0.26], ease: 'sine.inOut' },
-  { id: 'pencil', rot: -6, home: [1, 615, 0.38], edge: ['top', 0.84], ease: 'power1.in' },
-  { id: 'plane', rot: 5, home: [1, 615, 0.62], edge: ['bottom', 0.86], ease: 'power2.in' },
-  { id: 'trophy', rot: -7, home: [1, 540, 0.85], edge: ['right', 0.78], ease: 'power2.in' },
+  { id: 'laptop', rot: -8, home: [-425, 0.12, 0.92], edge: ['left', 0.2], ease: 'power1.in' },
+  { id: 'notebook', rot: 6, home: [-600, 0.37, 1.12], edge: ['left', 0.74], ease: 'sine.inOut' },
+  { id: 'mug', rot: -7, home: [-455, 0.66, 0.84], edge: ['bottom', 0.14], ease: 'power2.in' },
+  { id: 'folder', rot: 8, home: [-630, 0.87, 1], edge: ['top', 0.18], ease: 'sine.inOut' },
+  { id: 'resume', rot: 9, home: [470, 0.15, 1.04], edge: ['right', 0.26], ease: 'sine.inOut' },
+  { id: 'pencil', rot: -6, home: [625, 0.43, 0.86], edge: ['top', 0.84], ease: 'power1.in' },
+  { id: 'plane', rot: 5, home: [440, 0.7, 0.9], edge: ['bottom', 0.86], ease: 'power2.in' },
+  { id: 'trophy', rot: -7, home: [600, 0.9, 1.08], edge: ['right', 0.78], ease: 'power2.in' },
 ] as const;
 ---
 <div class="cutouts" aria-hidden="true" data-cutouts>
   {items.map((it, i) => (
     <div class="cutout" data-cut={it.id} data-home={it.home.join(',')} data-edge={it.edge.join(',')} data-rot={it.rot} data-ease={it.ease}>
-      <div class="cut-art" style={`--bob:${5 + (i % 3) * 1.3}s;--bob-delay:${-i * 0.9}s`}><CutIcon id={it.id} /></div>
+      <div class="cut-art" style={`--bob:${5.5 + (i % 4) * 1.1}s;--bob-delay:${-i * 1.3}s;--bx:${[7, -6, 5, -8][i % 4]}px;--by:${[9, 11, 8, 12][i % 4]}px`}><CutIcon id={it.id} /></div>
     </div>
   ))}
 </div>
@@ -38,7 +39,7 @@ const items = [
   .cutout { position: absolute; left: 0; top: 0; width: 104px; height: 104px; will-change: transform; }
   .cut-art { position: absolute; inset: 0; filter: drop-shadow(0 10px 10px rgb(20 22 26 / 0.18)); animation: bob var(--bob, 6s) ease-in-out var(--bob-delay, 0s) infinite alternate; }
   .cutouts.ci-on .cut-art { animation-play-state: paused; filter: none; }
-  @keyframes bob { from { transform: translateY(-5px) rotate(-1.5deg); } to { transform: translateY(6px) rotate(1.5deg); } }
+  @keyframes bob { from { transform: translate(calc(var(--bx, 6px) * -1), calc(var(--by, 8px) * -1)) rotate(-2.5deg); } to { transform: translate(var(--bx, 6px), var(--by, 8px)) rotate(2.5deg); } }
 </style>
 
 <script>
@@ -83,7 +84,7 @@ const items = [
       tl = gsap.timeline({ scrollTrigger: { start: 0, end: s3, scrub: 0.6, onUpdate: (self) => layer.classList.toggle('ci-on', self.progress > 0.985) } });
 
       layer.querySelectorAll<HTMLElement>('[data-cut]').forEach((el) => {
-        const [side, dist, hy] = el.dataset.home!.split(',').map(Number);
+        const [dx, hy, size] = el.dataset.home!.split(',').map(Number);
         const [edge, along] = el.dataset.edge!.split(',');
         const f = Number(along), rot = Number(el.dataset.rot);
         const slot = document.querySelector<HTMLElement>(`[data-slot="${el.dataset.cut}"]`);
@@ -91,7 +92,7 @@ const items = [
         const C = box(slot);
 
         // never closer than 76px to the window edge
-        const a = { x: vw / 2 + side * Math.min(dist, vw / 2 - 76), y: H.y + hy * Math.min(H.h, vh) };
+        const a = { x: vw / 2 + Math.sign(dx) * Math.min(Math.abs(dx), vw / 2 - 76), y: H.y + hy * Math.min(H.h, vh) };
         // at the video: tucked behind its edge with about two thirds of the icon showing
         const OUT = SIZE * 0.2;
         const b = edge === 'left' ? { x: S.x - OUT, y: S.y + f * S.h }
@@ -101,10 +102,10 @@ const items = [
         const c = { x: C.x + C.w / 2, y: C.y + C.h / 2 };
         const at = (p: { x: number; y: number }) => ({ x: p.x - SIZE / 2, y: p.y - SIZE / 2 });
 
-        gsap.set(el, { ...at(a), rotation: rot, scale: 1, autoAlpha: roomy ? 1 : 0 });
+        gsap.set(el, { ...at(a), rotation: rot, scale: size, autoAlpha: roomy ? 1 : 0 });
         tl!
           // act 1 to 2: each icon takes its own path and pace to the video (that difference is the parallax)
-          .to(el, { ...at(b), rotation: rot * -0.7, autoAlpha: 1, duration: s1, ease: el.dataset.ease }, 0)
+          .to(el, { ...at(b), rotation: rot * -0.7, scale: 1, autoAlpha: 1, duration: s1, ease: el.dataset.ease }, 0)
           // act 3: off the video and into its card
           .to(el, { ...at(c), rotation: 0, scale: C.w / SIZE, duration: s3 - s2, ease: 'power2.inOut' }, s2);
       });
