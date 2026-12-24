@@ -289,9 +289,9 @@
       });
       topEl.replaceChildren(cap, ...cols);
     };
-    const loadTop = async () => {
+    const loadTop = async (fresh = false) => {
       try {
-        const res = await fetch('/api/scores');
+        const res = await fetch(fresh ? `/api/scores?fresh=${Date.now()}` : '/api/scores');
         if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error('offline');
         const data = await res.json();
         renderTop(Array.isArray(data.top) ? data.top : []);
@@ -314,7 +314,7 @@
         const res = await postJson('/api/scores', { email, name, score, wpm: lastWpm });
         if (!res.ok) throw new Error('failed');
         saveMsg.textContent = 'Saved. You are on the list and in the running.';
-        await loadTop();
+        await loadTop(true);
       } catch {
         offline = true;
         const top = [...readLocal(), { name, score, wpm: lastWpm }].sort((a, b) => b.score - a.score).slice(0, 3);

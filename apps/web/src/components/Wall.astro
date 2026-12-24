@@ -385,9 +385,10 @@
       list.replaceChildren(...shown.map(card));
     };
 
-    const load = async () => {
+    // the list is cached at the CDN for 30 seconds; after your own post, ask past the cache
+    const load = async (fresh = false) => {
       try {
-        const res = await fetch('/api/wall');
+        const res = await fetch(fresh ? `/api/wall?fresh=${Date.now()}` : '/api/wall');
         if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error('offline');
         const data = await res.json();
         render(Array.isArray(data.notes) ? data.notes : []);
@@ -443,7 +444,7 @@
         if (res.status === 400 || res.status === 422) { show(data.error || 'That note could not be posted.', 'err'); return; }
         if (!res.ok) throw new Error('failed');
         form.reset(); resetGif();
-        await pinUp(posted, load);
+        await pinUp(posted, () => load(true));
         show('Posted. You are on the update list too.', 'ok');
       } catch {
         offline = true;

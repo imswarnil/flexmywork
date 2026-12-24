@@ -92,3 +92,25 @@ scripts/deploy-api.sh
   `status` to `unsubscribed` and needs the token from the email's own link.
 - While SES is in the sandbox it only delivers to verified addresses. Production access has been
   requested; check with `aws sesv2 get-account`.
+
+## Cost and scale: how it stays pay-per-use
+
+Nothing here runs or bills while nobody visits.
+
+- **Pages** are static files on S3 behind CloudFront. A visit is a CDN request; there is no server.
+- **The API** is one Lambda function (arm64, 256 MB, 10 s limit). It is only invoked when someone
+  signs up, posts or saves a score. The two public lists (`GET /api/wall`, `GET /api/scores`) answer
+  with `s-maxage=30`, and the `/api/*` behaviour uses the cache policy in
+  `infra/api-cache-policy.json`, so a busy page costs one function call per 30 seconds, not two per
+  visitor. After their own post, the page asks with `?fresh=` to see past the cache.
+- **Data** is one on-demand DynamoDB table: billed per read and write, nothing when idle.
+- **Email** is SES: billed per message sent.
+- **Logs** are kept for 30 days.
+- **Ceiling.** The account's Lambda concurrency limit caps how many copies of the function can run at
+  once, so a flood is throttled instead of billed without limit. Raise the limit only when real
+  traffic needs it.
+- Deliberately not used, because they bill every month even when idle: WAF, NAT gateways,
+  provisioned concurrency, provisioned table capacity, CloudFront access logs.
+
+Set a monthly cost budget with an email alert in the AWS Billing console (the deploy profile has no
+billing access, on purpose).
