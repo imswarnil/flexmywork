@@ -1,33 +1,81 @@
 ---
 // The closing section: pass the page on. Also wires every [data-share] block on the page,
 // including the single "Send it to them" button under the hero.
-const pill = 'share-pill';
+import { siX, siWhatsapp, siTelegram, siReddit, siFacebook } from 'simple-icons';
+
+const linkedin = 'M4.2 8.6h3.3V20H4.2zM5.85 3.2a1.95 1.95 0 1 1 0 3.9 1.95 1.95 0 0 1 0-3.9zM9.7 8.6h3.15v1.56h.05c.44-.83 1.52-1.86 3.3-1.86 3.52 0 4.17 2.1 4.17 5.1V20h-3.3v-5.9c0-1.4-.03-2.86-1.7-2.86-1.72 0-1.98 1.34-1.98 2.77V20H9.7z';
+const mail = 'M3 5.5h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zm1.6 2 7.4 5.3 7.4-5.3zM4 9.5v7h16v-7l-8 5.7z';
+const link = 'M10.6 13.4a4 4 0 0 0 5.66 0l3.2-3.2a4 4 0 0 0-5.66-5.66l-1.1 1.1 1.42 1.42 1.1-1.1a2 2 0 0 1 2.82 2.82l-3.2 3.2a2 2 0 0 1-2.82 0zM13.4 10.6a4 4 0 0 0-5.66 0l-3.2 3.2a4 4 0 0 0 5.66 5.66l1.1-1.1-1.42-1.42-1.1 1.1a2 2 0 0 1-2.82-2.82l3.2-3.2a2 2 0 0 1 2.82 0z';
+const nets = [
+  { k: 'li', name: 'LinkedIn', d: linkedin },
+  { k: 'x', name: 'X', d: siX.path },
+  { k: 'wa', name: 'WhatsApp', d: siWhatsapp.path },
+  { k: 'tg', name: 'Telegram', d: siTelegram.path },
+  { k: 'rd', name: 'Reddit', d: siReddit.path },
+  { k: 'fb', name: 'Facebook', d: siFacebook.path },
+  { k: 'mail', name: 'Email', d: mail },
+];
+// what a career looks like once memory has had its way with it
+const lost = ['Cut the release time from 4 hours to 20 minutes', 'Trained three new joiners in their first month', 'Fixed the outage at 2am, alone', 'Built the dashboard the whole team still uses'];
 ---
-<section class="border-t border-line bg-card" id="share">
-  <div class="mx-auto max-w-3xl px-6 py-16 text-center sm:py-20" data-share>
-    <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">Pass it on</p>
-    <h2 class="mt-2 font-display text-[clamp(1.9rem,5vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">Someone you know needs this<span class="text-accent">.</span></h2>
-    <p class="mx-auto mt-3 max-w-[46ch] text-soft">The friend who does great work and then cannot remember any of it on résumé day. One share is the best help this project can get.</p>
-    <div class="mt-7 flex flex-wrap items-center justify-center gap-2">
-      <button type="button" data-share-native class={`${pill} solid`}>Share</button>
-      <a data-share-li target="_blank" rel="noopener" class={pill}>LinkedIn</a>
-      <a data-share-x target="_blank" rel="noopener" class={pill}>X</a>
-      <a data-share-wa target="_blank" rel="noopener" class={pill}>WhatsApp</a>
-      <a data-share-tg target="_blank" rel="noopener" class={pill}>Telegram</a>
-      <a data-share-rd target="_blank" rel="noopener" class={pill}>Reddit</a>
-      <a data-share-fb target="_blank" rel="noopener" class={pill}>Facebook</a>
-      <a data-share-mail class={pill}>Email</a>
-      <button type="button" data-share-copy class={pill}>Copy link</button>
+<section class="plea" id="share">
+  <div class="plea-in" data-share>
+    <div class="plea-copy">
+      <p class="plea-kicker">Before you go</p>
+      <h2 class="plea-h">Right now, someone you know is staring at a <span>blank résumé.</span></h2>
+      <p class="plea-p">They did the work. Years of it. Late nights, hard fixes, people they helped. And today, with jobs disappearing around them, they cannot remember enough of it to fill one page.</p>
+      <p class="plea-p strong">You already know who it is. Send them this before they need it.</p>
+      <div class="plea-row">
+        <button type="button" data-share-native class="plea-main">Send it to them <span aria-hidden="true">→</span></button>
+        {nets.map((n) => (
+          <a {...{ [`data-share-${n.k}`]: '' }} target={n.k === 'mail' ? undefined : '_blank'} rel="noopener" class="plea-ic" aria-label={`Share on ${n.name}`} title={n.name}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={n.d} /></svg>
+          </a>
+        ))}
+        <button type="button" data-share-copy class="plea-ic" aria-label="Copy link" title="Copy link">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={link} /></svg>
+        </button>
+      </div>
+      <p data-share-msg class="plea-msg" role="status" aria-live="polite"></p>
     </div>
-    <p data-share-msg class="mt-3 min-h-[1.25rem] text-sm font-semibold text-teal" role="status" aria-live="polite"></p>
+
+    <div class="plea-page" aria-hidden="true">
+      <p class="plea-page-h">Experience</p>
+      {lost.map((t, i) => <p class="plea-line" style={`--i:${i}`}><i></i><span>{t}</span></p>)}
+      <p class="plea-left">Responsible for various tasks.</p>
+    </div>
   </div>
 </section>
 
 <style is:global>
-  .share-pill { display: inline-flex; align-items: center; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); padding: 0.55rem 1.05rem; font-size: 0.92rem; font-weight: 600; color: var(--ink); cursor: pointer; transition: border-color 0.15s, translate 0.15s, background 0.15s; }
-  .share-pill:hover { border-color: var(--ink); translate: 0 -2px; }
-  .share-pill.solid { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-  .share-pill.solid:hover { background: var(--accent); border-color: var(--accent); }
+  .plea { position: relative; overflow: hidden; background: var(--ink); color: var(--bg); }
+  .plea::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 80% at 85% 20%, rgb(255 90 31 / 0.22), transparent 70%), radial-gradient(50% 70% at 0% 100%, rgb(31 165 156 / 0.16), transparent 70%); pointer-events: none; }
+  .plea-in { position: relative; max-width: 72rem; margin: 0 auto; padding: 5rem 1.5rem; display: grid; gap: 3rem; align-items: center; }
+  @media (min-width: 960px) { .plea-in { grid-template-columns: 1.25fr 0.85fr; padding: 7rem 1.5rem; } }
+  .plea-kicker { font-family: ui-monospace, monospace; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+  .plea-h { margin-top: 0.8rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 5.6vw, 4rem); line-height: 0.98; letter-spacing: -0.04em; }
+  .plea-h span { color: var(--accent); }
+  .plea-p { margin-top: 1.2rem; max-width: 46ch; font-size: 1.08rem; line-height: 1.55; color: rgb(246 244 238 / 0.72); }
+  .plea-p.strong { color: var(--bg); font-weight: 600; }
+  .plea-row { margin-top: 1.8rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+  .plea-main { border-radius: 99px; background: var(--accent); color: #fff; padding: 0.85rem 1.5rem; font-weight: 700; font-size: 1rem; cursor: pointer; transition: translate 0.15s, box-shadow 0.15s; box-shadow: 0 10px 30px -10px rgb(255 90 31 / 0.8); }
+  .plea-main:hover { translate: 0 -2px; box-shadow: 0 16px 36px -10px rgb(255 90 31 / 0.9); }
+  .plea-ic { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 99px; border: 1px solid rgb(246 244 238 / 0.22); color: var(--bg); cursor: pointer; transition: background 0.15s, color 0.15s, translate 0.15s, border-color 0.15s; }
+  .plea-ic:hover { background: var(--bg); color: var(--ink); border-color: var(--bg); translate: 0 -3px; }
+  .plea-msg { margin-top: 0.8rem; min-height: 1.3rem; font-size: 0.9rem; font-weight: 600; color: #5fd3ca; }
+
+  /* a résumé page whose real lines fade, leaving the sentence everyone ends up writing */
+  .plea-page { justify-self: center; width: min(100%, 21rem); rotate: 3deg; border-radius: 0.9rem; background: #fffdf8; color: var(--ink); padding: 1.6rem 1.5rem 1.8rem; box-shadow: 0 40px 70px -30px #000; }
+  .plea-page-h { font-family: ui-monospace, monospace; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 0.6rem; margin-bottom: 0.9rem; }
+  .plea-line { display: flex; gap: 0.6rem; align-items: baseline; font-size: 0.92rem; line-height: 1.35; margin-bottom: 0.7rem; }
+  .plea-line i { flex: none; width: 0.42rem; height: 0.42rem; border-radius: 99px; background: var(--accent); translate: 0 -0.1rem; }
+  .plea-left { margin-top: 1rem; font-size: 0.92rem; color: var(--muted); font-style: italic; }
+  @media (prefers-reduced-motion: no-preference) {
+    .plea-line { animation: plea-fade 9s ease-in-out infinite; animation-delay: calc(var(--i) * 1.1s); }
+    .plea-left { animation: plea-stay 9s ease-in-out infinite; }
+  }
+  @keyframes plea-fade { 0%, 12% { opacity: 1; filter: blur(0); } 38%, 82% { opacity: 0.07; filter: blur(2.5px); } 96%, 100% { opacity: 1; filter: blur(0); } }
+  @keyframes plea-stay { 0%, 30% { opacity: 0; } 55%, 85% { opacity: 1; } 96%, 100% { opacity: 0; } }
 </style>
 
 <script>
