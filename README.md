@@ -12,10 +12,9 @@ matched to a job, what to study next, your documents found. It never invents.
 ```
 flexmywork/
 ├─ apps/web/       # the public site: Astro (static) + Tailwind + GSAP
-├─ services/api/   # Lambda handlers: subscribe / unsubscribe (live), wall (not deployed)
+├─ services/api/   # the guestlist API: signup, unsubscribe, wall notes, welcome email (one Lambda)
 ├─ infra/          # environments, CloudFront function, GitHub deploy role template
-├─ scripts/        # deploy-web.sh and the pre-deploy site check
-├─ video/          # film sources (After Effects generator), not part of the site
+├─ scripts/        # deploys, the pre-deploy site check, newsletter and wall tools
 ├─ docs/           # deploying.md
 └─ web/            # the first plain HTML landing, kept for reference
 ```
@@ -32,6 +31,10 @@ pnpm build && pnpm preview
 
 `staging` deploys to the staging site, `main` to production. Work on a feature branch, open a pull
 request into `staging`, then one from `staging` into `main`. Details in [`docs/deploying.md`](./docs/deploying.md).
+
+## Contributing and security
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 
 ## License
 

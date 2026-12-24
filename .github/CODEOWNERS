@@ -1,0 +1,7 @@
+# Every change is reviewed by the maintainer. Paths that can affect the AWS account or people's
+# email addresses are listed so the reason is visible.
+*                    @imswarnil
+/.github/            @imswarnil
+/infra/              @imswarnil
+/scripts/            @imswarnil
+/services/api/       @imswarnil

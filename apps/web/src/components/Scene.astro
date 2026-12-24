@@ -1,0 +1,93 @@
+---
+// The street at the bottom of the page: a flat 2D city in the AI era. On the left people work and
+// study, on the right they queue for a walk-in interview. It stands on the footer, which is the ground.
+const INK = '#14161a', OR = '#ff5a1f', TEAL = '#1fa59c', SUN = '#f2b705', SKIN = ['#f2c9a5', '#d9a273', '#a86f45', '#7a4a2b'];
+
+// a standing person, feet at (x, 0), about 120 tall
+const person = (x: number, shirt: string, skin: string, o: { hair?: string; paper?: boolean; bag?: boolean; flip?: boolean; tall?: number } = {}) => {
+  const k = o.tall ?? 1, f = o.flip ? -1 : 1;
+  return `<g transform="translate(${x} 0) scale(${f * k} ${k})">
+    <rect x="-13" y="-52" width="11" height="52" rx="5" fill="${INK}"/><rect x="2" y="-52" width="11" height="52" rx="5" fill="${INK}"/>
+    <rect x="-17" y="-100" width="34" height="56" rx="13" fill="${shirt}"/>
+    <rect x="12" y="-94" width="9" height="40" rx="4.5" fill="${shirt}" ${o.paper ? 'transform="rotate(-38 16 -92)"' : ''}/>
+    <rect x="-21" y="-94" width="9" height="40" rx="4.5" fill="${shirt}"/>
+    ${o.paper ? `<g transform="translate(24 -84) rotate(8)"><rect width="22" height="28" rx="2" fill="#fffdf8" stroke="${INK}" stroke-width="1.5"/><path d="M4 7h14M4 12h14M4 17h9" stroke="${INK}" stroke-width="1.5" opacity=".45"/></g>` : ''}
+    ${o.bag ? `<rect x="-30" y="-62" width="20" height="24" rx="4" fill="${INK}" opacity=".85"/><path d="M-26 -62v-8a6 6 0 0 1 12 0v8" fill="none" stroke="${INK}" stroke-width="2.5"/>` : ''}
+    <circle cx="0" cy="-116" r="14" fill="${skin}"/>
+    <path d="M-14 -118a14 14 0 0 1 28 0c-6 -5 -20 -6 -28 0z" fill="${o.hair ?? INK}"/>
+  </g>`;
+};
+const win = (x: number, y: number, cols: number, rows: number, c: string) =>
+  Array.from({ length: cols * rows }, (_, i) => `<rect x="${x + (i % cols) * 16}" y="${y + Math.floor(i / cols) * 20}" width="8" height="11" rx="1.5" fill="${c}" opacity="${(i * 7) % 5 === 0 ? 0.9 : 0.28}"/>`).join('');
+---
+<div class="scene" aria-hidden="true">
+  <!-- the skyline, as wide as the page -->
+  <svg class="scene-city" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMax slice">
+    <circle cx="1090" cy="92" r="54" fill={SUN} opacity=".28" />
+    <g fill="#e6dfce">
+      <rect x="0" y="150" width="90" height="150" /><rect x="110" y="96" width="70" height="204" /><rect x="200" y="170" width="120" height="130" />
+      <rect x="350" y="120" width="60" height="180" /><rect x="430" y="96" width="88" height="204" rx="4" /><rect x="540" y="150" width="110" height="150" />
+      <rect x="680" y="110" width="74" height="190" /><rect x="770" y="180" width="130" height="120" /><rect x="930" y="84" width="66" height="216" rx="4" />
+      <rect x="1010" y="160" width="120" height="140" /><rect x="1160" y="118" width="80" height="182" /><rect x="1260" y="176" width="90" height="124" /><rect x="1370" y="132" width="70" height="168" />
+    </g>
+    <g fill="#d3cab4">
+      <rect x="60" y="200" width="110" height="100" /><rect x="260" y="156" width="78" height="144" /><rect x="470" y="190" width="100" height="110" />
+      <rect x="610" y="140" width="72" height="160" /><rect x="820" y="130" width="84" height="170" /><rect x="1080" y="196" width="120" height="104" /><rect x="1300" y="150" width="76" height="150" />
+    </g>
+    <Fragment set:html={win(272, 170, 3, 5, '#fffdf8') + win(622, 154, 3, 6, '#fffdf8') + win(832, 146, 4, 6, '#fffdf8') + win(1312, 166, 3, 5, '#fffdf8') + win(444, 112, 4, 4, '#fffdf8') + win(942, 100, 3, 4, '#fffdf8')} />
+    <!-- a few signs of the times -->
+    <g transform="translate(476 68)"><rect x="-34" y="-18" width="68" height="30" rx="6" fill={INK} /><text x="0" y="3" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#fffdf8">AI ✦</text><rect x="-2" y="12" width="4" height="16" fill={INK} /></g>
+    <g transform="translate(862 110)"><rect x="-40" y="-16" width="80" height="26" rx="5" fill={TEAL} /><text x="0" y="3" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#fffdf8">HIRING</text></g>
+    <g fill={TEAL} opacity=".8"><circle cx="232" cy="262" r="26" /><rect x="228" y="270" width="8" height="30" fill="#7a4a2b" /><circle cx="1228" cy="266" r="22" /><rect x="1224" y="272" width="8" height="28" fill="#7a4a2b" /><circle cx="720" cy="270" r="20" /><rect x="716" y="276" width="8" height="24" fill="#7a4a2b" /></g>
+  </svg>
+
+  <!-- left corner: working with AI, and studying for what is next -->
+  <svg class="scene-left" viewBox="0 0 440 240" preserveAspectRatio="xMinYMax meet">
+    <g transform="translate(0 240)">
+      <!-- desk and the person working -->
+      <rect x="28" y="-78" width="190" height="10" rx="5" fill={INK} /><rect x="40" y="-70" width="8" height="70" fill={INK} /><rect x="198" y="-70" width="8" height="70" fill={INK} />
+      <g transform="translate(96 0)">
+        <rect x="-26" y="-58" width="52" height="12" rx="6" fill={INK} /><rect x="-4" y="-48" width="8" height="48" fill={INK} /><rect x="-20" y="-6" width="40" height="6" rx="3" fill={INK} />
+        <rect x="-18" y="-126" width="36" height="72" rx="14" fill={OR} /><rect x="6" y="-112" width="44" height="10" rx="5" fill={OR} transform="rotate(14 6 -112)" />
+        <circle cx="2" cy="-142" r="14" fill={SKIN[1]} /><path d="M-12 -144a14 14 0 0 1 28 0c-6 -5 -20 -6 -28 0z" fill={INK} />
+      </g>
+      <g transform="translate(160 -78)"><rect x="-26" y="-34" width="52" height="34" rx="4" fill={INK} /><rect x="-22" y="-30" width="44" height="26" rx="2" fill="#2a2e36" /><path d="M-16 -22h20M-16 -15h30M-16 -8h14" stroke={TEAL} stroke-width="3" stroke-linecap="round" /><rect x="-34" y="0" width="68" height="4" rx="2" fill="#4a4e57" /></g>
+      <g transform="translate(208 -172)"><path d="M0 0h74a10 10 0 0 1 10 10v26a10 10 0 0 1-10 10H22l-14 12 3-12H0a10 10 0 0 1-10-10V10A10 10 0 0 1 0 0z" fill="#fffdf8" stroke={INK} stroke-width="2.5" /><path d="M22 10l3.4 8.6L34 22l-8.6 3.4L22 34l-3.4-8.6L10 22l8.6-3.4z" fill={OR} /><path d="M44 16h28M44 26h18" stroke={INK} stroke-width="3" stroke-linecap="round" opacity=".5" /></g>
+      <!-- the one studying, on a pile of books -->
+      <g transform="translate(330 0)">
+        <rect x="-44" y="-14" width="88" height="14" rx="3" fill={TEAL} /><rect x="-38" y="-28" width="76" height="14" rx="3" fill={SUN} /><rect x="-42" y="-42" width="84" height="14" rx="3" fill={OR} />
+        <rect x="-16" y="-52" width="46" height="12" rx="6" fill={INK} /><rect x="22" y="-52" width="11" height="44" rx="5" fill={INK} />
+        <rect x="-20" y="-112" width="36" height="66" rx="14" fill={TEAL} />
+        <g transform="translate(26 -92) rotate(-8)"><path d="M0 0l22-6v26l-22 6z" fill="#fffdf8" stroke={INK} stroke-width="2" /><path d="M0 0l-22-6v26l22 6z" fill="#fffdf8" stroke={INK} stroke-width="2" /></g>
+        <rect x="4" y="-98" width="26" height="9" rx="4.5" fill={TEAL} transform="rotate(20 4 -98)" />
+        <circle cx="0" cy="-128" r="14" fill={SKIN[2]} /><path d="M-14 -130a14 14 0 0 1 28 0c-4 -8 -24 -8 -28 0z" fill="#3a2a1c" /><circle cx="-12" cy="-122" r="6" fill="#3a2a1c" />
+      </g>
+    </g>
+  </svg>
+
+  <!-- right corner: the walk-in interview line -->
+  <svg class="scene-right" viewBox="0 0 460 240" preserveAspectRatio="xMaxYMax meet">
+    <g transform="translate(0 240)">
+      <g transform="translate(396 0)">
+        <rect x="-46" y="-176" width="92" height="176" rx="4" fill={INK} /><rect x="-36" y="-166" width="72" height="166" rx="2" fill="#fffdf8" /><circle cx="24" cy="-80" r="5" fill={INK} />
+        <rect x="-58" y="-214" width="116" height="30" rx="6" fill={OR} /><text x="0" y="-193" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#fffdf8">INTERVIEW</text>
+        <text x="0" y="-130" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill={INK}>WALK-IN</text><text x="0" y="-112" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill={INK} opacity=".6">10 AM</text>
+      </g>
+      <Fragment set:html={
+        person(306, TEAL, SKIN[0], { paper: true, hair: '#3a2a1c' }) +
+        person(238, SUN, SKIN[3], { bag: true, tall: 1.06 }) +
+        person(172, OR, SKIN[1], { paper: true, hair: '#5b3a22', tall: 0.94 }) +
+        person(106, '#4a4e57', SKIN[2], { paper: true, tall: 1.02 }) +
+        person(40, TEAL, SKIN[0], { bag: true, hair: '#b35a2a', tall: 0.9 })
+      } />
+    </g>
+  </svg>
+</div>
+
+<style>
+  .scene { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(9rem, 22vw, 17rem); pointer-events: none; }
+  .scene svg { position: absolute; bottom: 0; display: block; }
+  .scene-city { left: 0; width: 100%; height: 100%; }
+  .scene-left { left: clamp(0rem, 2vw, 2rem); height: 82%; width: auto; max-width: 46%; }
+  .scene-right { right: clamp(0rem, 2vw, 2rem); height: 82%; width: auto; max-width: 48%; }
+</style>

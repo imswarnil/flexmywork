@@ -1,6 +1,8 @@
 ---
 ---
 <form class="mx-auto w-full max-w-[29rem]" data-waitlist novalidate>
+  <!-- a field people never see or fill; bots do, and the API quietly ignores them -->
+  <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
   <div class="flex items-center gap-1.5 rounded-full border border-line bg-card p-1.5 shadow-[0_1px_0_rgb(20_22_26/0.04),0_12px_30px_-18px_rgb(20_22_26/0.35)] focus-within:border-ink">
     <input
       type="email"
@@ -40,7 +42,8 @@
       btn.disabled = true;
       show('Adding you…');
       try {
-        const res = await postJson('/api/subscribe', { email, source: 'landing' });
+        const website = form.querySelector<HTMLInputElement>('input[name=website]')?.value || '';
+        const res = await postJson('/api/subscribe', { email, source: 'landing', website });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok !== false && (res.headers.get('content-type') || '').includes('json')) { form.reset(); show(data.already ? 'You are already on the list.' : 'You are on the list. See you on 1 January.', 'ok'); }
         else show(data.error || 'Something went wrong. Please try again.', 'err');
