@@ -1,6 +1,7 @@
 # Flexmywork — all crawlers welcome, AI included.
 User-agent: *
 Allow: /
+Disallow: /brand/
 
 User-agent: GPTBot
 Allow: /
@@ -12,5 +13,3 @@ User-agent: Google-Extended
 Allow: /
 
 Sitemap: https://www.flexmywork.com/sitemap-index.xml
-
-Disallow: /brand/
