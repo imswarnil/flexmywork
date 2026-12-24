@@ -6,15 +6,16 @@
 // They live in page coordinates (not fixed), so "staying with the video" is free.
 import CutIcon from './CutIcon.astro';
 
-// home: [x as a fraction of the viewport width, y as a fraction of the hero height]
+// home: [side (-1 left, 1 right), distance from the page centre in px, y as a fraction of the hero height]
+// The two sides mirror each other and curve gently around the text.
 // edge: which edge of the video it hides behind, and how far along that edge (0 to 1)
 const items = [
-  { id: 'laptop', rot: -9, home: [0.055, 0.2], edge: ['left', 0.24], ease: 'power1.in' },
-  { id: 'notebook', rot: 7, home: [0.1, 0.5], edge: ['left', 0.72], ease: 'sine.inOut' },
-  { id: 'mug', rot: -5, home: [0.055, 0.8], edge: ['bottom', 0.16], ease: 'power2.in' },
-  { id: 'resume', rot: 8, home: [0.945, 0.2], edge: ['right', 0.3], ease: 'sine.inOut' },
-  { id: 'pencil', rot: -14, home: [0.9, 0.5], edge: ['top', 0.84], ease: 'power1.in' },
-  { id: 'trophy', rot: 6, home: [0.945, 0.8], edge: ['right', 0.78], ease: 'power2.in' },
+  { id: 'laptop', rot: -8, home: [-1, 548, 0.24], edge: ['left', 0.24], ease: 'power1.in' },
+  { id: 'notebook', rot: 6, home: [-1, 610, 0.5], edge: ['left', 0.72], ease: 'sine.inOut' },
+  { id: 'mug', rot: -6, home: [-1, 548, 0.76], edge: ['bottom', 0.16], ease: 'power2.in' },
+  { id: 'resume', rot: 8, home: [1, 548, 0.24], edge: ['right', 0.3], ease: 'sine.inOut' },
+  { id: 'pencil', rot: -6, home: [1, 610, 0.5], edge: ['top', 0.84], ease: 'power1.in' },
+  { id: 'trophy', rot: 6, home: [1, 548, 0.76], edge: ['right', 0.78], ease: 'power2.in' },
 ] as const;
 ---
 <div class="cutouts" aria-hidden="true" data-cutouts>
@@ -78,14 +79,15 @@ const items = [
       tl = gsap.timeline({ scrollTrigger: { start: 0, end: s3, scrub: 0.6 } });
 
       layer.querySelectorAll<HTMLElement>('[data-cut]').forEach((el) => {
-        const [hx, hy] = el.dataset.home!.split(',').map(Number);
+        const [side, dist, hy] = el.dataset.home!.split(',').map(Number);
         const [edge, along] = el.dataset.edge!.split(',');
         const f = Number(along), rot = Number(el.dataset.rot);
         const slot = document.querySelector<HTMLElement>(`[data-slot="${el.dataset.cut}"]`);
         if (!slot) return;
         const C = box(slot);
 
-        const a = { x: hx * vw, y: H.y + hy * Math.min(H.h, vh) };
+        // never closer than 76px to the window edge
+        const a = { x: vw / 2 + side * Math.min(dist, vw / 2 - 76), y: H.y + hy * Math.min(H.h, vh) };
         const b = edge === 'left' ? { x: S.x, y: S.y + f * S.h }
           : edge === 'right' ? { x: S.x + S.w, y: S.y + f * S.h }
           : edge === 'top' ? { x: S.x + f * S.w, y: S.y }
