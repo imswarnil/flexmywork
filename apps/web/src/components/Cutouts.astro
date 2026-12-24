@@ -11,14 +11,14 @@ import CutIcon from './CutIcon.astro';
 // further out beside the headline. Nothing sits over anything you read.
 // edge: which edge of the video it hides behind, and how far along that edge (0 to 1)
 const items = [
-  { id: 'laptop', rot: -8, home: [-425, 0.12, 0.92], edge: ['left', 0.2], ease: 'power1.in' },
-  { id: 'notebook', rot: 6, home: [-600, 0.37, 1.12], edge: ['left', 0.74], ease: 'sine.inOut' },
-  { id: 'mug', rot: -7, home: [-455, 0.66, 0.84], edge: ['bottom', 0.14], ease: 'power2.in' },
-  { id: 'folder', rot: 8, home: [-630, 0.87, 1], edge: ['top', 0.18], ease: 'sine.inOut' },
-  { id: 'resume', rot: 9, home: [470, 0.15, 1.04], edge: ['right', 0.26], ease: 'sine.inOut' },
-  { id: 'pencil', rot: -6, home: [625, 0.43, 0.86], edge: ['top', 0.84], ease: 'power1.in' },
-  { id: 'plane', rot: 5, home: [440, 0.7, 0.9], edge: ['bottom', 0.86], ease: 'power2.in' },
-  { id: 'trophy', rot: -7, home: [600, 0.9, 1.08], edge: ['right', 0.78], ease: 'power2.in' },
+  { id: 'laptop', rot: -9, home: [-525, 0.25, 0.95], edge: ['left', 0.2], ease: 'power1.in' },
+  { id: 'notebook', rot: 6, home: [-612, 0.55, 1.1], edge: ['left', 0.74], ease: 'sine.inOut' },
+  { id: 'mug', rot: -7, home: [-398, 0.69, 0.8], edge: ['bottom', 0.14], ease: 'power2.in' },
+  { id: 'folder', rot: 8, home: [-560, 0.9, 0.95], edge: ['top', 0.18], ease: 'sine.inOut' },
+  { id: 'resume', rot: 9, home: [565, 0.19, 1], edge: ['right', 0.26], ease: 'sine.inOut' },
+  { id: 'pencil', rot: -6, home: [498, 0.47, 0.82], edge: ['top', 0.84], ease: 'power1.in' },
+  { id: 'plane', rot: 5, home: [608, 0.67, 0.95], edge: ['bottom', 0.86], ease: 'power2.in' },
+  { id: 'trophy', rot: -7, home: [492, 0.84, 0.9], edge: ['right', 0.78], ease: 'power2.in' },
 ] as const;
 ---
 <div class="cutouts" aria-hidden="true" data-cutouts>
@@ -91,8 +91,8 @@ const items = [
         if (!slot) return;
         const C = box(slot);
 
-        // never closer than 76px to the window edge
-        const a = { x: vw / 2 + Math.sign(dx) * Math.min(Math.abs(dx), vw / 2 - 76), y: H.y + hy * Math.min(H.h, vh) };
+        // the whole icon stays inside the window, with room to drift
+        const a = { x: vw / 2 + Math.sign(dx) * Math.min(Math.abs(dx), vw / 2 - 104), y: H.y + hy * Math.min(H.h, vh) };
         // at the video: tucked behind its edge with about two thirds of the icon showing
         const OUT = SIZE * 0.2;
         const b = edge === 'left' ? { x: S.x - OUT, y: S.y + f * S.h }
