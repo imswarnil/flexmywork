@@ -1,11 +1,11 @@
 ---
-// The mark: a soft, compact F whose stem ends in an orange pen point.
-// The F uses currentColor, so the logo follows the text colour around it (ink on light, cream on dark).
+// The mark: three log entries, the newest one orange (a long bar, a shorter bar, a dot). Together they read as F.
+// The bars use currentColor, so the logo follows the text colour around it (ink on light, cream on dark).
 // Assets for outside the site (favicons, app icons, PNGs) are made by scripts/make-logo-assets.py.
 interface Props { size?: number; wordmark?: boolean; class?: string }
 const { size = 30, wordmark = true, class: cls = 'text-ink' } = Astro.props;
 ---
 <span class:list={['inline-flex items-center gap-2', cls]}>
-  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 6.8A2.8 2.8 0 0 1 10.8 4H22.2a2.8 2.8 0 0 1 0 5.6H13.6v4h5.7a2.7 2.7 0 0 1 0 5.4H13.6v2.2H8z" fill="currentColor"/><path d="M8 22.6h5.6q-.3 3.8-2.8 7.2Q8.3 26.4 8 22.6z" fill="#ff5a1f"/></svg>
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="7" y="5.6" width="18" height="5.6" rx="2.8" fill="currentColor"/><rect x="7" y="13.2" width="12.2" height="5.6" rx="2.8" fill="currentColor"/><rect x="7" y="20.8" width="5.6" height="5.6" rx="2.8" fill="#ff5a1f"/></svg>
   {wordmark && <span class="font-display text-[1.28rem] font-bold tracking-[-0.03em] max-[340px]:hidden">flexmywork</span>}
 </span>
