@@ -90,9 +90,10 @@
         .to(sheet, { scaleX: 1, scaleY: 1, y: 0, duration: 0.8 }, 1.05)
         .to(creases, { autoAlpha: 0, duration: 0.4 }, 1.3)
         .to(envs, { y: peek, rotation: -5, duration: 0.8 }, 1.05)
-        .to(lines, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.11, ease: 'power2.out' }, 1.55);
+        .to(lines, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.11, ease: 'power2.out' }, 1.55)
+        .timeScale(2.6);
     };
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.35 });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.15 });
     io.observe(root.querySelector('[data-letter-wrap]')!);
   }
 </script>
