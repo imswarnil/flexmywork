@@ -56,6 +56,11 @@ body {
 /* the headline, typed like a log entry on an old typewriter */
 .typed { font-family: var(--font-type); font-weight: 400; line-height: 1.14; letter-spacing: -0.01em; }
 .typed-line { display: block; white-space: nowrap; }
+/* the hero: same typing, set in the heavy display face, second line in colour */
+.typed.typed-bold { font-family: var(--font-display); font-weight: 800; line-height: 1; letter-spacing: -0.05em; }
+.typed.typed-bold .ch { transform: none; }
+.typed.typed-bold .typed-line + .typed-line { color: var(--accent); }
+.typed.typed-bold .ch.cur { background: var(--ink); }
 .typed .ch { display: inline-block; transform: translateY(var(--dy, 0)) rotate(var(--rz, 0deg)); }
 .js .typed .ch { color: transparent; }
 .js .typed .ch.on { color: inherit; animation: strike 0.13s ease-out; }

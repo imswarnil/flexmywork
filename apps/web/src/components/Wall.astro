@@ -41,7 +41,7 @@
 
 <style is:global>
   .wall-note { display: flex; gap: 0.85rem; border-radius: 1rem; border: 1px solid var(--line); background: var(--card); padding: 1rem; }
-  .wall-note svg { width: 2.75rem; height: 2.75rem; flex: none; }
+  .wall-note svg { width: 3.4rem; height: 3.4rem; flex: none; }
   .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.4rem; margin-left: 0.4rem; }
 </style>
 
@@ -78,35 +78,59 @@
 
     // a small funny face, drawn from the note's own text: same note, same face
     const hash = (s: string) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
-    const BG = ['#ff5a1f', '#1fa59c', '#f2b705', '#14161a', '#8b7cf6', '#e86aa6'];
+    // paper characters: a coloured disc, a head with a paper shadow, a face and one prop
+    const DISC = ['#ffd9c9', '#cdeeea', '#fbe7a6', '#dcd7fb', '#f9d3e3', '#d6e4f7'];
+    const HEAD = ['#ff5a1f', '#1fa59c', '#f2b705', '#8b7cf6', '#e86aa6', '#3b82c4', '#14161a'];
+    const SHAPES = [
+      'M32 15c11 0 18 7.5 18 18s-7 19-18 19-18-8.500-18-19 7-18 18-18z',
+      'M21 16h22a7 7 0 0 1 7 7v20a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V23a7 7 0 0 1 7-7z',
+      'M32 14c9 0 15 6 16 15l1.500 14a8 8 0 0 1-8 9h-19a8 8 0 0 1-8-9L16 29c1-9 7-15 16-15z',
+      'M32 16c12 0 19 6 19 15 0 12-8 21-19 21s-19-9-19-21c0-9 7-15 19-15z',
+    ];
     const EYES = [
-      '<circle cx="15" cy="19" r="2.4"/><circle cx="29" cy="19" r="2.4"/>',
-      '<path d="M12 19h6M26 19h6" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
-      '<circle cx="15" cy="19" r="4.6" fill="none" stroke-width="2"/><circle cx="29" cy="19" r="4.6" fill="none" stroke-width="2"/><path d="M19.6 19h4.8" stroke-width="2" fill="none"/>',
-      '<circle cx="15" cy="19" r="3.4"/><circle cx="29" cy="18" r="1.8"/>',
-      '<path d="M12 20q3-4 6 0M26 20q3-4 6 0" stroke-width="2.4" stroke-linecap="round" fill="none"/>',
+      '<circle cx="25.500" cy="31" r="4.600" fill="#fff"/><circle cx="38.500" cy="31" r="4.600" fill="#fff"/><circle cx="26.500" cy="31.500" r="2.100"/><circle cx="39.500" cy="31.500" r="2.100"/>',
+      '<circle cx="25.500" cy="31" r="4.600" fill="#fff"/><circle cx="38.500" cy="31" r="4.600" fill="#fff"/><circle cx="24.500" cy="30" r="2.100"/><circle cx="37.500" cy="30" r="2.100"/>',
+      '<path d="M22 32q3.500-4.500 7 0M35 32q3.500-4.500 7 0" stroke="#14161a" stroke-width="2.400" stroke-linecap="round" fill="none"/>',
+      '<circle cx="25.500" cy="31" r="5.600" fill="#fff" stroke="#14161a" stroke-width="2"/><circle cx="38.500" cy="31" r="5.600" fill="#fff" stroke="#14161a" stroke-width="2"/><path d="M31.100 31h1.800" stroke="#14161a" stroke-width="2"/><circle cx="25.500" cy="31.500" r="1.900"/><circle cx="38.500" cy="31.500" r="1.900"/>',
+      '<circle cx="25.500" cy="31" r="4.600" fill="#fff"/><circle cx="25.500" cy="31.500" r="2.100"/><path d="M35 31.500h7" stroke="#14161a" stroke-width="2.400" stroke-linecap="round"/>',
+      '<rect x="19.500" y="27" width="25" height="8" rx="4" fill="#14161a"/><path d="M23 30h5M35 30h5" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".7"/>',
     ];
     const MOUTHS = [
-      '<path d="M15 28q7 6 14 0" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
-      '<path d="M16 30h12" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
-      '<ellipse cx="22" cy="30" rx="3.4" ry="4.2"/>',
-      '<path d="M16 31q8-5 13-1" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
-      '<path d="M15 28h14v2a7 7 0 0 1-14 0z"/>',
+      '<path d="M26 40q6 5.500 12 0" stroke="#14161a" stroke-width="2.400" stroke-linecap="round" fill="none"/>',
+      '<path d="M26 39.500h12v1.500a6 6 0 0 1-12 0z" fill="#14161a"/><path d="M28.500 43.800q3.500-2 7 0" fill="#ff8a8a"/>',
+      '<ellipse cx="32" cy="42" rx="2.800" ry="3.400" fill="#14161a"/>',
+      '<path d="M27 42h10" stroke="#14161a" stroke-width="2.400" stroke-linecap="round"/>',
+      '<path d="M26.500 43q5-4.500 11-1.500" stroke="#14161a" stroke-width="2.400" stroke-linecap="round" fill="none"/>',
+      '<path d="M27 40.500q5 4 10 0" stroke="#14161a" stroke-width="2.400" stroke-linecap="round" fill="none"/><path d="M31 42.800h2.600v2.600a1.300 1.300 0 0 1-2.600 0z" fill="#fff"/>',
     ];
-    const TOPS = [
+    // props sit on top of the head; drawn in ink or cream so they read on any head colour
+    const PROPS = [
       '',
-      '<path d="M8 13q14-13 28 0" stroke-width="5" stroke-linecap="round" fill="none"/>',
-      '<path d="M22 4v6M16 6l2 5M28 6l-2 5" stroke-width="2.4" stroke-linecap="round" fill="none"/>',
-      '<rect x="9" y="5" width="26" height="6" rx="3"/>',
+      '<path d="M32 15V7" stroke="#14161a" stroke-width="2.400" stroke-linecap="round"/><circle cx="32" cy="6" r="3.200" fill="#ff5a1f" stroke="#14161a" stroke-width="1.600"/>',
+      '<path d="M15 21q17-13 34 0l-3 2.500q-14-9-28 0z" fill="#14161a"/><rect x="29" y="10" width="6" height="5" rx="2.500" fill="#14161a"/>',
+      '<path d="M22 17l3-8 4 6 3-8 3 8 4-6 3 8z" fill="#f2b705" stroke="#14161a" stroke-width="1.600" stroke-linejoin="round"/>',
+      '<path d="M13 33v-4a19 19 0 0 1 38 0v4" stroke="#14161a" stroke-width="2.600" fill="none" stroke-linecap="round"/><rect x="9.500" y="29" width="7" height="12" rx="3.500" fill="#14161a"/><rect x="47.500" y="29" width="7" height="12" rx="3.500" fill="#14161a"/>',
+      '<path d="M24 16q2-7 8-5 1-5 6-2 5 2 2 7z" fill="#14161a"/>',
+      '<path d="M19 19h26l3 4H16z" fill="#f6f4ee" stroke="#14161a" stroke-width="1.600" stroke-linejoin="round"/><path d="M24 19q8-12 16 0z" fill="#f6f4ee" stroke="#14161a" stroke-width="1.600" stroke-linejoin="round"/>',
     ];
     const avatar = (seed: string) => {
       const h = hash(seed);
-      const bg = BG[h % BG.length];
-      const ink = bg === '#14161a' ? '#f6f4ee' : '#14161a';
       const pick = (arr: string[], shift: number) => arr[(h >>> shift) % arr.length];
+      const head = pick(HEAD, 3);
+      const dark = head === '#14161a';
+      const shape = pick(SHAPES, 7);
+      const cheeks = (h >>> 22) % 2 ? '<circle cx="21" cy="38" r="2.600" fill="#fff" opacity=".35"/><circle cx="43" cy="38" r="2.600" fill="#fff" opacity=".35"/>' : '';
+      // on the dark head, ink features turn cream
+      const flip = (m: string) => (dark ? m.replaceAll('"#14161a"', '"#f6f4ee"') : m);
       const wrap = document.createElement('span');
       // built only from the fixed shapes above, never from the visitor's text
-      wrap.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="${10 + (h % 3) * 6}" fill="${bg}"/><g fill="${ink}" stroke="${ink}" stroke-width="0" transform="rotate(${((h >>> 9) % 13) - 6} 22 22)">${pick(TOPS, 3)}${pick(EYES, 6)}${pick(MOUTHS, 12)}</g></svg>`;
+      wrap.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="32" fill="${pick(DISC, 0)}"/>
+        <g transform="rotate(${((h >>> 9) % 11) - 5} 32 34)">
+          <path d="${shape}" fill="#14161a" opacity=".16" transform="translate(2.500 3)"/>
+          <path d="${shape}" fill="${head}"/>
+          ${cheeks}<g fill="${dark ? '#14161a' : '#14161a'}">${pick(EYES, 12)}</g>${flip(pick(MOUTHS, 16))}${dark ? pick(PROPS, 19).replaceAll('"#14161a"', '"#4a4e57"') : pick(PROPS, 19)}
+        </g></svg>`;
       return wrap.firstElementChild!;
     };
 
