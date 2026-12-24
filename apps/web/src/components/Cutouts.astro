@@ -77,13 +77,13 @@ const items = [
       const cardsY = firstSlot ? box(firstSlot).y : I.y;
       const s1 = Math.max(1, S.y - vh * 0.5);
       const s2 = Math.max(s1 + 1, S.y + S.h - vh * 0.75);
-      const s3 = Math.max(s2 + 240, cardsY - vh * 0.45);
+      const s3 = Math.max(s2 + 200, cardsY - vh * 0.74); // settled while the cards are still arriving
       const roomy = vw >= 1280; // under this the margins beside the hero are too thin to float in
 
       // once every icon has landed in its card, its own little animation starts
-      tl = gsap.timeline({ scrollTrigger: { start: 0, end: s3, scrub: 0.6, onUpdate: (self) => layer.classList.toggle('ci-on', self.progress > 0.985) } });
+      tl = gsap.timeline({ scrollTrigger: { start: 0, end: s3, scrub: 0.9, onUpdate: (self) => layer.classList.toggle('ci-on', self.progress > 0.985) } });
 
-      layer.querySelectorAll<HTMLElement>('[data-cut]').forEach((el) => {
+      layer.querySelectorAll<HTMLElement>('[data-cut]').forEach((el, i) => {
         const [dx, hy, size] = el.dataset.home!.split(',').map(Number);
         const [edge, along] = el.dataset.edge!.split(',');
         const f = Number(along), rot = Number(el.dataset.rot);
@@ -107,7 +107,10 @@ const items = [
           // act 1 to 2: each icon takes its own path and pace to the video (that difference is the parallax)
           .to(el, { ...at(b), rotation: rot * -0.7, scale: 1, autoAlpha: 1, duration: s1, ease: el.dataset.ease }, 0)
           // act 3: off the video and into its card
-          .to(el, { ...at(c), rotation: 0, scale: C.w / SIZE, duration: s3 - s2, ease: 'power2.inOut' }, s2);
+          // x and y ease differently, which bends the path into a curve; neighbours curve opposite ways
+          .to(el, { x: at(c).x, duration: s3 - s2, ease: i % 2 ? 'power3.out' : 'sine.inOut' }, s2)
+          .to(el, { y: at(c).y, duration: s3 - s2, ease: i % 2 ? 'sine.inOut' : 'power3.out' }, s2)
+          .to(el, { rotation: 0, scale: C.w / SIZE, duration: s3 - s2, ease: 'sine.inOut' }, s2);
       });
       ScrollTrigger.refresh();
     };

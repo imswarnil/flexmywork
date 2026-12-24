@@ -18,10 +18,13 @@
           <path class="f-shut" d="M33 56q9 7 18 0M69 56q9 7 18 0" fill="none" stroke="#14161a" stroke-width="4" stroke-linecap="round" />
           <path class="f-m f-flat" d="M46 84h28" fill="none" stroke="#14161a" stroke-width="4.5" stroke-linecap="round" />
           <path class="f-m f-smile" d="M42 80q18 14 36 0" fill="none" stroke="#14161a" stroke-width="4.5" stroke-linecap="round" />
+          <g class="f-dizzy"><path d="M42 54m-8 0a8 8 0 1 1 8 8 5.5 5.5 0 1 1 5.5-5.5 3 3 0 1 1-3-3" /><path d="M78 54m-8 0a8 8 0 1 1 8 8 5.5 5.5 0 1 1 5.5-5.5 3 3 0 1 1-3-3" /></g>
+          <path class="f-m f-wavy" d="M42 84q4.5-6 9 0t9 0 9 0 9 0" fill="none" stroke="#14161a" stroke-width="4.5" stroke-linecap="round" />
           <g class="f-m f-grin"><path d="M38 76h44a22 22 0 0 1-44 0z" fill="#14161a" /><path d="M48 91q12-8 24 0-12 9-24 0z" fill="#ff8a8a" /></g>
         </svg>
         <span class="wall-bubble">I won't spam.</span>
       </div>
+      <div class="wall-holder" data-holder aria-hidden="true"></div>
       <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">The wall</p>
       <h2 class="mt-2 font-display text-[clamp(2rem,4.4vw,2.7rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
       <p class="mx-auto mt-3 max-w-[32ch] text-[0.98rem] leading-relaxed text-soft">
@@ -66,6 +69,19 @@
   /* the email field: eyes shut, promise made */
   .wall-face[data-mood="shy"] .f-shut, .wall-face[data-mood="shy"] .f-smile, .wall-face[data-mood="shy"] .f-cheeks { opacity: 1; }
   .wall-face[data-mood="shy"] .f-open { opacity: 0; }
+  /* dizzy: you waved the cursor about too fast */
+  .wall-face .f-dizzy { opacity: 0; fill: none; stroke: #14161a; stroke-width: 3.2; stroke-linecap: round; }
+  .wall-face .f-dizzy path { transform-box: fill-box; transform-origin: center; }
+  .wall-face[data-mood="dizzy"] .f-dizzy, .wall-face[data-mood="dizzy"] .f-wavy { opacity: 1; }
+  .wall-face[data-mood="dizzy"] .f-open { opacity: 0; }
+  /* posted: dancing */
+  .wall-face[data-mood="dance"] .f-grin, .wall-face[data-mood="dance"] .f-cheeks { opacity: 1; }
+  /* while a note is on its way to the board, the form steps aside and the face holds the card */
+  .wall-holder { display: none; }
+  .wall-core.sending form, .wall-core.sending > p, .wall-core.sending > h2 { display: none; }
+  .wall-core.sending { display: flex; flex-direction: column; }
+  .wall-core.sending .wall-holder { display: grid; place-items: center; flex: 1; min-height: 15rem; padding: 0.5rem 0 1.5rem; }
+  .wall-holder .wall-note { width: 15rem; max-width: 100%; text-align: left; rotate: -4deg; translate: 0; animation: held-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both, held-rock 0.5s 0.45s ease-in-out infinite alternate; box-shadow: 0 18px 30px -18px rgb(20 22 26 / 0.5); }
   .wall-bubble { position: absolute; left: 92%; top: 4%; white-space: nowrap; border-radius: 0.9rem 0.9rem 0.9rem 0.2rem; background: var(--ink); color: var(--bg); padding: 0.3rem 0.65rem; font-size: 0.74rem; font-weight: 600; opacity: 0; scale: 0.6; transform-origin: 0 100%; transition: opacity 0.18s, scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
   .wall-face[data-mood="shy"] .wall-bubble { opacity: 1; scale: 1; }
   .wall-list { display: grid; gap: 0.7rem; margin: 1.6rem auto 0; max-width: 40rem; }
@@ -95,8 +111,16 @@
       .wall-note:nth-child(3n) { animation-duration: 5.2s; animation-delay: -3.4s; }
     }
     .wall-face[data-mood="joy"] svg { animation: face-bob 0.7s ease-in-out infinite alternate; }
+    .wall-face[data-mood="dance"] svg { animation: face-dance 0.62s linear infinite; }
+    .wall-face[data-mood="dizzy"] svg { animation: face-dizzy 0.45s ease-in-out infinite alternate; }
+    .wall-face[data-mood="dizzy"] .f-dizzy path { animation: eye-spin 0.7s linear infinite; }
   }
   @keyframes wall-sway { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
+  @keyframes held-in { from { scale: 0.2; opacity: 0; translate: 0 -3rem; } to { scale: 1; opacity: 1; translate: 0; } }
+  @keyframes held-rock { from { rotate: -6deg; } to { rotate: 3deg; } }
+  @keyframes face-dance { 0% { transform: translate(-9px, 0) rotate(-14deg); } 25% { transform: translate(0, -12px) rotate(0deg) scale(1.1); } 50% { transform: translate(9px, 0) rotate(14deg); } 75% { transform: translate(0, -12px) rotate(0deg) scale(1.1); } 100% { transform: translate(-9px, 0) rotate(-14deg); } }
+  @keyframes face-dizzy { 0% { transform: rotate(-9deg); } 100% { transform: rotate(9deg); } }
+  @keyframes eye-spin { to { transform: rotate(360deg); } }
   @keyframes face-bob { from { translate: 0 0; } to { translate: 0 -5px; } }
 </style>
 
@@ -116,22 +140,93 @@
     const core = form.closest<HTMLElement>('.wall-core');
     const note = form.querySelector<HTMLTextAreaElement>('textarea')!;
     const mail = form.querySelector<HTMLInputElement>('input[type=email]')!;
+    let dancing = false, dizzyUntil = 0, over = false;
+    const mood = () => {
+      if (!face) return;
+      const at = document.activeElement;
+      face.dataset.mood = dancing ? 'dance'
+        : performance.now() < dizzyUntil ? 'dizzy'
+        : at === mail ? 'shy'
+        : at === note && note.value.trim() ? 'joy'
+        : at === note || over ? 'happy' : 'idle';
+      // while you type, the eyes drop to the text box and follow the line across
+      if (at === note) {
+        face.style.setProperty('--py', '5px');
+        face.style.setProperty('--px', `${((note.value.length % 34) / 34) * 8 - 4}px`);
+      }
+    };
     if (face && core) {
-      let over = false;
-      const mood = () => {
-        const at = document.activeElement;
-        face.dataset.mood = at === mail ? 'shy' : at === note && note.value.trim() ? 'joy' : at === note || over ? 'happy' : 'idle';
-        // while you type, the eyes drop to the text box and follow the line across
-        const reading = at === note;
-        face.style.setProperty('--py', reading ? '5px' : '0px');
-        face.style.setProperty('--px', reading ? `${((note.value.length % 34) / 34) * 8 - 4}px` : '0px');
-      };
       core.addEventListener('pointerenter', () => { over = true; mood(); });
       core.addEventListener('pointerleave', () => { over = false; mood(); });
       form.addEventListener('focusin', mood);
       form.addEventListener('focusout', () => setTimeout(mood, 0));
       note.addEventListener('input', mood);
+
+      // the eyes follow the cursor wherever it goes. Shake it left and right fast and the face gets dizzy.
+      let lastX = 0, lastDir = 0, flips: number[] = [];
+      window.addEventListener('pointermove', (e) => {
+        const r = face.getBoundingClientRect();
+        if (r.bottom < -200 || r.top > window.innerHeight + 200) return; // not on screen, nothing to watch
+        if (document.activeElement !== note) {
+          const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.45);
+          const d = Math.hypot(dx, dy) || 1, reach = Math.min(1, d / 160) * 5.5;
+          face.style.setProperty('--px', `${((dx / d) * reach).toFixed(2)}px`);
+          face.style.setProperty('--py', `${((dy / d) * reach).toFixed(2)}px`);
+        }
+        const step = e.clientX - lastX;
+        lastX = e.clientX;
+        if (Math.abs(step) > 14) {
+          const dir = Math.sign(step), now = performance.now();
+          if (lastDir && dir !== lastDir) flips.push(now);
+          lastDir = dir;
+          flips = flips.filter((t) => now - t < 900);
+          if (flips.length >= 4 && now > dizzyUntil) {
+            flips = [];
+            dizzyUntil = now + 2400;
+            mood();
+            setTimeout(mood, 2450);
+          }
+        }
+      }, { passive: true });
     }
+
+    // after posting: the form steps aside, the face dances holding your note, then throws it onto the board
+    const holder = document.querySelector<HTMLElement>('[data-holder]');
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pinUp = async (n: Note, put: () => void | Promise<void>) => {
+      if (!holder || !core || calm) { await put(); return; }
+      const held = card(n);
+      holder.replaceChildren(held);
+      core.style.minHeight = `${core.offsetHeight}px`; // the card keeps its size while the form is away
+      core.classList.add('sending');
+      dancing = true; mood();
+      await wait(1500);
+      await put(); // the board now has the note, in first place
+      const seatEl = list.firstElementChild as HTMLElement | null;
+      if (seatEl) {
+        const a = held.getBoundingClientRect(), b = seatEl.getBoundingClientRect();
+        seatEl.style.visibility = 'hidden';
+        const fly = held.cloneNode(true) as HTMLElement;
+        fly.style.cssText = `position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;margin:0;z-index:60;animation:none;rotate:0deg;translate:0;transform-origin:0 0`;
+        document.body.append(fly);
+        held.style.visibility = 'hidden';
+        const dx = b.left - a.left, dy = b.top - a.top, k = b.width / a.width;
+        await fly.animate([
+          { transform: 'translate(0, 0) rotate(-4deg) scale(1)' },
+          { transform: `translate(${dx * 0.45}px, ${Math.min(dy, 0) - 150}px) rotate(${dx < 0 ? -16 : 16}deg) scale(1.1)`, offset: 0.42 },
+          { transform: `translate(${dx}px, ${dy}px) rotate(0deg) scale(${k})` },
+        ], { duration: 950, easing: 'cubic-bezier(0.3, 0.1, 0.2, 1)', fill: 'forwards' }).finished;
+        fly.remove();
+        seatEl.style.visibility = '';
+        seatEl.animate([{ scale: 1.14 }, { scale: 1 }], { duration: 320, easing: 'ease-out' });
+      }
+      await wait(500);
+      core.classList.remove('sending');
+      core.style.minHeight = '';
+      holder.replaceChildren();
+      dancing = false; mood();
+    };
     const KEY = 'fmw-wall';
     let offline = false;
 
@@ -261,7 +356,7 @@
 
       btn.disabled = true;
       show('Posting…');
-      const note: Note = { message, createdAt: new Date().toISOString() };
+      const posted: Note = { message, createdAt: new Date().toISOString() };
       try {
         if (offline) throw new Error('offline');
         // the email signs you up first; the wall only accepts notes from people on the list
@@ -281,14 +376,14 @@
         if (res.status === 400 || res.status === 403) { show(data.error || 'That note could not be posted.', 'err'); return; }
         if (!res.ok) throw new Error('failed');
         form.reset();
+        await pinUp(posted, load);
         show('Posted. You are on the update list too.', 'ok');
-        await load();
       } catch {
         offline = true;
-        const notes = [note, ...readLocal()].slice(0, 30);
+        const notes = [posted, ...readLocal()].slice(0, 30);
         localStorage.setItem(KEY, JSON.stringify(notes));
         form.reset();
-        render(notes);
+        await pinUp(posted, () => render(notes));
         show('Saved in this browser only. The wall service is not reachable.', 'err');
       } finally {
         btn.disabled = false;
