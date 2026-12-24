@@ -28,8 +28,6 @@ cdk.out/
 .astro/
 *.tsbuildinfo
 
-# local design references (not published)
-design-refs/
 
 # film project build output
 video/film/renders/

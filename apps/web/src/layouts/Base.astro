@@ -21,10 +21,10 @@ const canonical = new URL(path, site).href;
 const ogImage = new URL('/og.png', site).href;
 // Anything that is not production (staging, previews) must never be indexed.
 const live = (import.meta.env.PUBLIC_SITE_ENV ?? 'production') === 'production';
-const robots = live ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1' : 'noindex,nofollow';
+const robots = live ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,nofollow';
 const modified = new Date().toISOString().slice(0, 10);
 
-// One connected graph. Faq.astro and Film.astro add their own nodes and point back at #webpage.
+// One connected graph. Faq.astro adds its own node and points back at #webpage.
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
