@@ -1,32 +1,110 @@
 ---
-// The film: one minute of kinetic type cut to music, made in After Effects (video/film-ae). It only plays when the visitor presses play.
+// The idea as a short slide story: plain HTML and CSS, no video file and no sound.
+// It advances by itself while on screen; arrows, dots, swipe and the keyboard also work.
+// (The After Effects film lives in video/film-ae and can replace this later.)
+type Slide = { tone: 'ink' | 'cream' | 'accent' | 'teal'; big: string; hot?: string; small?: string };
+const slides: Slide[] = [
+  { tone: 'ink', big: 'The AI era.', hot: 'People are losing jobs.' },
+  { tone: 'cream', big: 'So you update your résumé.', hot: "And can't remember what you did." },
+  { tone: 'cream', big: 'Where is that offer letter?', small: 'What do I study to get that role?' },
+  { tone: 'ink', big: 'You ask AI to tailor your résumé.', hot: "But AI doesn't know you." },
+  { tone: 'accent', big: 'Imagine having a log.', small: 'Of everything you actually did.' },
+  { tone: 'cream', big: 'The idea is simple.', hot: 'Write down what you did.', small: 'A minute a day. Work, learning, documents, projects.' },
+  { tone: 'ink', big: 'Now give that log to AI.', hot: "It becomes AI's memory of you." },
+  { tone: 'ink', big: 'AI does not invent.', hot: 'It matches what you really did.' },
+  { tone: 'cream', big: 'One log.', hot: 'Many answers.', small: 'A résumé for this job. What to study for that role. Where that document is. Proof for your appraisal.' },
+  { tone: 'teal', big: 'In the AI era, anyone can sound impressive.', hot: "Proof is what's left." },
+  { tone: 'ink', big: 'I am building it for myself first.', hot: 'I think I need it. Maybe you do too.' },
+];
 ---
 <section class="relative" aria-labelledby="film-title">
   <div class="mx-auto w-full max-w-5xl px-6 pb-28">
-    <h2 id="film-title" class="sr-only">Why Flexmywork exists, in one minute</h2>
-    <div class="relative z-10 overflow-hidden rounded-[1.6rem] bg-stage shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]" data-explainer-stage>
-      <video class="block aspect-video w-full" controls preload="metadata" playsinline poster="/film-poster.jpg" aria-describedby="film-text">
-        <source src="/film.mp4" type="video/mp4" />
-      </video>
+    <h2 id="film-title" class="sr-only">Why Flexmywork exists, in eleven slides</h2>
+    <div class="story relative z-10 overflow-hidden rounded-[1.6rem] bg-stage shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]"
+      data-explainer-stage data-story role="group" aria-roledescription="carousel" aria-label="The idea behind Flexmywork" tabindex="0">
+      <ol class="story-track">
+        {slides.map((s, i) => (
+          <li class:list={['story-slide', `tone-${s.tone}`, i === 0 && 'on']} aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} aria-hidden={i === 0 ? 'false' : 'true'}>
+            <p class="story-big">{s.big}</p>
+            {s.hot && <p class="story-big story-hot">{s.hot}</p>}
+            {s.small && <p class="story-small">{s.small}</p>}
+          </li>
+        ))}
+      </ol>
+      <div class="story-bar">
+        <button type="button" class="story-btn" data-prev aria-label="Previous slide">←</button>
+        <div class="story-dots">
+          {slides.map((_, i) => <button type="button" class:list={['story-dot', i === 0 && 'on']} data-go={i} aria-label={`Slide ${i + 1}`} />)}
+        </div>
+        <button type="button" class="story-btn" data-next aria-label="Next slide">→</button>
+      </div>
     </div>
-    <p id="film-text" class="sr-only">
-      On screen, with music and no narration: The AI era. People are losing jobs. So you update your résumé, and can't remember what you did.
-      Where is that offer letter? What do I study to get that role? You ask AI to tailor your résumé. But AI doesn't know you.
-      Imagine having a log of everything you actually did. The idea is simple: write down what you did. Every day adds up: work, learning, documents, projects.
-      Now give that log to AI. It becomes AI's memory of you. AI does not invent. It matches what you really did.
-      One log, many answers: a résumé for this job, what to study for that role, where that document is, proof for your appraisal.
-      In the AI era, anyone can sound impressive. Proof is what's left. That is the idea. I am building it for myself first. I think I need it. Maybe you do too.
-    </p>
-    <script type="application/ld+json" set:html={JSON.stringify({
-      '@context': 'https://schema.org', '@type': 'VideoObject', '@id': 'https://www.flexmywork.com/#film',
-      isPartOf: { '@id': 'https://www.flexmywork.com/#webpage' }, publisher: { '@id': 'https://www.flexmywork.com/#org' },
-      inLanguage: 'en', isFamilyFriendly: true, width: 1920, height: 1080, encodingFormat: 'video/mp4',
-      embedUrl: 'https://www.flexmywork.com/#film-title',
-      name: 'Why Flexmywork exists, in one minute',
-      description: 'The idea behind Flexmywork: keep a log of what you really did, and let AI use it as its memory of you, for résumés, learning plans and finding your documents.',
-      thumbnailUrl: 'https://www.flexmywork.com/film-poster.jpg',
-      contentUrl: 'https://www.flexmywork.com/film.mp4',
-      uploadDate: '2026-12-24', duration: 'PT1M0S',
-    })} />
   </div>
 </section>
+
+<style>
+  .story { aspect-ratio: 16 / 9; min-height: 19rem; outline: none; }
+  .story:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+  .story-track { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+  .story-slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em;
+    padding: 8% 9% 14%; text-align: center; opacity: 0; visibility: hidden; transition: opacity 0.55s ease, visibility 0s linear 0.55s; }
+  .story-slide.on { opacity: 1; visibility: visible; transition: opacity 0.55s ease; }
+  .story-slide > * { transform: translateY(0.7em); opacity: 0; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.5s ease; }
+  .story-slide.on > * { transform: none; opacity: 1; }
+  .story-slide.on > :nth-child(2) { transition-delay: 0.35s; }
+  .story-slide.on > :nth-child(3) { transition-delay: 0.7s; }
+  .story-big { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.5rem, 4.6vw, 3.4rem); line-height: 1.04; letter-spacing: -0.035em; max-width: 18ch; text-wrap: balance; }
+  .story-small { margin-top: 0.6em; font-size: clamp(0.92rem, 1.7vw, 1.25rem); line-height: 1.4; max-width: 44ch; font-weight: 500; text-wrap: balance; }
+  .tone-ink { background: #14161a; color: #f6f4ee; }
+  .tone-ink .story-hot { color: #ff5a1f; }
+  .tone-ink .story-small { color: #b9bcc4; }
+  .tone-cream { background: #f6f4ee; color: #14161a; }
+  .tone-cream .story-hot { color: #d9450f; }
+  .tone-cream .story-small { color: #4a4e57; }
+  .tone-accent { background: #ff5a1f; color: #fffdf8; }
+  .tone-accent .story-small { color: #14161a; }
+  .tone-teal { background: #1fa59c; color: #fffdf8; }
+  .tone-teal .story-hot { color: #14161a; }
+  .story-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.7rem 0.9rem; mix-blend-mode: difference; color: #fff; }
+  .story-btn { width: 2.4rem; height: 2.4rem; border-radius: 999px; border: 1.5px solid currentColor; font-size: 1.05rem; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+  .story-btn:hover { background: #fff; color: #000; }
+  .story-dots { display: flex; gap: 0.3rem; flex-wrap: wrap; justify-content: center; }
+  .story-dot { width: 1.5rem; height: 1.5rem; display: grid; place-items: center; cursor: pointer; }
+  .story-dot::before { content: ''; width: 0.45rem; height: 0.45rem; border-radius: 999px; background: currentColor; opacity: 0.4; transition: width 0.3s, opacity 0.3s; }
+  .story-dot.on::before { width: 1.3rem; opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .story-slide, .story-slide > * { transition: none; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-story]');
+  if (root) {
+    const slides = Array.from(root.querySelectorAll<HTMLElement>('.story-slide'));
+    const dots = Array.from(root.querySelectorAll<HTMLElement>('.story-dot'));
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let at = 0, timer = 0, visible = false, held = false;
+
+    const show = (n: number) => {
+      at = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => { s.classList.toggle('on', i === at); s.setAttribute('aria-hidden', String(i !== at)); });
+      dots.forEach((d, i) => d.classList.toggle('on', i === at));
+    };
+    const stop = () => { clearInterval(timer); timer = 0; };
+    const play = () => { stop(); if (visible && !held && !calm) timer = window.setInterval(() => show(at + 1), 3600); };
+    const go = (n: number) => { show(n); play(); };
+
+    root.querySelector('[data-prev]')?.addEventListener('click', () => go(at - 1));
+    root.querySelector('[data-next]')?.addEventListener('click', () => go(at + 1));
+    dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+    root.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') go(at - 1); if (e.key === 'ArrowRight') go(at + 1); });
+    root.addEventListener('pointerenter', () => { held = true; stop(); });
+    root.addEventListener('pointerleave', () => { held = false; play(); });
+    root.addEventListener('focusin', () => { held = true; stop(); });
+    root.addEventListener('focusout', () => { held = false; play(); });
+    let x0 = 0;
+    root.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(at + (dx < 0 ? 1 : -1)); }, { passive: true });
+    new IntersectionObserver((en) => { visible = en[0].isIntersecting; play(); }, { threshold: 0.5 }).observe(root);
+  }
+</script>

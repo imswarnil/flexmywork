@@ -2,7 +2,7 @@
 
 A fresh start (Dec 2026): the career-workspace product, rebuilt to run cheaply on
 **AWS, pay-per-use**, as a **static Astro site** plus small Lambdas. Open-core: free to
-self-host, paid hosted version. Full plan lives in [`aws.md`](./aws.md).
+self-host, paid hosted version.
 
 ## Current state
 - `apps/web/` is the public site: **Astro 5 (static) + Tailwind v4 + GSAP**, one page built from
@@ -11,10 +11,10 @@ self-host, paid hosted version. Full plan lives in [`aws.md`](./aws.md).
 - The idea in one line: a work log of what you really did, which AI reads as its memory of you
   (retrieval over your own entries) to build résumés, learning plans and find documents. It never invents.
 - For search and AI assistants: `public/robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
-  JSON-LD (Organization, WebSite, SoftwareApplication in `layouts/Base.astro`; FAQPage in `Faq.astro`;
-  VideoObject in `Film.astro`). When the copy changes, change the visible text, the JSON-LD and the two
+  JSON-LD (Organization, WebSite, SoftwareApplication in `layouts/Base.astro`; FAQPage in `Faq.astro`). When the copy changes, change the visible text, the JSON-LD and the two
   llms files together.
-- `video/film-ae/` holds the one minute film: `build.py h|v` writes the After Effects project JSON for the
+- The page's Film section is an HTML slide story (`Film.astro`), no video file. `video/film-ae/` holds the
+  one minute After Effects film for social and YouTube: `build.py h|v` writes the After Effects project JSON for the
   16:9 film and the 9:16 reel, `make-sfx.py` makes the sound effects. Renders go to
   `video/film-ae/renders/` (gitignored, never pushed).
 - Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). Deploy with

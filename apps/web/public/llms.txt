@@ -16,7 +16,7 @@ Built by one person, for themselves first. Open core: free to self-host, paid ho
 - One log answers many questions: résumé for a job, what to learn next, where a document is, proof for an appraisal.
 
 ## Pages
-- [Home](https://www.flexmywork.com/): the idea, a one minute film, a note from the founder, the waitlist
+- [Home](https://www.flexmywork.com/): the idea, a short slide story, a note from the founder, the waitlist
 - [Full text](https://www.flexmywork.com/llms-full.txt): the same content as plain text, with questions and answers
 
 ## Contact
