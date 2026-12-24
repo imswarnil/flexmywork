@@ -1,4 +1,4 @@
-# Deploying the marketing site
+# Deploying
 
 The site in `apps/web` is static. It is built by Astro, stored in a private S3 bucket and served by
 CloudFront. There are two environments.
@@ -10,7 +10,7 @@ CloudFront. There are two environments.
 | Bucket | `flexmywork-web-staging-424052746059` | `flexmywork-web-424052746059` |
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
-| Waitlist API | none (the form reports an error) | `/api/*` goes to the `flexmywork-subscribe` Lambda |
+| API | none (forms report that the service is not reachable) | `/api/*` goes to the `flexmywork-subscribe` Lambda |
 
 ## How a change travels
 
@@ -57,3 +57,38 @@ If the repository is ever deleted and recreated, its ID changes: redeploy the st
 ALIAS, both to `d3qanum1ftbksl.cloudfront.net`. The certificate is in ACM (us-east-1) and renews itself as
 long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `flexmywork-rewrite`
 (`infra/cf-rewrite.js`) sends `flexmywork.com` to `www`. The MX records carry the mailbox: leave them alone.
+
+## The API (guestlist, wall, welcome email)
+
+`services/api` is one Lambda function. It is **not** deployed by GitHub Actions, on purpose: the
+pipeline's role can only publish static files, so nothing merged into the public repository can change
+code that handles email addresses. A maintainer deploys it after review:
+
+```bash
+pnpm --filter @flexmywork/api test
+scripts/deploy-api.sh
+```
+
+- Table `flexmywork-guestlist`: one row per email (`status`, `token`, `source`, dates), plus that
+  person's wall note (`message`, `gif`, `noteAt`, `wall`) and best score. Indexes `wall-index` and
+  `score-index` list notes and scores without reading addresses. Encrypted, point-in-time recovery,
+  delete protection.
+- The function's role is in `infra/api-role-policy.json`: single-row reads and writes on that table,
+  queries on the two indexes, and `ses:SendEmail` from `@flexmywork.com` only.
+- Look after the wall with `node scripts/wall.mjs list | remove <n> | close | open`.
+
+## Email
+
+- Templates: `services/api/src/emails/`. `layout.mjs` is the shared frame, `welcome.mjs` is sent by the
+  API at signup, `update.mjs` is a starting point for product updates.
+- Sending an update:
+  ```bash
+  node scripts/newsletter.mjs preview update          # writes the HTML to a temp file
+  node scripts/newsletter.mjs test update you@x.com   # one address
+  node scripts/newsletter.mjs send update             # dry run: how many, and today's SES allowance
+  node scripts/newsletter.mjs send update --yes       # really send, one a second
+  ```
+- Bounces and complaints go on the SES account suppression list automatically. Unsubscribing sets
+  `status` to `unsubscribed` and needs the token from the email's own link.
+- While SES is in the sandbox it only delivers to verified addresses. Production access has been
+  requested; check with `aws sesv2 get-account`.

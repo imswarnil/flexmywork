@@ -1,0 +1,229 @@
+// Flexmywork guestlist API. One Lambda behind a Function URL, reached only through CloudFront (/api/*).
+//
+//   POST /subscribe    { email, source? }                  join the list (sends the welcome email once)
+//   POST /unsubscribe  { email, token }                    leave the list (token comes from the email link)
+//   GET  /wall                                             the latest notes
+//   POST /wall         { email, message, gif? }            pin a note (one per person, a new one replaces it)
+//   GET  /scores                                           the three best typing scores
+//   POST /scores       { email, name?, score, wpm }        keep a score if it beats the person's best
+//
+// Storage: ONE DynamoDB table, the guestlist. One row per email address. The row is the newsletter
+// subscription and also carries that person's wall note and best score. Email addresses never leave
+// this function: no response contains one.
+//
+// Status codes: CloudFront replaces any 403 or 404 with the site's "not found" page, so this API
+// never answers with those. "Not allowed" is 422 and an unknown route is 400.
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { randomUUID, timingSafeEqual } from "node:crypto";
+import { renderWelcomeEmail } from "./emails/welcome.mjs";
+import { cleanGif } from "./gif.mjs";
+
+const TABLE = process.env.TABLE_NAME || "flexmywork-guestlist";
+const FROM_EMAIL = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
+const SITE_URL = process.env.SITE_URL || "https://www.flexmywork.com";
+const SEND_WELCOME = process.env.SEND_WELCOME !== "false";
+const WALL_OPEN = process.env.WALL_OPEN !== "false"; // set to "false" to stop new notes without a deploy
+const MAX_NOTES = 30;
+const MAX_BODY = 4096;
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
+const ses = new SESv2Client({});
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const LINK_RE = /(https?:\/\/|www\.)/i;
+const json = (statusCode, obj) => ({
+  statusCode,
+  headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  body: JSON.stringify(obj),
+});
+// collapse whitespace and drop control characters; the page renders notes as plain text
+const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const validEmail = (e) => EMAIL_RE.test(e) && e.length <= 254;
+const sameToken = (a, b) => {
+  const x = Buffer.from(String(a ?? "")), y = Buffer.from(String(b ?? ""));
+  return x.length > 0 && x.length === y.length && timingSafeEqual(x, y);
+};
+
+function readBody(event) {
+  const raw = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
+  if (raw.length > MAX_BODY) throw new Error("too large");
+  const body = JSON.parse(raw || "{}");
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
+  return body;
+}
+
+// Never let a mail failure fail the signup.
+async function sendWelcome(email, token) {
+  if (!SEND_WELCOME) return;
+  try {
+    const unsubscribeUrl = `${SITE_URL}/unsubscribe?e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}`;
+    const { subject, html, text } = renderWelcomeEmail({ siteUrl: SITE_URL, unsubscribeUrl });
+    await ses.send(new SendEmailCommand({
+      FromEmailAddress: FROM_EMAIL,
+      Destination: { ToAddresses: [email] },
+      Content: { Simple: {
+        Subject: { Data: subject, Charset: "UTF-8" },
+        Body: { Html: { Data: html, Charset: "UTF-8" }, Text: { Data: text, Charset: "UTF-8" } },
+        Headers: [{ Name: "List-Unsubscribe", Value: `<${unsubscribeUrl}>, <mailto:admin@flexmywork.com?subject=unsubscribe>` }],
+      } },
+    }));
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { email }, UpdateExpression: "SET welcomeSentAt = :t", ExpressionAttributeValues: { ":t": new Date().toISOString() } }));
+  } catch (err) {
+    console.error("welcome email error", err?.name || "error"); // never log the address
+  }
+}
+
+async function subscribe(body) {
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!validEmail(email)) return json(400, { ok: false, error: "Please enter a valid email." });
+  if (body.website) return json(200, { ok: true, already: false }); // a field people never see; only bots fill it
+  const now = new Date().toISOString();
+  const token = randomUUID();
+  try {
+    await db.send(new PutCommand({
+      TableName: TABLE,
+      Item: { email, status: "active", source: clean(body.source || "landing", 40), token, createdAt: now, updatedAt: now },
+      ConditionExpression: "attribute_not_exists(email)",
+    }));
+    await sendWelcome(email, token);
+    return json(200, { ok: true, already: false });
+  } catch (err) {
+    if (err?.name !== "ConditionalCheckFailedException") {
+      console.error("subscribe error", err?.name || "error");
+      return json(500, { ok: false, error: "Something went wrong. Please try again." });
+    }
+    // Already on the list: make sure they are active again. No second welcome email.
+    try {
+      await db.send(new UpdateCommand({
+        TableName: TABLE, Key: { email },
+        UpdateExpression: "SET #s = :a, updatedAt = :t",
+        ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":a": "active", ":t": now },
+      }));
+    } catch (e) { console.error("reactivate error", e?.name || "error"); }
+    return json(200, { ok: true, already: true });
+  }
+}
+
+async function unsubscribe(body) {
+  const email = String(body.email || "").trim().toLowerCase();
+  const fail = () => json(400, { ok: false, error: "This unsubscribe link is not valid." });
+  if (!validEmail(email) || !body.token) return fail();
+  try {
+    const row = await db.send(new GetCommand({ TableName: TABLE, Key: { email }, ProjectionExpression: "#t", ExpressionAttributeNames: { "#t": "token" } }));
+    if (!row.Item || !sameToken(row.Item.token, body.token)) return fail();
+    // Leaving the list also takes the note off the wall and the score off the board.
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email },
+      UpdateExpression: "SET #s = :u, updatedAt = :t REMOVE wall, game",
+      ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":u": "unsubscribed", ":t": new Date().toISOString() },
+    }));
+    return json(200, { ok: true });
+  } catch (err) {
+    console.error("unsubscribe error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not unsubscribe." });
+  }
+}
+
+async function wallRead() {
+  try {
+    const out = await db.send(new QueryCommand({
+      TableName: TABLE, IndexName: "wall-index",
+      KeyConditionExpression: "wall = :w", ExpressionAttributeValues: { ":w": "1" },
+      ScanIndexForward: false, Limit: MAX_NOTES,
+    }));
+    const notes = (out.Items || []).map((n) => ({ message: n.message, gif: n.gif || undefined, createdAt: n.noteAt }));
+    return json(200, { ok: true, notes });
+  } catch (err) {
+    console.error("wall read error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not load the wall." });
+  }
+}
+
+async function wallWrite(body) {
+  if (!WALL_OPEN) return json(422, { ok: false, error: "The wall is closed for now." });
+  const email = String(body.email || "").trim().toLowerCase();
+  const message = clean(body.message, 280);
+  const gif = cleanGif(body.gif);
+  if (message.length < 2) return json(400, { ok: false, error: "Write a few words first." });
+  if (LINK_RE.test(message)) return json(400, { ok: false, error: "Links are not allowed on the wall." });
+  if (gif === null) return json(400, { ok: false, error: "Only GIF links from GIPHY or Tenor can be added." });
+  if (!validEmail(email)) return json(422, { ok: false, error: "Sign up with your email first, then post." });
+  try {
+    // Only someone on the list can pin a note. The page signs them up through /subscribe first.
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email },
+      UpdateExpression: gif ? "SET message = :m, gif = :g, noteAt = :t, wall = :w" : "SET message = :m, noteAt = :t, wall = :w REMOVE gif",
+      ConditionExpression: "#s = :active",
+      ExpressionAttributeNames: { "#s": "status" },
+      ExpressionAttributeValues: { ":m": message, ":t": new Date().toISOString(), ":w": "1", ":active": "active", ...(gif ? { ":g": gif } : {}) },
+    }));
+    return json(200, { ok: true });
+  } catch (err) {
+    if (err?.name === "ConditionalCheckFailedException") return json(422, { ok: false, error: "Sign up with your email first, then post." });
+    console.error("wall write error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not post your note." });
+  }
+}
+
+async function scoresRead() {
+  try {
+    const out = await db.send(new QueryCommand({
+      TableName: TABLE, IndexName: "score-index",
+      KeyConditionExpression: "game = :g", ExpressionAttributeValues: { ":g": "1" },
+      ScanIndexForward: false, Limit: 3,
+    }));
+    return json(200, { ok: true, top: (out.Items || []).map((r) => ({ name: r.player || "Anonymous", score: r.score, wpm: r.wpm })) });
+  } catch (err) {
+    console.error("scores read error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not load scores." });
+  }
+}
+
+// Scores come from the browser, so they can be faked: check a winner before giving a prize.
+async function scoresWrite(body) {
+  const email = String(body.email || "").trim().toLowerCase();
+  const player = clean(body.name, 24);
+  const score = Math.floor(Number(body.score));
+  const wpm = Math.floor(Number(body.wpm));
+  if (!(score > 0 && score <= 200000) || !(wpm >= 0 && wpm <= 250) || LINK_RE.test(player)) return json(400, { ok: false, error: "That score could not be saved." });
+  if (!validEmail(email)) return json(422, { ok: false, error: "Sign up with your email first." });
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email },
+      UpdateExpression: "SET score = :s, wpm = :w, player = :n, game = :g, scoreAt = :t",
+      ConditionExpression: "#s = :active AND (attribute_not_exists(score) OR score < :s)",
+      ExpressionAttributeNames: { "#s": "status" },
+      ExpressionAttributeValues: { ":s": score, ":w": wpm, ":n": player || "Anonymous", ":g": "1", ":t": new Date().toISOString(), ":active": "active" },
+    }));
+    return json(200, { ok: true, best: true });
+  } catch (err) {
+    if (err?.name === "ConditionalCheckFailedException") return json(200, { ok: true, best: false });
+    console.error("scores write error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not save your score." });
+  }
+}
+
+export const handler = async (event) => {
+  const method = event?.requestContext?.http?.method || "GET";
+  const path = (event?.rawPath || "/").replace(/\/+$/, "");
+  const route = path.slice(path.lastIndexOf("/") + 1);
+  if (method === "OPTIONS") return json(204, {});
+
+  if (method === "GET") {
+    if (route === "wall") return wallRead();
+    if (route === "scores") return scoresRead();
+    return json(400, { ok: false, error: "Unknown route." });
+  }
+  if (method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+
+  let body;
+  try { body = readBody(event); } catch { return json(400, { ok: false, error: "Invalid request." }); }
+
+  if (route === "subscribe") return subscribe(body);
+  if (route === "unsubscribe") return unsubscribe(body);
+  if (route === "wall") return wallWrite(body);
+  if (route === "scores") return scoresWrite(body);
+  return json(400, { ok: false, error: "Unknown route." });
+};

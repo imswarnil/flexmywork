@@ -39,8 +39,17 @@
           <label for="wall-email" class="sr-only">Email (required, never shown)</label>
           <input id="wall-email" name="email" type="email" required autocomplete="email" placeholder="Email (never shown)" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
         </div>
+        <div class="wall-gif" data-gif>
+          <button type="button" class="wall-gif-add" data-gif-toggle aria-expanded="false" aria-controls="wall-gif-box">+ Add a GIF</button>
+          <div id="wall-gif-box" class="wall-gif-box" hidden>
+            <label for="wall-gif" class="sr-only">GIF link from GIPHY or Tenor</label>
+            <input id="wall-gif" name="gif" type="url" inputmode="url" autocomplete="off" placeholder="Paste a GIPHY link" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+            <p class="wall-gif-hint">Find one on <a href="https://giphy.com" target="_blank" rel="noopener noreferrer">giphy.com</a>, then paste its link here.</p>
+            <img class="wall-gif-preview" data-gif-preview alt="" hidden referrerpolicy="no-referrer" />
+          </div>
+        </div>
         <button type="submit" class="w-full rounded-full bg-ink px-5 py-3 text-[0.95rem] font-semibold text-bg transition hover:bg-accent disabled:opacity-60">Post note</button>
-        <p class="text-center text-[0.76rem] leading-snug text-muted">Posting needs your email. It is never shown, and it adds you to product updates. Notes come down after 30 days.</p>
+        <p class="text-center text-[0.76rem] leading-snug text-muted">Posting needs your email. It is never shown, and it adds you to product updates. One note each: a new one replaces your last.</p>
         <p class="msg text-center text-sm" role="status" aria-live="polite" data-wall-msg></p>
       </form>
     </div>
@@ -100,6 +109,15 @@
   .wall-note svg { width: 2rem; height: 2rem; flex: none; }
   .wall-note .txt { font-size: 0.86rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .wall-note .meta { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .wall-note .gif { display: block; margin-top: 0.4rem; width: 100%; max-height: 8.5rem; object-fit: cover; border-radius: 0.6rem; background: var(--bg); }
+  .wall-gif-add { font-size: 0.82rem; font-weight: 600; color: var(--soft); cursor: pointer; padding: 0.2rem 0.4rem; border-radius: 0.5rem; }
+  .wall-gif-add:hover { color: var(--accent); }
+  .wall-gif-box { margin-top: 0.4rem; }
+  .wall-gif-box input.bad { border-color: #d9450f; }
+  .wall-gif-hint { margin-top: 0.35rem; font-size: 0.74rem; color: var(--muted); text-align: center; }
+  .wall-gif-hint a { text-decoration: underline; }
+  .wall-gif-preview { display: block; margin: 0.5rem auto 0; max-height: 7rem; border-radius: 0.7rem; }
+  .wall-gif-preview[hidden], .wall-gif-box[hidden] { display: none; }
   .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.35rem; }
 
   /* wide screens: form in the middle column, notes down each side */
@@ -136,7 +154,8 @@
 
 <script>
   import { postJson } from '../lib/api';
-  type Note = { message: string; createdAt: string; sample?: boolean };
+  import { cleanGif } from '../lib/gif';
+  type Note = { message: string; createdAt: string; gif?: string; sample?: boolean };
 
   const form = document.querySelector<HTMLFormElement>('[data-wall-form]');
   const list = document.querySelector<HTMLElement>('[data-wall-list]');
@@ -347,7 +366,15 @@
         tag.textContent = 'sample';
         meta.append(tag);
       }
-      body.append(p, meta);
+      body.append(p);
+      const gif = cleanGif(n.gif); // checked again here: only GIPHY and Tenor files ever reach an <img>
+      if (gif) {
+        const img = document.createElement('img');
+        img.className = 'gif'; img.src = gif; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+        img.addEventListener('error', () => img.remove());
+        body.append(img);
+      }
+      body.append(meta);
       li.append(avatar(n.message), body);
       return li;
     };
@@ -370,35 +397,59 @@
       }
     };
 
+    // the GIF field: hidden until asked for, with a live preview once the link checks out
+    const gifToggle = form.querySelector<HTMLButtonElement>('[data-gif-toggle]')!;
+    const gifBox = form.querySelector<HTMLElement>('#wall-gif-box')!;
+    const gifInput = form.querySelector<HTMLInputElement>('#wall-gif')!;
+    const gifPreview = form.querySelector<HTMLImageElement>('[data-gif-preview]')!;
+    const showGif = () => {
+      const ok = cleanGif(gifInput.value);
+      gifPreview.hidden = !ok;
+      if (ok) gifPreview.src = ok; else gifPreview.removeAttribute('src');
+      gifInput.classList.toggle('bad', ok === null);
+    };
+    const resetGif = () => { gifBox.hidden = true; gifToggle.setAttribute('aria-expanded', 'false'); gifToggle.textContent = '+ Add a GIF'; showGif(); };
+    gifToggle.addEventListener('click', () => {
+      const open = gifBox.hidden;
+      gifBox.hidden = !open;
+      gifToggle.setAttribute('aria-expanded', String(open));
+      gifToggle.textContent = open ? 'Remove GIF' : '+ Add a GIF';
+      if (open) gifInput.focus(); else { gifInput.value = ''; showGif(); }
+    });
+    gifInput.addEventListener('input', showGif);
+    gifPreview.addEventListener('error', () => { gifPreview.hidden = true; });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
       const message = String(fd.get('message') || '').trim();
       const email = String(fd.get('email') || '').trim();
+      const gif = cleanGif(fd.get('gif'));
+      if (gif === null) { show('That GIF link is not from GIPHY or Tenor.', 'err'); return; }
       if (message.length < 2) { show('Write a few words first.', 'err'); return; }
       if (!RE.test(email)) { show('Add your email to post. It is never shown.', 'err'); return; }
 
       btn.disabled = true;
       show('Posting…');
-      const posted: Note = { message, createdAt: new Date().toISOString() };
+      const posted: Note = { message, gif: gif || undefined, createdAt: new Date().toISOString() };
       try {
         if (offline) throw new Error('offline');
         // the email signs you up first; the wall only accepts notes from people on the list
         const sub = await postJson('/api/subscribe', { email, source: 'wall' });
         if (sub.status === 400) { show('That email does not look right.', 'err'); return; }
         if (!sub.ok) throw new Error('failed');
-        const res = await postJson('/api/wall', { message, email });
+        const res = await postJson('/api/wall', { message, email, gif });
         const data = await res.json().catch(() => ({}));
-        if (res.status === 400 || res.status === 403) { show(data.error || 'That note could not be posted.', 'err'); return; }
+        if (res.status === 400 || res.status === 422) { show(data.error || 'That note could not be posted.', 'err'); return; }
         if (!res.ok) throw new Error('failed');
-        form.reset();
+        form.reset(); resetGif();
         await pinUp(posted, load);
         show('Posted. You are on the update list too.', 'ok');
       } catch {
         offline = true;
         const notes = [posted, ...readLocal()].slice(0, 30);
         localStorage.setItem(KEY, JSON.stringify(notes));
-        form.reset();
+        form.reset(); resetGif();
         await pinUp(posted, () => render(notes));
         show('Saved in this browser only. The wall service is not reachable.', 'err');
       } finally {
