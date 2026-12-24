@@ -1,108 +1,73 @@
 ---
-// The street at the bottom of the page tells the product's story, left to right, in a flat 2D city:
-//   1 you log what you did   2 the assistant reads your log   3 a job opens in one of the buildings
-//   4 your résumé is tailored to it from the log   5 the interview email arrives
-//   6 you prepare from the job and your log, and pull the documents you need   7 you walk in ready.
-// The same person appears at the desk, with the phone and at the door. It stands on the footer, which is the ground.
-import { INK, OR, TEAL, SUN, PAPER, SKIN, HERO, upper, stand, robot, books, chip, entry } from '../lib/people';
-
-const win = (x: number, y: number, cols: number, rows: number, c: string) =>
-  Array.from({ length: cols * rows }, (_, i) => `<rect x="${x + (i % cols) * 16}" y="${y + Math.floor(i / cols) * 20}" width="8" height="11" rx="1.5" fill="${c}" opacity="${(i * 7) % 5 === 0 ? 0.9 : 0.28}"/>`).join('');
+// The street at the bottom of the page tells the product's story, left to right, one thing per step:
+//   1 you log your work   2 your résumé is matched to a job from that log   3 you apply
+//   4 the interview call comes   5 you download the documents you need   6 you walk in ready.
+// Keep it sparse: one object per step, a quiet skyline behind. It stands on the footer, which is the ground.
+import { INK, OR, TEAL, SUN, PAPER, HERO, upper, stand, chip, entry } from '../lib/people';
 ---
 <div class="scene" aria-hidden="true">
   <!-- the skyline, as wide as the page -->
   <svg class="scene-city" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMax slice">
-    <circle cx="1090" cy="92" r="54" fill={SUN} opacity=".28" />
-    <g fill="#e6dfce">
-      <rect x="0" y="150" width="90" height="150" /><rect x="110" y="96" width="70" height="204" /><rect x="200" y="170" width="120" height="130" />
-      <rect x="350" y="120" width="60" height="180" /><rect x="430" y="96" width="88" height="204" rx="4" /><rect x="540" y="150" width="110" height="150" />
-      <rect x="680" y="110" width="74" height="190" /><rect x="770" y="180" width="130" height="120" /><rect x="930" y="84" width="66" height="216" rx="4" />
-      <rect x="1010" y="160" width="120" height="140" /><rect x="1160" y="118" width="80" height="182" /><rect x="1260" y="176" width="90" height="124" /><rect x="1370" y="132" width="70" height="168" />
+    <circle cx="1090" cy="92" r="54" fill={SUN} opacity=".22" />
+    <g fill="#e9e3d4">
+      <rect x="0" y="170" width="120" height="130" /><rect x="150" y="120" width="80" height="180" /><rect x="330" y="186" width="150" height="114" />
+      <rect x="560" y="140" width="84" height="160" /><rect x="760" y="196" width="150" height="104" /><rect x="990" y="150" width="90" height="150" />
+      <rect x="1180" y="190" width="130" height="110" /><rect x="1360" y="136" width="80" height="164" />
     </g>
-    <g fill="#d3cab4">
-      <rect x="60" y="200" width="110" height="100" /><rect x="260" y="156" width="78" height="144" /><rect x="470" y="190" width="100" height="110" />
-      <rect x="610" y="140" width="72" height="160" /><rect x="820" y="130" width="84" height="170" /><rect x="1080" y="196" width="120" height="104" /><rect x="1300" y="150" width="76" height="150" />
-    </g>
-    <Fragment set:html={win(272, 170, 3, 5, '#fffdf8') + win(622, 154, 3, 6, '#fffdf8') + win(832, 146, 4, 6, '#fffdf8') + win(1312, 166, 3, 5, '#fffdf8') + win(444, 112, 4, 4, '#fffdf8') + win(942, 100, 3, 4, '#fffdf8')} />
-    <g fill={TEAL} opacity=".8"><circle cx="232" cy="262" r="26" /><rect x="228" y="270" width="8" height="30" fill="#7a4a2b" /><circle cx="1228" cy="266" r="22" /><rect x="1224" y="272" width="8" height="28" fill="#7a4a2b" /><circle cx="720" cy="270" r="20" /><rect x="716" y="276" width="8" height="24" fill="#7a4a2b" /></g>
   </svg>
 
-  <!-- the story, one strip, left to right. On narrow screens it is wider than the page and pans slowly. -->
+  <!-- the story, one strip, left to right: one thing per step. On narrow screens it is wider than the page and pans slowly. -->
   <svg class="scene-strip" viewBox="0 0 1840 300" preserveAspectRatio="xMinYMax meet">
     <g transform="translate(0 300)">
       <Fragment set:html={
-        chip(118, -282, 1, 'LOG WHAT YOU DID') + chip(372, -282, 2, 'AI READS YOUR LOG') + chip(752, -282, 3, 'A JOB OPENS') +
-        chip(992, -282, 4, 'RÉSUMÉ, TAILORED') + chip(1182, -282, 5, 'INTERVIEW EMAIL') + chip(1392, -282, 6, 'PREPARE, WITH YOUR DOCS') + chip(1664, -282, 7, 'WALK IN READY')
+        chip(150, -282, 1, 'LOG YOUR WORK') + chip(458, -282, 2, 'RÉSUMÉ, MATCHED TO THE JOB') + chip(766, -282, 3, 'APPLY') +
+        chip(1074, -282, 4, 'INTERVIEW CALL') + chip(1382, -282, 5, 'DOWNLOAD YOUR DOCS') + chip(1690, -282, 6, 'WALK IN READY') +
+        [304, 612, 920, 1228, 1536].map((x) => `<path d="M${x - 16} -120h28m-9 -8l9 8l-9 8" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/>`).join('')
       } />
 
-      <!-- 1 and 2: the desk, and the assistant reading the log -->
-      <ellipse cx="128" cy="1" rx="118" ry="5" fill={INK} opacity=".12" />
-      <g transform="translate(128 -82)" set:html={upper({ ...HERO, left: 'desk', right: 'desk', chair: true })} />
-      <rect x="22" y="-86" width="212" height="11" rx="5.5" fill={INK} />
-      <rect x="40" y="-75" width="176" height="42" rx="4" fill="#c9905c" /><rect x="40" y="-75" width="176" height="7" fill={INK} opacity=".16" />
-      <rect x="34" y="-76" width="9" height="76" rx="3" fill={INK} /><rect x="213" y="-76" width="9" height="76" rx="3" fill={INK} />
-      <rect x="104" y="-9" width="22" height="9" rx="4.5" fill={PAPER} /><rect x="130" y="-9" width="22" height="9" rx="4.5" fill={PAPER} />
-      <g transform="translate(128 -86)"><rect x="-33" y="-45" width="66" height="45" rx="6" fill="#2c3038" /><circle cx="0" cy="-23" r="5" fill={OR} /><rect x="-40" y="-3" width="80" height="5" rx="2.5" fill="#4a4e57" /></g>
-      <g transform="translate(56 -86)"><path d="M0 -14c-16 -4 -18 -22 -8 -30c4 12 10 16 8 30z" fill={TEAL} /><path d="M0 -14c16 -6 16 -24 6 -34c-4 12 -8 18 -6 34z" fill="#168a82" /><path d="M-11 -16h22l-3 16h-16z" fill={PAPER} stroke={INK} stroke-width="1.6" stroke-linejoin="round" /></g>
-      <g transform="translate(198 -86)"><path d="M3 -22c-4 -5 4 -7 0 -13M11 -22c-4 -5 4 -7 0 -13" fill="none" stroke="#9aa1ad" stroke-width="2.4" stroke-linecap="round" /><path d="M14 -13h5a5 5 0 0 1 0 10h-5" fill="none" stroke="#d94a16" stroke-width="3.4" /><rect x="-2" y="-18" width="17" height="18" rx="4" fill={OR} /></g>
-      <!-- today's entry leaves the laptop and joins the log -->
-      <path d="M170 -150q40 -70 96 -44q34 16 52 -6" fill="none" stroke={INK} stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" opacity=".5" />
-      <Fragment set:html={entry(178, -232, 'TODAY', OR, -6, 1.15) + entry(262, -176, 'TUE', TEAL, 7, 0.8)} />
-
-      <!-- the assistant, reading the log; the rest of the log is stacked beside it -->
-      <Fragment set:html={robot(356, 'read')} />
-      <g transform="translate(356 -52)"><path d="M0 -13l-28 -5v27l28 5z" fill={PAPER} stroke={INK} stroke-width="1.8" stroke-linejoin="round" /><path d="M0 -13l28 -5v27l-28 5z" fill={PAPER} stroke={INK} stroke-width="1.8" stroke-linejoin="round" /><path d="M-22 -9l15 2.7M-22 -2l15 2.7M-22 5l9 1.6M7 -6.3l15 -2.7M7 0.7l15 -2.7" stroke={INK} stroke-width="1.7" stroke-linecap="round" opacity=".4" /><rect x="-23" y="-13" width="9" height="4" rx="2" fill={OR} transform="rotate(10 -23 -13)" /></g>
-      <circle cx="326" cy="-50" r="5" fill={INK} /><circle cx="386" cy="-50" r="5" fill={INK} />
-      <g transform="translate(396 -176)"><path d="M0 0h34a9 9 0 0 1 9 9v18a9 9 0 0 1-9 9H8l-12 10 3-10a9 9 0 0 1-8-9V9a9 9 0 0 1 9-9z" fill={PAPER} stroke={INK} stroke-width="2.2" stroke-linejoin="round" /><path d="M17 5l3.4 9.6 9.6 3.4-9.6 3.4-3.4 9.6-3.4-9.6-9.6-3.4 9.6-3.4z" fill={OR} /></g>
-      <Fragment set:html={books(440, [TEAL, OR, '#34466b', SUN])} />
-
-      <!-- the days go by, one entry each, on their way to where they are needed -->
-      <path d="M486 -150q60 -56 120 -22t84 -4" fill="none" stroke={INK} stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" opacity=".5" />
-      <Fragment set:html={entry(506, -216, 'WED', SUN, -8, 0.85) + entry(594, -190, 'THU', OR, 6, 0.85)} />
-
-      <!-- 3: a job opens in one of the buildings; its description hangs outside -->
-      <g transform="translate(752 0)">
-        <ellipse cx="0" cy="1" rx="78" ry="5" fill={INK} opacity=".12" />
-        <rect x="-64" y="-214" width="128" height="214" rx="8" fill="#bfb499" /><rect x="-64" y="-214" width="22" height="214" rx="8" fill={INK} opacity=".08" />
-        <rect x="-46" y="-200" width="92" height="28" rx="7" fill={TEAL} /><text x="0" y="-181" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" letter-spacing="1" fill={PAPER}>HIRING</text>
-        <Fragment set:html={[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<rect x="${-40 + (i % 3) * 30}" y="${-158 + Math.floor(i / 3) * 34}" width="20" height="24" rx="3" fill="${PAPER}" opacity="${i % 4 === 1 ? 0.95 : 0.45}"/>`).join('')} />
-        <rect x="-17" y="-46" width="34" height="46" rx="4" fill={INK} /><circle cx="9" cy="-22" r="2.6" fill={PAPER} />
+      <!-- 1: at the desk, today's entry -->
+      <g transform="translate(22 0)">
+        <ellipse cx="128" cy="1" rx="118" ry="5" fill={INK} opacity=".12" />
+        <g transform="translate(128 -82)" set:html={upper({ ...HERO, left: 'desk', right: 'desk', chair: true })} />
+        <rect x="22" y="-86" width="212" height="11" rx="5.5" fill={INK} />
+        <rect x="40" y="-75" width="176" height="42" rx="4" fill="#c9905c" /><rect x="40" y="-75" width="176" height="7" fill={INK} opacity=".16" />
+        <rect x="34" y="-76" width="9" height="76" rx="3" fill={INK} /><rect x="213" y="-76" width="9" height="76" rx="3" fill={INK} />
+        <g transform="translate(128 -86)"><rect x="-33" y="-45" width="66" height="45" rx="6" fill="#2c3038" /><circle cx="0" cy="-23" r="5" fill={OR} /><rect x="-40" y="-3" width="80" height="5" rx="2.5" fill="#4a4e57" /></g>
+        <Fragment set:html={entry(176, -214, 'TODAY', OR, 5)} />
       </g>
-      <g transform="translate(832 -206) rotate(4)">
+
+      <!-- 2: the job on the left, the résumé made for it on the right -->
+      <g transform="translate(362 -206) rotate(-4)">
         <rect x="4" y="5" width="88" height="112" rx="9" fill={INK} /><rect width="88" height="112" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
         <circle cx="44" cy="0" r="5.5" fill={OR} stroke={INK} stroke-width="2" />
         <rect x="10" y="14" width="34" height="15" rx="7.5" fill={INK} /><text x="27" y="25" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill={PAPER}>JOB</text>
         <path d="M10 42h62" stroke={INK} stroke-width="4" stroke-linecap="round" />
         <Fragment set:html={[OR, TEAL, SUN].map((c, i) => `<rect x="10" y="${56 + i * 17}" width="10" height="10" rx="3" fill="${c}"/><path d="M27 ${61 + i * 17}h${[44, 34, 48][i]}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" opacity=".4"/>`).join('')} />
       </g>
-      <path d="M928 -150h20m-7 -6l7 6l-7 6" fill="none" stroke={INK} stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".55" />
-
-      <!-- 4: the résumé, tailored to that job from the log -->
-      <g transform="translate(940 0)">
-      <!-- the résumé on its stand: every line points back to an entry -->
-      <ellipse cx="62" cy="1" rx="62" ry="5" fill={INK} opacity=".12" />
-      <path d="M34 -40l-14 40M90 -40l14 40M62 -40v40" stroke={INK} stroke-width="5" stroke-linecap="round" />
-      <rect x="10" y="-204" width="112" height="150" rx="9" fill={INK} /><rect x="4" y="-210" width="112" height="150" rx="9" fill={PAPER} stroke={INK} stroke-width="2.5" />
-      <circle cx="28" cy="-186" r="11" fill={OR} /><path d="M46 -191h44M46 -181h28" stroke={INK} stroke-width="4" stroke-linecap="round" />
-      <path d="M16 -164h88" stroke={INK} stroke-width="1.5" opacity=".25" />
-      <Fragment set:html={[[OR, 62], [TEAL, 50], [SUN, 66], [TEAL, 40], [OR, 56]].map(([c, w], i) => `<circle cx="20" cy="${-148 + i * 16}" r="4" fill="${c}"/><path d="M32 ${-148 + i * 16}h${w}" stroke="${INK}" stroke-width="3.4" stroke-linecap="round" opacity=".45"/>`).join('')} />
-      <g transform="translate(98 -76)"><circle r="19" fill={TEAL} stroke={INK} stroke-width="2.5" /><path d="M-8 0l6 6l11 -12" fill="none" stroke={PAPER} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /></g>
+      <g transform="translate(468 -214) rotate(3)">
+        <rect x="4" y="5" width="98" height="128" rx="9" fill={INK} /><rect width="98" height="128" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
+        <circle cx="24" cy="26" r="12" fill={OR} /><path d="M44 21h38M44 32h24" stroke={INK} stroke-width="4" stroke-linecap="round" />
+        <Fragment set:html={[OR, TEAL, SUN, TEAL].map((c, i) => `<circle cx="16" cy="${58 + i * 18}" r="4.5" fill="${c}"/><path d="M28 ${58 + i * 18}h${[56, 44, 58, 38][i]}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" opacity=".4"/>`).join('')} />
+        <circle cx="92" cy="122" r="17" fill={TEAL} stroke={INK} stroke-width="2.2" /><path d="M84 122l6 6l11 -12" fill="none" stroke={PAPER} stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
       </g>
 
-      <!-- 5 and 6: the email arrives; you prepare from the job and your log, and pull the documents you need -->
-      <g transform="translate(1124 -238)">
-        <rect x="4" y="5" width="96" height="64" rx="9" fill={INK} /><rect width="96" height="64" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
-        <path d="M3 7l45 30l45 -30" fill="none" stroke={INK} stroke-width="2.2" stroke-linejoin="round" /><path d="M4 58l30 -26M92 58l-30 -26" stroke={INK} stroke-width="1.6" opacity=".3" />
-        <circle cx="92" cy="4" r="11" fill={OR} stroke={INK} stroke-width="2" /><text x="92" y="8" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill={PAPER}>1</text>
+      <!-- 3: it is sent -->
+      <path d="M676 -78q40 -6 62 -40" fill="none" stroke={INK} stroke-width="2.4" stroke-dasharray="2 9" stroke-linecap="round" opacity=".5" />
+      <g transform="translate(772 -150) rotate(-8)">
+        <path d="M-58 -6L62 -48L18 52L-2 14z" fill={OR} stroke={INK} stroke-width="2.4" stroke-linejoin="round" /><path d="M62 -48L-2 14L4 44L18 22" fill="#d8430f" stroke={INK} stroke-width="2.4" stroke-linejoin="round" />
       </g>
-      <path d="M1222 -168q22 14 38 44" fill="none" stroke={INK} stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" opacity=".5" />
-      <Fragment set:html={stand(1262, { ...HERO, right: 'phone' })} />
-      <g transform="translate(1326 -236) rotate(-3)">
-        <rect x="4" y="5" width="96" height="108" rx="9" fill={INK} /><rect width="96" height="108" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
-        <rect x="10" y="10" width="40" height="15" rx="7.5" fill={TEAL} /><text x="30" y="21" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill={PAPER}>PREP</text>
-        <Fragment set:html={[0, 1, 2].map((i) => `<circle cx="17" cy="${44 + i * 22}" r="7.5" fill="${i < 2 ? TEAL : PAPER}" stroke="${INK}" stroke-width="1.8"/>${i < 2 ? `<path d="M13.4 ${44 + i * 22}l2.6 2.6l4.6 -5" fill="none" stroke="${PAPER}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}<path d="M32 ${44 + i * 22}h${[50, 40, 46][i]}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" opacity=".4"/>`).join('')} />
+
+      <!-- 4: the call comes -->
+      <g transform="translate(1074 0)">
+        <ellipse cx="0" cy="1" rx="50" ry="4.5" fill={INK} opacity=".12" />
+        <rect x="-44" y="-168" width="88" height="164" rx="16" fill={INK} /><rect x="-36" y="-156" width="72" height="140" rx="9" fill={PAPER} />
+        <circle cx="0" cy="-116" r="17" fill={SUN} /><path d="M-22 -84h44M-14 -72h28" stroke={INK} stroke-width="4" stroke-linecap="round" opacity=".45" />
+        <circle cx="0" cy="-42" r="15" fill={TEAL} /><path d="M-6 -47q-1 8 5 12t7 -1l-3 -3l-3 1q-3 -2 -3 -5l2 -2l-2 -4z" fill={PAPER} />
+        <path d="M-58 -150q-12 16 0 34M-72 -160q-18 26 0 54M58 -150q12 16 0 34M72 -160q18 26 0 54" fill="none" stroke={OR} stroke-width="4" stroke-linecap="round" />
       </g>
-      <g transform="translate(1398 0)">
+
+      <!-- 5: the documents you need, in one place -->
+      <g transform="translate(1316 0) scale(1.45)">
         <ellipse cx="46" cy="1" rx="56" ry="4.5" fill={INK} opacity=".12" />
         <rect x="14" y="-84" width="50" height="62" rx="4" fill={PAPER} stroke={INK} stroke-width="1.8" transform="rotate(-7 39 -53)" /><rect x="30" y="-88" width="50" height="62" rx="4" fill={PAPER} stroke={INK} stroke-width="1.8" transform="rotate(5 55 -57)" />
         <path d="M38 -76h30M38 -66h22" stroke={INK} stroke-width="2.6" stroke-linecap="round" opacity=".35" transform="rotate(5 55 -57)" />
@@ -110,17 +75,14 @@ const win = (x: number, y: number, cols: number, rows: number, c: string) =>
         <circle cx="84" cy="-52" r="15" fill={INK} /><path d="M84 -60v14m-6 -6l6 6l6 -6" fill="none" stroke={PAPER} stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
       </g>
 
-      <!-- 7: the interview door, and someone glad to see real work -->
+      <!-- 6: the interview door -->
       <g transform="translate(1752 0)">
         <rect x="-48" y="-182" width="96" height="182" rx="6" fill={INK} /><rect x="-38" y="-172" width="76" height="172" rx="3" fill={PAPER} />
         <rect x="-28" y="-160" width="56" height="50" rx="4" fill={TEAL} opacity=".22" /><circle cx="26" cy="-82" r="5" fill={INK} />
         <rect x="-62" y="-222" width="124" height="32" rx="7" fill={OR} /><text x="0" y="-200" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="700" fill={PAPER}>INTERVIEW</text>
         <text x="0" y="-138" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill={INK}>WALK-IN</text><text x="0" y="-122" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill={INK} opacity=".6">10 AM</text>
       </g>
-      <Fragment set:html={
-        stand(1576, { ...HERO, left: 'bag', right: 'paper' }) +
-        stand(1662, { shirt: '#5a6072', skin: SKIN[3], style: 'short', beard: true, right: 'wave', flip: true, tall: 1.05, shoes: OR })
-      } />
+      <Fragment set:html={stand(1650, { ...HERO, left: 'bag', right: 'paper' })} />
     </g>
   </svg>
 </div>
