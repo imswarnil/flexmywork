@@ -54,7 +54,7 @@ const post = 'You know how we forget half of what we did at work by the time we 
 <style is:global>
   /* light, with the city standing along the bottom edge; the footer below is its ground */
   .plea { position: relative; overflow: hidden; background: linear-gradient(180deg, var(--bg) 0%, #fbeede 62%, #f8e3cd 100%); color: var(--ink); border-top: 1px solid var(--line); }
-  .plea-in { position: relative; z-index: 1; max-width: 72rem; margin: 0 auto; padding: 5rem 1.5rem calc(clamp(9rem, 22vw, 17rem) + 2.5rem); display: grid; gap: 3rem; align-items: center; }
+  .plea-in { position: relative; z-index: 1; max-width: 72rem; margin: 0 auto; padding: 5rem 1.5rem calc(max(11.5rem, 16.3vw) + 3rem); display: grid; gap: 3rem; align-items: center; }
   @media (min-width: 960px) { .plea-in { grid-template-columns: 1.25fr 0.85fr; padding-top: 6.5rem; } }
   .plea-kicker { font-family: ui-monospace, monospace; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: #d9450f; }
   .plea-h { margin-top: 0.8rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 5.6vw, 4rem); line-height: 0.98; letter-spacing: -0.04em; }

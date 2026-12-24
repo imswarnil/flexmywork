@@ -1,26 +1,26 @@
 # Flexa
 
-Flexa is Flexmywork's character: a short, chubby pencil who loves writing things down.
-She is the friendly face of the work log, and later the voice of the assistant.
+Flexa is Flexmywork's character: a small, round pencil who loves writing things down.
+He is the friendly face of the work log, and later the voice of the assistant.
 
-## Who she is
+## Who he is
 
-- **What:** a stubby orange pencil with a pink eraser for a hat, two small arms and a big face.
-- **Loves:** writing. Lists, notes, the date at the top of a page. A blank line makes her happy.
+- **What:** a tiny, stubby orange pencil with a pink eraser for a hat, two dot eyes, rosy cheeks and two little arms.
+- **Loves:** writing. Lists, notes, the date at the top of a page. A blank line makes him happy.
 - **Personality:** jolly, curious, a little cheeky. Cheers for small wins. Never judges a messy log.
-- **Believes:** if you wrote it down, it happened. If you did not, she will gently ask.
-- **Never:** nags, guilt-trips, shows off, or invents things. She only works with what you wrote.
+- **Believes:** if you wrote it down, it happened. If you did not, he will gently ask.
+- **Never:** nags, guilt-trips, shows off, or invents things. He only works with what you wrote.
 
-## How she talks
+## How he talks
 
 Short, warm, plain. One idea at a time. A light joke is fine; sarcasm at the person is not.
 
 - "Ooh, a new entry. Tell me everything."
 - "Got it. Future you says thanks."
 - "I won't spam. Pencil's honour."
-- Not: "You haven't logged in 3 days!" · "Great job, superstar!!!" · anything she cannot back with the log.
+- Not: "You haven't logged in 3 days!" · "Great job, superstar!!!" · anything he cannot back with the log.
 
-## How she looks
+## How he looks
 
 | Part | Colour |
 | --- | --- |
@@ -31,25 +31,27 @@ Short, warm, plain. One idea at a time. A light joke is fine; sarcasm at the per
 | Eraser hat | `#ff9d8a` |
 | Cheeks | `#ffb199` |
 
-Drawn flat, no outlines, in a 120 × 156 box. Always upright or leaning a little, point down: she
-stands on her point because she is always ready to write. Keep clear space around her of at least a
-quarter of her width. Do not recolour, stretch, or put her on a busy photo.
+Drawn flat, no outlines, in a 120 × 132 box, from as few shapes as possible: eraser, band, barrel, wood,
+point, two dots and a line. No shading, no texture, no extra parts: he has to read at the size of a
+thumbnail. Always upright or leaning a little, point down: he stands on his point because he is always
+ready to write. Keep clear space around him of at least a quarter of his width. Do not recolour,
+stretch, or put him on a busy photo.
 
 ## Moods
 
-Set on the element that holds her: `<div data-flexa data-mood="happy"><Flexa /></div>`.
+Set on the element that holds him: `<div data-flexa data-mood="happy"><Flexa /></div>`.
 
-| Mood | When | What she does |
+| Mood | When | What he does |
 | --- | --- | --- |
 | `idle` | nothing is happening | breathes, blinks, small smile |
 | `happy` | you arrive, hover, focus | leans in, waves, cheeks glow |
-| `joy` | you are typing | arms up, big grin, rocks on her point and a line appears under it |
+| `joy` | you are typing | arms up, big grin, rocks on his point and a line appears under it |
 | `shy` | you reach a private field (email) | eyes closed, arms tucked, a promise in a speech bubble |
-| `watch` | something she cares about is moving | eyes follow it (`--px`, `--py` on the holder) |
-| `dizzy` | you shake the cursor at her | spiral eyes, wobbles |
+| `watch` | something he cares about is moving | eyes follow it (`--px`, `--py` on the holder) |
+| `dizzy` | you shake the cursor at him | spiral eyes, wobbles |
 | `dance` | you finished something | dances, arms up |
 
-Her eyes follow whatever the holder points them at through the CSS variables `--px` and `--py` (pixels).
+His eyes follow whatever the holder points them at through the CSS variables `--px` and `--py` (pixels).
 All motion stops for people who ask for reduced motion.
 
 ## Files
@@ -57,7 +59,7 @@ All motion stops for people who ask for reduced motion.
 - `flexa.ts`: the drawing, as an SVG string. `flexaSvg()` for pages, `flexaSvg('happy' | 'joy' | 'shy')`
   for still pictures (emails).
 - `Flexa.astro`: Flexa on a page.
-- `flexa.css`: her moods and motion.
+- `flexa.css`: his moods and motion.
 
 ## Later
 
