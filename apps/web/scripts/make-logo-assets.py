@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Builds every logo file from one drawing. Run from apps/web:  python3 scripts/make-logo-assets.py
-Needs rsvg-convert (brew install librsvg). Wordmark PNGs are exported separately from /brand/lockup/."""
+"""Builds the logo files from one drawing. Run from apps/web:  python3 scripts/make-logo-assets.py
+Needs rsvg-convert (brew install librsvg).
+It writes the small set described in docs/brand.md: the mark in public/logo/, and the browser and app
+icons in public/. The two wordmark PNGs (lockup*.png) are exported by hand from /brand/lockup/."""
 import struct, subprocess, pathlib
 
 INK, CREAM, ORANGE = '#14161a', '#f6f4ee', '#ff5a1f'
@@ -25,15 +27,12 @@ def tile(bg, fg, scale, radius):
 files = {
     # the mark alone
     'logo/mark.svg': svg(mark(INK)),
-    'logo/mark-dark.svg': svg(mark(CREAM)),
-    # the mark in a rounded tile
-    'logo/tile.svg': tile(INK, CREAM, 0.72, 7.5),
-    'logo/tile-light.svg': tile(CREAM, INK, 0.72, 7.5),
+    'logo/mark-on-dark.svg': svg(mark(CREAM)),
+    # the mark in a rounded tile: only used to make favicon.ico
+    'logo/_tile.svg': tile(INK, CREAM, 0.72, 7.5),
     # full-bleed squares for app icons (the system rounds or masks them)
     'logo/_app.svg': tile(INK, CREAM, 0.68, 0),
-    'logo/_app-light.svg': tile(CREAM, INK, 0.68, 0),
     'logo/_maskable.svg': tile(INK, CREAM, 0.54, 0),
-    'logo.svg': svg(mark(INK)),
     # browser tab: follows the browser's light or dark theme
     'favicon.svg': ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><style>.e{fill:#14161a}@media (prefers-color-scheme:dark){.e{fill:#f6f4ee}}</style>'
                     f'<path class="e" d="{BODY}"/><path d="{TIP}" fill="{ORANGE}"/></svg>\n'),
@@ -44,22 +43,18 @@ for name, text in files.items():
 def png(src, dest, size):
     subprocess.run(['rsvg-convert', '-w', str(size), '-h', str(size), str(PUB / src), '-o', str(PUB / dest)], check=True)
 
-for s in (64, 128, 256, 512, 1024):
+for s in (128, 512):   # 128 for emails, 512 for everything else
     png('logo/mark.svg', f'logo/mark-{s}.png', s)
-    png('logo/mark-dark.svg', f'logo/mark-dark-{s}.png', s)
-    png('logo/tile.svg', f'logo/tile-{s}.png', s)
-    png('logo/tile-light.svg', f'logo/tile-light-{s}.png', s)
 png('logo/_app.svg', 'apple-touch-icon.png', 180)
 png('logo/_app.svg', 'icon-192.png', 192)
 png('logo/_app.svg', 'icon-512.png', 512)
-png('logo/_app-light.svg', 'icon-light-512.png', 512)
 png('logo/_maskable.svg', 'icon-maskable-512.png', 512)
 
 # favicon.ico for old browsers: 16, 32 and 48 px PNGs packed into one file
 sizes, blobs = (16, 32, 48), []
 for s in sizes:
     tmp = OUT / f'_ico{s}.png'
-    png('logo/tile.svg', f'logo/_ico{s}.png', s)
+    png('logo/_tile.svg', f'logo/_ico{s}.png', s)
     blobs.append(tmp.read_bytes()); tmp.unlink()
 head = struct.pack('<HHH', 0, 1, len(sizes))
 offset, entries = 6 + 16 * len(sizes), b''
