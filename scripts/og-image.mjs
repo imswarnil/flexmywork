@@ -14,7 +14,7 @@ const LINES = ['Log what you did.', 'AI remembers the rest.'], SUB = "A work log
 
 const text = (t, file, font, colour) => sharp({ text: { text: `<span foreground="${colour}">${t.replace(/&/g, '&amp;')}</span>`, font, fontfile: join(fonts, file), rgba: true, dpi: 72 } }).png().toBuffer();
 const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#f6f4ee"/><circle cx="1010" cy="-40" r="150" fill="#1fa59c"/><circle cx="1190" cy="650" r="230" fill="#ff5a1f"/></svg>`);
-const mark = await sharp(join(ROOT, 'apps/web/public/logo/mark-256.png')).resize({ height: 84 }).toBuffer();
+const mark = await sharp(join(ROOT, 'apps/web/public/logo/mark-512.png')).resize({ height: 84 }).toBuffer();
 
 await sharp(bg).composite([
   { input: mark, left: 78, top: 72 },
