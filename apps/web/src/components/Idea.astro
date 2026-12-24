@@ -1,0 +1,26 @@
+---
+import CutIcon from './CutIcon.astro';
+
+const cards = [
+  { id: 'notebook', title: 'Log the work', text: 'One minute a day. What you shipped, learned and fixed. Future you will send a thank-you note.' },
+  { id: 'mug', title: 'Or let it log itself', text: 'Connect GitHub. Every push becomes an entry while your coffee is still warm.' },
+  { id: 'resume', title: 'A résumé for each job', text: 'Paste a job description. It pulls the entries that match. Real work only, nothing invented.' },
+  { id: 'pencil', title: 'Know what to learn next', text: 'It reads your history, spots the gaps, and suggests the next skill or project to close them.' },
+  { id: 'laptop', title: 'Show your work', text: 'One page for your projects and the proof behind them. Easier to share than "trust me".' },
+  { id: 'trophy', title: 'Get your side project seen', text: 'Most side projects never find users. Makers bid for the top spot, and rank 1 is featured everywhere.' },
+] as const;
+---
+<section class="mx-auto w-full max-w-5xl px-6 pb-28" aria-labelledby="idea-title" data-idea>
+  <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">The idea</p>
+  <h2 id="idea-title" class="mt-2 max-w-[18ch] font-display text-[clamp(1.9rem,4.4vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">One log. Everything else follows.</h2>
+
+  <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {cards.map((c) => (
+      <li class="rounded-3xl border border-line bg-card p-6">
+        <div class="h-16 w-16" data-slot={c.id}><CutIcon id={c.id} /></div>
+        <h3 class="mt-5 font-display text-[1.35rem] font-bold leading-tight tracking-[-0.025em]">{c.title}</h3>
+        <p class="mt-2 text-[0.98rem] leading-snug text-soft">{c.text}</p>
+      </li>
+    ))}
+  </ul>
+</section>

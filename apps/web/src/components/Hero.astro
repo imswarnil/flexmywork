@@ -18,7 +18,13 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
       First launch 1 January 2027
     </p>
 
-    <p class="rv mt-9 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-muted" style="--d:.04s">Log entry 001</p>
+    <div class="rv mt-9 flex items-center justify-center gap-3 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-muted" style="--d:.04s">
+      <span>Log entry 001</span>
+      <button type="button" data-retype class="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-[0.66rem] font-semibold tracking-[0.12em] text-soft hover:border-ink hover:text-ink">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M1 4.2h2.2L6.4 1.6v8.8L3.2 7.8H1z" /><path d="M8.2 3.6a3.4 3.4 0 0 1 0 4.8M9.8 2a5.6 5.6 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
+        Hear it typed
+      </button>
+    </div>
     <h1 class="typed mt-3 text-ink text-[clamp(2.1rem,6.6vw,4.5rem)]" data-typed aria-label="You did the work. Keep the proof.">
       <span class="typed-line" aria-hidden="true">You did the work.</span>
       <span class="typed-line" aria-hidden="true">Keep the proof.</span>
@@ -52,6 +58,8 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
 </section>
 
 <script>
+  import { unlock, key, ding, carriage } from '../lib/typesound';
+
   // countdown to launch: midnight, 1 January 2027, in the visitor's own time zone
   const launch = new Date(2027, 0, 1, 0, 0, 0).getTime();
   const box = document.querySelector<HTMLElement>('[data-countdown]');
@@ -71,35 +79,61 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
   }
 
   // headline: typed out like an entry on an old typewriter. Every letter already holds its place,
-  // so nothing shifts while it types; the orange block is the carriage.
+  // so nothing shifts while it types; the orange block is the carriage. Each key lands with a small
+  // strike, sits a hair off the baseline like real type, and nudges the whole line.
   const typed = document.querySelector<HTMLElement>('[data-typed]');
   if (typed) {
+    const lines = [...typed.querySelectorAll<HTMLElement>('.typed-line')];
     const chars: HTMLElement[] = [];
-    typed.querySelectorAll<HTMLElement>('.typed-line').forEach((line) => {
+    lines.forEach((line) => {
       const text = line.textContent || '';
       line.textContent = '';
-      [...text, '\u00a0'].forEach((ch) => {
+      [...text, ' '].forEach((ch, i, all) => {
         const s = document.createElement('span');
-        s.textContent = ch === ' ' ? '\u00a0' : ch;
+        s.textContent = ch === ' ' ? ' ' : ch;
         s.className = 'ch';
+        if (i === all.length - 1) s.dataset.eol = '1';
+        // uneven type: a hair up or down, a hair rotated
+        s.style.setProperty('--dy', `${(Math.random() - 0.5) * 0.05}em`);
+        s.style.setProperty('--rz', `${(Math.random() - 0.5) * 2.4}deg`);
         line.append(s);
         chars.push(s);
       });
     });
+
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (still) chars.forEach((c) => c.classList.add('on'));
-    else {
+    let run = 0;
+    const play = () => {
+      const mine = ++run;
+      chars.forEach((c) => c.classList.remove('on', 'cur', 'rest'));
       let i = 0;
       const step = () => {
-        if (i > 0) { chars[i - 1].classList.remove('cur'); chars[i - 1].classList.add('on'); }
+        if (mine !== run) return;
+        if (i > 0) {
+          const prev = chars[i - 1];
+          prev.classList.remove('cur');
+          prev.classList.add('on');
+          if (prev.dataset.eol) { ding(); if (i < chars.length) setTimeout(carriage, 180); }
+          else if (prev.textContent !== ' ') {
+            key();
+            // the impact: the line takes the hit
+            prev.parentElement!.animate([{ transform: 'translate(1.5px, 1px)' }, { transform: 'none' }], { duration: 70 });
+          } else key(true);
+        }
         if (i >= chars.length) { chars[chars.length - 1].classList.add('cur', 'rest'); return; }
         chars[i].classList.add('cur');
-        const endOfLine = chars[i].textContent === '\u00a0' && chars[i].nextSibling === null;
+        const pause = chars[i].dataset.eol ? 520 : 55 + Math.random() * 95;
         i += 1;
-        setTimeout(step, endOfLine ? 420 : 45 + Math.random() * 85);
+        setTimeout(step, pause);
       };
-      setTimeout(step, 500);
-    }
+      step();
+    };
+
+    if (still) chars.forEach((c) => c.classList.add('on'));
+    else setTimeout(play, 500);
+
+    // sound needs a click first (browser rule), so the button both unlocks it and types the line again
+    document.querySelector<HTMLButtonElement>('[data-retype]')?.addEventListener('click', () => { unlock(); play(); });
   }
 
   // share

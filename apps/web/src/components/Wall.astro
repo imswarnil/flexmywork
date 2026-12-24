@@ -6,7 +6,7 @@
       <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">The wall</p>
       <h2 class="mt-3 font-display text-[clamp(2rem,4.6vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
       <p class="mt-4 max-w-[36ch] text-[1.05rem] leading-relaxed text-soft">
-        I am building this for myself first. If it works, it opens to everyone. Wish me luck, pitch an idea, or tell me why it will fail.
+        Wish me luck. Pitch an idea. Tell me why it will fail. Every note gets its own slightly odd avatar, free of charge.
       </p>
 
       <form class="mt-7 space-y-3" data-wall-form novalidate>
@@ -35,25 +35,36 @@
     <div class="rv" style="--d:.1s">
       <p class="mb-3 hidden rounded-lg border border-dashed border-line px-3 py-2 font-mono text-[0.7rem] uppercase tracking-[0.08em] text-muted" data-wall-local>Preview: the wall service is offline, so notes are kept in this browser only.</p>
       <ul class="grid gap-3 sm:grid-cols-2" data-wall-list aria-live="polite"></ul>
-      <p class="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-soft" data-wall-empty>No notes yet. Be the first.</p>
     </div>
   </div>
 </section>
 
+<style is:global>
+  .wall-note { display: flex; gap: 0.85rem; border-radius: 1rem; border: 1px solid var(--line); background: var(--card); padding: 1rem; }
+  .wall-note svg { width: 2.75rem; height: 2.75rem; flex: none; }
+  .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.4rem; margin-left: 0.4rem; }
+</style>
+
 <script>
-  type Note = { message: string; name?: string; createdAt: string };
+  type Note = { message: string; name?: string; createdAt: string; sample?: boolean };
 
   const form = document.querySelector<HTMLFormElement>('[data-wall-form]');
   const list = document.querySelector<HTMLElement>('[data-wall-list]');
   if (form && list) {
-    const empty = document.querySelector<HTMLElement>('[data-wall-empty]')!;
     const localTag = document.querySelector<HTMLElement>('[data-wall-local]')!;
     const msg = form.querySelector<HTMLElement>('[data-wall-msg]')!;
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
     const KEY = 'fmw-wall';
-    const tints = ['var(--accent)', 'var(--teal)', 'var(--sun)'];
     let offline = false;
+
+    // shown only while the wall is empty, and labelled as samples: these are not real people
+    const SAMPLES: Note[] = [
+      { name: 'Future you', message: 'Please write down what you did today. I have an interview on Monday and I am begging.', createdAt: '', sample: true },
+      { name: 'Your manager', message: 'Remind me what you worked on this quarter? Asking for your appraisal.', createdAt: '', sample: true },
+      { name: 'A 2019 side project', message: 'Still here. Still zero users. Still believe in us.', createdAt: '', sample: true },
+      { name: 'Your résumé', message: '"Responsible for various tasks." We can do better than this.', createdAt: '', sample: true },
+    ];
 
     const show = (t: string, kind?: 'ok' | 'err') => {
       msg.textContent = t;
@@ -65,23 +76,63 @@
     };
     const readLocal = (): Note[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
+    // a small funny face, drawn from the note's own text: same note, same face
+    const hash = (s: string) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+    const BG = ['#ff5a1f', '#1fa59c', '#f2b705', '#14161a', '#8b7cf6', '#e86aa6'];
+    const EYES = [
+      '<circle cx="15" cy="19" r="2.4"/><circle cx="29" cy="19" r="2.4"/>',
+      '<path d="M12 19h6M26 19h6" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
+      '<circle cx="15" cy="19" r="4.6" fill="none" stroke-width="2"/><circle cx="29" cy="19" r="4.6" fill="none" stroke-width="2"/><path d="M19.6 19h4.8" stroke-width="2" fill="none"/>',
+      '<circle cx="15" cy="19" r="3.4"/><circle cx="29" cy="18" r="1.8"/>',
+      '<path d="M12 20q3-4 6 0M26 20q3-4 6 0" stroke-width="2.4" stroke-linecap="round" fill="none"/>',
+    ];
+    const MOUTHS = [
+      '<path d="M15 28q7 6 14 0" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
+      '<path d="M16 30h12" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
+      '<ellipse cx="22" cy="30" rx="3.4" ry="4.2"/>',
+      '<path d="M16 31q8-5 13-1" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
+      '<path d="M15 28h14v2a7 7 0 0 1-14 0z"/>',
+    ];
+    const TOPS = [
+      '',
+      '<path d="M8 13q14-13 28 0" stroke-width="5" stroke-linecap="round" fill="none"/>',
+      '<path d="M22 4v6M16 6l2 5M28 6l-2 5" stroke-width="2.4" stroke-linecap="round" fill="none"/>',
+      '<rect x="9" y="5" width="26" height="6" rx="3"/>',
+    ];
+    const avatar = (seed: string) => {
+      const h = hash(seed);
+      const bg = BG[h % BG.length];
+      const ink = bg === '#14161a' ? '#f6f4ee' : '#14161a';
+      const pick = (arr: string[], shift: number) => arr[(h >>> shift) % arr.length];
+      const wrap = document.createElement('span');
+      // built only from the fixed shapes above, never from the visitor's text
+      wrap.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="${10 + (h % 3) * 6}" fill="${bg}"/><g fill="${ink}" stroke="${ink}" stroke-width="0" transform="rotate(${((h >>> 9) % 13) - 6} 22 22)">${pick(TOPS, 3)}${pick(EYES, 6)}${pick(MOUTHS, 12)}</g></svg>`;
+      return wrap.firstElementChild!;
+    };
+
     // notes are other people's text: always written with textContent, never as HTML
-    const card = (n: Note, i: number) => {
+    const card = (n: Note) => {
       const li = document.createElement('li');
-      li.className = 'rounded-2xl border border-line bg-card p-4';
-      li.style.borderTop = `3px solid ${tints[i % 3]}`;
+      li.className = 'wall-note';
+      const body = document.createElement('div');
       const p = document.createElement('p');
       p.className = 'text-[0.98rem] leading-snug text-ink break-words';
       p.textContent = n.message;
       const meta = document.createElement('p');
-      meta.className = 'mt-3 font-mono text-[0.68rem] uppercase tracking-[0.08em] text-muted';
-      meta.textContent = `${n.name || 'Anonymous'} · ${when(n.createdAt)}`;
-      li.append(p, meta);
+      meta.className = 'mt-2 font-mono text-[0.68rem] uppercase tracking-[0.08em] text-muted';
+      meta.textContent = n.sample ? (n.name || '') : `${n.name || 'Anonymous'} · ${when(n.createdAt)}`;
+      if (n.sample) {
+        const tag = document.createElement('span');
+        tag.className = 'sample';
+        tag.textContent = 'sample';
+        meta.append(tag);
+      }
+      body.append(p, meta);
+      li.append(avatar(`${n.name}|${n.message}`), body);
       return li;
     };
     const render = (notes: Note[]) => {
-      list.replaceChildren(...notes.map(card));
-      empty.hidden = notes.length > 0;
+      list.replaceChildren(...(notes.length ? notes : SAMPLES).map(card));
       localTag.classList.toggle('hidden', !offline);
     };
 
