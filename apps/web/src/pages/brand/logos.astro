@@ -1,0 +1,124 @@
+---
+// Internal review page: three logo directions, each at desktop, tablet and phone sizes.
+// Not linked from the site, kept out of the sitemap and marked noindex.
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource/special-elite';
+import '../../styles/global.css';
+
+// --- A. Type: the name itself, with "my" carrying the colour ---
+const A = {
+  full: `<span class="la"><span class="lt">flex</span><span class="ac">my</span><span>work</span></span>`,
+  mid: `<span class="la"><span class="lt">f</span><span class="ac">m</span><span>w</span></span>`,
+  icon: `<span class="la-tile"><span class="ac">m</span><span>w</span></span>`,
+};
+
+// --- B. Concept: a year of entries around a ring, today's one in orange, a tick in the middle ---
+const dashes = Array.from({ length: 12 }, (_, i) =>
+  `<rect x="14.6" y="1.6" width="2.8" height="6" rx="1.4" fill="${i === 1 ? 'var(--accent)' : 'currentColor'}" transform="rotate(${i * 30} 16 16)"/>`).join('');
+const ring = (s: number) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" fill="none">${dashes}<path d="M11 16.4l3.4 3.4 6.6-7.4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const B = {
+  full: `${ring(46)}<span class="lb">flexmywork</span>`,
+  mid: `${ring(34)}<span class="lb sm">flexmywork</span>`,
+  icon: ring(40),
+};
+
+// --- C. Mine: a typewriter key. You press it, the work is logged. ---
+const keycap = (s: number) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" fill="none">
+  <ellipse cx="16" cy="19" rx="13" ry="12" fill="currentColor" opacity=".28"/>
+  <circle cx="16" cy="15" r="13" fill="currentColor"/>
+  <circle cx="16" cy="15" r="10" fill="#f6f4ee"/>
+  <path d="M11 15.3l3.5 3.5 6.6-7.6" stroke="#ff5a1f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+const C = {
+  full: `${keycap(48)}<span class="lc">flexmywork</span>`,
+  mid: `${keycap(34)}<span class="lc sm">flexmywork</span>`,
+  icon: keycap(40),
+};
+
+const options = [
+  { key: 'A', name: 'Type', idea: 'The name does the work. "my" carries the colour, because the log is yours. Shrinks to "fmw", then to a two-letter tile.', l: A },
+  { key: 'B', name: 'Concept', idea: 'A year of entries around a ring, today\'s in orange, a tick in the middle: logged, and proven.', l: B },
+  { key: 'C', name: 'Typewriter key', idea: 'My pick. One round key with a tick on it. Press it and the work is logged. It matches the typed headline and the typing game.', l: C },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Logo options (internal)</title>
+  </head>
+  <body>
+    <main class="mx-auto max-w-6xl px-6 py-12">
+      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">Internal · not linked from the site</p>
+      <h1 class="mt-2 font-display text-4xl font-extrabold tracking-[-0.035em]">Three logo directions</h1>
+      <p class="mt-2 max-w-[60ch] text-soft">Each one is shown the way it would respond: full on desktop, shortened on tablet, icon only on a phone, and as a browser tab icon. Tell me A, B or C.</p>
+
+      {options.map((o) => (
+        <section class="mt-12">
+          <div class="flex items-baseline gap-3">
+            <span class="font-display text-5xl font-extrabold tracking-[-0.04em] text-accent">{o.key}</span>
+            <h2 class="font-display text-2xl font-bold tracking-[-0.03em]">{o.name}</h2>
+          </div>
+          <p class="mt-1 max-w-[70ch] text-soft">{o.idea}</p>
+
+          <div class="mt-5 grid gap-4 lg:grid-cols-2">
+            {['light', 'dark'].map((mode) => (
+              <div class:list={['panel', mode]}>
+                <div class="hero-lock" set:html={o.l.full} />
+                <div class="sizes">
+                  <div><span class="tag">Desktop</span><div class="lock" set:html={o.l.full} /></div>
+                  <div><span class="tag">Tablet</span><div class="lock" set:html={o.l.mid} /></div>
+                  <div><span class="tag">Phone</span><div class="lock" set:html={o.l.icon} /></div>
+                  <div><span class="tag">Tab icon</span><div class="lock fav" set:html={o.l.icon} /></div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div class="mt-4 grid gap-4 md:grid-cols-[1fr_0.62fr_0.34fr]">
+            {[['Desktop header', o.l.full, true], ['Tablet header', o.l.mid, true], ['Phone', o.l.icon, false]].map(([label, mark, links]) => (
+              <div>
+                <span class="tag">{label}</span>
+                <div class="bar">
+                  <div class="lock" set:html={mark} />
+                  {links ? <span class="links"><i></i><i></i><b>Join</b></span> : <span class="links"><em></em></span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  .panel { --fg: #14161a; --panel: #ffffff; border-radius: 1.4rem; border: 1px solid var(--line); background: var(--panel); color: var(--fg); padding: 2rem; }
+  .panel.dark { --fg: #f6f4ee; --panel: #14161a; border-color: #14161a; }
+  .hero-lock { display: flex; align-items: center; gap: 1rem; min-height: 7.5rem; transform-origin: left center; scale: 1.5; padding-left: 0.2rem; }
+  .sizes { display: flex; flex-wrap: wrap; gap: 1rem 1.6rem; align-items: end; border-top: 1px solid color-mix(in srgb, var(--fg) 14%, transparent); padding-top: 1.2rem; margin-top: 1rem; }
+  .tag { display: block; white-space: nowrap; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, currentColor 55%, transparent); margin-bottom: 0.5rem; }
+  .lock { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; }
+  .lock.fav { scale: 0.5; transform-origin: left center; }
+
+  /* A */
+  .la { font-family: var(--font-display); font-weight: 800; font-size: 2.1rem; letter-spacing: -0.045em; line-height: 1; }
+  .la .lt { font-weight: 300; }
+  .la .ac, .la-tile .ac { color: var(--accent); }
+  .la-tile { display: grid; grid-auto-flow: column; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.75rem; background: var(--fg); color: var(--panel, #fff); font-family: var(--font-display); font-weight: 800; font-size: 1.25rem; letter-spacing: -0.06em; padding: 0 0.3rem; }
+  /* B */
+  .lb { font-family: var(--font-display); font-weight: 700; font-size: 2rem; letter-spacing: -0.035em; line-height: 1; }
+  .lb.sm, .lc.sm { font-size: 1.2rem; }
+  /* C */
+  .lc { font-family: var(--font-type); font-size: 2rem; letter-spacing: -0.01em; line-height: 1; padding-top: 0.2em; }
+
+  .bar { --fg: #14161a; --panel: #f6f4ee; color: var(--fg); display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 1rem; background: #f6f4ee; padding: 0.7rem 1rem; scale: 1; }
+  .bar .lock { scale: 0.72; transform-origin: left center; min-height: 2.4rem; }
+  .bar .links { display: flex; align-items: center; gap: 0.7rem; }
+  .bar .links i { width: 2.6rem; height: 0.45rem; border-radius: 99px; background: var(--line); }
+  .bar .links b { font-size: 0.8rem; background: var(--ink); color: var(--bg); border-radius: 99px; padding: 0.35rem 0.8rem; }
+  .bar .links em { width: 1.4rem; height: 0.9rem; border-top: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); }
+</style>
