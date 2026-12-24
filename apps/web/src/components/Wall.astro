@@ -5,26 +5,27 @@
 <section id="wall" class="wall border-t border-line bg-card/60 scroll-mt-6">
   <div class="wall-space">
     <div class="wall-core rv">
-      <svg class="wall-buddy" viewBox="0 0 160 124" aria-hidden="true">
-        <path d="M40 124q0-44 40-44t40 44z" fill="#ff5a1f" />
-        <path d="M70 84v14M90 84v14" stroke="#f6f4ee" stroke-width="3" stroke-linecap="round" />
-        <g class="buddy-head">
-          <circle cx="80" cy="46" r="36" fill="#ff5a1f" />
-          <path d="M48 62a36 36 0 0 0 64 0q-32 16-64 0z" fill="#d94a16" />
-          <ellipse cx="80" cy="50" rx="24" ry="21" fill="#f2c9a0" />
-          <path d="M57 44q23-20 46 0-23-9-46 0z" fill="#14161a" />
-          <g class="buddy-eyes"><circle cx="70" cy="52" r="3.4" fill="#14161a" /><circle cx="90" cy="52" r="3.4" fill="#14161a" /></g>
-          <circle cx="70" cy="52" r="8.5" fill="none" stroke="#14161a" stroke-width="2.4" /><circle cx="90" cy="52" r="8.5" fill="none" stroke="#14161a" stroke-width="2.4" /><path d="M78.5 52h3" stroke="#14161a" stroke-width="2.4" />
-          <path d="M73 63q7 5 14 0" stroke="#14161a" stroke-width="2.4" fill="none" stroke-linecap="round" />
-        </g>
-        <rect x="44" y="88" width="72" height="36" rx="6" fill="#14161a" />
-        <path d="M74.4 98.3a1.4 1.4 0 0 1 2.8 0v8.2q0 2-1.4 4-1.4-2-1.4-4z" fill="#ff5a1f" /><rect x="79.5" y="98" width="8" height="3" rx="1.5" fill="#f6f4ee" /><rect x="79.5" y="103.5" width="5.4" height="3" rx="1.5" fill="#f6f4ee" />
-        <circle cx="44" cy="92" r="7" fill="#f2c9a0" /><circle cx="116" cy="92" r="7" fill="#f2c9a0" />
-      </svg>
+      <div class="wall-face" data-face data-mood="idle" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle cx="63" cy="66" r="50" fill="#14161a" opacity=".14" />
+          <circle cx="60" cy="62" r="50" fill="#ff5a1f" />
+          <path d="M22 44a42 42 0 0 1 40-26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".28" />
+          <g class="f-cheeks"><circle cx="30" cy="74" r="8" fill="#ffb199" /><circle cx="90" cy="74" r="8" fill="#ffb199" /></g>
+          <g class="f-open">
+            <ellipse cx="42" cy="54" rx="9" ry="11" fill="#fff" /><ellipse cx="78" cy="54" rx="9" ry="11" fill="#fff" />
+            <g class="f-pupils"><circle cx="42" cy="55" r="4.6" fill="#14161a" /><circle cx="78" cy="55" r="4.6" fill="#14161a" /></g>
+          </g>
+          <path class="f-shut" d="M33 56q9 7 18 0M69 56q9 7 18 0" fill="none" stroke="#14161a" stroke-width="4" stroke-linecap="round" />
+          <path class="f-m f-flat" d="M46 84h28" fill="none" stroke="#14161a" stroke-width="4.5" stroke-linecap="round" />
+          <path class="f-m f-smile" d="M42 80q18 14 36 0" fill="none" stroke="#14161a" stroke-width="4.5" stroke-linecap="round" />
+          <g class="f-m f-grin"><path d="M38 76h44a22 22 0 0 1-44 0z" fill="#14161a" /><path d="M48 91q12-8 24 0-12 9-24 0z" fill="#ff8a8a" /></g>
+        </svg>
+        <span class="wall-bubble">I won't spam.</span>
+      </div>
       <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">The wall</p>
       <h2 class="mt-2 font-display text-[clamp(2rem,4.4vw,2.7rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
       <p class="mx-auto mt-3 max-w-[32ch] text-[0.98rem] leading-relaxed text-soft">
-        Wish me luck. Pitch an idea. Tell me why it will fail. The intern on the laptop reads every one.
+        Wish me luck. Pitch an idea. Tell me why it will fail. It has been waiting all day.
       </p>
 
       <form class="mt-5 space-y-2.5 text-left" data-wall-form novalidate>
@@ -32,15 +33,9 @@
           <label for="wall-msg" class="sr-only">Your note</label>
           <textarea id="wall-msg" name="message" rows="3" maxlength="280" required placeholder="Type anything…" class="w-full resize-none rounded-2xl border border-line bg-bg px-4 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-ink"></textarea>
         </div>
-        <div class="grid gap-2.5 sm:grid-cols-2">
-          <div>
-            <label for="wall-name" class="sr-only">Name (optional)</label>
-            <input id="wall-name" name="name" maxlength="40" autocomplete="name" placeholder="Name (optional)" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
-          </div>
-          <div>
-            <label for="wall-email" class="sr-only">Email (required, never shown)</label>
-            <input id="wall-email" name="email" type="email" required autocomplete="email" placeholder="Email (never shown)" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
-          </div>
+        <div>
+          <label for="wall-email" class="sr-only">Email (required, never shown)</label>
+          <input id="wall-email" name="email" type="email" required autocomplete="email" placeholder="Email (never shown)" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
         </div>
         <button type="submit" class="w-full rounded-full bg-ink px-5 py-3 text-[0.95rem] font-semibold text-bg transition hover:bg-accent disabled:opacity-60">Post note</button>
         <p class="text-center text-[0.76rem] leading-snug text-muted">Posting needs your email. It is never shown, and it adds you to product updates. Notes come down after 30 days.</p>
@@ -53,16 +48,33 @@
 </section>
 
 <style is:global>
-  .wall-space { max-width: 72rem; margin: 0 auto; padding: 8.5rem 1.5rem 5rem; }
+  .wall-space { max-width: 72rem; margin: 0 auto; padding: 7.5rem 1.5rem 5rem; }
   .wall-core { position: relative; max-width: 26rem; margin: 0 auto; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 1.6rem; padding: 1.8rem 1.6rem 1.4rem; box-shadow: 0 30px 70px -40px rgb(20 22 26 / 0.4); }
-  .wall-buddy { position: absolute; left: 50%; bottom: 100%; width: 8.5rem; translate: -50% 1px; overflow: visible; }
+  .wall-face { position: relative; width: 6.4rem; height: 6.4rem; margin: -5rem auto 0.7rem; }
+  .wall-face svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .wall-face .f-pupils { transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform 0.18s ease-out; }
+  .wall-face .f-m, .wall-face .f-shut, .wall-face .f-cheeks { opacity: 0; transition: opacity 0.18s; }
+  .wall-face .f-open { transition: opacity 0.12s; }
+  /* waiting: no expression */
+  .wall-face[data-mood="idle"] .f-flat { opacity: 1; }
+  /* someone showed up */
+  .wall-face[data-mood="happy"] .f-smile { opacity: 1; }
+  .wall-face[data-mood="happy"] svg { transform: rotate(-4deg) scale(1.04); }
+  /* they are typing: delighted, reading along */
+  .wall-face[data-mood="joy"] .f-grin, .wall-face[data-mood="joy"] .f-cheeks { opacity: 1; }
+  .wall-face[data-mood="joy"] svg { transform: scale(1.1); }
+  /* the email field: eyes shut, promise made */
+  .wall-face[data-mood="shy"] .f-shut, .wall-face[data-mood="shy"] .f-smile, .wall-face[data-mood="shy"] .f-cheeks { opacity: 1; }
+  .wall-face[data-mood="shy"] .f-open { opacity: 0; }
+  .wall-bubble { position: absolute; left: 92%; top: 4%; white-space: nowrap; border-radius: 0.9rem 0.9rem 0.9rem 0.2rem; background: var(--ink); color: var(--bg); padding: 0.3rem 0.65rem; font-size: 0.74rem; font-weight: 600; opacity: 0; scale: 0.6; transform-origin: 0 100%; transition: opacity 0.18s, scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .wall-face[data-mood="shy"] .wall-bubble { opacity: 1; scale: 1; }
   .wall-list { display: grid; gap: 0.7rem; margin: 1.6rem auto 0; max-width: 40rem; }
   @media (min-width: 640px) { .wall-list { grid-template-columns: 1fr 1fr; } }
   .wall-note { display: flex; align-items: flex-start; gap: 0.6rem; border-radius: 0.95rem; border: 1px solid var(--line); background: var(--card); padding: 0.65rem 0.8rem; }
   .wall-note svg { width: 2rem; height: 2rem; flex: none; }
   .wall-note .txt { font-size: 0.86rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .wall-note .meta { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.35rem; margin-left: 0.35rem; }
+  .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.35rem; }
 
   /* wide screens: form in the middle column, notes down each side */
   @media (min-width: 1024px) {
@@ -82,16 +94,14 @@
       .wall-note:nth-child(3n + 2) { animation-duration: 7.4s; animation-delay: -2s; }
       .wall-note:nth-child(3n) { animation-duration: 5.2s; animation-delay: -3.4s; }
     }
-    .buddy-head { transform-box: fill-box; transform-origin: 50% 100%; animation: buddy-nod 5s ease-in-out infinite; }
-    .buddy-eyes { transform-box: fill-box; transform-origin: center; animation: buddy-blink 4.2s infinite; }
+    .wall-face[data-mood="joy"] svg { animation: face-bob 0.7s ease-in-out infinite alternate; }
   }
   @keyframes wall-sway { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
-  @keyframes buddy-nod { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
-  @keyframes buddy-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+  @keyframes face-bob { from { translate: 0 0; } to { translate: 0 -5px; } }
 </style>
 
 <script>
-  type Note = { message: string; name?: string; createdAt: string; sample?: boolean };
+  type Note = { message: string; createdAt: string; sample?: boolean };
 
   const form = document.querySelector<HTMLFormElement>('[data-wall-form]');
   const list = document.querySelector<HTMLElement>('[data-wall-list]');
@@ -99,15 +109,38 @@
     const msg = form.querySelector<HTMLElement>('[data-wall-msg]')!;
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+    // the face: blank while it waits, pleased when you arrive, delighted while you type
+    // (reading along), eyes shut with a promise when you reach the email field
+    const face = document.querySelector<HTMLElement>('[data-face]');
+    const core = form.closest<HTMLElement>('.wall-core');
+    const note = form.querySelector<HTMLTextAreaElement>('textarea')!;
+    const mail = form.querySelector<HTMLInputElement>('input[type=email]')!;
+    if (face && core) {
+      let over = false;
+      const mood = () => {
+        const at = document.activeElement;
+        face.dataset.mood = at === mail ? 'shy' : at === note && note.value.trim() ? 'joy' : at === note || over ? 'happy' : 'idle';
+        // while you type, the eyes drop to the text box and follow the line across
+        const reading = at === note;
+        face.style.setProperty('--py', reading ? '5px' : '0px');
+        face.style.setProperty('--px', reading ? `${((note.value.length % 34) / 34) * 8 - 4}px` : '0px');
+      };
+      core.addEventListener('pointerenter', () => { over = true; mood(); });
+      core.addEventListener('pointerleave', () => { over = false; mood(); });
+      form.addEventListener('focusin', mood);
+      form.addEventListener('focusout', () => setTimeout(mood, 0));
+      note.addEventListener('input', mood);
+    }
     const KEY = 'fmw-wall';
     let offline = false;
 
     // shown only while the wall is empty, and labelled as samples: these are not real people
     const SAMPLES: Note[] = [
-      { name: 'Future you', message: 'Please write down what you did today. I have an interview on Monday and I am begging.', createdAt: '', sample: true },
-      { name: 'Your manager', message: 'Remind me what you worked on this quarter? Asking for your appraisal.', createdAt: '', sample: true },
-      { name: 'A 2019 side project', message: 'Still here. Still zero users. Still believe in us.', createdAt: '', sample: true },
-      { name: 'Your résumé', message: '"Responsible for various tasks." We can do better than this.', createdAt: '', sample: true },
+      { message: 'Future you here. Please write down what you did today. I have an interview on Monday and I am begging.', createdAt: '', sample: true },
+      { message: 'Your manager, asking for your appraisal: remind me what you worked on this quarter?', createdAt: '', sample: true },
+      { message: 'It is your 2019 side project. Still here. Still zero users. Still believe in us.', createdAt: '', sample: true },
+      { message: '"Responsible for various tasks." Your résumé thinks we can do better than this.', createdAt: '', sample: true },
     ];
 
     const show = (t: string, kind?: 'ok' | 'err') => {
@@ -188,7 +221,7 @@
       p.textContent = n.message;
       const meta = document.createElement('p');
       meta.className = 'meta';
-      meta.textContent = n.sample ? (n.name || '') : `${n.name || 'Anonymous'} · ${when(n.createdAt)}`;
+      meta.textContent = n.sample ? '' : when(n.createdAt);
       if (n.sample) {
         const tag = document.createElement('span');
         tag.className = 'sample';
@@ -196,7 +229,7 @@
         meta.append(tag);
       }
       body.append(p, meta);
-      li.append(avatar(`${n.name}|${n.message}`), body);
+      li.append(avatar(n.message), body);
       return li;
     };
     const render = (notes: Note[]) => {
@@ -222,14 +255,13 @@
       e.preventDefault();
       const fd = new FormData(form);
       const message = String(fd.get('message') || '').trim();
-      const name = String(fd.get('name') || '').trim();
       const email = String(fd.get('email') || '').trim();
       if (message.length < 2) { show('Write a few words first.', 'err'); return; }
       if (!RE.test(email)) { show('Add your email to post. It is never shown.', 'err'); return; }
 
       btn.disabled = true;
       show('Posting…');
-      const note: Note = { message, name, createdAt: new Date().toISOString() };
+      const note: Note = { message, createdAt: new Date().toISOString() };
       try {
         if (offline) throw new Error('offline');
         // the email signs you up first; the wall only accepts notes from people on the list
@@ -243,7 +275,7 @@
         const res = await fetch('/api/wall', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message, name, email }),
+          body: JSON.stringify({ message, email }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.status === 400 || res.status === 403) { show(data.error || 'That note could not be posted.', 'err'); return; }
