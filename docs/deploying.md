@@ -6,7 +6,7 @@ CloudFront. There are two environments.
 | | Staging | Production |
 |---|---|---|
 | Branch | `staging` | `main` |
-| Address | https://d5iuajm8yhbwa.cloudfront.net | https://d3qanum1ftbksl.cloudfront.net (until the domain is attached) |
+| Address | https://d5iuajm8yhbwa.cloudfront.net | https://www.flexmywork.com |
 | Bucket | `flexmywork-web-staging-424052746059` | `flexmywork-web-424052746059` |
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
@@ -49,9 +49,9 @@ The workflow has no AWS keys. It assumes a role through GitHub's identity token.
 3. Create two GitHub environments, `staging` and `production`. Limit `production` to the `main` branch
    and, if you want a pause before going live, add yourself as a required reviewer.
 
-## Attaching the domain (not done yet)
+## The domain
 
-`flexmywork.com` still points elsewhere. To move it: request a certificate for `flexmywork.com` and
-`www.flexmywork.com` in ACM (us-east-1), add its validation records in DNS, add both names to the
-production CloudFront, then point `www` (CNAME) and the root at the CloudFront address. Leave the MX
-records alone: they carry the mailbox.
+`www.flexmywork.com` is the one public address. DNS is at Hostinger: `www` is a CNAME and the root an
+ALIAS, both to `d3qanum1ftbksl.cloudfront.net`. The certificate is in ACM (us-east-1) and renews itself as
+long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `flexmywork-rewrite`
+(`infra/cf-rewrite.js`) sends `flexmywork.com` to `www`. The MX records carry the mailbox: leave them alone.
