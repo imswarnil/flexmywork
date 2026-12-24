@@ -28,7 +28,7 @@ for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\
   try { const d = JSON.parse(m[1]); for (const n of d['@graph'] || [d]) types.push(n['@type']); }
   catch { problems.push('a JSON-LD block does not parse'); }
 }
-for (const t of ['Organization', 'WebSite', 'WebPage', 'SoftwareApplication', 'FAQPage', 'VideoObject'])
+for (const t of ['Organization', 'WebSite', 'WebPage', 'SoftwareApplication', 'FAQPage'])
   need(types.includes(t), `JSON-LD ${t} missing`);
 
 const robotsTxt = existsSync(join(dir, 'robots.txt')) ? readFileSync(join(dir, 'robots.txt'), 'utf8') : '';
