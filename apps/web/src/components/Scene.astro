@@ -1,8 +1,9 @@
 ---
 // The street at the bottom of the page tells the product's story, left to right, in a flat 2D city:
-//   1 you log what you did   2 the assistant reads your log   3 a résumé is built from real work
-//   4 you walk into the interview ready.
-// The same person appears in 1, 3 and 4. It stands on the footer, which is the ground.
+//   1 you log what you did   2 the assistant reads your log   3 a job opens in one of the buildings
+//   4 your résumé is tailored to it from the log   5 the interview email arrives
+//   6 you prepare from the job and your log, and pull the documents you need   7 you walk in ready.
+// The same person appears at the desk, with the phone and at the door. It stands on the footer, which is the ground.
 import { INK, OR, TEAL, SUN, PAPER, SKIN, HERO, upper, stand, robot, books, chip, entry } from '../lib/people';
 
 const win = (x: number, y: number, cols: number, rows: number, c: string) =>
@@ -26,10 +27,15 @@ const win = (x: number, y: number, cols: number, rows: number, c: string) =>
     <g fill={TEAL} opacity=".8"><circle cx="232" cy="262" r="26" /><rect x="228" y="270" width="8" height="30" fill="#7a4a2b" /><circle cx="1228" cy="266" r="22" /><rect x="1224" y="272" width="8" height="28" fill="#7a4a2b" /><circle cx="720" cy="270" r="20" /><rect x="716" y="276" width="8" height="24" fill="#7a4a2b" /></g>
   </svg>
 
-  <!-- 1 and 2: you log what you did, and the assistant reads the log -->
-  <svg class="scene-left" viewBox="0 0 480 300" preserveAspectRatio="xMinYMax meet">
+  <!-- the story, one strip, left to right. On narrow screens it is wider than the page and pans slowly. -->
+  <svg class="scene-strip" viewBox="0 0 1840 300" preserveAspectRatio="xMinYMax meet">
     <g transform="translate(0 300)">
-      <Fragment set:html={chip(118, -282, 1, 'LOG WHAT YOU DID') + chip(372, -282, 2, 'AI READS YOUR LOG')} />
+      <Fragment set:html={
+        chip(118, -282, 1, 'LOG WHAT YOU DID') + chip(372, -282, 2, 'AI READS YOUR LOG') + chip(752, -282, 3, 'A JOB OPENS') +
+        chip(992, -282, 4, 'RÉSUMÉ, TAILORED') + chip(1182, -282, 5, 'INTERVIEW EMAIL') + chip(1392, -282, 6, 'PREPARE, WITH YOUR DOCS') + chip(1664, -282, 7, 'WALK IN READY')
+      } />
+
+      <!-- 1 and 2: the desk, and the assistant reading the log -->
       <ellipse cx="128" cy="1" rx="118" ry="5" fill={INK} opacity=".12" />
       <g transform="translate(128 -82)" set:html={upper({ ...HERO, left: 'desk', right: 'desk', chair: true })} />
       <rect x="22" y="-86" width="212" height="11" rx="5.5" fill={INK} />
@@ -49,22 +55,30 @@ const win = (x: number, y: number, cols: number, rows: number, c: string) =>
       <circle cx="326" cy="-50" r="5" fill={INK} /><circle cx="386" cy="-50" r="5" fill={INK} />
       <g transform="translate(396 -176)"><path d="M0 0h34a9 9 0 0 1 9 9v18a9 9 0 0 1-9 9H8l-12 10 3-10a9 9 0 0 1-8-9V9a9 9 0 0 1 9-9z" fill={PAPER} stroke={INK} stroke-width="2.2" stroke-linejoin="round" /><path d="M17 5l3.4 9.6 9.6 3.4-9.6 3.4-3.4 9.6-3.4-9.6-9.6-3.4 9.6-3.4z" fill={OR} /></g>
       <Fragment set:html={books(440, [TEAL, OR, '#34466b', SUN])} />
-    </g>
-  </svg>
 
-  <!-- between them: the days going by, one entry each -->
-  <svg class="scene-mid" viewBox="0 0 420 300" preserveAspectRatio="xMidYMax meet">
-    <g transform="translate(0 300)">
-      <path d="M6 -150q70 -60 140 -22t140 -18q60 -26 120 14" fill="none" stroke={INK} stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" opacity=".5" />
-      <path d="M396 -186l12 10l-15 5" fill="none" stroke={INK} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".5" />
-      <Fragment set:html={entry(60, -206, 'WED', SUN, -8, 0.9) + entry(176, -196, 'THU', OR, 5, 0.9) + entry(292, -222, 'FRI', TEAL, -4, 0.9)} />
-    </g>
-  </svg>
+      <!-- the days go by, one entry each, on their way to where they are needed -->
+      <path d="M486 -150q60 -56 120 -22t84 -4" fill="none" stroke={INK} stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" opacity=".5" />
+      <Fragment set:html={entry(506, -216, 'WED', SUN, -8, 0.85) + entry(594, -190, 'THU', OR, 6, 0.85)} />
 
-  <!-- 3 and 4: the résumé built from those entries, and walking in with it -->
-  <svg class="scene-right" viewBox="-24 0 600 300" preserveAspectRatio="xMaxYMax meet">
-    <g transform="translate(0 300)">
-      <Fragment set:html={chip(96, -282, 3, 'RÉSUMÉ FROM REAL WORK') + chip(410, -282, 4, 'WALK IN READY')} />
+      <!-- 3: a job opens in one of the buildings; its description hangs outside -->
+      <g transform="translate(752 0)">
+        <ellipse cx="0" cy="1" rx="78" ry="5" fill={INK} opacity=".12" />
+        <rect x="-64" y="-214" width="128" height="214" rx="8" fill="#bfb499" /><rect x="-64" y="-214" width="22" height="214" rx="8" fill={INK} opacity=".08" />
+        <rect x="-46" y="-200" width="92" height="28" rx="7" fill={TEAL} /><text x="0" y="-181" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" letter-spacing="1" fill={PAPER}>HIRING</text>
+        <Fragment set:html={[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<rect x="${-40 + (i % 3) * 30}" y="${-158 + Math.floor(i / 3) * 34}" width="20" height="24" rx="3" fill="${PAPER}" opacity="${i % 4 === 1 ? 0.95 : 0.45}"/>`).join('')} />
+        <rect x="-17" y="-46" width="34" height="46" rx="4" fill={INK} /><circle cx="9" cy="-22" r="2.6" fill={PAPER} />
+      </g>
+      <g transform="translate(832 -206) rotate(4)">
+        <rect x="4" y="5" width="88" height="112" rx="9" fill={INK} /><rect width="88" height="112" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
+        <circle cx="44" cy="0" r="5.5" fill={OR} stroke={INK} stroke-width="2" />
+        <rect x="10" y="14" width="34" height="15" rx="7.5" fill={INK} /><text x="27" y="25" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill={PAPER}>JOB</text>
+        <path d="M10 42h62" stroke={INK} stroke-width="4" stroke-linecap="round" />
+        <Fragment set:html={[OR, TEAL, SUN].map((c, i) => `<rect x="10" y="${56 + i * 17}" width="10" height="10" rx="3" fill="${c}"/><path d="M27 ${61 + i * 17}h${[44, 34, 48][i]}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" opacity=".4"/>`).join('')} />
+      </g>
+      <path d="M928 -150h20m-7 -6l7 6l-7 6" fill="none" stroke={INK} stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".55" />
+
+      <!-- 4: the résumé, tailored to that job from the log -->
+      <g transform="translate(940 0)">
       <!-- the résumé on its stand: every line points back to an entry -->
       <ellipse cx="62" cy="1" rx="62" ry="5" fill={INK} opacity=".12" />
       <path d="M34 -40l-14 40M90 -40l14 40M62 -40v40" stroke={INK} stroke-width="5" stroke-linecap="round" />
@@ -73,29 +87,53 @@ const win = (x: number, y: number, cols: number, rows: number, c: string) =>
       <path d="M16 -164h88" stroke={INK} stroke-width="1.5" opacity=".25" />
       <Fragment set:html={[[OR, 62], [TEAL, 50], [SUN, 66], [TEAL, 40], [OR, 56]].map(([c, w], i) => `<circle cx="20" cy="${-148 + i * 16}" r="4" fill="${c}"/><path d="M32 ${-148 + i * 16}h${w}" stroke="${INK}" stroke-width="3.4" stroke-linecap="round" opacity=".45"/>`).join('')} />
       <g transform="translate(98 -76)"><circle r="19" fill={TEAL} stroke={INK} stroke-width="2.5" /><path d="M-8 0l6 6l11 -12" fill="none" stroke={PAPER} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /></g>
-      <Fragment set:html={stand(176, { ...HERO, right: 'wave', flip: true })} />
+      </g>
 
-      <!-- the interview door, and someone glad to see real work -->
-      <g transform="translate(494 0)">
+      <!-- 5 and 6: the email arrives; you prepare from the job and your log, and pull the documents you need -->
+      <g transform="translate(1124 -238)">
+        <rect x="4" y="5" width="96" height="64" rx="9" fill={INK} /><rect width="96" height="64" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
+        <path d="M3 7l45 30l45 -30" fill="none" stroke={INK} stroke-width="2.2" stroke-linejoin="round" /><path d="M4 58l30 -26M92 58l-30 -26" stroke={INK} stroke-width="1.6" opacity=".3" />
+        <circle cx="92" cy="4" r="11" fill={OR} stroke={INK} stroke-width="2" /><text x="92" y="8" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill={PAPER}>1</text>
+      </g>
+      <path d="M1222 -168q22 14 38 44" fill="none" stroke={INK} stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" opacity=".5" />
+      <Fragment set:html={stand(1262, { ...HERO, right: 'phone' })} />
+      <g transform="translate(1326 -236) rotate(-3)">
+        <rect x="4" y="5" width="96" height="108" rx="9" fill={INK} /><rect width="96" height="108" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
+        <rect x="10" y="10" width="40" height="15" rx="7.5" fill={TEAL} /><text x="30" y="21" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill={PAPER}>PREP</text>
+        <Fragment set:html={[0, 1, 2].map((i) => `<circle cx="17" cy="${44 + i * 22}" r="7.5" fill="${i < 2 ? TEAL : PAPER}" stroke="${INK}" stroke-width="1.8"/>${i < 2 ? `<path d="M13.4 ${44 + i * 22}l2.6 2.6l4.6 -5" fill="none" stroke="${PAPER}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}<path d="M32 ${44 + i * 22}h${[50, 40, 46][i]}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" opacity=".4"/>`).join('')} />
+      </g>
+      <g transform="translate(1398 0)">
+        <ellipse cx="46" cy="1" rx="56" ry="4.5" fill={INK} opacity=".12" />
+        <rect x="14" y="-84" width="50" height="62" rx="4" fill={PAPER} stroke={INK} stroke-width="1.8" transform="rotate(-7 39 -53)" /><rect x="30" y="-88" width="50" height="62" rx="4" fill={PAPER} stroke={INK} stroke-width="1.8" transform="rotate(5 55 -57)" />
+        <path d="M38 -76h30M38 -66h22" stroke={INK} stroke-width="2.6" stroke-linecap="round" opacity=".35" transform="rotate(5 55 -57)" />
+        <path d="M0 -58a7 7 0 0 1 7 -7h24l8 9h46a7 7 0 0 1 7 7v42a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7z" fill="#d39e04" /><path d="M0 -42a7 7 0 0 1 7 -7h78a7 7 0 0 1 7 7v35a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7z" fill={SUN} />
+        <circle cx="84" cy="-52" r="15" fill={INK} /><path d="M84 -60v14m-6 -6l6 6l6 -6" fill="none" stroke={PAPER} stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+
+      <!-- 7: the interview door, and someone glad to see real work -->
+      <g transform="translate(1752 0)">
         <rect x="-48" y="-182" width="96" height="182" rx="6" fill={INK} /><rect x="-38" y="-172" width="76" height="172" rx="3" fill={PAPER} />
         <rect x="-28" y="-160" width="56" height="50" rx="4" fill={TEAL} opacity=".22" /><circle cx="26" cy="-82" r="5" fill={INK} />
         <rect x="-62" y="-222" width="124" height="32" rx="7" fill={OR} /><text x="0" y="-200" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="700" fill={PAPER}>INTERVIEW</text>
         <text x="0" y="-138" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill={INK}>WALK-IN</text><text x="0" y="-122" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill={INK} opacity=".6">10 AM</text>
       </g>
       <Fragment set:html={
-        stand(318, { ...HERO, left: 'bag', right: 'paper' }) +
-        stand(402, { shirt: '#5a6072', skin: SKIN[3], style: 'short', beard: true, right: 'wave', flip: true, tall: 1.05, shoes: OR })
+        stand(1576, { ...HERO, left: 'bag', right: 'paper' }) +
+        stand(1662, { shirt: '#5a6072', skin: SKIN[3], style: 'short', beard: true, right: 'wave', flip: true, tall: 1.05, shoes: OR })
       } />
     </g>
   </svg>
 </div>
 
 <style>
-  .scene { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(9.5rem, 24vw, 19rem); pointer-events: none; }
-  .scene svg { position: absolute; bottom: 0; display: block; }
-  .scene-city { left: 0; width: 100%; height: 100%; }
-  .scene-left { left: clamp(0rem, 2vw, 2rem); height: 92%; width: auto; max-width: 46%; }
-  .scene-right { right: clamp(0rem, 2vw, 2rem); height: 92%; width: auto; max-width: 51%; }
-  .scene-mid { display: none; }
-  @media (min-width: 1180px) { .scene .scene-mid { display: block; left: 50%; translate: -52% 0; height: 92%; width: auto; max-width: 26%; } }
+  /* Wide screens: the strip is exactly as wide as the page. Narrower: it keeps a readable height,
+     becomes wider than the page, and pans slowly from the first step to the last and back. */
+  .scene { position: absolute; left: 0; right: 0; bottom: 0; height: max(11.5rem, 16.3vw); pointer-events: none; overflow: hidden; }
+  .scene svg { position: absolute; bottom: 0; left: 0; display: block; }
+  .scene-city { width: 100%; height: 100%; }
+  .scene-strip { height: 100%; width: auto; aspect-ratio: 1840 / 300; max-width: none; }
+  @media (max-width: 1128px) and (prefers-reduced-motion: no-preference) {
+    .scene-strip { animation: scene-pan 34s ease-in-out infinite alternate; }
+  }
+  @keyframes scene-pan { 0%, 6% { transform: translateX(0); } 94%, 100% { transform: translateX(calc(100vw - 100%)); } }
 </style>
