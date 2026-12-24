@@ -16,10 +16,12 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 (cd "$ROOT/services/api" && zip -qr "$TMP/api.zip" index.mjs src package.json)   # the AWS SDK is part of the Lambda runtime
 
 echo "==> Uploading"
-aws lambda update-function-code --function-name "$FN" --zip-file "fileb://$TMP/api.zip" --query LastModified --output text
+aws lambda update-function-code --function-name "$FN" --zip-file "fileb://$TMP/api.zip" --architectures arm64 --query LastModified --output text
 aws lambda wait function-updated --function-name "$FN"
 aws lambda update-function-configuration --function-name "$FN" --runtime nodejs22.x --handler index.handler --timeout 10 --memory-size 256 \
   --environment "Variables={TABLE_NAME=flexmywork-guestlist,SITE_URL=https://www.flexmywork.com,FROM_EMAIL=Flexmywork <admin@flexmywork.com>}" \
   --query "[Runtime,Handler]" --output text
 aws lambda wait function-updated --function-name "$FN"
+# logs are for debugging, not for keeping: a month is enough
+aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 30
 echo "==> Done"

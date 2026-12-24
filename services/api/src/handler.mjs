@@ -205,6 +205,13 @@ async function scoresWrite(body) {
   }
 }
 
+// The two public lists are the same for everyone, so the CDN may keep them for half a minute.
+// A busy page then costs one function call per 30 seconds per edge, not two per visitor.
+// Browsers are told not to keep them (max-age=0), so a person always asks the CDN.
+const shared = (res) => res.statusCode === 200
+  ? { ...res, headers: { ...res.headers, "cache-control": "public, max-age=0, s-maxage=30" } }
+  : res;
+
 export const handler = async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
@@ -212,8 +219,8 @@ export const handler = async (event) => {
   if (method === "OPTIONS") return json(204, {});
 
   if (method === "GET") {
-    if (route === "wall") return wallRead();
-    if (route === "scores") return scoresRead();
+    if (route === "wall") return shared(await wallRead());
+    if (route === "scores") return shared(await scoresRead());
     return json(400, { ok: false, error: "Unknown route." });
   }
   if (method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
