@@ -7,26 +7,41 @@ import { Brand, Spacing } from '@/constants/theme';
 import { KIND, WORK, companyOf, dayLabel, heat, looksSensitive, type Entry, type Kind } from '@/data/sample';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
+import { config } from '@/lib/config';
 
-import { Button, Card, Label, Pill, Row, T, Toggle } from './ui';
+import { Button, Card, Field, Label, Pill, Row, T, Toggle } from './ui';
+
+const live = config.mode === 'live';   // the person's own log, saved; no sample companies or projects on screen
+
+/** What was typed, as the text to keep and the #tags in it. */
+function parse(typed: string) {
+  return { clean: typed.replace(/#[\w-]+/g, '').replace(/\s+/g, ' ').trim(), tags: (typed.match(/#[\w-]+/g) ?? []).map((t) => t.slice(1).toLowerCase()) };
+}
 
 export function Composer({ focusOn }: { focusOn?: number }) {
   const theme = useTheme();
-  const { add } = useStore();
+  const { add, entries, error } = useStore();
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Kind>('shipped');
   const [company, setCompany] = useState(WORK[0].name);
   const [project, setProject] = useState<string | undefined>();
   const [sensitive, setSensitive] = useState(false);
+  const [saving, setSaving] = useState(false);
   const work = WORK.find((w) => w.name === company)!;
   const warn = looksSensitive(text) && !sensitive;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   useEffect(() => { if (focusOn) input.current?.focus(); }, [focusOn]);
-  const tags = (text.match(/#[\w-]+/g) ?? []).map((t) => t.slice(1).toLowerCase());
-  const save = () => {
-    const clean = text.replace(/#[\w-]+/g, '').replace(/\s+/g, ' ').trim();
+  const { clean, tags } = parse(text);
+  // Live: the projects this person has already written under, the latest first.
+  const mine = [...new Set(entries.map((e) => e.project).filter((p): p is string => !!p))].slice(0, 6);
+  const save = async () => {
     if (clean.length < 3) { input.current?.focus(); return; }
-    add(clean, kind, tags, project ?? work.projects[0], sensitive);
+    if (saving) return;
+    setSaving(true);
+    // What was typed is cleared only once it is saved, so a refused entry is not lost.
+    const saved = await add(clean, kind, tags, live ? project?.trim() || undefined : project ?? work.projects[0], sensitive);
+    setSaving(false);
+    if (!saved) return;
     setText('');
     setSensitive(false);
   };
@@ -43,15 +58,50 @@ export function Composer({ focusOn }: { focusOn?: number }) {
           {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(k)}>{KIND[k].label}</Pill>)}
           {tags.map((t) => <Pill key={t}>#{t}</Pill>)}
         </Row>
-        <Button onPress={save}>Save entry</Button>
+        <Button onPress={save}>{saving && live ? 'Saving.' : 'Save entry'}</Button>
       </Row>
-      <Row><Label>Company</Label>{WORK.map((w) => <Pill key={w.name} selected={company === w.name} onPress={() => { setCompany(w.name); setProject(undefined); }}>{w.name}</Pill>)}<T size="xs" tone="soft">{work.industry}</T></Row>
-      <Row><Label>Project</Label>{work.projects.map((p) => <Pill key={p} selected={project === p} onPress={() => setProject(project === p ? undefined : p)}>{p}</Pill>)}</Row>
+      {live ? <>
+        <Field label="Project (optional)" value={project ?? ''} onChangeText={setProject} maxLength={80} placeholder="What this was part of" />
+        {mine.length > 0 && <Row>{mine.map((p) => <Pill key={p} selected={project === p} onPress={() => setProject(project === p ? undefined : p)}>{p}</Pill>)}</Row>}
+      </> : <>
+        <Row><Label>Company</Label>{WORK.map((w) => <Pill key={w.name} selected={company === w.name} onPress={() => { setCompany(w.name); setProject(undefined); }}>{w.name}</Pill>)}<T size="xs" tone="soft">{work.industry}</T></Row>
+        <Row><Label>Project</Label>{work.projects.map((p) => <Pill key={p} selected={project === p} onPress={() => setProject(project === p ? undefined : p)}>{p}</Pill>)}</Row>
+      </>}
       <Toggle on={sensitive} onChange={setSensitive}>🔒 Private entry: kept in your log, never used by AI or put on a resume</Toggle>
       {warn && <View style={styles.warn}><T size="sm" style={styles.warnText}>This looks like it may hold something sensitive (a secret, a customer or a number). Take it out, or mark the entry private.</T></View>}
+      {error && <View style={styles.warn} accessibilityRole="alert"><T size="sm" style={styles.warnText}>{error}</T></View>}
     </Card>
   );
 }
+
+/** Live only: change or remove one entry, where it stands. */
+function EntryActions({ entry }: { entry: Entry }) {
+  const { update, remove } = useStore();
+  const [mode, setMode] = useState<'idle' | 'edit' | 'remove' | 'busy'>('idle');
+  const [text, setText] = useState('');
+  const [sensitive, setSensitive] = useState(false);
+  const open = () => { setText([entry.text, ...entry.tags.map((t) => `#${t}`)].join(' ')); setSensitive(!!entry.sensitive); setMode('edit'); };
+  const { clean, tags } = parse(text);
+  const save = async () => {
+    if (clean.length < 3) return;
+    setMode('busy');
+    setMode((await update(entry.id, { text: clean, tags, sensitive })) ? 'idle' : 'edit');   // on failure the composer's line says why
+  };
+  const drop = async () => { setMode('busy'); if (!(await remove(entry.id))) setMode('idle'); };
+  if (mode === 'busy') return <T size="xs" tone="soft">Saving.</T>;
+  if (mode === 'edit') return (
+    <View style={styles.editing}>
+      <Field label="Change this entry. #tags work here too." value={text} onChangeText={setText} tall maxLength={2000} />
+      <Toggle on={sensitive} onChange={setSensitive}>🔒 Private entry</Toggle>
+      <Row><Button onPress={save}>Save</Button><Button quiet onPress={() => setMode('idle')}>Cancel</Button></Row>
+    </View>
+  );
+  if (mode === 'remove') return <Row><T size="sm">Remove this entry for good?</T><Button onPress={drop}>Remove</Button><Button quiet onPress={() => setMode('idle')}>Keep</Button></Row>;
+  return <Row><Pill onPress={open}>Edit</Pill><Pill onPress={() => setMode('remove')}>Remove</Pill></Row>;
+}
+
+/** Where an entry belongs: company and project on sample data, the project alone in a person's own log. */
+const placeOf = (entry: Entry) => (live ? entry.project : `${companyOf(entry.project)} · ${entry.project}`);
 
 export function EntryRow({ entry, compact }: { entry: Entry; compact?: boolean }) {
   const theme = useTheme();
@@ -64,10 +114,11 @@ export function EntryRow({ entry, compact }: { entry: Entry; compact?: boolean }
         {!compact && (
           <Row>
             {entry.tags.map((t) => <Pill key={t}>#{t}</Pill>)}
-            {entry.project && <T size="xs" tone="soft">▸ {companyOf(entry.project)} · {entry.project}</T>}
+            {entry.project && <T size="xs" tone="soft">▸ {placeOf(entry)}</T>}
             {entry.link && <T size="xs" tone="soft">↗ {entry.link}</T>}
           </Row>
         )}
+        {live && !compact && <EntryActions entry={entry} />}
       </View>
     </View>
   );
@@ -81,7 +132,7 @@ export function EntryCard({ entry }: { entry: Entry }) {
       <Label>{dayLabel(entry.daysAgo)} · {KIND[entry.kind].label}</Label>
       <T>{entry.text}</T>
       <View style={styles.grow} />
-      {entry.project && <T size="xs" tone="soft">▸ {companyOf(entry.project)} · {entry.project}{entry.sensitive ? '  ·  🔒 private' : ''}</T>}
+      {entry.project && <T size="xs" tone="soft">▸ {placeOf(entry)}{entry.sensitive ? '  ·  🔒 private' : ''}</T>}
       <Row>{entry.tags.map((t) => <Pill key={t}>#{t}</Pill>)}</Row>
     </Card>
   );
@@ -90,7 +141,7 @@ export function EntryCard({ entry }: { entry: Entry }) {
 export function Heat() {
   const theme = useTheme();
   const { entries } = useStore();
-  const days = heat(entries);
+  const days = heat(entries, live);
   const shade = (n: number) => (n === 0 ? theme.backgroundSelected : n === 1 ? '#f9c3ad' : n === 2 ? '#ff8f66' : Brand.orange);
   return (
     <View style={styles.heatWrap}>
@@ -117,6 +168,7 @@ const styles = StyleSheet.create({
   entryCard: { flexGrow: 1, flexBasis: 250, maxWidth: 420, overflow: 'hidden', paddingTop: Spacing.three + 6 },
   stripe: { position: 'absolute', top: 0, left: 0, right: 0, height: 5 },
   grow: { flex: 1 },
+  editing: { gap: Spacing.two },
   warn: { backgroundColor: '#fff1c9', borderRadius: 10, padding: Spacing.two + 2 },
   warnText: { color: '#5b4300' },
   heatWrap: { gap: Spacing.two },

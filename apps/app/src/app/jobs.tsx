@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Check, Label, Pill, Progress, Row, Screen, Segmented, Stat, T, useView } from '@/components/ui';
+import { Button, Card, Check, Label, Pill, Progress, Row, Screen, Segmented, Stat, T, useView , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { COMPANIES, FOUND, JOBS, OPENINGS, PREP, PROFILE, matchJob } from '@/data/sample';
 import { useStore } from '@/data/store';
@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 const TABS = ['Board', 'For you', 'Find by link', 'Target companies'] as const;
 
-export default function Jobs() {
+function Jobs() {
   const theme = useTheme();
   const [tab, setTab] = useView(TABS);
   const [link, setLink] = useState('');
@@ -146,3 +146,6 @@ const styles = StyleSheet.create({
   col: { flexGrow: 1, flexBasis: 260, gap: Spacing.two },
   company: { flexGrow: 1, flexBasis: 300, maxWidth: 420 },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Jobs, 'Jobs');

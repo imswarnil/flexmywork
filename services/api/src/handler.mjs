@@ -9,6 +9,7 @@
 //   POST /scores       { email, name?, score, wpm }        keep a score if it beats the person's best
 //   POST /contact      { name, email, topic, message, newsletter? }   a message from the contact page
 //   GET  /board                                            the roadmap and changelog as edited in the admin console
+//   GET  /posts                                            the published blog posts written in the console, for the site's build
 //   POST /gifs         { q }                               search GIPHY for the guestbook (needs GIPHY_KEY in the settings)
 //   GET  /votes                                            how many votes each roadmap card has
 //   POST /vote         { item?, on?, token? }              vote for a card, or take the vote back
@@ -514,6 +515,28 @@ async function vote(event, body) {
   }
 }
 
+// Blog posts published from the admin console, read by the site when it is built. The `#posts` row
+// names the published ones and carries a `version` that moves when they change; drafts are never read.
+let posts = null, postsAt = 0;
+async function postsRead() {
+  if (!posts || Date.now() - postsAt >= SETTINGS_TTL) {
+    try {
+      const get = (email) => db.send(new GetCommand({ TableName: TABLE, Key: { email } })).then((r) => r.Item);
+      const meta = (await get("#posts")) || {};
+      const found = await Promise.all((meta.slugs || []).slice(0, 300).map((slug) => get(`#post#${slug}`)));
+      posts = {
+        version: String(meta.version || "0"),
+        posts: found.filter((p) => p?.status === "published").map((p) => ({ slug: p.email.slice(6), title: p.title, description: p.description, tag: p.tag, date: p.date, updatedAt: p.updatedAt, cover: p.cover || "", coverAlt: p.coverAlt || "", body: p.body || "" })),
+      };
+      postsAt = Date.now();
+    } catch (err) {
+      console.error("posts error", err?.name || "error");
+      if (!posts) return json(500, { ok: false, error: "Could not read the posts." });
+    }
+  }
+  return json(200, { ok: true, ...posts });
+}
+
 // A busy page then costs one function call per 30 seconds per edge, not two per visitor.
 // Browsers are told not to keep them (max-age=0), so a person always asks the CDN.
 const shared = (res) => res.statusCode === 200
@@ -528,7 +551,7 @@ export const handler = async (event) => {
 
   if (method === "GET") {
     // these lists are public; the admin console on its own address may read them too
-    const read = { wall: wallRead, scores: scoresRead, stats: statsRead, votes: votesRead, board: boardRead }[route];
+    const read = { wall: wallRead, scores: scoresRead, stats: statsRead, votes: votesRead, board: boardRead, posts: postsRead }[route];
     if (read) {
       const res = shared(await read());
       return { ...res, headers: { ...res.headers, "access-control-allow-origin": "https://admin.flexmywork.com", vary: "origin" } };

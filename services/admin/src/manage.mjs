@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { renderEmail } from "../../api/src/emails/layout.mjs";
 import { mdEmail, mdText } from "../../api/src/emails/md.mjs";
 import { renderWelcomeEmail, welcomeParts } from "../../api/src/emails/welcome.mjs";
+import { renderUpdateEmail, updateParts } from "../../api/src/emails/update.mjs";
 import { ALL_TOPICS, ALL_SEGMENTS, cleanTopics } from "../../api/src/topics.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
@@ -187,9 +188,10 @@ export async function messageReply(body) {
   const m = (await db.send(new GetCommand({ TableName: CONTACT_TABLE, Key: { id: body.id } }))).Item;
   if (!m?.createdAt || !EMAIL_RE.test(m.email || "")) return bad("Unknown message.");
   const quoted = String(m.message || "").split("\n").map((l) => `> ${l}`).join("\n");
+  const words = (await row("#email#reply")) || {};
   await ses.send(new SendEmailCommand({
     FromEmailAddress: FROM, Destination: { ToAddresses: [m.email] }, ReplyToAddresses: [REPLY_TO],
-    Content: { Simple: { Subject: { Data: "Re: your message to Flexmywork", Charset: "UTF-8" }, Body: { Text: { Data: `Hi ${m.name || "there"},\n\n${text}\n\nFlexmywork\n${SITE}\n\nYou wrote on ${String(m.createdAt).slice(0, 10)}:\n${quoted}`, Charset: "UTF-8" } } } },
+    Content: { Simple: { Subject: { Data: words.subject || REPLY_WORDS.subject, Charset: "UTF-8" }, Body: { Text: { Data: replyText(words, { name: m.name, text, date: String(m.createdAt).slice(0, 10), quoted }), Charset: "UTF-8" } } } },
   }));
   const at = new Date().toISOString();
   await db.send(new UpdateCommand({
@@ -241,24 +243,48 @@ export async function mediaUpload(body) {
   return json(200, { ok: true, url: `${SITE}/${key}` });
 }
 
-// ---- The welcome email's words ----
-// The layout and pictures stay as designed; the subject, the lines at the top and the founder's note can
-// be changed. Kept in one row, `#email#welcome`, which the public API reads when someone joins.
-// Saving empty fields puts the original words back.
+// ---- The words of the emails we send ----
+// Layout and pictures stay as designed; the words can be changed. Each email keeps its changes in one
+// row, `#email#<id>`, which is read where that email is sent. An empty field keeps the original words.
 const paras = (v) => String(v ?? "").split(/\n\s*\n/).map((x) => clean(x.replace(/\s+/g, " "), 900)).filter(Boolean).slice(0, 8);
-const welcomeEdit = (body) => ({ subject: clean(body.subject, 150), preheader: clean(body.preheader, 200), heading: clean(body.heading, 120), paragraphs: paras(body.paragraphs), noteParagraphs: paras(body.noteParagraphs) });
+const REPLY_WORDS = { subject: "Re: your message to Flexmywork", greeting: "Hi {name},", signoff: "Flexmywork" };
+const replyText = (w, { name, text, date, quoted }) => `${(w.greeting || REPLY_WORDS.greeting).replace("{name}", name || "there")}\n\n${text}\n\n${w.signoff || REPLY_WORDS.signoff}\n${SITE}\n\nYou wrote on ${date}:\n${quoted}`;
+const pre = (text) => `<body style="margin:0;padding:28px;background:#f5f3ee;font:15px/1.6 ui-monospace,Menlo,monospace;color:#14161a;white-space:pre-wrap">${text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))}</body>`;
+const line = (key, label, max) => ({ key, label, kind: "line", max }), block = (key, label) => ({ key, label, kind: "paragraphs", max: 4000 });
+const TEMPLATES = [
+  { id: "welcome", name: "Welcome", when: "Sent once, by itself, when someone joins the list.",
+    fields: [line("subject", "Subject", 150), line("preheader", "Preview line, shown beside the subject in the inbox", 200), line("heading", "Big line at the top", 120), block("paragraphs", "Opening paragraphs"), block("noteParagraphs", "The note from the founder")],
+    base: () => { const b = welcomeParts({ siteUrl: SITE }); return { subject: b.subject, preheader: b.preheader, heading: b.heading, paragraphs: b.paragraphs, noteParagraphs: b.note.paragraphs }; },
+    html: (edit) => renderWelcomeEmail({ siteUrl: SITE, unsubscribeUrl: `${SITE}/unsubscribe`, edit }).html },
+  { id: "update", name: "Product update", when: "The ready-made update, sent by hand with scripts/newsletter.mjs. Newsletters written in the console do not use it.",
+    fields: [line("subject", "Subject", 150), line("preheader", "Preview line, shown beside the subject in the inbox", 200), line("heading", "Big line at the top", 120), block("paragraphs", "Paragraphs"), line("buttonLabel", "Words on the button", 40)],
+    base: () => { const b = updateParts({ siteUrl: SITE }); return { subject: b.subject, preheader: b.preheader, heading: b.heading, paragraphs: b.paragraphs, buttonLabel: b.button.label }; },
+    html: (edit) => renderUpdateEmail({ siteUrl: SITE, unsubscribeUrl: `${SITE}/unsubscribe`, edit }).html },
+  { id: "reply", name: "Reply to a message", when: "Sent when you answer a contact message from the console. Plain text. {name} becomes the person's name.",
+    fields: [line("subject", "Subject", 150), line("greeting", "Greeting", 80), line("signoff", "Sign-off", 80)],
+    base: () => ({ ...REPLY_WORDS }),
+    html: (edit) => pre(`Subject: ${edit?.subject || REPLY_WORDS.subject}\n\n` + replyText(edit || {}, { name: "Sam", text: "Your answer goes here.", date: "2027-01-02", quoted: "> Their message, quoted." })) },
+];
+const template = (id) => TEMPLATES.find((t) => t.id === id);
+const editOf = (t, values) => Object.fromEntries(t.fields.map((f) => [f.key, f.kind === "paragraphs" ? paras(values?.[f.key]) : clean(values?.[f.key], f.max)]));
+const isSet = (v) => (Array.isArray(v) ? v.length > 0 : !!v);
 export async function templateRead() {
-  const base = welcomeParts({ siteUrl: SITE }), saved = (await row("#email#welcome")) || {};
-  const now = { subject: saved.subject || base.subject, preheader: saved.preheader || base.preheader, heading: saved.heading || base.heading,
-    paragraphs: (saved.paragraphs?.length ? saved.paragraphs : base.paragraphs).join("\n\n"), noteParagraphs: (saved.noteParagraphs?.length ? saved.noteParagraphs : base.note.paragraphs).join("\n\n") };
-  return json(200, { ok: true, welcome: now, changed: !!saved.updatedAt, updatedAt: saved.updatedAt || null, html: renderWelcomeEmail({ siteUrl: SITE, unsubscribeUrl: `${SITE}/unsubscribe`, edit: saved }).html });
+  const templates = await Promise.all(TEMPLATES.map(async (t) => {
+    const saved = (await row(`#email#${t.id}`)) || {}, base = t.base();
+    return { id: t.id, name: t.name, when: t.when, changed: !!saved.updatedAt, updatedAt: saved.updatedAt || null, html: t.html(saved),
+      fields: t.fields.map((f) => { const v = isSet(saved[f.key]) ? saved[f.key] : base[f.key]; return { ...f, value: Array.isArray(v) ? v.join("\n\n") : v }; }) };
+  }));
+  return json(200, { ok: true, templates });
 }
 export async function templatePreview(body) {
-  return json(200, { ok: true, html: renderWelcomeEmail({ siteUrl: SITE, unsubscribeUrl: `${SITE}/unsubscribe`, edit: welcomeEdit(body) }).html });
+  const t = template(body.id);
+  return t ? json(200, { ok: true, html: t.html(editOf(t, body.values)) }) : bad("Unknown email.");
 }
 export async function templateWrite(body) {
-  const e = body.reset === true ? { subject: "", preheader: "", heading: "", paragraphs: [], noteParagraphs: [] } : welcomeEdit(body);
-  await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#email#welcome" }, UpdateExpression: "SET subject = :s, preheader = :p, heading = :h, paragraphs = :b, noteParagraphs = :n, updatedAt = :t",
-    ExpressionAttributeValues: { ":s": e.subject, ":p": e.preheader, ":h": e.heading, ":b": e.paragraphs, ":n": e.noteParagraphs, ":t": body.reset === true ? "" : new Date().toISOString() } }));
+  const t = template(body.id);
+  if (!t) return bad("Unknown email.");
+  const e = editOf(t, body.reset === true ? {} : body.values), names = {}, values = { ":t": body.reset === true ? "" : new Date().toISOString() };
+  t.fields.forEach((f, i) => { names[`#f${i}`] = f.key; values[`:v${i}`] = e[f.key]; });
+  await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: `#email#${t.id}` }, UpdateExpression: `SET updatedAt = :t, ${t.fields.map((_, i) => `#f${i} = :v${i}`).join(", ")}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values }));
   return templateRead();
 }

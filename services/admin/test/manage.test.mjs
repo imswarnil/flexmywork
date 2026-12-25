@@ -121,15 +121,20 @@ test("pictures: only real picture types, named from your words, under media/", a
   assert.equal(stored.at(-1).ContentType, "image/png");
 });
 
-test("the welcome email's words can be changed, previewed and put back", async () => {
-  const first = await out(m.templateRead());
-  assert.equal(first.changed, false);
-  assert.match(first.welcome.subject, /Welcome to Flexmywork/);
-  const preview = await out(m.templatePreview({ heading: "Hello <b>you</b>" }));
+test("the words of each email can be changed, previewed and put back", async () => {
+  const first = (await out(m.templateRead())).templates;
+  assert.deepEqual(first.map((t) => t.id), ["welcome", "update", "reply"]);
+  const field = (list, id, key) => list.find((t) => t.id === id).fields.find((f) => f.key === key).value;
+  assert.match(field(first, "welcome", "subject"), /Welcome to Flexmywork/);
+  const preview = await out(m.templatePreview({ id: "welcome", values: { heading: "Hello <b>you</b>" } }));
   assert.ok(preview.html.includes("Hello &lt;b&gt;you&lt;/b&gt;"));
-  const saved = await out(m.templateWrite({ subject: "Welcome aboard", paragraphs: "One.\n\nTwo." }));
-  assert.deepEqual([saved.changed, saved.welcome.subject, saved.welcome.paragraphs], [true, "Welcome aboard", "One.\n\nTwo."]);
-  assert.ok(saved.html.includes("One.") && saved.html.includes("on the list."), "what was left empty keeps the original words");
-  const back = await out(m.templateWrite({ reset: true }));
-  assert.deepEqual([back.changed, back.welcome.subject], [false, first.welcome.subject]);
+  assert.equal((await m.templatePreview({ id: "nope", values: {} })).statusCode, 400);
+  const saved = (await out(m.templateWrite({ id: "welcome", values: { subject: "Welcome aboard", paragraphs: "One.\n\nTwo." } }))).templates;
+  assert.deepEqual([saved[0].changed, field(saved, "welcome", "subject"), field(saved, "welcome", "paragraphs")], [true, "Welcome aboard", "One.\n\nTwo."]);
+  assert.ok(saved[0].html.includes("One.") && saved[0].html.includes("on the list."), "what was left empty keeps the original words");
+  assert.equal(saved[1].changed, false, "other emails are untouched");
+  const reply = (await out(m.templateWrite({ id: "reply", values: { greeting: "Hello {name}," } }))).templates[2];
+  assert.ok(reply.html.includes("Hello Sam,"));
+  const back = (await out(m.templateWrite({ id: "welcome", reset: true }))).templates;
+  assert.deepEqual([back[0].changed, field(back, "welcome", "subject")], [false, field(first, "welcome", "subject")]);
 });

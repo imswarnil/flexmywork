@@ -6,7 +6,7 @@ export type Mode = 'sample' | 'preview' | 'live';
 // Expo only fills these in when each is written out in full, so no loop over names here.
 export const config = {
   /** `sample`: the designed screens on sample data, no sign-in. `preview`: sign-in first, then the same
-   *  sample data (what app.flexmywork.com runs until the API exists). `live`: sign-in and the API. */
+   *  sample data. `live`: sign-in and the app API; the profile and the work log are saved. */
   mode: (process.env.EXPO_PUBLIC_MODE === 'live' ? 'live' : process.env.EXPO_PUBLIC_MODE === 'preview' ? 'preview' : 'sample') as Mode,
   /** Where the API answers. The same address as the app, behind CloudFront. */
   apiBase: (process.env.EXPO_PUBLIC_API_BASE || '/api').replace(/\/+$/, ''),

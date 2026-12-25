@@ -62,13 +62,14 @@ export function dayLabel(daysAgo: number) {
 }
 export const shortDay = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toLocaleDateString('en-GB', daysAgo > 300 ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
 
-/** Entries per day for the last 12 weeks, oldest first. Older weeks are filled with a made-up pattern. */
-export function heat(entries: Entry[]) {
+/** Entries per day for the last 12 weeks, oldest first. On sample data the older weeks are filled with a
+ *  made-up pattern; with `real` every square is counted from the entries. */
+export function heat(entries: Entry[], real = false) {
   const days = 84;
   return Array.from({ length: days }, (_, i) => {
     const ago = days - 1 - i;
-    const real = entries.filter((e) => e.daysAgo === ago).length;
-    return ago > 13 ? [0, 1, 0, 2, 1, 0, 0, 1, 3, 0, 1][(ago * 7) % 11] : real;
+    const n = entries.filter((e) => e.daysAgo === ago).length;
+    return ago > 13 && !real ? [0, 1, 0, 2, 1, 0, 0, 1, 3, 0, 1][(ago * 7) % 11] : n;
   });
 }
 

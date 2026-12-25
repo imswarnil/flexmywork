@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { HEROES, PortfolioSite, SITE_SECTIONS, SITE_THEMES, type Hero, type SiteSection } from '@/components/portfolio-site';
-import { Button, Card, Check, Field, Label, Pill, Row, Screen, Segmented, Split, T, Toggle } from '@/components/ui';
+import { Button, Card, Check, Field, Label, Pill, Row, Screen, Segmented, Split, T, Toggle , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { HANDLE, KIND, RECRUITER_CHAT, RECRUITER_LIMIT, TAKEN, shortDay } from '@/data/sample';
 import { useStore } from '@/data/store';
@@ -27,7 +27,7 @@ function HeroThumb({ hero, color }: { hero: Hero; color: string }) {
   );
 }
 
-export default function Profile() {
+function Profile() {
   const theme = useTheme();
   const { entries } = useStore();
   const [handle, setHandle] = useState(HANDLE);
@@ -198,3 +198,6 @@ const styles = StyleSheet.create({
   q: { alignSelf: 'flex-end', maxWidth: '88%', borderRadius: 12, borderBottomRightRadius: 3, paddingVertical: 6, paddingHorizontal: 10 },
   a: { alignSelf: 'flex-start', maxWidth: '94%', borderWidth: 1, borderRadius: 12, borderBottomLeftRadius: 3, padding: 9, gap: 6 },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Profile, 'Public profile');

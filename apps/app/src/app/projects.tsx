@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Check, Divider, Field, Label, Pill, Row, Screen, Segmented, Split, Stat, T } from '@/components/ui';
+import { Button, Card, Check, Divider, Field, Label, Pill, Row, Screen, Segmented, Split, Stat, T , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { KIND, PROJECT_INFO, PROJECT_TYPES, WORK, shortDay, type Project } from '@/data/sample';
 import { useStore } from '@/data/store';
@@ -14,7 +14,7 @@ const BLANK = { name: '', what: '', features: '', tech: '', skills: '', links: '
 const list = (text: string) => text.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
 const tone = (p: Project) => (p.type === 'Side project' ? Brand.sun : Brand.teal);
 
-export default function Projects() {
+function Projects() {
   const router = useRouter();
   const { entries } = useStore();
   const { project } = useLocalSearchParams<{ project?: string }>();
@@ -126,3 +126,6 @@ const styles = StyleSheet.create({
   half: { flexGrow: 1, flexBasis: 280 },
   whole: { flexBasis: '100%' },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Projects, 'Projects');

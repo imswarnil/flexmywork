@@ -17,6 +17,8 @@
 //   POST /message-reply { id, text }                                    answer a message from admin@flexmywork.com
 //   GET  /content, POST /content                                        the roadmap and changelog shown on the site
 //   GET  /media, POST /upload                                           pictures, kept at flexmywork.com/media/
+//   GET  /posts, POST /post-read, /post, /post-preview, /post-remove   blog posts written here (blog.mjs)
+//   POST /site-rebuild                                                  ask for the site to be built now
 //   GET  /usage         how much of each service was used in the last 30 days
 //   GET  /costs         this month's bill by service, against the budget (kept for 12 hours)
 //
@@ -34,6 +36,7 @@ import { checkToken, ADMIN_CLIENT } from "../../api/src/token.mjs";
 import { TOPICS, ALL_TOPICS } from "../../api/src/topics.mjs";
 import { VOTE_IDS } from "../../api/src/board.mjs";
 import * as manage from "./manage.mjs";
+import * as blog from "./blog.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
@@ -44,7 +47,7 @@ const SITE_DISTRIBUTION = process.env.SITE_DISTRIBUTION || "E3NYV6QR2SS78M";
 const FUNCTIONS = ["flexmywork-subscribe", "flexmywork-admin-api"];
 const GROUPS = ["owner", "admin"];
 const COST_HOURS = 12;   // each look at the bill costs a cent, so it is kept
-const MAX_BODY = 32 * 1024, MAX_UPLOAD = 4.5 * 1024 * 1024;   // a picture travels as text, a third larger than the file
+const MAX_BODY = 32 * 1024, MAX_POST = 96 * 1024, MAX_UPLOAD = 4.5 * 1024 * 1024;   // a picture travels as text, a third larger than the file
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const raw = new DynamoDBClient({});
@@ -275,13 +278,14 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "content") return await manage.contentRead();
       if (route === "media") return await manage.mediaList();
       if (route === "templates") return await manage.templateRead();
+      if (route === "posts") return await blog.postList();
       if (route === "costs") return await costs();
       return json(400, { ok: false, error: "Unknown route." });
     }
     let body;
     try {
       const text = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
-      if (text.length > (route === "upload" ? MAX_UPLOAD : MAX_BODY)) throw new Error("too large");
+      if (text.length > (route === "upload" ? MAX_UPLOAD : route === "post" || route === "post-preview" ? MAX_POST : MAX_BODY)) throw new Error("too large");
       body = JSON.parse(text);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
     } catch { return json(400, { ok: false, error: "Invalid request." }); }
@@ -292,7 +296,8 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
     const change = { person: manage.personWrite, "person-remove": manage.personRemove, campaign: manage.campaignWrite, "campaign-preview": manage.campaignPreview,
       "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,
       "message-reply": manage.messageReply, content: manage.contentWrite, upload: manage.mediaUpload,
-      template: manage.templateWrite, "template-preview": manage.templatePreview }[route];
+      template: manage.templateWrite, "template-preview": manage.templatePreview,
+      "post-read": blog.postRead, post: blog.postWrite, "post-preview": blog.postPreview, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild }[route];
     if (change) return await change(body, who);
     return json(400, { ok: false, error: "Unknown route." });
   } catch (err) {

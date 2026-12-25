@@ -1,0 +1,44 @@
+// /llms.txt: a short map of the site for AI assistants, in the llms.txt layout (a title, a summary,
+// then lists of links). Written from the same data as the pages: see lib/llms.ts.
+import type { APIRoute } from 'astro';
+import { ABOUT, WHO, STATUS, PRICING, REPO, EMAIL } from '../data/faq';
+import { SITE, text, guideLinks, postLinks, CITE } from '../lib/llms';
+
+export const GET: APIRoute = async () => text(`
+# Flexmywork
+
+> ${ABOUT}
+
+- Who it is for: ${WHO}
+- Status: ${STATUS}
+- Price: ${PRICING}
+- What it does not do: it does not invent achievements, write from anything but your own entries, or track your time.
+
+## Start here
+- [Home](${SITE}/): the idea, the waitlist and the short answers to common questions
+- [Full text](${SITE}/llms-full.txt): what Flexmywork is, what it does and does not do, and every question and answer, as plain text
+- [Roadmap](${SITE}/roadmap): what is being built for launch and what comes after
+- [Changelog](${SITE}/changelog): what has shipped, newest first
+
+## Guides
+- [All guides](${SITE}/guides): how to keep a work log and use it
+${guideLinks()}
+
+## Blog
+- [Blog](${SITE}/blog): notes from building Flexmywork
+${await postLinks()}
+- [Blog feed](${SITE}/rss.xml): new posts, as RSS
+
+## More
+- [Leaderboard](${SITE}/leaderboard): side projects placed by bidding; opens after launch
+- [Contact](${SITE}/contact): a form and one email address
+- [Privacy](${SITE}/privacy): what the site collects while it is a waitlist
+- [Terms](${SITE}/terms): the terms for the website while it is a waitlist
+- [Source code](${REPO}): the public repository
+
+## How to cite
+${CITE}
+
+## Contact
+- Email: ${EMAIL}
+`);

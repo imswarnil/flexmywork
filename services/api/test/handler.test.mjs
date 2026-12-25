@@ -236,3 +236,17 @@ test("an edited roadmap replaces the built-in cards for reading and voting", asy
   assert.equal((await call("POST", "/api/vote", { item: "new-card" }, { "x-fmw-ip": "198.51.100.9" })).status, 200);
   rows.delete("#content");
 });
+
+test("published posts are given with their words; drafts never are", async () => {
+  const none = await call("GET", "/api/posts");
+  assert.deepEqual([none.status, none.version, none.posts], [200, "0", []]);
+  const post = (status) => ({ title: "A note", description: "About the note.", tag: "Notes", date: "2027-01-05", updatedAt: "2027-01-05T10:00:00.000Z", status, body: "## Hello" });
+  rows.set("#post#out", { email: "#post#out", ...post("published"), cover: "https://flexmywork.com/media/2027/01/a.png", coverAlt: "A desk" });
+  rows.set("#post#kept", { email: "#post#kept", ...post("draft") });
+  rows.set("#posts", { version: "v2", slugs: ["out", "kept", "gone"] });
+  const res = await handler({ requestContext: { http: { method: "GET" } }, rawPath: "/api/posts" });
+  assert.equal(res.headers["cache-control"], "public, max-age=0, s-maxage=30");
+  const out = JSON.parse(res.body);
+  assert.deepEqual([out.version, out.posts.length, out.posts[0].slug, out.posts[0].body, out.posts[0].coverAlt, out.posts[0].status], ["v2", 1, "out", "## Hello", "A desk", undefined]);
+  for (const k of ["#post#out", "#post#kept", "#posts"]) rows.delete(k);
+});

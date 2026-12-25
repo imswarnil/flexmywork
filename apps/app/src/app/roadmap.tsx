@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Check, Label, Pill, Row, Screen, T, useWide } from '@/components/ui';
+import { Button, Card, Check, Label, Pill, Row, Screen, T, useWide , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { ROADMAPS, type Stage } from '@/data/sample';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,7 +33,7 @@ function StageCard({ stage, tone, n }: { stage: Stage; tone: string; n: number }
   );
 }
 
-export default function Roadmap() {
+function Roadmap() {
   const theme = useTheme();
   const wide = useWide(1000);
   const goals = Object.keys(ROADMAPS);
@@ -112,3 +112,6 @@ const styles = StyleSheet.create({
   finish: { alignItems: 'center', gap: 4, paddingTop: Spacing.one },
   goal: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Roadmap, 'Career roadmap');

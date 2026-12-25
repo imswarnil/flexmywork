@@ -1,6 +1,6 @@
 // Where the screens' data comes from. Screens never know which one is in use: the store picks by
-// `config.mode`. `sampleRepo` is what the app does today (in memory, gone on reload). `apiRepo`
-// is the same thing over the API, for when sign-in and the app table exist.
+// `config.mode`. `sampleRepo` is the designed screens' data (in memory, gone on reload). `apiRepo`
+// is the same thing over the app API (services/app), used in live mode: saved to the person's account.
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
 
@@ -10,13 +10,15 @@ export type Profile = { name: string; headline: string };
 /** What a person gives to make an entry. The rest (id, day, time) is filled in for them. */
 export type EntryDraft = { text: string; kind: Kind; tags: string[]; link?: string; project?: string; sensitive?: boolean };
 
+export type EntryPage = { entries: Entry[]; next?: string };
+
 export interface Repository {
   /** What can be shown before anything has loaded. Only the sample has it. */
   initial?: { profile: Profile; entries: Entry[] };
   profile(): Promise<Profile>;
   saveProfile(change: Partial<Profile>): Promise<Profile>;
-  /** Newest first. */
-  entries(): Promise<Entry[]>;
+  /** Newest first, a page at a time. `before` is the `next` of the page before. */
+  entries(before?: string): Promise<EntryPage>;
   addEntry(draft: EntryDraft): Promise<Entry>;
   updateEntry(id: string, change: Partial<EntryDraft>): Promise<Entry>;
   removeEntry(id: string): Promise<void>;
@@ -37,7 +39,7 @@ function makeSampleRepo(): Repository {
     initial: { profile, entries },
     profile: async () => profile,
     saveProfile: async (change) => (profile = { ...profile, ...change }),
-    entries: async () => entries,
+    entries: async () => ({ entries }),
     addEntry: async (draft) => {
       const entry: Entry = { id: `n${++made}`, daysAgo: 0, time: clock(), ...draft };
       entries = [entry, ...entries];
@@ -53,10 +55,13 @@ function makeSampleRepo(): Repository {
 }
 
 // An entry as the API sends it: dated text with tags and links (`Entry` in
-// packages/shared/src/model.ts), plus the three things the screens also show.
+// packages/shared/src/model.ts).
 type WireEntry = { id: string; date: string; text: string; tags?: string[]; links?: string[]; kind?: Kind; project?: string; private?: boolean; createdAt?: string };
+type Answer = { entry: WireEntry };
 
 const DAY = 86400000;
+/** The person's own day, as 2027-01-01. The server only knows UTC, so the app says which day it is. */
+const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function fromWire(w: WireEntry): Entry {
   const day = new Date(`${w.date}T00:00:00`), today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -66,17 +71,21 @@ function fromWire(w: WireEntry): Entry {
     time: w.createdAt ? new Date(w.createdAt).toTimeString().slice(0, 5) : '',
   };
 }
+// A field left out is left alone by the API. An empty project takes the project off.
 const toWire = (d: Partial<EntryDraft>) => ({ text: d.text, kind: d.kind, tags: d.tags, links: d.link === undefined ? undefined : [d.link], project: d.project, private: d.sensitive });
 
-// NOT TESTED: there is no backend for these paths yet. The paths and shapes are the plan, and may
-// change when the API is written. Only GET and POST, and no 404s, as the rest of our API does.
+// The app API: GET /me, POST /me, GET /entries, POST /entry, POST /entry-remove. Who is asking is the
+// sign-in token alone (`lib/api.ts` adds it); no id of a person is ever sent.
 const apiRepo: Repository = {
   profile: async () => { const me = await api.get<Partial<Profile>>('/me'); return { name: me.name ?? '', headline: me.headline ?? '' }; },
   saveProfile: async (change) => { const me = await api.post<Partial<Profile>>('/me', change); return { name: me.name ?? '', headline: me.headline ?? '' }; },
-  entries: async () => ((await api.get<{ entries?: WireEntry[] }>('/entries')).entries ?? []).map(fromWire),
-  addEntry: async (draft) => fromWire((await api.post<{ entry: WireEntry }>('/entries', toWire(draft))).entry),
-  updateEntry: async (id, change) => fromWire((await api.post<{ entry: WireEntry }>('/entries/update', { id, ...toWire(change) })).entry),
-  removeEntry: async (id) => { await api.post('/entries/remove', { id }); },
+  entries: async (before) => {
+    const page = await api.get<{ entries?: WireEntry[]; next?: string | null }>(`/entries${before ? `?before=${encodeURIComponent(before)}` : ''}`);
+    return { entries: (page.entries ?? []).map(fromWire), next: page.next ?? undefined };
+  },
+  addEntry: async (draft) => fromWire((await api.post<Answer>('/entry', { ...toWire(draft), date: localDay() })).entry),
+  updateEntry: async (id, change) => fromWire((await api.post<Answer>('/entry', { id, ...toWire(change) })).entry),
+  removeEntry: async (id) => { await api.post('/entry-remove', { id }); },
 };
 
 export const sampleRepo = makeSampleRepo();

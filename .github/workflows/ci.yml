@@ -35,6 +35,8 @@ jobs:
         run: pnpm --filter @flexmywork/api test
       - name: Admin API tests
         run: pnpm --filter @flexmywork/admin-api test
+      - name: App API tests
+        run: pnpm --filter @flexmywork/app-api test
       - name: App type check
         run: pnpm --filter @flexmywork/app typecheck
       - name: Admin panel build

@@ -1,12 +1,19 @@
 ---
 import Logo from './Logo.astro';
+import { guides } from '../data/guides';
 const year = new Date().getFullYear();
 ---
 <!-- the ground the city above stands on -->
 <footer class="bg-ink text-white">
+  <div class="mx-auto w-full max-w-5xl px-6 pt-8 text-sm text-white/70">
+    <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-white/15 pb-6" aria-label="Guides">
+      <a href="/guides" class="font-semibold text-white hover:text-accent">Guides</a>
+      {guides.map((g) => <a href={`/guides/${g.slug}`} class="hover:text-white">{g.name}</a>)}
+    </nav>
+  </div>
   <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-7 text-sm text-white/70">
     <Logo size={24} class="text-white" />
-    <nav class="flex flex-wrap items-center gap-x-5 gap-y-2">
+    <nav class="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Site">
       <a href="/blog" class="hover:text-white">Blog</a>
       <a href="/contact" class="hover:text-white">Contact</a>
       <a href="/leaderboard" class="hover:text-white">Leaderboard</a>

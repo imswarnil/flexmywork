@@ -1,10 +1,13 @@
 // The shapes of Flexmywork's data. One description, used by the app (web, iOS, Android), the admin
-// panel and the API, so all of them agree. Nothing here is stored yet: it is the plan for the one
-// app table, `flexmywork-app` (DynamoDB, one table, rows told apart by their keys).
+// panel and the API, so all of them agree. It is the plan for the one app table, `flexmywork-app`
+// (DynamoDB, one table, rows told apart by their keys). Stored today, by services/app: the profile
+// (name and headline) and entries. The rest is still the plan.
 //
 //   pk               sk                       what
 //   USER#<id>        PROFILE                  a person with an account
-//   USER#<id>        ENTRY#<date>#<id>        one work log entry (the heart of the product)
+//   USER#<id>        ENTRY#<id>               one work log entry (the heart of the product). The id starts
+//                                            with the time it was made, so entries sort newest first
+//   USER#<id>        COUNT#<date>             how many entries were made that day; deletes itself
 //   USER#<id>        RESUME#<id>              a résumé made for one job
 //   USER#<id>        DOC#<id>                 a document they keep (file itself lives in S3)
 //   CASE#<id>        META | MSG#<time>        a support case and its messages
@@ -28,6 +31,9 @@ export type User = {
 export type Entry = {
   id: Id; userId: Id; date: IsoDate; text: string;
   tags: string[]; links: string[];
+  kind?: 'shipped' | 'learned' | 'helped'; project?: string;
+  /** Kept in the log, never sent to a model and never put on a resume. */
+  private?: boolean;
   source: 'app' | 'github' | 'import';
   createdAt: IsoTime; updatedAt: IsoTime;
 };

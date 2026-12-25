@@ -6,8 +6,44 @@ import { Button, Card, Check, Label, Progress, Row, Screen, Split, Stat, T } fro
 import { Brand, Spacing } from '@/constants/theme';
 import { JOBS, PERSON, SKILLS } from '@/data/sample';
 import { useStore } from '@/data/store';
+import { config } from '@/lib/config';
 
-export default function Home() {
+/** Days in a row with an entry, counted back from today (or from yesterday, if today is still empty). */
+function streak(days: Set<number>) {
+  let n = 0;
+  for (let d = days.has(0) ? 0 : 1; days.has(d); d++) n++;
+  return n;
+}
+
+// A signed-in person's home: their own log and nothing of the sample person.
+function LiveHome() {
+  const { entries, profile, loading, more } = useStore();
+  const first = profile.name.split(' ')[0];
+  return (
+    <Screen title={first ? `Good to see you, ${first}.` : 'Good to see you.'} lede="A minute now saves an hour when you need a resume.">
+      <Split
+        side={<Card><Label>What comes next</Label><T size="lg" bold>Coming soon.</T><T size="sm" tone="soft">Your log is saved. Resumes, jobs, documents and the learning plan are built from it, and they are next.</T></Card>}>
+        <Composer />
+        <Row gap={Spacing.three}>
+          <Stat label="This week" value={`${entries.filter((e) => e.daysAgo < 7).length} entries`} />
+          <Stat label="Days in a row" value={`${streak(new Set(entries.map((e) => e.daysAgo)))}`} />
+          <Stat label="In your log" value={`${entries.length}${more ? '+' : ''}`} />
+        </Row>
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}><T bold>Last 12 weeks</T><T size="xs" tone="soft">each square is a day</T></Row>
+          <Heat />
+        </Card>
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}><T bold>Latest entries</T><Link href="/log"><T size="sm" style={{ color: Brand.orange }} bold>Open the log →</T></Link></Row>
+          {entries.length === 0 && <T tone="soft">{loading ? 'Loading your log.' : 'Nothing yet. Write your first entry above.'}</T>}
+          <View>{entries.slice(0, 4).map((e) => <EntryRow key={e.id} entry={e} compact />)}</View>
+        </Card>
+      </Split>
+    </Screen>
+  );
+}
+
+function SampleHome() {
   const { entries } = useStore();
   const week = entries.filter((e) => e.daysAgo < 7).length;
   const interview = JOBS.Interview[0];
@@ -58,3 +94,5 @@ export default function Home() {
     </Screen>
   );
 }
+
+export default config.mode === 'live' ? LiveHome : SampleHome;

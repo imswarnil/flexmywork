@@ -13,7 +13,7 @@ echo "==> Testing"
 echo "==> Packaging"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 # the admin code, plus the small files it shares with the public API (token check, topics, vote cards, email layout)
-(cd "$ROOT/services" && zip -q "$TMP/admin.zip" admin/index.mjs admin/src/*.mjs api/src/token.mjs api/src/topics.mjs api/src/board.mjs api/src/emails/layout.mjs api/src/emails/md.mjs api/src/emails/welcome.mjs)
+(cd "$ROOT/services" && zip -q "$TMP/admin.zip" admin/index.mjs admin/src/*.mjs api/src/token.mjs api/src/topics.mjs api/src/board.mjs api/src/emails/layout.mjs api/src/emails/md.mjs api/src/emails/welcome.mjs api/src/emails/update.mjs)
 
 echo "==> Uploading"
 aws lambda update-function-code --function-name "$FN" --zip-file "fileb://$TMP/admin.zip" --architectures arm64 --query LastModified --output text

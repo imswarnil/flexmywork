@@ -28,6 +28,22 @@ You will get an answer within a few days.
   returned only to that signed-in owner (the people table and contact messages) and never written to a
   log. Its role can send email only from our domain, write pictures only under `media/` of the site
   bucket, and cannot read anything else. It is deployed by hand too.
+- **Blog posts from the console.** The site's build reads published posts from the public API
+  (`GET /api/posts`); drafts never leave the admin API. A scheduled workflow rebuilds production only
+  when the published set changed. It needs no secret. An optional GitHub token (fine-grained, this
+  repository only, Actions read and write, with an expiry) lets the console start a rebuild at once;
+  it is kept only in the admin function's settings (`scripts/set-github-token.sh`), never in the
+  repository, and is never logged or returned.
+- **Keys for outside services** (GIPHY) are kept the same way, in a function's settings, set by a
+  script that asks for the value without showing it. The page never receives them.
+- **The app API keeps each person apart.** `services/app` runs as its own function behind
+  `app.flexmywork.com/api/*` and saves a signed-in person's profile and work log. Who is asking is
+  taken only from the checked sign-in token, never from the request. The function's own role cannot
+  read the table. For each request it takes on a second role narrowed to that one person's rows, so
+  AWS itself refuses a read or write of anyone else's. Text that holds a real key is refused, sizes
+  and entries per day are capped, and the log of the function holds route names and error names
+  only. Its table, `flexmywork-app`, is encrypted, with point-in-time recovery and delete
+  protection. It is deployed by hand too.
 - **The data.** One DynamoDB table, encrypted, with point-in-time recovery and delete protection.
   The API's role can read and write single rows and the two public lists, nothing else.
 

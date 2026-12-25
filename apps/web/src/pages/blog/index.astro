@@ -6,12 +6,21 @@ import PageIcon, { forTag } from '../../components/PageIcon.astro';
 import { posts, day, minutes } from '../../lib/blog';
 const all = await posts();
 const [first, ...rest] = all;
+const site = 'https://flexmywork.com';
+const description = 'Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way.';
+const ld = [
+  { '@type': 'Blog', '@id': `${site}/blog#blog`, name: 'Flexmywork blog', description, url: `${site}/blog`, inLanguage: 'en', publisher: { '@id': `${site}/#org` },
+    blogPost: all.map((p) => ({ '@type': 'BlogPosting', '@id': `${site}/blog/${p.id}#post`, headline: p.data.title, description: p.data.description, url: `${site}/blog/${p.id}`, datePublished: p.data.date.toISOString() })) },
+  { '@type': 'ItemList', '@id': `${site}/blog#list`, numberOfItems: all.length, itemListElement: all.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${site}/blog/${p.id}`, name: p.data.title })) },
+];
 ---
-<Page icon="blog" title="Blog · Flexmywork" description="Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way." path="/blog" kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide crumbs={[['Home', '/'], ['Blog', '/blog']]}>
+<Page icon="blog" title="Flexmywork blog: notes from building a work log" description={description} path="/blog" ld={ld} kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide crumbs={[['Home', '/'], ['Blog', '/blog']]}>
   {!first && <p class="text-soft">The first note is being written.</p>}
   {first && (
     <a href={`/blog/${first.id}`} class="post-card group grid overflow-hidden md:grid-cols-[1fr_1.05fr]">
-      <div class="relative min-h-60 md:order-2"><Cover seed={first.data.title} icon={forTag(first.data.tag)} class="absolute inset-0 h-full w-full" /></div>
+      <div class="relative min-h-60 md:order-2">{first.data.cover
+        ? <img src={first.data.cover} alt={first.data.coverAlt} width="1200" height="675" decoding="async" class="absolute inset-0 h-full w-full object-cover" />
+        : <Cover seed={first.data.title} icon={forTag(first.data.tag)} class="absolute inset-0 h-full w-full" />}</div>
       <div class="flex flex-col justify-center gap-3 p-7 sm:p-10">
         <p class="post-meta"><span class="tag"><PageIcon name={forTag(first.data.tag)} size={12} />{first.data.tag}</span>{day(first.data.date)} · {minutes(first.body ?? '')} min read</p>
         <h2 class="font-display text-[clamp(1.6rem,3vw,2.2rem)] font-extrabold leading-[1.08] tracking-[-0.03em]">{first.data.title}</h2>
@@ -24,7 +33,9 @@ const [first, ...rest] = all;
     <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {rest.map((p) => (
         <a href={`/blog/${p.id}`} class="post-card group flex flex-col overflow-hidden">
-          <Cover seed={p.data.title} icon={forTag(p.data.tag)} class="h-40 w-full" />
+          {p.data.cover
+            ? <img src={p.data.cover} alt={p.data.coverAlt} width="640" height="360" loading="lazy" decoding="async" class="h-40 w-full object-cover" />
+            : <Cover seed={p.data.title} icon={forTag(p.data.tag)} class="h-40 w-full" />}
           <div class="flex flex-1 flex-col gap-2 p-5">
             <p class="post-meta"><span class="tag"><PageIcon name={forTag(p.data.tag)} size={12} />{p.data.tag}</span>{day(p.data.date)}</p>
             <h2 class="font-display text-xl font-bold leading-tight tracking-[-0.02em]">{p.data.title}</h2>

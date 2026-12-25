@@ -1,0 +1,107 @@
+---
+import Guide from '../../layouts/Guide.astro';
+import LogSample, { type Entry } from '../../components/guide/LogSample.astro';
+
+const jobs: { id: string; job: string; intro: string; entries: Entry[] }[] = [
+  {
+    id: 'software-engineer', job: 'Software engineer', intro: 'Commits show what changed. The log says why, and what it was like to find.',
+    entries: [
+      { date: 'Mon', text: 'Fixed the checkout bug where a second click charged the card twice. Cause: the button was not disabled while the request ran.', tag: 'Shipped' },
+      { date: 'Tue', text: 'Reviewed Sam\'s caching change. Found a case where stale prices could show for an hour. We fixed it together.', tag: 'Helped' },
+      { date: 'Wed', text: 'Learned how database connection pools run out. Wrote two paragraphs in the team wiki.', tag: 'Learned' },
+      { date: 'Thu', text: 'Cut the test run from about twelve minutes to about five by running the slow suite in parallel.', tag: 'Shipped' },
+    ],
+  },
+  {
+    id: 'designer', job: 'Designer', intro: 'Design work disappears into the product. Log the decision and the reason.',
+    entries: [
+      { date: 'Mon', text: 'Tested the new sign-up flow with five people. Three missed the "skip" link. Moved it next to the main button.', tag: 'Learned' },
+      { date: 'Tue', text: 'Delivered the empty states for the reports page, with copy.', tag: 'Shipped' },
+      { date: 'Wed', text: 'Walked two engineers through the spacing rules so they can build forms without waiting for me.', tag: 'Helped' },
+      { date: 'Fri', text: 'Replaced eleven one-off button styles with three in the shared library.', tag: 'Shipped' },
+    ],
+  },
+  {
+    id: 'product-manager', job: 'Product manager', intro: 'Much of the job is decisions and conversations. Those leave the least trace, so log them.',
+    entries: [
+      { date: 'Mon', text: 'Decided with sales and engineering to delay the export feature by two weeks and ship invoices first. Wrote down why.', tag: 'Shipped' },
+      { date: 'Tue', text: 'Spoke to four customers about billing. All four keep their own spreadsheet beside our product.', tag: 'Learned' },
+      { date: 'Wed', text: 'Wrote the one-page brief for invoices. Engineering estimated it the same day.', tag: 'Shipped' },
+      { date: 'Thu', text: 'Helped the new analyst find the right events for the retention chart.', tag: 'Helped' },
+    ],
+  },
+  {
+    id: 'marketer', job: 'Marketer', intro: 'Campaign results arrive weeks after the work. Log the work, then add the result when it comes in.',
+    entries: [
+      { date: 'Mon', text: 'Published the comparison page for the two plans. Linked it from pricing.', tag: 'Shipped' },
+      { date: 'Wed', text: 'Tested two subject lines on the monthly email. The plain one was opened more than the clever one.', tag: 'Learned' },
+      { date: 'Thu', text: 'Briefed the freelancer on the three customer stories and sent her the interview notes.', tag: 'Helped' },
+      { date: 'Fri', text: 'Cleaned the contact list: removed addresses that bounced, merged duplicates.', tag: 'Shipped' },
+    ],
+  },
+  {
+    id: 'customer-support', job: 'Customer support', intro: 'A queue resets every morning. Without a log, a year of support looks like a ticket count.',
+    entries: [
+      { date: 'Mon', text: 'Noticed six tickets about the same failed-payment email. Reported it with examples. The wording was fixed by Wednesday.', tag: 'Shipped' },
+      { date: 'Tue', text: 'Wrote a saved reply for bank transfer delays and shared it with the team.', tag: 'Helped' },
+      { date: 'Thu', text: 'Stayed on a call with a customer until their import worked. Learned that our importer rejects dates written with dots.', tag: 'Learned' },
+      { date: 'Fri', text: 'Updated the help page on refunds after the policy changed.', tag: 'Shipped' },
+    ],
+  },
+  {
+    id: 'teacher', job: 'Teacher', intro: 'The same idea works outside an office. Log what you tried and what happened.',
+    entries: [
+      { date: 'Mon', text: 'Tried short quizzes at the start of the lesson with the Year 9 group. They settled faster than usual.', tag: 'Learned' },
+      { date: 'Tue', text: 'Finished the new unit on fractions: six lessons, worksheets and the end test.', tag: 'Shipped' },
+      { date: 'Wed', text: 'Sat in on a new colleague\'s class and went through it with her afterwards.', tag: 'Helped' },
+      { date: 'Thu', text: 'Ran the parents\' evening for my form. Followed up with three families by email.', tag: 'Shipped' },
+    ],
+  },
+];
+const weak = [
+  ['Worked on the dashboard.', 'Added the date filter to the dashboard. Finance asked for it in March.'],
+  ['Meetings all day.', 'Agreed the launch date with legal and sales: 14 May. I own the checklist.'],
+  ['Helped a colleague.', 'Showed Ana how to read the error logs. She fixed her own bug in ten minutes.'],
+  ['Busy day, lots of small things.', 'Cleared eight small tickets. The oldest had been open since January.'],
+];
+---
+<Guide slug="work-log-examples" lede="Sample entries for a software engineer, a designer, a product manager, a marketer, a support agent and a teacher. All of them are made up to show the shape. Yours should be true.">
+  <h2>What a useful entry looks like</h2>
+  <p>A <a href="/guides/work-log">work log</a> entry is one or two lines about something you did today. The useful ones share four habits:</p>
+  <ul>
+    <li>They start with a verb: fixed, wrote, decided, taught.</li>
+    <li>They name the thing. "The checkout bug", not "a bug".</li>
+    <li>They say what changed, or who it helped.</li>
+    <li>They keep a detail you would not remember in a year: a cause, a count, a name.</li>
+  </ul>
+  <p>The tags used below are the three we use at Flexmywork: <strong>shipped</strong> for work finished, <strong>learned</strong> for something you now know, <strong>helped</strong> for work that made someone else's work possible. Use your own if they fit better.</p>
+
+  {jobs.map((j) => (
+    <Fragment>
+      <h2 id={j.id}>{j.job}</h2>
+      <p>{j.intro}</p>
+      <LogSample title={`A week as a ${j.job.toLowerCase()}`} entries={j.entries} />
+    </Fragment>
+  ))}
+
+  <h2>A weak entry and a better one</h2>
+  <p>The difference is rarely length. It is whether you could use the line a year from now.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Weak</th><th>Better</th></tr></thead>
+      <tbody>{weak.map(([a, b]) => <tr><td>{a}</td><td><strong>{b}</strong></td></tr>)}</tbody>
+    </table>
+  </div>
+
+  <h2>What these entries turn into</h2>
+  <p>On the day, each line is small. Later, they are the raw material for everything that asks "what did you do?":</p>
+  <ul>
+    <li>Resume bullets. See <a href="/guides/resume-from-real-work">how to write a resume from what you really did</a>.</li>
+    <li>A self review. See <a href="/guides/performance-review-prep">how to prepare for a performance review</a>.</li>
+    <li>A summary for your manager. See the <a href="/guides/brag-document-template">brag document template</a>.</li>
+  </ul>
+
+  <h2>How Flexmywork will help</h2>
+  <p>Flexmywork is a work log built around entries like these: a line a day, tagged, yours alone. It opens on 1 January 2027 with the log. After launch we plan to build resumes from it, using only what you wrote. We never invent an entry.</p>
+  <p>It is open source and free to host yourself, with a paid hosted version planned. You do not have to wait for it. Write one line tonight, in any notes app, about one thing you did today.</p>
+</Guide>

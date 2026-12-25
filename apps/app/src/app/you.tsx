@@ -45,7 +45,7 @@ function AccountCard() {
       <Divider />
       <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm">{user?.email}</T></Row>
       <Row style={styles.between}><T size="sm" tone="soft">Mode</T><T size="sm">{sample ? 'Sample data, nothing is saved' : 'Signed in, saved to your account'}</T></Row>
-      <Row style={styles.between}><T size="sm" tone="soft">Daily reminder</T><T size="sm">6:00 pm, weekdays</T></Row>
+      {sample && <Row style={styles.between}><T size="sm" tone="soft">Daily reminder</T><T size="sm">6:00 pm, weekdays</T></Row>}
       <Row style={styles.between}>
         <T size="xs" tone="soft" style={styles.flex}>{noAccount ? 'There is no account in sample mode, so there is nothing to sign out of.' : 'Signing out removes your sign-in from this browser tab.'}</T>
         <Button quiet onPress={signOut}>Sign out</Button>
@@ -54,7 +54,24 @@ function AccountCard() {
   );
 }
 
-export default function You() {
+// A signed-in person: their name, headline and account, saved for real. The rest of this page
+// (work history, skills, the resume they have, usage) has no backend yet, so none of it is shown.
+function LiveYou() {
+  const { entries, more } = useStore();
+  return (
+    <Screen title="You" lede="Who you are, and your account.">
+      <Split
+        side={<>
+          <Card><Label>Your log</Label><T size="lg" bold>{entries.length}{more ? '+' : ''} {entries.length === 1 ? 'entry' : 'entries'}</T><T size="sm" tone="soft">Kept in your own locked space, encrypted. Only your sign-in can read it.</T></Card>
+          <Card><Label>What comes next</Label><T size="lg" bold>Coming soon.</T><T size="sm" tone="soft">Your log is saved; your work history, skills and the resume you already have are next.</T></Card>
+        </>}>
+        <AccountCard />
+      </Split>
+    </Screen>
+  );
+}
+
+function SampleYou() {
   const theme = useTheme();
   const [tab, setTab] = useView(TABS);
   const [text, setText] = useState(BASE_RESUME);
@@ -150,3 +167,5 @@ const styles = StyleSheet.create({
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: Brand.teal, alignItems: 'center', justifyContent: 'center' },
   text: { minHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13.5, lineHeight: 21, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
 });
+
+export default config.mode === 'live' ? LiveYou : SampleYou;

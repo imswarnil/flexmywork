@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish the app's web build to app.flexmywork.com. By hand, from your own machine.
-# Today it is the designed screens on sample data, behind sign-in (EXPO_PUBLIC_MODE=preview):
-# nothing a person types is saved. The files are public like any website; they hold no data.
+# Live mode by default: sign-in, then the profile and work log saved through the app API. EXPO_PUBLIC_MODE=preview
+# shows the designed screens on made-up sample data instead. The files are public like any website; they hold no data.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export AWS_PROFILE="${AWS_PROFILE:-flexmywork}" AWS_REGION=ap-south-1 AWS_PAGER=""
@@ -9,7 +9,7 @@ BUCKET="flexmywork-app-$(aws sts get-caller-identity --query Account --output te
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 
 echo "==> Building"
-(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-preview}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
+(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-live}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
 cd "$OUT/site"
 # the host serves a folder's index.html for /log, so each page also becomes log/index.html
 for f in *.html; do n="${f%.html}"; case "$n" in index|+not-found|_sitemap) ;; *) mkdir -p "$n" && cp "$f" "$n/index.html" ;; esac; done

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Label, Pill, Progress, Row, Screen, Segmented, Split, T, useView } from '@/components/ui';
+import { Button, Card, Label, Pill, Progress, Row, Screen, Segmented, Split, T, useView , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { ASK, CHATS, CHATS_KEPT, shortDay, type Chat } from '@/data/sample';
 import { useStore } from '@/data/store';
@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 const VIEWS = ['Chat', 'History'] as const;
 
-export default function Ask() {
+function Ask() {
   const theme = useTheme();
   const { entries } = useStore();
   const [view, setView] = useView(VIEWS);
@@ -108,3 +108,6 @@ const styles = StyleSheet.create({
   ask: { flexDirection: 'row', alignItems: 'center' },
   input: { flex: 1, fontSize: 15, paddingVertical: Spacing.one, ...({ outlineStyle: 'none' } as object) },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Ask, 'Ask your log');

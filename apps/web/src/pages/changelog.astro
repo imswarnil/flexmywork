@@ -3,7 +3,7 @@ import Page from '../layouts/Page.astro';
 import { shipped } from '../data/board';
 const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
-<Page icon="doc" title="Changelog · Flexmywork" description="What has shipped on Flexmywork, newest first." path="/changelog" kicker="Changelog" heading="What shipped." lede="Newest first. What comes next is on the roadmap." crumbs={[['Home', '/'], ['Changelog', '/changelog']]}>
+<Page icon="doc" title="Flexmywork changelog: what has shipped, newest first" description="Every change shipped on Flexmywork, the open source work log, newest first, with dates. See the roadmap for what is being built now and what comes next." path="/changelog" kicker="Changelog" heading="What shipped." lede="Newest first. What comes next is on the roadmap." crumbs={[['Home', '/'], ['Changelog', '/changelog']]}>
   <ol class="log" data-log>
     {shipped.map((s) => (
       <li id={s.id}>

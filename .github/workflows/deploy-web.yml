@@ -2,6 +2,10 @@
 #   staging -> the staging environment (not indexed), for looking before it is public
 #   main    -> production
 # AWS access is a short-lived role assumed through GitHub's OIDC token. No AWS keys are stored in GitHub.
+#
+# Blog posts written in the admin console are fetched when the site is built. Every half hour a small
+# first job asks the public API which set of posts is published, and production is rebuilt only when
+# that differs from the set the live site was built with (flexmywork.com/posts-version.txt).
 name: Deploy site
 
 on:
@@ -20,20 +24,48 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+  # runs on the default branch (main), so it can only ever deploy production
+  schedule:
+    - cron: '7,37 * * * *'
 
-concurrency:
-  group: deploy-web-${{ github.event.inputs.environment || github.ref_name }}
-  cancel-in-progress: false
-
-permissions:
-  id-token: write
-  contents: read
+permissions: {}
 
 jobs:
+  # On a schedule: has the set of published posts changed? Reads two public addresses, nothing else.
+  # A push or a run started by hand always goes on.
+  posts:
+    name: Any new posts?
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "go=false" >> "$GITHUB_OUTPUT"
+          want="$(curl -fsS --max-time 20 https://flexmywork.com/api/posts | jq -er '.version | strings')" || { echo "Could not read the posts. Nothing to do."; exit 0; }
+          have="$(curl -fsS --max-time 20 https://flexmywork.com/posts-version.txt)" || { echo "Could not read the site's version. Nothing to do."; exit 0; }
+          if ! [[ "$want" =~ ^[A-Za-z0-9._-]{1,40}$ ]]; then echo "The posts version looks wrong. Nothing to do."; exit 0; fi
+          if [ "$want" = "$have" ]; then echo "The site has the published posts. Nothing to do."; exit 0; fi
+          echo "Published posts changed. Rebuilding the site."
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Deploy to ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
+    needs: posts
+    if: needs.posts.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      id-token: write
+      contents: read
+    # on the job, not the workflow: a half-hourly check that finds nothing must never push a waiting deploy out of the queue
+    concurrency:
+      group: deploy-web-${{ github.event.inputs.environment || github.ref_name }}
+      cancel-in-progress: false
     environment:
       name: ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
       url: ${{ steps.deploy.outputs.url }}

@@ -1,0 +1,50 @@
+// Sign-in and the one way to call the admin API. The API is on this same address (/api/*) and checks the
+// sign-in token and the group itself on every call. Nothing private is in these files.
+const meta = (name) => document.querySelector(`meta[name="fmw-${name}"]`)?.content || '';
+export const CLIENT = meta('client'), AUTH = meta('auth'), NEEDS = meta('groups').split(',').filter(Boolean);
+const HERE = location.origin + '/';
+const $ = (id) => document.getElementById(id);
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+export const claims = (jwt) => { try { return JSON.parse(decodeURIComponent(escape(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } };
+
+export async function signIn() {
+  const verifier = rand(), state = rand();
+  sessionStorage.setItem('pkce', JSON.stringify({ verifier, state }));
+  const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.assign(`${AUTH}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: HERE, scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256' }));
+}
+export function signOut() {
+  sessionStorage.clear();
+  location.assign(`${AUTH}/logout?` + new URLSearchParams({ client_id: CLIENT, logout_uri: HERE }));
+}
+// coming back from the sign-in page with a code: swap it for the token
+export async function finishSignIn() {
+  const q = new URLSearchParams(location.search), saved = JSON.parse(sessionStorage.getItem('pkce') || 'null');
+  if (q.has('code') || q.has('error')) history.replaceState(null, '', '/');
+  if (!(q.has('code') && saved && q.get('state') === saved.state)) return;
+  sessionStorage.removeItem('pkce');
+  try {
+    const res = await fetch(`${AUTH}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', client_id: CLIENT, code: q.get('code'), redirect_uri: HERE, code_verifier: saved.verifier }) });
+    const t = await res.json();
+    if (res.ok && t.id_token) sessionStorage.setItem('id', t.id_token);
+  } catch { /* stays signed out */ }
+}
+export function door(note) { $('shell').hidden = true; $('door').hidden = false; if (note) $('door-note').textContent = note; }
+
+export async function api(path, body) {
+  const headers = { 'x-fmw-token': sessionStorage.getItem('id') || '' };
+  let opt = { headers };
+  if (body) {
+    const text = JSON.stringify(body);   // AWS wants the SHA-256 of a request body that passes through CloudFront
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
+    opt = { method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'x-amz-content-sha256': hash }, body: text };
+  }
+  const res = await fetch('/api/' + path, opt);
+  if (res.status === 401) { sessionStorage.removeItem('id'); door('Your sign-in ran out. Sign in again.'); throw new Error('signed out'); }
+  if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('The admin API is not set up yet. Run infra/create-admin-api.sh once.');
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || 'That did not work.');
+  return data;
+}

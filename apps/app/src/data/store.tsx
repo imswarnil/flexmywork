@@ -11,9 +11,12 @@ import type { Entry, Kind } from './sample';
 
 type Store = {
   entries: Entry[];
-  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean) => void;
-  update: (id: string, change: Partial<EntryDraft>) => void;
-  remove: (id: string) => void;
+  /** Each of these answers true when it was saved, false when it failed (`error` then says why). */
+  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean) => Promise<boolean>;
+  update: (id: string, change: Partial<EntryDraft>) => Promise<boolean>;
+  remove: (id: string) => Promise<boolean>;
+  /** True when there are older entries not loaded yet. `loadMore` brings the next page. */
+  more: boolean; loadMore: () => void;
   profile: Profile;
   saveProfile: (change: Partial<Profile>) => Promise<boolean>;
   /** True while the first load is on its way (never in sample mode). */
@@ -31,6 +34,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile>(repo.initial?.profile ?? { name: '', headline: '' });
   const [loading, setLoading] = useState(!repo.initial);
   const [error, setError] = useState<string | null>(null);
+  const [next, setNext] = useState<string | undefined>();
   const [query, setQuery] = useState('');
   const [compose, setCompose] = useState(0);
 
@@ -38,33 +42,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const userId = session.status === 'in' ? session.user?.id : undefined;
   useEffect(() => {
     if (repo.initial) return;
-    if (!userId) { setEntries([]); setProfile({ name: '', headline: '' }); return; }
+    if (!userId) { setEntries([]); setNext(undefined); setProfile({ name: '', headline: '' }); return; }
     let gone = false;
     setLoading(true);
     Promise.all([repo.profile(), repo.entries()]).then(
-      ([p, list]) => { if (!gone) { setProfile(p); setEntries(list); setError(null); setLoading(false); } },
+      ([p, page]) => { if (!gone) { setProfile(p); setEntries(page.entries); setNext(page.next); setError(null); setLoading(false); } },
       (e) => { if (!gone) { setError(messageOf(e)); setLoading(false); } },
     );
     return () => { gone = true; };
   }, [userId]);
 
   const value = useMemo<Store>(() => {
-    const fail = (e: unknown) => setError(messageOf(e));
+    const fail = (e: unknown) => { setError(messageOf(e)); return false; };
+    const ok = () => { setError(null); return true; };
     return {
       entries, profile, loading, error, query, setQuery, compose,
+      more: next !== undefined,
+      loadMore: () => {
+        if (next === undefined) return;
+        repo.entries(next).then((page) => { setEntries((all) => [...all, ...page.entries.filter((e) => !all.some((a) => a.id === e.id))]); setNext(page.next); setError(null); }, fail);
+      },
       askCompose: () => setCompose((n) => n + 1),
-      add: (text, kind, tags, project, sensitive) => {
-        repo.addEntry({ text, kind, tags, project, sensitive }).then((entry) => { setEntries((all) => [entry, ...all]); setError(null); }, fail);
-      },
-      update: (id, change) => {
-        repo.updateEntry(id, change).then((entry) => { setEntries((all) => all.map((e) => (e.id === id ? entry : e))); setError(null); }, fail);
-      },
-      remove: (id) => {
-        repo.removeEntry(id).then(() => { setEntries((all) => all.filter((e) => e.id !== id)); setError(null); }, fail);
-      },
-      saveProfile: (change) => repo.saveProfile(change).then((p) => { setProfile(p); setError(null); return true; }, (e) => { fail(e); return false; }),
+      add: (text, kind, tags, project, sensitive) =>
+        repo.addEntry({ text, kind, tags, project, sensitive }).then((entry) => { setEntries((all) => [entry, ...all]); return ok(); }, fail),
+      update: (id, change) =>
+        repo.updateEntry(id, change).then((entry) => { setEntries((all) => all.map((e) => (e.id === id ? entry : e))); return ok(); }, fail),
+      remove: (id) =>
+        repo.removeEntry(id).then(() => { setEntries((all) => all.filter((e) => e.id !== id)); return ok(); }, fail),
+      saveProfile: (change) => repo.saveProfile(change).then((p) => { setProfile(p); return ok(); }, fail),
     };
-  }, [entries, profile, loading, error, query, compose]);
+  }, [entries, profile, loading, error, query, compose, next]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

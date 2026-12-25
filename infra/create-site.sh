@@ -32,6 +32,8 @@ TMP=$(mktemp -d)
 PAGE="$(dirname "$0")/skeleton/index.html"; [ "$NAME" = admin ] && PAGE="$(dirname "$0")/admin/index.html"
 sed -e "s/__NAME__/$NAME/g" -e "s/__LINE__/$LINE/" -e "s/__CLIENT__/$CLIENT/" -e "s|__AUTH__|$AUTH|" -e "s/__GROUPS__/$GROUPS_NEEDED/" "$PAGE" > "$TMP/index.html"
 cp "$TMP/index.html" "$TMP/404.html"
+# the console's stylesheet and scripts sit beside its page and go up with it
+if [ "$NAME" = admin ]; then (cd "$(dirname "$0")/admin" && find . -type f ! -name index.html ! -name '.*' | while read -r f; do mkdir -p "$TMP/$(dirname "$f")" && cp "$f" "$TMP/$f"; done); fi
 printf 'User-agent: *\nDisallow: /\n' > "$TMP/robots.txt"
 aws s3 sync "$TMP" "s3://$BUCKET" --only-show-errors --cache-control "public, max-age=0, must-revalidate"
 
