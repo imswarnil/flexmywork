@@ -381,14 +381,10 @@ async function statsRead() {
 // The address itself is never stored: only a scrambled form of it, made with a secret that lives in the
 // function's settings, and that row deletes itself after six months.
 const VOTE_SALT = process.env.VOTE_SALT || "";
-// The visitor's address as CloudFront saw it. CloudFront adds it at the end of x-forwarded-for, so
-// anything a visitor typed into that header themselves sits before it and is ignored.
+// The visitor's address, written into this header by CloudFront itself (infra/cf-api-viewer.js), which
+// replaces anything a visitor put there. The function is reachable only through CloudFront.
 function visitorAddress(event) {
-  const h = event?.headers || {};
-  const own = event?.requestContext?.http?.sourceIp;
-  const chain = String(h["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean);
-  if (chain.length > 1 && chain[chain.length - 1] === own) chain.pop();
-  const ip = chain[chain.length - 1] || "";
+  const ip = String(event?.headers?.["x-fmw-ip"] || "").trim();
   if (!ip.includes(":")) return ip;
   // one home or phone gets a whole block of IPv6 addresses: count the block, not each address
   const [head, tail = ""] = ip.toLowerCase().split("::");

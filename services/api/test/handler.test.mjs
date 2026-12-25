@@ -185,14 +185,15 @@ test("visits, sign-ups and people here now are counted, with nothing about the v
 });
 
 test("a visitor has one vote, can move it, and cannot fake another address", async () => {
-  const me = { "x-forwarded-for": "203.0.113.7, 130.176.0.1" };
+  const me = { "x-fmw-ip": "203.0.113.7" };
   const first = await call("POST", "/api/vote", { item: "documents" }, me);
   assert.deepEqual([first.status, first.mine, first.max], [200, ["documents"], 1]);
   const second = await call("POST", "/api/vote", { item: "work-log" }, me);
   assert.equal(second.status, 422, "one vote only");
   assert.deepEqual(second.mine, ["documents"]);
-  // a made-up address typed in front of the real one changes nothing
-  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-forwarded-for": "9.9.9.9, 203.0.113.7, 130.176.0.1" })).status, 422);
+  // a made-up forwarded address changes nothing: only the header CloudFront writes is read
+  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { ...me, "x-forwarded-for": "9.9.9.9" })).status, 422);
+  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-forwarded-for": "9.9.9.9" })).status, 422, "no address from CloudFront, no vote");
   assert.equal((await call("POST", "/api/vote", { item: "not-a-card" }, me)).status, 400);
   assert.equal((await call("GET", "/api/votes")).votes.documents, 1);
   // take it back, then use it somewhere else
@@ -201,8 +202,8 @@ test("a visitor has one vote, can move it, and cannot fake another address", asy
   const counts = (await call("GET", "/api/votes")).votes;
   assert.deepEqual([counts.documents, counts["work-log"]], [0, 1]);
   // someone else, on another network, has their own vote; one IPv6 home counts as one
-  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-forwarded-for": "2001:db8:1:2:aaaa::1" })).status, 200);
-  assert.equal((await call("POST", "/api/vote", { item: "documents" }, { "x-forwarded-for": "2001:db8:1:2:bbbb::9" })).status, 422);
+  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-fmw-ip": "2001:db8:1:2:aaaa::1" })).status, 200);
+  assert.equal((await call("POST", "/api/vote", { item: "documents" }, { "x-fmw-ip": "2001:db8:1:2:bbbb::9" })).status, 422);
   assert.ok(![...rows.keys()].some((k) => k.includes("203.0.113.7")), "the address itself is never stored");
   assert.equal((await call("POST", "/api/vote", { item: "documents", token: "not.a.token" }, me)).status, 422, "a bad sign-in token gets no votes");
 });

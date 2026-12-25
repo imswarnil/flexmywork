@@ -47,8 +47,16 @@ def style(s):
 
 logo = base64.b64encode(open(LOGO, "rb").read()).decode()
 back = base64.b64encode(open(BACK, "rb").read()).decode()
+b64 = lambda path: base64.b64encode(open(os.path.join(ROOT, path), "rb").read()).decode()
+flexa = b64("infra/signin-flexa.svg")  # written by scripts/email-art.mjs
 assets = [{"Category": "FORM_LOGO", "ColorMode": "LIGHT", "Extension": "PNG", "Bytes": logo},
-          {"Category": "PAGE_BACKGROUND", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": back}]
+          {"Category": "PAGE_BACKGROUND", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": back},
+          # the pictures on the "enter your password" and "enter the code" screens: Flexa, not the stock ones
+          {"Category": "EMAIL_GRAPHIC", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": flexa},
+          {"Category": "PASSWORD_GRAPHIC", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": flexa},
+          # the icon in the browser tab
+          {"Category": "FAVICON_ICO", "ColorMode": "LIGHT", "Extension": "ICO", "Bytes": b64("apps/web/public/favicon.ico")},
+          {"Category": "FAVICON_SVG", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": b64("apps/web/public/favicon.svg")}]
 for client in CLIENTS:
     now = aws("describe-managed-login-branding-by-client", "--user-pool-id", POOL, "--client-id", client, "--return-merged-resources")["ManagedLoginBranding"]
     aws("update-managed-login-branding", "--user-pool-id", POOL, "--managed-login-branding-id", now["ManagedLoginBrandingId"],

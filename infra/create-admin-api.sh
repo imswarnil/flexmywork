@@ -28,7 +28,6 @@ if ! aws lambda get-function --function-name "$FN" >/dev/null 2>&1; then
     --role "arn:aws:iam::$ACCOUNT:role/$ROLE" --timeout 20 --memory-size 256 --zip-file "fileb://$TMP/admin.zip" \
     --environment "Variables={TABLE_NAME=flexmywork-newsletter,CONTACT_TABLE=flexmywork-contact}" --query FunctionArn --output text
   aws lambda wait function-active --function-name "$FN"
-  aws lambda put-function-concurrency --function-name "$FN" --reserved-concurrent-executions 3 >/dev/null   # one owner: it never needs more
 fi
 
 echo "==> Address, open to CloudFront only"

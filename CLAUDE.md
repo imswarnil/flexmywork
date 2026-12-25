@@ -27,7 +27,8 @@ self-host, paid hosted version.
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
 - Roadmap votes (`GET /votes`, `POST /vote`): one vote per visitor, counted by a scrambled network address,
-  three for a signed-in person (token in the body). The cards that can be voted on are listed in
+  three for a signed-in person (token in the body). The visitor's address reaches the API only in `x-fmw-ip`, written by a
+  CloudFront Function on `/api/*` (`infra/cf-api-viewer.js`); never trust `x-forwarded-for` there. The cards that can be voted on are listed in
   `services/api/src/board.mjs` and must match `apps/web/src/data/board.ts` (a test checks it).
 - `services/admin/` is the admin API, its own Lambda (`flexmywork-admin-api`) and role, behind
   `admin.flexmywork.com/api/*`: list counts, contact messages, wall notes, the email switches (a `#settings` row
