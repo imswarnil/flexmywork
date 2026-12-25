@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Give the sign-in pages (Cognito managed login) the Flexmywork look: cream page, ink button,
-orange accents, rounded form, our logo. Run by hand after infra/create-signin.sh:
+orange accents, rounded form, our logo, and the same look for the email with the sign-in code. Run by hand after infra/create-signin.sh:
     python3 infra/style-signin.py
 It reads the current style of each client, changes the colours and shapes, and writes it back."""
 import base64, json, os, subprocess, sys
@@ -54,3 +54,9 @@ for client in CLIENTS:
     aws("update-managed-login-branding", "--user-pool-id", POOL, "--managed-login-branding-id", now["ManagedLoginBrandingId"],
         "--no-use-cognito-provided-values", "--settings", json.dumps(style(now["Settings"])), "--assets", json.dumps(assets))
     print("styled", client)
+
+# the email that carries the sign-in code, in the same look, with Flexa
+mail = open(os.path.join(ROOT, "infra/signin-code-email.html")).read()
+aws("set-user-pool-mfa-config", "--user-pool-id", POOL, "--mfa-configuration", "ON", "--email-mfa-configuration",
+    json.dumps({"Message": mail, "Subject": "Your Flexmywork sign-in code"}))
+print("styled the code email")

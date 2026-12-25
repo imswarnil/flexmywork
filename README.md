@@ -145,8 +145,7 @@ flexmywork/
 ├─ services/api/    the newsletter API: signup, preferences, wall notes, contact (one Lambda)
 ├─ infra/           environments, CloudFront function, GitHub deploy role template
 ├─ scripts/         deploys, the pre-deploy site check, newsletter and wall tools
-├─ docs/            deploying, product, architecture, brand
-└─ web/             the first plain HTML landing, kept for reference
+└─ docs/            deploying, product, architecture, brand
 ```
 
 ## Run it locally
