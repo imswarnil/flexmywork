@@ -16,7 +16,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** What each kind asks for. The first field is the goal's name. */
 const KINDS: Record<GoalKind, { icon: string; tone: string; what: string; date: string; fields: [string, string][]; steps: string[] }> = {
   'Job switch': { icon: '➤', tone: Brand.orange, what: 'Move to a new role. Track the resume, the applications and the interviews.', date: 'Ready to move by',
-    fields: [['Role you want', 'Like: GTM Salesforce Engineer'], ['Where', 'A city, or remote'], ['Kind of company', 'Size, field, what the team does'], ['Notice period', 'Like: 2 months']],
+    fields: [['Role you want', 'Like: Staff Engineer, Platform'], ['Where', 'A city, or remote'], ['Kind of company', 'Size, field, what the team does'], ['Notice period', 'Like: 2 months']],
     steps: ['Bring the general resume up to date from the log', 'Tailor a resume for the role', 'Save five jobs that match', 'Apply to three of them', 'Practise the likely interview questions', 'First interview'] },
   'Target company': { icon: '◎', tone: '#7a3fb0', what: 'One company you want to work at. See how ready your log makes you and close the gap.', date: 'Apply by',
     fields: [['Company', 'The company you want to work at'], ['Role there', 'The job you would apply for'], ['Why this company', 'One line, in your own words'], ['Someone you know there', 'A name, or nobody yet']],
@@ -25,7 +25,7 @@ const KINDS: Record<GoalKind, { icon: string; tone: string; what: string; date: 
     fields: [['Certification', 'Its full name'], ['Given by', 'Who runs the exam'], ['Study material', 'Course, book or notes'], ['Exam booked', 'A date, or not yet']],
     steps: ['Read the exam guide', 'Finish the course', 'Two practice exams', 'Book and sit the exam', 'Add the certificate to Documents'] },
   'Learn a new skill': { icon: '◔', tone: Brand.teal, what: 'Something new to be good at. Small steps, and a way to prove it in your log.', date: 'Reach it by',
-    fields: [['Skill', 'Like: Apex triggers'], ['Level to reach', 'Like: used every week at work'], ['Hours a week', 'Like: 3'], ['How you will prove it', 'Something you will build or ship']],
+    fields: [['Skill', 'Like: Kubernetes'], ['Level to reach', 'Like: used every week at work'], ['Hours a week', 'Like: 3'], ['How you will prove it', 'Something you will build or ship']],
     steps: ['Learn the basics', 'Build one small thing with it', 'Use it once at work', 'Write it up in your log'] },
 };
 const VIEWS = ['All goals', ...GOAL_KINDS] as const;

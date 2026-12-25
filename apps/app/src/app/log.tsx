@@ -2,23 +2,24 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
-import { Button, Card, Label, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
+import { Button, Card, Label, Notice, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { KIND, WORK, dayLabel, shortDay, type Kind } from '@/data/sample';
 import { useStore } from '@/data/store';
-import { config } from '@/lib/config';
+import { useLive } from '@/lib/session';
 
-const live = config.mode === 'live';
-// "By company" needs companies, which are not saved yet: a person's own log has the other two views.
-const VIEWS = live ? (['List', 'Cards'] as const) : (['List', 'By company', 'Cards'] as const);
+// "By company" is drawn from the sample companies: a person's own log has the other two views.
+const ALL_VIEWS = ['List', 'By company', 'Cards'] as const;
+const LIVE_VIEWS = ['List', 'Cards'] as const;
 
 export default function Log() {
-  const { entries, query, compose, loading, more, loadMore } = useStore();
-  const [view, setView] = useState<(typeof VIEWS)[number]>('List');
+  const live = useLive();
+  const VIEWS: readonly (typeof ALL_VIEWS)[number][] = live ? LIVE_VIEWS : ALL_VIEWS;
+  const { entries, compose, loading, more, loadMore, failed, error, reload } = useStore();
+  const [view, setView] = useState<(typeof ALL_VIEWS)[number]>('List');
   const [kind, setKind] = useState<Kind | null>(null);
   const [tag, setTag] = useState<string | null>(null);
-  const q = query.trim().toLowerCase();
-  const shown = entries.filter((e) => (!kind || e.kind === kind) && (!tag || e.tags.includes(tag)) && (!q || `${e.text} ${e.tags.join(' ')} ${e.project ?? ''}`.toLowerCase().includes(q)));
+  const shown = entries.filter((e) => (!kind || e.kind === kind) && (!tag || e.tags.includes(tag)));
   const days = [...new Set(shown.map((e) => e.daysAgo))].sort((a, b) => a - b);
   const counts = new Map<string, number>();
   entries.forEach((e) => e.tags.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1)));
@@ -30,6 +31,7 @@ export default function Log() {
           <Card><Label>Last 12 weeks</Label><Heat /></Card>
           <Card>
             <Label>Tags</Label>
+            {tags.length === 0 && <T size="sm" tone="soft">Add #tags when you write and they gather here.</T>}
             <Row>{tags.map(([t, n]) => <Pill key={t} selected={tag === t} onPress={() => setTag(tag === t ? null : t)}>#{t} {n}</Pill>)}</Row>
           </Card>
           <Card>
@@ -43,9 +45,12 @@ export default function Log() {
         <Row>
           <Pill selected={!kind} onPress={() => setKind(null)}>Everything</Pill>
           {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(kind === k ? null : k)}>{KIND[k].label}</Pill>)}
-          <T size="xs" tone="soft" style={styles.count}>{shown.length} {shown.length === 1 ? 'entry' : 'entries'}{q ? ` for "${query.trim()}"` : ''}</T>
+          <T size="xs" tone="soft" style={styles.count}>{shown.length} {shown.length === 1 ? 'entry' : 'entries'}{tag ? ` tagged #${tag}` : ''}</T>
         </Row>
-        {shown.length === 0 && <Card><T tone="soft">{loading ? 'Loading your log.' : live && entries.length === 0 ? 'Your log is empty. Write the first entry above: it is saved to your account.' : 'Nothing in your log matches that.'}</T></Card>}
+        {shown.length === 0 && (loading ? <Notice loading>Loading your log.</Notice>
+          : failed ? <Notice error={error} onRetry={reload} />
+          : entries.length === 0 ? <Notice title="Your log is empty.">{live ? 'Write the first entry above: one or two lines on what you did today. It is saved to your account.' : 'Write the first entry above.'}</Notice>
+          : <Notice title="Nothing matches that." action={<Button quiet onPress={() => { setKind(null); setTag(null); }}>Show everything</Button>}>No entry has that kind and tag together.</Notice>)}
         {view === 'List' && days.map((d) => (
           <Card key={d} style={styles.group}>
             <T bold>{dayLabel(d)}</T>

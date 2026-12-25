@@ -1,80 +1,202 @@
-// Blog: write a post, save it as a draft, publish it. A published post shows on flexmywork.com/blog
-// after the site rebuilds, which the button on the list page starts.
-import { h, when, day, today, pill, chip, card, button, link, confirm, input, area, field, counter, seg, say, dataTable } from '../ui.js';
+// Blog: start a post, write it in the block editor, save it as a draft, publish it. A published post shows
+// on flexmywork.com/blog after the site rebuilds, which the button on the list page starts. The list also
+// shows the posts that are files in the repository: they can be read here and copied in, not changed.
+import { h, icon, when, day, today, pill, chip, card, button, link, confirm, sure, input, area, field, counter, say, dataTable } from '../ui.js';
 import { api } from '../api.js';
 import { open, paint, actions } from '../shell.js';
-import { choosePicture, markdownTools } from './pictures.js';
+import { choosePicture, takesPictures } from '../picture.js';
+import { writer } from '../editor.js';
+import { unwrap } from '../markdown.js';
 
 const STATE = { draft: 'Draft', published: 'Published' };
+const MEDIA = /^https:\/\/flexmywork\.com\/media\//;
 const slugify = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+// What was typed and not saved to the server yet is kept on this computer, one copy per post.
+const key = (slug) => 'fmw-admin-post:' + (slug || 'new');
+const kept = {
+  read: (slug) => { try { return JSON.parse(localStorage.getItem(key(slug)) || 'null'); } catch { return null; } },
+  write: (slug, v) => { try { localStorage.setItem(key(slug), JSON.stringify(v)); } catch { /* storage is full or off: the server copy is what counts */ } },
+  drop: (slug) => { try { localStorage.removeItem(key(slug)); } catch { /* nothing to drop */ } },
+};
 
-function list(d) {
-  const r = d.rebuild || {};
-  actions(button('Write a post', 'pri', () => editor(d, { status: 'draft', date: today() }), 'plus'));
+// The cover of a post: one control, used in the first step and in the details. A press opens the picture
+// dialog; a picture dropped or pasted on it goes to the same dialog, already uploaded.
+function coverControl(start, changed) {
+  const v = { url: start.cover || '', alt: start.coverAlt || '' };
+  const thumb = h('button', { class: 'cover', type: 'button', 'aria-label': 'Choose the cover picture. A picture can also be dropped or pasted here.' });
+  const alt = input({ value: v.alt, maxlength: 160, placeholder: 'What the cover picture shows' });
+  const words = field('What the cover picture shows', alt, 'Needed when there is a cover. It is read aloud to people who cannot see the picture.');
+  const set = (url, text) => { v.url = url; v.alt = text; alt.value = text; show(); changed(); };
+  const pick = async (file) => { const p = await choosePicture('Choose the cover picture', { file, alt: v.alt, url: v.url }); if (p) set(p.url, p.alt); };
+  const off = button('Take it off', 'quiet sm', () => set('', ''));
+  const show = () => { thumb.textContent = ''; thumb.append(v.url ? h('img', { src: v.url, alt: '' }) : h('span', null, icon('pictures', 18), 'Click, drop or paste')); off.hidden = !v.url; words.hidden = !v.url; };
+  thumb.addEventListener('click', () => pick());
+  alt.addEventListener('input', () => { v.alt = alt.value; changed(); });
+  show();
+  const el = h('div', { class: 'f' }, 'Cover picture', h('div', { class: 'coverrow' }, thumb, h('div', { class: 'stack-y tight' }, h('div', { class: 'bar' }, button('Choose a picture', 'sm', () => pick(), 'pictures'), off), words)));
+  takesPictures(el, pick);
+  return { el, get: () => v, focus: () => alt.focus() };
+}
+const tagList = (d) => h('datalist', { id: 'tags' }, [...new Set([...d.posts, ...(d.sitePosts || [])].map((p) => p.tag).filter(Boolean))].map((t) => h('option', { value: t })));
+
+function list(d, item) {
+  const r = d.rebuild || {}, mine = new Set(d.posts.map((p) => p.slug));
+  const files = (d.sitePosts || []).filter((p) => p.from === 'file'), inFiles = new Set(files.map((p) => p.slug));
+  // one table: the console's posts, then the file posts the console has no copy of
+  const rows = [...d.posts.map((p) => ({ ...p, from: 'console', shadowed: inFiles.has(p.slug) })), ...files.filter((p) => !mine.has(p.slug)).map((p) => ({ ...p, status: 'published' }))]
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  actions(button('Write a post', 'pri', () => setup(d), 'plus'));
   const publish = button('Publish changes to the site', '', async () => { await api('site-rebuild', {}); say('The site is rebuilding. Changes show in a few minutes.'); open('blog'); }, 'globe');
   publish.disabled = r.ready === false;
+  const copyIn = async (p) => {
+    const file = `apps/web/src/content/blog/${p.slug}.md`;
+    const ok = await sure({ title: 'Copy this post into the console', go: 'Copy it in', text: [
+      `"${p.title}" is a file in the repository: ${file}. Copying brings its words here as a draft with the same address, so it can be edited in the console.`,
+      'After you publish it from the console, delete that file from the repository. As long as the file is there it wins when the site is built, and what you change here does not show.'] });
+    if (!ok) return;
+    const post = (await api('post-read', { slug: p.slug, file: true })).post, cover = MEDIA.test(post.cover || '') ? post.cover : '';
+    editor(d, { ...post, body: unwrap(post.body || ''), cover, coverAlt: cover ? post.coverAlt : '', status: 'draft' }, { note: `Copied from ${file}. Nothing is saved yet. After you publish this from the console, delete that file: while it is there, the file wins when the site is built.`
+      + (post.cover && !cover ? ' Its cover is not in the picture library, so it was left off: upload it under Pictures and choose it again.' : '') });
+  };
   return [
     h('div', { class: 'card note' }, h('div', null, h('b', null, 'Published posts appear on flexmywork.com/blog after the site rebuilds, which takes a few minutes.'),
       h('p', { class: 'muted' }, r.ready === false ? 'Publishing from here is not set up yet, so the button is off.' : r.lastAt ? 'Last rebuilt ' + when(r.lastAt) + '.' : 'Not rebuilt from here yet.')), publish),
-    dataTable({ rows: d.posts, noun: 'posts', search: (p) => p.title + ' ' + (p.tag || ''), searchLabel: 'Search a title or tag', none: ['No posts yet.', 'Write the first one with the button at the top.'],
-      filters: [{ kind: 'seg', label: 'State', options: [['', 'All'], ['published', 'Published'], ['draft', 'Drafts']], test: (p, v) => p.status === v }],
+    d.sitePosts === null && h('p', { class: 'alert' }, 'The live site could not be read just now, so posts that are files in the repository are not listed. The posts written here are all below.'),
+    dataTable({ rows, noun: 'posts', search: (p) => p.title + ' ' + (p.tag || '') + ' ' + p.slug, searchLabel: 'Search a title, tag or address', none: ['No posts yet.', 'Write the first one with the button at the top.'], mark: item && ((p) => p.slug === item),
+      filters: [{ kind: 'seg', label: 'Which posts', options: [['', 'All'], ['published', 'Published'], ['draft', 'Drafts'], ['file', 'In the repository']], test: (p, v) => (v === 'file' ? p.from === 'file' : p.from !== 'file' && p.status === v) }],
       columns: [
-        { label: 'Post', sort: (p) => p.title, cell: (p) => h('div', { class: 'post' }, p.cover ? h('img', { src: p.cover, alt: '', loading: 'lazy' }) : h('i'), h('div', null, h('span', { class: 'clip wide', title: p.title }, p.title), h('small', { class: 'clip wide' }, '/blog/' + p.slug))) },
-        { label: 'State', sort: (p) => p.status, cell: (p) => pill(p.status, STATE[p.status] || p.status) },
-        { label: 'Tag', sort: (p) => p.tag || '', cell: (p) => p.tag ? chip(p.tag) : h('span', { class: 'muted' }, 'none') },
-        { label: 'Date', cls: 'nw', sort: (p) => p.date || '', cell: (p) => day(p.date) },
-        { label: 'Changed', cls: 'nw', sort: (p) => p.updatedAt || '', cell: (p) => when(p.updatedAt) },
-        { label: '', cls: 'acts', cell: (p) => [button('Edit', '', async () => editor(d, (await api('post-read', { slug: p.slug })).post), 'edit'),
-          p.status === 'published' && link('View', 'https://flexmywork.com/blog/' + p.slug, 'quiet'),
-          confirm('Delete', 'Delete for good?', async () => { await api('post-remove', { slug: p.slug }); open('blog'); }, 'stop')] },
-      ] })];
+        { label: 'Post', sort: (p) => p.title, cell: (p) => h('div', { class: 'post' }, MEDIA.test(p.cover || '') || /^data:image\//.test(p.cover || '') ? h('img', { src: p.cover, alt: '', loading: 'lazy' }) : h('i'), h('div', null, h('span', { class: 'clip wide', title: p.title }, p.title), h('small', { class: 'clip wide' }, (p.tag ? p.tag + ' · ' : '') + '/blog/' + p.slug))) },
+        { label: 'State', sort: (p) => p.from + p.status, cell: (p) => h('div', { class: 'chips nowrap' }, pill(p.status, STATE[p.status] || p.status), p.from === 'file' && chip('In the repository'), p.shadowed && h('span', { class: 'chip warn', title: 'A file in the repository has this address. The file wins when the site is built: delete it to show this one.' }, 'A file has this address')) },
+        { label: 'Date', cls: 'nw', sort: (p) => p.date || '', cell: (p) => [day(p.date), h('small', null, p.from === 'file' ? 'Changes with the code' : 'Changed ' + when(p.updatedAt))] },
+        { label: '', cls: 'acts', cell: (p) => p.from === 'file'
+          ? [button('Copy into the console to edit', '', () => copyIn(p), 'copy'), link('View', 'https://flexmywork.com/blog/' + p.slug, 'quiet')]
+          : [button('Edit', '', async () => editor(d, (await api('post-read', { slug: p.slug })).post, { stored: true }), 'edit'),
+            p.status === 'published' && link('View', 'https://flexmywork.com/blog/' + p.slug, 'quiet'),
+            confirm('Delete', 'Delete for good?', async () => { await api('post-remove', { slug: p.slug }); kept.drop(p.slug); open('blog'); }, 'stop')] },
+      ] }),
+    files.length ? h('p', { class: 'muted' }, 'Posts marked "In the repository" are Markdown files that ship with the site\'s code. They are read-only here. Copy one in to edit it, then delete its file.') : null];
 }
 
-function editor(d, post) {
-  const saved = !!post.slug, live = post.status === 'published';
-  let slugTyped = saved, timer;
-  const f = { title: input({ value: post.title || '', maxlength: 120, placeholder: 'What the post is about, in a few words' }), slug: input({ value: post.slug || '', maxlength: 80, placeholder: 'made-from-the-title', ...(live ? { readonly: '' } : {}) }),
-    description: area({ rows: 3, maxlength: 400, placeholder: 'One or two sentences. This is the line shown under the title in search results.' }, post.description || ''),
-    tag: input({ value: post.tag || '', maxlength: 30, list: 'tags', placeholder: 'For example: guides' }), date: h('input', { type: 'date', value: post.date || today() }),
-    cover: h('input', { type: 'url', value: post.cover || '', placeholder: 'No cover picture', readonly: '' }), coverAlt: input({ value: post.coverAlt || '', maxlength: 160, placeholder: 'What the cover picture shows' }),
-    body: area({ rows: 20, placeholder: 'Write the post here. Leave an empty line between paragraphs.' }, post.body || '') };
-  const frame = h('iframe', { class: 'mail', title: 'Preview of the post', sandbox: '' }), thumb = h('div', { class: 'cover' }), where = h('span');
-  const preview = () => { clearTimeout(timer); timer = setTimeout(async () => { try { frame.srcdoc = (await api('post-preview', { title: f.title.value, body: f.body.value, cover: f.cover.value, coverAlt: f.coverAlt.value })).html; } catch { /* keeps the last preview */ } }, 500); };
-  const showCover = () => { thumb.textContent = ''; if (f.cover.value) thumb.append(h('img', { src: f.cover.value, alt: '' })); };
-  const showSlug = () => { where.textContent = 'flexmywork.com/blog/' + (f.slug.value || '...'); };
-  f.title.addEventListener('input', () => { if (!slugTyped) { f.slug.value = slugify(f.title.value); showSlug(); } });
-  f.slug.addEventListener('input', () => { slugTyped = true; showSlug(); });
-  f.slug.addEventListener('blur', () => { f.slug.value = slugify(f.slug.value); showSlug(); });
-  [f.title, f.body, f.coverAlt].forEach((el) => el.addEventListener('input', preview));
-  const save = async (status, word) => {
-    const n = f.description.value.trim().length;
-    if (!f.title.value.trim()) { f.title.focus(); throw new Error('Give the post a title.'); }
-    if (!slugify(f.slug.value)) { f.slug.focus(); throw new Error('Give the post an address.'); }
-    if (n < 60 || n > 165) { f.description.focus(); throw new Error(`The description must be 60 to 165 characters. It is ${n}.`); }
-    if (f.cover.value && !f.coverAlt.value.trim()) { f.coverAlt.focus(); throw new Error('Write what the cover picture shows.'); }
-    const mine = { slug: slugify(f.slug.value), title: f.title.value.trim(), description: f.description.value.trim(), tag: f.tag.value.trim(), date: f.date.value, cover: f.cover.value, coverAlt: f.coverAlt.value.trim(), body: f.body.value, status };
-    const r = await api('post', mine);
-    say(word); editor(d, { ...mine, ...r.post });
-  };
-  showCover(); showSlug(); preview();
+// The first step of a new post: what it is, before the words. Only the title is needed to go on.
+function setup(d) {
+  const draft = kept.read('');
+  const f = { title: input({ maxlength: 120, placeholder: 'For example: Why a work log beats your memory', autofocus: '' }), description: area({ rows: 3, maxlength: 400, placeholder: 'One or two sentences. Search results show this line under the title.' }),
+    tag: input({ maxlength: 30, list: 'tags', placeholder: 'For example: Notes' }) };
+  const cover = coverControl({}, () => {});
+  const go = () => { if (f.title.value.trim().length < 3) { f.title.focus(); throw new Error('Give the post a title first. You can change it later.'); }
+    editor(d, { status: 'draft', date: today(), title: f.title.value.trim(), description: f.description.value.trim(), tag: f.tag.value.trim(), cover: cover.get().url, coverAlt: cover.get().alt.trim(), body: '' }, { write: true, fresh: true }); };
+  f.title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); f.description.focus(); } });
   actions(button('Back to the posts', '', () => { open('blog'); }, 'back'));
-  paint([h('div', { class: 'compose' },
-    h('form', { class: 'card', onsubmit: (e) => e.preventDefault() }, h('h2', null, saved ? 'Edit the post' : 'Write a post', pill(post.status || 'draft', STATE[post.status] || 'Draft')),
+  paint([h('div', { class: 'setup' },
+    h('ol', { class: 'steps', 'aria-label': 'Steps' }, h('li', { 'aria-current': 'step' }, h('b', null, '1'), 'About the post'), h('li', null, h('b', null, '2'), 'Write it'), h('li', null, h('b', null, '3'), 'Publish')),
+    draft && h('div', { class: 'card note' }, h('div', null, h('b', null, 'You started a post and did not save it.'), h('p', { class: 'muted' }, `"${draft.title || 'No title'}", kept on this computer ${when(draft.at)}.`)),
+      h('div', { class: 'bar' }, button('Go on with it', 'pri', () => editor(d, { date: today(), ...draft, status: 'draft' }, { write: true, fresh: true })), confirm('Throw it away', 'Really throw it away?', (b) => { kept.drop(''); b.closest('.card').remove(); }, 'quiet'))),
+    h('form', { class: 'card', onsubmit: (e) => e.preventDefault() }, h('h2', null, 'Start a post'),
+      h('p', { class: 'muted' }, 'Four things about the post before the words. Only the title is needed now; the rest can wait until you publish.'),
       field('Title', f.title, counter(f.title, { aim: 60 }, 'Aim for 60 characters or fewer, so search results show all of it.')),
-      field('Address', f.slug, [where, h('span', null, live ? 'Fixed once published, so links to it keep working.' : 'Made from the title. Fixed once published.')]),
-      field('Description', f.description, counter(f.description, { min: 60, max: 165 }, 'Between 60 and 165 characters.')),
-      h('div', { class: 'line' }, field('Tag', f.tag), h('label', { class: 'f date' }, 'Date', f.date)),
-      h('datalist', { id: 'tags' }, [...new Set(d.posts.map((p) => p.tag).filter(Boolean))].map((t) => h('option', { value: t }))),
-      h('div', { class: 'f' }, 'Cover picture', h('div', { class: 'coverrow' }, thumb, h('div', { class: 'stack-y tight' }, f.cover,
-        h('div', { class: 'bar' }, button('Choose a picture', 'sm', async () => { const p = await choosePicture('Choose the cover picture'); if (p) { f.cover.value = p.url; f.coverAlt.value = p.alt; showCover(); preview(); } }, 'pictures'),
-          button('Take it off', 'quiet sm', () => { f.cover.value = ''; f.coverAlt.value = ''; showCover(); preview(); }))))),
-      field('What the cover picture shows', f.coverAlt, 'Needed when there is a cover. It is read aloud to people who cannot see the picture.'),
-      h('div', { class: 'f' }, 'Body', markdownTools(f.body, preview), f.body, h('small', null, 'Markdown. A picture put in from the Picture button always carries its words.')),
-      h('div', { class: 'bar' },
-        live ? [button('Save changes', 'pri', () => save('published', 'Saved. The site shows it after the next rebuild.'), 'check'), button('Unpublish', '', () => save('draft', 'Unpublished. It leaves the site after the next rebuild.'))]
-          : [button('Publish', 'pri', () => save('published', 'Published. It shows on the site after the next rebuild.'), 'globe'), button('Save draft', '', () => save('draft', 'Draft saved.'))],
-        h('span', { class: 'grow' }), saved && confirm('Delete', 'Delete for good?', async () => { await api('post-remove', { slug: post.slug }); open('blog'); }, 'quiet', 'trash'))),
-    h('div', { class: 'card view' }, h('h2', null, 'Preview', seg([['', 'Wide'], ['phone', 'Phone']], '', (v) => { frame.className = 'mail ' + v; }, 'Width of the preview')), frame))]);
+      field('What it is about', f.description, counter(f.description, { min: 60, max: 165 }, 'One or two sentences, 60 to 165 characters. Needed before it can be saved to the server.')),
+      field('Tag', f.tag, 'One word or two that group it with other posts. Leave empty for Notes.'), tagList(d),
+      cover.el,
+      h('div', { class: 'bar' }, button('Start writing', 'pri', go, 'edit'), h('span', { class: 'muted' }, 'Nothing is published until you say so.'))))]);
+  f.title.focus();
 }
 
-export default { id: 'blog', title: 'Blog', icon: 'blog', lede: 'Write, publish and take down blog posts.', load: async () => list(await api('posts')) };
+function editor(d, post, { stored = false, note = '', write = false, fresh = false } = {}) {
+  const live = post.status === 'published', where = stored ? post.slug : fresh ? '' : post.slug || '';
+  let savedSlug = stored ? post.slug : '', slugTyped = !!post.slug, auto, stash, saving = false, again = false;
+  const f = { title: h('input', { type: 'text', class: 'doc-title', value: post.title || '', maxlength: 120, placeholder: 'Title', 'aria-label': 'Title' }),
+    slug: input({ value: post.slug || slugify(post.title || ''), maxlength: 80, placeholder: 'made-from-the-title', ...(live ? { readonly: '' } : {}) }),
+    description: area({ rows: 3, maxlength: 400, placeholder: 'One or two sentences. This is the line shown under the title in search results.' }, post.description || ''),
+    tag: input({ value: post.tag || '', maxlength: 30, list: 'tags', placeholder: 'For example: Notes' }), date: h('input', { type: 'date', value: post.date || today() }) };
+  const cover = coverControl(post, () => { touch(); w.poke(); });
+  const mine = (status) => ({ slug: slugify(f.slug.value), title: f.title.value.trim(), description: f.description.value.trim(), tag: f.tag.value.trim(), date: f.date.value, cover: cover.get().url, coverAlt: cover.get().alt.trim(), body: w.value(), status });
+  // what stops a save, as [sentence, the box to go to], or null
+  const wrong = () => {
+    const m = mine('draft'), n = m.description.length;
+    if (m.title.length < 3) return ['Give the post a title.', f.title];
+    if (m.title.length > 90) return ['The title is too long: 90 characters at most.', f.title];
+    if (!m.slug || m.slug.length < 3) return ['Give the post an address.', f.slug];
+    if (!savedSlug && d.posts.some((p) => p.slug === m.slug)) return ['Another post already has that address. Change it under Post details.', f.slug];
+    if (n < 60 || n > 165) return [`The description needs 60 to 165 characters. It has ${n}.`, f.description];
+    if (m.cover && m.coverAlt.length < 5) return ['Write what the cover picture shows.', null];
+    return null;
+  };
+  const w = writer({ kind: 'blog', value: post.body || '', onChange: () => touch(),
+    preview: async (md) => (await api('post-preview', { title: f.title.value, body: md, cover: cover.get().url, coverAlt: cover.get().alt })).html });
+  const at = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const forget = () => { kept.drop(where); if (savedSlug) kept.drop(savedSlug); };
+  const send = async (status) => {
+    const m = mine(status), r = await api('post', { ...m, ...(savedSlug && savedSlug !== m.slug ? { from: savedSlug } : {}) });
+    const row = { ...m, ...r.post, updatedAt: new Date().toISOString() };
+    d.posts = [row, ...d.posts.filter((p) => p.slug !== savedSlug && p.slug !== row.slug)]; savedSlug = row.slug;
+    return row;
+  };
+  // A draft saves itself a moment after you stop typing, once it has what the server asks for. A published
+  // post never does: what is live changes only when you press Save changes.
+  const autosave = async () => {
+    if (saving) { again = true; return; }
+    const why = wrong() || (w.problems().length ? [w.problems()[0]] : null);
+    if (why) return w.setState('dirty', 'Kept on this computer for now. To save it to the server: ' + why[0]);
+    saving = true; again = false; w.setState('saving');
+    try { await send('draft'); forget(); if (!again) w.setState('saved', 'Saved as a draft at ' + at() + '.'); drawBar(); }
+    catch (e) { if (e.message !== 'signed out') w.setState('dirty', 'Kept on this computer. The server said: ' + e.message); }
+    saving = false; if (again) touch();
+  };
+  function touch() {
+    w.setState('dirty', live ? 'A published post is saved when you press Save changes. Until then it is kept on this computer.' : 'Saving by itself in a moment.');
+    sum();
+    clearTimeout(stash); stash = setTimeout(() => kept.write(where, { ...mine(post.status || 'draft'), at: Date.now() }), 400);
+    clearTimeout(auto); if (!live) auto = setTimeout(autosave, 2500);
+  }
+  const save = async (status, word) => {
+    clearTimeout(auto);
+    const why = wrong() || (w.problems().length ? [w.problems()[0]] : null);
+    if (why) { if (why[1] && why[1] !== f.title) meta.open = true; why[1]?.focus(); throw new Error(why[0]); }
+    const row = await send(status);
+    clearTimeout(stash); forget(); say(word);
+    editor(d, row, { stored: true });
+  };
+  // the folded line of details says what is set, and what is still missing
+  const line = h('span', { class: 'muted' }), miss = pill('draft', '');
+  function sum() {
+    const m = mine('draft'), n = m.description.length, need = n < 60 || n > 165 ? 'Needs a description' : m.cover && m.coverAlt.length < 5 ? 'Needs words for the cover' : '';
+    line.textContent = ['flexmywork.com/blog/' + (m.slug || '...'), m.tag || 'Notes', day(m.date), m.cover ? 'with a cover' : 'no cover'].join(' · ');
+    miss.textContent = need; miss.hidden = !need;
+  }
+  const where2 = h('span');
+  const showSlug = () => { where2.textContent = 'flexmywork.com/blog/' + (slugify(f.slug.value) || '...'); };
+  f.title.addEventListener('input', () => { if (!slugTyped && !live) { f.slug.value = slugify(f.title.value); showSlug(); } touch(); w.poke(); });
+  f.title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); w.focus(); } });
+  f.slug.addEventListener('input', () => { slugTyped = true; showSlug(); touch(); });
+  f.slug.addEventListener('blur', () => { f.slug.value = slugify(f.slug.value); showSlug(); });
+  [f.description, f.tag, f.date].forEach((el) => el.addEventListener('input', touch));
+  const meta = h('details', { class: 'card meta' }, h('summary', null, h('b', null, 'Post details'), line, miss),
+    h('div', { class: 'meta-body' },
+      h('div', { class: 'stack-y tight' },
+        field('Description', f.description, counter(f.description, { min: 60, max: 165 }, 'Between 60 and 165 characters. Search results show it under the title.')),
+        field('Address', f.slug, [where2, h('span', null, live ? 'Fixed once published, so links to it keep working.' : 'Made from the title. Fixed once published.')]),
+        h('div', { class: 'line' }, field('Tag', f.tag), h('label', { class: 'f date' }, 'Date', f.date)), tagList(d)),
+      cover.el));
+  const barBox = h('div', { class: 'savebar' });
+  function drawBar() {
+    const isStored = !!savedSlug, remove = isStored && confirm('Delete', 'Delete for good?', async () => { clearTimeout(auto); clearTimeout(stash); await api('post-remove', { slug: savedSlug }); forget(); open('blog'); }, 'quiet', 'trash');
+    barBox.textContent = '';
+    barBox.append(pill(live ? 'published' : 'draft', live ? 'Published' : 'Draft'),
+      h('span', { class: 'muted grow' }, live ? 'This post is live. Changes show after you save and the site rebuilds.' : isStored ? 'A draft. It saves by itself as you write. Only you can see it.' : 'Not on the server yet. It saves by itself once it has a title and a description.'),
+      ...[remove, ...(live ? [button('Unpublish', '', () => save('draft', 'Unpublished. It leaves the site after the next rebuild.')), button('Save changes', 'pri', () => save('published', 'Saved. The site shows it after the next rebuild.'), 'check')]
+        : [button('Save draft', '', () => save('draft', 'Draft saved.')), button('Publish', 'pri', () => save('published', 'Published. It shows on the site after the next rebuild.'), 'globe')])].filter(Boolean));
+  }
+  // words typed earlier and never saved: offered back, never put in silently
+  const old = !fresh && !write && kept.read(where), differs = old && ['title', 'description', 'body', 'tag', 'cover'].some((k) => (old[k] || '') !== (post[k] || ''));
+  const offer = differs && h('div', { class: 'card note' }, h('div', null, h('b', null, 'There are words here that were never saved.'), h('p', { class: 'muted' }, `Typed on this computer ${when(old.at)}. The post below is the saved one.`)),
+    h('div', { class: 'bar' }, button('Use those words', 'pri', () => editor(d, { ...post, ...old, slug: post.slug || old.slug, status: post.status }, { stored, write: true })), confirm('Throw them away', 'Really throw them away?', () => { kept.drop(where); offer.remove(); }, 'quiet')));
+  showSlug(); sum(); drawBar();
+  w.setState(stored && !write ? 'saved' : 'dirty', stored && !write ? 'Nothing has changed since it was opened.' : 'Not on the server yet.');
+  if (write) touch();
+  if (!fresh && (post.description || '').length < 60) meta.open = true;
+  actions(button('Back to the posts', '', () => { open('blog'); }, 'back'));
+  paint([note && h('p', { class: 'alert' }, note), offer, h('div', { class: 'doc' }, f.title, meta, w.el, barBox)]);
+  if (fresh) w.focus();
+}
+
+export default { id: 'blog', title: 'Blog', icon: 'blog', commands: [['Write a post', 'Write a post']], lede: 'Write, publish and take down blog posts.', load: async ({ item } = {}) => list(await api('posts'), item) };

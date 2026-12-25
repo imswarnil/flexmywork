@@ -1,0 +1,91 @@
+// What the tests share. The table is a fake that behaves like the narrowed sign-in: a client made for one
+// person is refused any key that is not that person's, as AWS would refuse it. Tokens are signed with a
+// key made here, and the handler is given its public half.
+import { generateKeyPairSync, sign } from "node:crypto";
+import { ISSUER, APP_CLIENT } from "../../api/src/token.mjs";
+
+export const rows = new Map();   // "pk|sk" -> row
+export const asked = [];         // every call: who the client was made for, and the partition it named
+const denied = () => Object.assign(new Error("denied"), { name: "AccessDeniedException" });
+const failed = () => Object.assign(new Error("condition"), { name: "ConditionalCheckFailedException" });
+const kept = (row) => Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined));   // as the real client drops what is undefined
+
+export const fakeTable = (sub) => ({
+  async send(cmd) {
+    const i = cmd.input, name = cmd.constructor.name;
+    const pk = i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues?.[":pk"];
+    asked.push({ sub, name, pk });
+    if (pk !== `USER#${sub}` || (i.ExclusiveStartKey && i.ExclusiveStartKey.pk !== pk)) throw denied();
+    const at = (k) => `${k.pk}|${k.sk}`;
+    const N = (n) => i.ExpressionAttributeNames?.[n] ?? n, V = (v) => i.ExpressionAttributeValues[v];
+    const holds = (row) => {
+      const c = i.ConditionExpression;
+      if (!c) return true;
+      if (c === "attribute_exists(pk)") return !!row;
+      if (c === "attribute_not_exists(pk)") return !row;
+      if (c === "attribute_not_exists(#c) OR #c < :max") return !row || row[N("#c")] === undefined || row[N("#c")] < V(":max");
+      throw new Error("unexpected condition " + c);
+    };
+    if (name === "GetCommand") { const row = rows.get(at(i.Key)); return { Item: row && { ...row } }; }
+    if (name === "PutCommand") { if (!holds(rows.get(at(i.Item)))) throw failed(); rows.set(at(i.Item), kept(i.Item)); return {}; }
+    if (name === "DeleteCommand") { rows.delete(at(i.Key)); return {}; }
+    if (name === "UpdateCommand") {
+      const old = rows.get(at(i.Key));
+      if (!holds(old)) throw failed();
+      const row = { ...i.Key, ...old };
+      const [, set = "", remove = "", add = ""] = i.UpdateExpression.match(/^(?:SET (.*?))?(?: ?REMOVE (.*?))?(?: ?ADD (.*))?$/);
+      for (const part of set ? set.split(/, (?![^(]*\))/) : []) {
+        const [left, right] = part.split(" = ");
+        const keep = right.match(/^if_not_exists\((\S+), (\S+)\)$/);
+        if (keep) row[N(left)] ??= V(keep[2]); else row[N(left)] = V(right);
+      }
+      for (const n of remove ? remove.split(", ") : []) delete row[N(n)];
+      if (add) { const [n, v] = add.split(" "); row[N(n)] = (row[N(n)] || 0) + V(v); }
+      rows.set(at(i.Key), kept(row));
+      return { Attributes: { ...row } };
+    }
+    if (name === "QueryCommand") {
+      if (i.ScanIndexForward !== false && i.Select !== "COUNT") throw new Error("the fake reads newest first only");
+      const prefix = i.KeyConditionExpression === "pk = :pk" ? "" : V(":e");
+      let list = [...rows.values()].filter((r) => r.pk === pk && r.sk.startsWith(prefix)).sort((a, b) => (a.sk < b.sk ? 1 : -1));
+      if (i.Select === "COUNT") return { Count: list.length };
+      if (i.ExclusiveStartKey) list = list.filter((r) => r.sk < i.ExclusiveStartKey.sk);
+      const page = list.slice(0, i.Limit ?? 40);   // like AWS, a page has an end even when no limit was asked for
+      return { Items: page.map((r) => ({ ...r })), LastEvaluatedKey: list.length > page.length ? { pk, sk: page.at(-1).sk } : undefined };
+    }
+    throw new Error("unexpected " + name);
+  },
+});
+
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+export const jwks = [{ ...publicKey.export({ format: "jwk" }), kid: "k1" }];
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+export const ADA = "11111111-aaaa-4aaa-8aaa-111111111111", BOB = "22222222-bbbb-4bbb-8bbb-222222222222";
+/** An ID token for the app, for Ada, good for ten minutes, unless `claims` says otherwise. */
+export const token = (claims = {}) => {
+  const body = `${b64({ alg: "RS256", kid: "k1" })}.${b64({ iss: ISSUER, token_use: "id", aud: APP_CLIENT, sub: ADA, exp: Math.floor(Date.now() / 1000) + 600, ...claims })}`;
+  return `${body}.${sign("RSA-SHA256", Buffer.from(body), privateKey).toString("base64url")}`;
+};
+export const ada = token(), bob = token({ sub: BOB });
+export const AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE";   // the example from AWS's own documentation, split so scanners stay quiet
+export const rowsOf = (sub, prefix) => [...rows.values()].filter((r) => r.pk === `USER#${sub}` && r.sk.startsWith(prefix));
+
+/** `call(method, path, body, token, query)` on a handler, answering the status and the parsed body. */
+export const caller = (handler) => async (method, path, body, t = ada, query) => {
+  const res = await handler({ requestContext: { http: { method } }, headers: t ? { "x-fmw-token": t } : {}, rawPath: path, queryStringParameters: query, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.statusCode, text: res.body, ...JSON.parse(res.body) };
+};
+/** Runs `fn` and answers the error lines it wrote to the log, so a test can read them. */
+export async function logged(fn) {
+  const lines = [], error = console.error;
+  console.error = (...a) => lines.push(a.join(" "));
+  try { await fn(); } finally { console.error = error; }
+  return lines;
+}
+/** Runs `fn` and answers the metric lines it wrote (CloudWatch embedded metric format), parsed. */
+export async function measured(fn) {
+  const lines = [], log = console.log;
+  console.log = (...a) => lines.push(JSON.parse(a.join(" ")));
+  try { await fn(); } finally { console.log = log; }
+  return lines;
+}

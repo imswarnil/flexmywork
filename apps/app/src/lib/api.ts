@@ -5,7 +5,7 @@
 // - the sign-in token goes in `x-fmw-token`, because CloudFront replaces `Authorization`;
 // - a request with a body must carry the SHA-256 of that body, or AWS rejects it.
 import { config } from './config';
-import { currentToken } from './session';
+import { currentToken, isGuest } from './session';
 
 export class ApiError extends Error {
   /** The HTTP status, or 0 when the request never got an answer. */
@@ -22,6 +22,8 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 async function send<T>(method: 'GET' | 'POST', path: string, data?: unknown): Promise<T> {
+  // Guest mode never talks to the API, whatever a screen asks for.
+  if (isGuest()) throw new ApiError('Sign in to do that. Guest mode saves nothing.');
   const headers: Record<string, string> = {};
   const token = currentToken();
   if (token) headers['x-fmw-token'] = token;

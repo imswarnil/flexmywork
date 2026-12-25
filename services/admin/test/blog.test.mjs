@@ -22,7 +22,11 @@ mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
 });
 const asked = [];
 let github = 204;
-mock.method(globalThis, "fetch", async (url, init) => { asked.push({ url, init }); return { status: github }; });
+let siteAnswer = null, siteAsked = 0;   // what the live site's list of posts answers; null means it cannot be reached
+mock.method(globalThis, "fetch", async (url, init) => {
+  if (String(url) === "https://flexmywork.com/blog/posts.json") { siteAsked += 1; if (!siteAnswer) throw new Error("down"); return { ok: true, status: 200, json: async () => siteAnswer }; }
+  asked.push({ url, init }); return { status: github };
+});
 
 const blog = await import("../src/blog.mjs");
 const { makeHandler } = await import("../src/handler.mjs");
@@ -114,4 +118,46 @@ test("a rebuild needs the token, asks GitHub once and never shows the token", as
   assert.equal((await blog.siteRebuild()).statusCode, 400, "not twice in a minute");
   assert.equal(asked.length, 2);
   delete process.env.GITHUB_DISPATCH_TOKEN;
+});
+
+test("posts that are files in the repository are listed without their text, and read only to copy in", async () => {
+  blog.forgetSite(); siteAsked = 0; siteAnswer = null;
+  let list = read(await blog.postList({ site: true }));
+  assert.equal(list.status, 200);
+  assert.equal(list.sitePosts, null);                                   // the site is down: our own posts still come
+  assert.ok(Array.isArray(list.posts));
+  assert.equal(read(await blog.postRead({ slug: "from-a-file", file: true })).status, 400);
+  assert.equal("sitePosts" in read(await blog.postList()), false);      // not asked for, not fetched
+  const before = siteAsked;
+
+  siteAnswer = { ok: true, posts: [
+    { slug: "from-a-file", title: "From a file", description: "Kept with the code.", tag: "Notes", date: "2026-12-25", cover: "/blog/cover.png", coverAlt: "A cover", from: "file", body: "First line.\n\n## Then" },
+    { slug: "from-the-console", title: "From the console", description: "d", tag: "Notes", date: "2026-12-20", cover: "javascript:alert(1)", from: "console", body: "must not come back" },
+    { slug: "../../etc", title: "Bad address", from: "file", body: "x" },
+    { slug: "odd-shape", title: 7, date: "tomorrow", from: "elsewhere", cover: "//evil.example/x.png" },
+  ] };
+  list = read(await blog.postList({ site: true }));
+  assert.deepEqual(list.sitePosts.map((p) => p.slug), ["from-a-file", "from-the-console", "odd-shape"]);
+  assert.ok(list.sitePosts.every((p) => !("body" in p)));
+  assert.deepEqual(list.sitePosts.map((p) => p.from), ["file", "console", "console"]);
+  assert.deepEqual(list.sitePosts.map((p) => p.cover), ["/blog/cover.png", "", ""]);
+  assert.equal(list.sitePosts[2].date, "");
+
+  const got = read(await blog.postRead({ slug: "from-a-file", file: true }));
+  assert.equal(got.status, 200);
+  assert.equal(got.post.body, "First line.\n\n## Then");
+  assert.equal(got.post.status, "draft");                               // a copy starts as a draft
+  assert.equal(read(await blog.postRead({ slug: "from-the-console", file: true })).status, 400);   // only files are read this way
+  assert.equal(read(await blog.postRead({ slug: "nothing-here", file: true })).status, 400);
+  assert.equal(siteAsked, before + 1);                                   // kept: the site is asked once, not for every read
+  blog.forgetSite(); siteAnswer = null;
+});
+
+test("a picture alone on a line becomes a figure, with the line under it as its caption", async () => {
+  const pic = "![The log on a phone](https://flexmywork.com/media/2027/01/a.png)";
+  const html = blog.mdPage(`Before.\n\n${pic}\n*The log, <b>on</b> a phone*\n\nAfter ${pic} in a line.`);
+  assert.ok(html.includes("<figure>") && html.includes("<figcaption>The log, &lt;b&gt;on&lt;/b&gt; a phone</figcaption>"));
+  assert.equal(html.match(/<figure>/g).length, 1);                       // the one inside a sentence stays in its paragraph
+  assert.ok(!html.includes("<b>on</b>"));
+  assert.ok(blog.mdPage(pic).includes("<figure>") && !blog.mdPage(pic).includes("<figcaption>"));
 });

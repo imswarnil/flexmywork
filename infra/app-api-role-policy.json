@@ -8,13 +8,22 @@
       "Resource": "arn:aws:iam::ACCOUNT_ID:role/flexmywork-app-data-role"
     },
     {
+      "Sid": "EmbedEntriesWithOneModelOnly",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:ap-south-1::foundation-model/amazon.titan-embed-text-v2:0"
+    },
+    {
       "Sid": "OwnLogs",
       "Effect": "Allow",
       "Action": [
         "logs:CreateLogStream",
         "logs:PutLogEvents"
       ],
-      "Resource": "arn:aws:logs:ap-south-1:ACCOUNT_ID:log-group:/aws/lambda/flexmywork-app-api:*"
+      "Resource": [
+        "arn:aws:logs:ap-south-1:ACCOUNT_ID:log-group:/aws/lambda/flexmywork-app-api:*",
+        "arn:aws:logs:ap-south-1:ACCOUNT_ID:log-group:/aws/lambda/flexmywork-app-connector:*"
+      ]
     }
   ]
 }

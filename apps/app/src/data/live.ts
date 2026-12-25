@@ -1,0 +1,103 @@
+// The rest of the app API, for a signed-in person: companies, projects, skills, jobs, reading a page
+// by its link, GIF search, the resume, search over the log, export, and removing the account.
+// The contract is services/app/API.md; shapes here are the ones written there. Every call goes
+// through `lib/api.ts`, which adds the sign-in token and refuses to send anything in guest mode.
+import { api } from '@/lib/api';
+
+import { fromWire, type WireEntry } from './repo';
+import type { Entry, Kind } from './sample';
+
+export type Company = { id: string; name: string; industry: string; role: string; start: string; end: string; place: string; confidential: boolean; alias: string };
+export type Project = { id: string; name: string; companyId?: string; about: string; links: string[]; tech: string[] };
+export const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
+export type Level = (typeof LEVELS)[number];
+export type Skill = { id: string; name: string; level?: Level; wantToLearn: boolean };
+
+export const JOB_STATUS = ['saved', 'applied', 'interview', 'offer', 'closed'] as const;
+export type JobStatus = (typeof JOB_STATUS)[number];
+export type Job = { id: string; title: string; company: string; place: string; url: string; requirements: string[]; status: JobStatus; notes: string; text?: string; hasText: boolean; createdAt: string; updatedAt: string };
+export type Page = { url: string; title: string; site: string; text: string; truncated: boolean; job: { title: string; company: string; place: string; type: string; description: string; requirements: string[] } | null };
+
+export type Gif = { gif: string; small: string; title: string };
+
+export type Parsed = {
+  name: string; summary: string;
+  experience: { title: string; company: string; place: string; start: string; end: string; current: boolean; bullets: string[] }[];
+  education: { school: string; degree: string; start: string; end: string; lines: string[] }[];
+  skills: string[];
+  other: { heading: string; lines: string[] }[];
+};
+export type SavedResume = { name: string; text?: string; savedAt: string; chars?: number };
+
+export type SearchFilter = { kind?: Kind; tag?: string; projectId?: string; from?: string; to?: string; limit?: number };
+export type Found = { entry: Entry; score: number };
+
+/** Leaves out what was not given, so a field that was not touched is left alone by the API. */
+const given = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+const q = (params: Record<string, string | undefined>) => { const s = new URLSearchParams(given(params) as Record<string, string>).toString(); return s ? `?${s}` : ''; };
+
+export const live = {
+  companies: async () => (await api.get<{ companies?: Company[] }>('/companies')).companies ?? [],
+  saveCompany: async (c: Partial<Company>) => (await api.post<{ company: Company }>('/company', given(c))).company,
+  removeCompany: async (id: string) => { await api.post('/company-remove', { id }); },
+
+  projects: async () => (await api.get<{ projects?: Project[] }>('/projects')).projects ?? [],
+  saveProject: async (p: Partial<Project>) => (await api.post<{ project: Project }>('/project', given(p))).project,
+  removeProject: async (id: string) => { await api.post('/project-remove', { id }); },
+
+  skills: async () => (await api.get<{ skills?: Skill[] }>('/skills')).skills ?? [],
+  /** A skill is known by its name: saving a name that exists changes that skill. `level: ''` takes the level off. */
+  saveSkill: async (s: { name: string; level?: Level | ''; wantToLearn?: boolean }) => (await api.post<{ skill: Skill }>('/skill', given(s))).skill,
+  removeSkill: async (id: string) => { await api.post('/skill-remove', { id }); },
+
+  /** Each call counts towards a small daily limit: wait until the person stops typing. */
+  gifs: async (text: string) => (await api.post<{ gifs?: Gif[] }>('/gifs', { q: text })).gifs ?? [],
+
+  readLink: async (url: string) => (await api.post<{ page: Page }>('/link', { url })).page,
+  jobs: async () => (await api.get<{ jobs?: Job[] }>('/jobs')).jobs ?? [],
+  job: async (id: string) => (await api.get<{ job: Job }>(`/job${q({ id })}`)).job,
+  saveJob: async (j: Partial<Job>) => (await api.post<{ job: Job }>('/job', given(j))).job,
+  removeJob: async (id: string) => { await api.post('/job-remove', { id }); },
+
+  resume: async () => api.get<{ resume: SavedResume | null; parsed: Parsed | null }>('/resume'),
+  /** Text only: the file itself never leaves the browser. */
+  saveResume: async (name: string, text: string) => api.post<{ resume: SavedResume; parsed: Parsed }>('/resume', { name, text }),
+  applyResume: async (companies: Partial<Company>[], skills: string[]) => api.post<{ companies: Company[]; skills: Skill[]; skipped: number }>('/resume-apply', { companies, skills }),
+
+  search: async (text: string, filter: SearchFilter = {}) => {
+    const out = await api.post<{ mode: 'meaning' | 'words'; results?: { entry: WireEntry; score: number }[] }>('/search', { q: text, ...given(filter) });
+    return { mode: out.mode, results: (out.results ?? []).map((r) => ({ entry: fromWire(r.entry), score: r.score })) as Found[] };
+  },
+
+  /** Everything the person has, as one object. A very large log comes in parts, joined here. */
+  exportAll: async () => {
+    const first = await api.get<Record<string, unknown> & { entries?: unknown[]; next?: string | null }>('/export');
+    const entries = [...(first.entries ?? [])];
+    let next = first.next;
+    for (let guard = 0; next && guard < 200; guard++) {
+      const more = await api.get<{ entries?: unknown[]; next?: string | null }>(`/export${q({ before: next })}`);
+      entries.push(...(more.entries ?? []));
+      next = more.next;
+    }
+    const { ok: _ok, next: _next, ...rest } = first as Record<string, unknown>;
+    return { ...rest, entries };
+  },
+  /** Removes every row of this person. A very large log needs more than one call. */
+  removeAccount: async () => {
+    for (let guard = 0; guard < 50; guard++) {
+      const out = await api.post<{ done?: boolean }>('/account-remove', { confirm: 'delete my account' });
+      if (out.done !== false) return;
+    }
+    throw new Error('more');
+  },
+};
+
+/** "2026-05" or "2026" as "May 2026" or "2026"; "" stays "". */
+export function monthLabel(ym: string) {
+  const m = /^(\d{4})(?:-(\d{2}))?$/.exec(ym);
+  if (!m) return ym;
+  return m[2] ? `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] ?? ''} ${m[1]}`.trim() : m[1];
+}
+export const years = (c: Pick<Company, 'start' | 'end'>) => (c.start ? `${monthLabel(c.start)} to ${c.end ? monthLabel(c.end) : 'now'}` : '');
+/** What a company is called outside the person's own log. */
+export const publicName = (c: Company) => (c.confidential ? c.alias || 'a confidential company' : c.name);

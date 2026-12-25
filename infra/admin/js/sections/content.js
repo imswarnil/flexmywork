@@ -1,6 +1,6 @@
 // Roadmap and Changelog: two pages over one stored thing. Both read GET content and save with the one
 // POST content call, which carries both lists; the page that saves sends the other list back as it was read.
-import { h, num, when, day, today, pill, button, link, input, area, pick, field, section, say } from '../ui.js';
+import { h, num, when, day, today, pill, button, link, input, area, pick, field, section, say, spot } from '../ui.js';
 import { api } from '../api.js';
 import { open } from '../shell.js';
 
@@ -20,7 +20,7 @@ function frame(d, id, read) {
 }
 
 // Roadmap: one column per state. A card's column is its state; its place in the column is its order on the site.
-function roadmap(d) {
+function roadmap(d, item) {
   const b = d.board || FIRST, votes = d.votes || {};
   const lists = Object.fromEntries(STATES.map(([k]) => [k, h('div', { class: 'stack' })])), counts = Object.fromEntries(STATES.map(([k]) => [k, h('span', { class: 'pill plain' })]));
   const f = frame(d, 'roadmap', () => ({ roadmap: STATES.flatMap(([k]) => [...lists[k].children].map((el) => ({ id: el.dataset.id || undefined, title: val(el, 'title'), state: k, release: val(el, 'release'), note: val(el, 'note').replace(/\s*\n\s*/g, ' ') }))), changelog: b.changelog }));
@@ -39,6 +39,7 @@ function roadmap(d) {
   };
   b.roadmap.forEach((c) => { const el = one(c); lists[val(el, 'state')].append(el); });
   STATES.forEach(([k]) => { counts[k].textContent = lists[k].children.length; });
+  if (item) spot(STATES.flatMap(([k]) => [...lists[k].children]).find((el) => el.dataset.id === item));   // opened from a search result
   return [f.first,
     section('Cards', 'Type in a card to change it. The select moves it to another column, Up and Down change its place.', link('Open the roadmap', 'https://flexmywork.com/roadmap', 'quiet')),
     h('div', { class: 'cols', oninput: f.touch }, STATES.map(([k, name]) => h('section', { class: 'col', 'data-state': k }, h('h3', null, name, counts[k]), lists[k],
@@ -47,7 +48,7 @@ function roadmap(d) {
 }
 
 // Changelog: newest first. Each entry folds shut to its date and title.
-function changelog(d) {
+function changelog(d, item) {
   const b = d.board || FIRST;
   const log = h('div', { class: 'tl' }), count = h('span', { class: 'pill plain' });
   const f = frame(d, 'changelog', () => ({ roadmap: b.roadmap, changelog: [...log.children].map((el) => ({ id: el.dataset.id || undefined, date: val(el, 'date'), title: val(el, 'title'), points: val(el, 'points').split('\n') })) }));
@@ -65,6 +66,8 @@ function changelog(d) {
     label(); return el;
   };
   log.append(...b.changelog.map(one)); sort(); if (log.firstChild) log.firstChild.open = true;
+  const hit = item && [...log.children].find((el) => el.dataset.id === item);
+  if (hit) { hit.open = true; spot(hit); }
   count.textContent = log.children.length;
   log.addEventListener('input', f.touch);
   const fold = (open) => () => [...log.children].forEach((el) => { el.open = open; });
@@ -74,5 +77,5 @@ function changelog(d) {
     log, f.bar];
 }
 
-export const roadmapSection = { id: 'roadmap', title: 'Roadmap', icon: 'roadmap', lede: 'The cards on the public roadmap, and the votes on each.', load: async () => roadmap(await api('content')) };
-export const changelogSection = { id: 'changelog', title: 'Changelog', icon: 'changelog', lede: 'What shipped, by date, as the public changelog shows it.', load: async () => changelog(await api('content')) };
+export const roadmapSection = { id: 'roadmap', title: 'Roadmap', icon: 'roadmap', lede: 'The cards on the public roadmap, and the votes on each.', load: async ({ item } = {}) => roadmap(await api('content'), item) };
+export const changelogSection = { id: 'changelog', title: 'Changelog', icon: 'changelog', lede: 'What shipped, by date, as the public changelog shows it.', load: async ({ item } = {}) => changelog(await api('content'), item) };

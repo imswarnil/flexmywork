@@ -1,6 +1,8 @@
 // What a request may hold. Every field is trimmed and checked here, and nothing else is kept: a field
 // this file does not name never reaches the table. A refusal is a plain line the app shows as it is.
 import { LIMITS } from "./limits.mjs";
+import { cleanGif } from "../../api/src/gif.mjs";
+import { ID } from "./store.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
 export class Refused extends Error {
@@ -32,41 +34,76 @@ const SECRET_LINE = "This looks like it holds a key or a password. Take it out a
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;   // everything unseen except tab and new line
 const line = (v) => v.replace(CONTROL, " ").replace(/\s+/g, " ").trim();   // one line of text
 
-function oneLine(v, max, what) {
+export function oneLine(v, max, what) {
   if (typeof v !== "string") throw new Refused(`${what} must be text.`);
   const out = line(v);
   if (out.length > max) throw new Refused(`${what} is too long. Keep it under ${max} characters.`);
   return out;
 }
 
+function tagOf(raw) {
+  if (typeof raw !== "string") throw new Refused("A tag must be text.");
+  const tag = raw.trim().replace(/^#+/, "").toLowerCase();
+  if (tag && (tag.length > LIMITS.tagLength || !/^[\p{L}\p{N}_-]+$/u.test(tag))) throw new Refused(`A tag is letters, numbers and dashes, up to ${LIMITS.tagLength} characters.`);
+  return tag;
+}
 function tags(v) {
   if (!Array.isArray(v)) throw new Refused("Tags must be a list.");
-  const out = [];
-  for (const raw of v) {
-    if (typeof raw !== "string") throw new Refused("A tag must be text.");
-    const tag = raw.trim().replace(/^#+/, "").toLowerCase();
-    if (!tag) continue;
-    if (tag.length > LIMITS.tagLength || !/^[\p{L}\p{N}_-]+$/u.test(tag)) throw new Refused(`A tag is letters, numbers and dashes, up to ${LIMITS.tagLength} characters.`);
-    if (!out.includes(tag)) out.push(tag);
-  }
+  const out = [...new Set(v.map(tagOf).filter(Boolean))];
   if (out.length > LIMITS.tags) throw new Refused(`An entry can have up to ${LIMITS.tags} tags.`);
   return out;
 }
 
-function links(v) {
-  if (!Array.isArray(v)) throw new Refused("Links must be a list.");
-  const out = v.map((l) => oneLine(l, LIMITS.linkLength, "A link")).filter(Boolean);
-  if (out.length > LIMITS.links) throw new Refused(`An entry can have up to ${LIMITS.links} links.`);
+/** A list of one-line texts: empty ones dropped, the same one (whatever the capitals) kept once. */
+function list(v, max, each, what) {
+  if (!Array.isArray(v)) throw new Refused(`${what} must be a list.`);
+  const out = [];
+  for (const raw of v) {
+    const one = oneLine(raw, each, `One of the ${what.toLowerCase()}`);
+    if (one && !out.some((o) => o.toLowerCase() === one.toLowerCase())) out.push(one);
+  }
+  if (out.length > max) throw new Refused(`${what}: up to ${max}.`);
   return out;
 }
+const links = (v, max = LIMITS.links) => list(v, max, LIMITS.linkLength, "Links");
 
+/** Several lines of text: unseen characters dropped, runs of spaces and of blank lines closed up. */
+function block(v, max, what) {
+  if (typeof v !== "string") throw new Refused(`${what} must be text.`);
+  const text = v.replace(/\r\n?/g, "\n").replace(CONTROL, "").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (text.length > max) throw new Refused(`${what} is too long. Keep it under ${max} characters.`);
+  return text;
+}
+
+const realDay = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 function date(v) {
-  const ok = typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
-    && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
   // tomorrow is allowed: the person's day can be ahead of the server's (UTC)
-  if (!ok || v < "1950-01-01" || v > new Date(Date.now() + 86400000).toISOString().slice(0, 10)) throw new Refused("That date is not one we can use.");
+  if (!realDay(v) || v < "1950-01-01" || v > new Date(Date.now() + 86400000).toISOString().slice(0, 10)) throw new Refused("That date is not one we can use.");
   return v;
 }
+/** When a job started or ended: 2024-03, or only the year, or "" for none. */
+function month(v, what) {
+  if (v === "") return "";
+  const m = typeof v === "string" && v.match(/^(\d{4})(?:-(\d{2}))?$/);
+  if (!m || +m[1] < 1950 || +m[1] > new Date().getUTCFullYear() + 1 || (m[2] && (+m[2] < 1 || +m[2] > 12))) throw new Refused(`${what} is a year and month, like 2024-03.`);
+  return v;
+}
+function yesNo(v, what) {
+  if (typeof v !== "boolean") throw new Refused(`${what} is yes or no.`);
+  return v;
+}
+function id(v, gone) {
+  if (v === "") return "";
+  if (typeof v !== "string" || !ID.test(v)) throw new Refused(gone);
+  return v;
+}
+/** Refuses when any text in `out` holds a real key. Run by every check below, on everything it lets through. */
+function guard(out) {
+  const texts = Object.values(out).flat().filter((v) => typeof v === "string");
+  if (looksSecret(texts.join("\n"))) throw new Refused(SECRET_LINE);
+  return out;
+}
+const some = (out) => { if (!Object.keys(out).length) throw new Refused("Nothing to save.", 400); return out; };
 
 /** The fields of an entry that were sent, checked. With `create`, the text must be there. */
 export function entryFields(body, { create }) {
@@ -86,21 +123,123 @@ export function entryFields(body, { create }) {
   if (body.links !== undefined) out.links = links(body.links);
   else if (body.link !== undefined) out.links = links([body.link]);   // one link is the common case
   if (body.project !== undefined) out.project = oneLine(body.project, LIMITS.project, "The project name");   // "" takes it off
-  if (body.date !== undefined) out.date = date(body.date);
-  if (body.private !== undefined) {
-    if (typeof body.private !== "boolean") throw new Refused("Private is yes or no.");
-    out.private = body.private;
+  if (body.projectId !== undefined) out.projectId = id(body.projectId, "That project is no longer here.");   // "" takes it off
+  if (body.skills !== undefined) out.skills = list(body.skills, LIMITS.entrySkills, LIMITS.skillName, "Skills");
+  if (body.gif !== undefined) {
+    out.gif = cleanGif(typeof body.gif === "string" ? body.gif : "x");   // "" takes it off
+    if (out.gif === null) throw new Refused("That GIF is not one we can show. Pick one from the search.");
   }
-  if (looksSecret([out.text, out.project, ...(out.tags || []), ...(out.links || [])].filter(Boolean).join("\n"))) throw new Refused(SECRET_LINE);
-  return out;
+  if (body.date !== undefined) out.date = date(body.date);
+  if (body.private !== undefined) out.private = yesNo(body.private, "Private");
+  return guard(out);
 }
 
-/** The name and headline that were sent, checked. */
+/** The parts of a profile that were sent, checked. */
 export function profileFields(body) {
   const out = {};
   if (body.name !== undefined) out.name = oneLine(body.name, LIMITS.name, "The name");
   if (body.headline !== undefined) out.headline = oneLine(body.headline, LIMITS.headline, "The headline");
-  if (out.name === undefined && out.headline === undefined) throw new Refused("Nothing to save.", 400);
-  if (looksSecret(`${out.name || ""}\n${out.headline || ""}`)) throw new Refused(SECRET_LINE);
-  return out;
+  if (body.place !== undefined) out.place = oneLine(body.place, LIMITS.place, "The place");
+  if (body.targetRole !== undefined) out.targetRole = oneLine(body.targetRole, LIMITS.targetRole, "The role you want");
+  if (body.about !== undefined) out.about = block(body.about, LIMITS.about, "The about text");
+  if (body.links !== undefined) out.links = links(body.links, LIMITS.profileLinks);
+  return guard(some(out));
+}
+
+export function companyFields(body, { create }) {
+  const out = {};
+  if (body.name !== undefined || create) {
+    out.name = oneLine(body.name ?? "", LIMITS.companyName, "The company name");
+    if (!out.name) throw new Refused("A company needs a name.");
+  }
+  if (body.industry !== undefined) out.industry = oneLine(body.industry, LIMITS.industry, "The industry");
+  if (body.role !== undefined) out.role = oneLine(body.role, LIMITS.role, "The role");
+  if (body.place !== undefined) out.place = oneLine(body.place, LIMITS.place, "The place");
+  if (body.start !== undefined) out.start = month(body.start, "The start");
+  if (body.end !== undefined) out.end = month(body.end, "The end");
+  if (out.start && out.end && out.end < out.start.slice(0, out.end.length)) throw new Refused("The end is before the start.");
+  if (body.confidential !== undefined) out.confidential = yesNo(body.confidential, "Confidential");
+  if (body.alias !== undefined) out.alias = oneLine(body.alias, LIMITS.alias, "The words used in place of the name");
+  return guard(create ? out : some(out));
+}
+
+export function projectFields(body, { create }) {
+  const out = {};
+  if (body.name !== undefined || create) {
+    out.name = oneLine(body.name ?? "", LIMITS.projectName, "The project name");
+    if (!out.name) throw new Refused("A project needs a name.");
+  }
+  if (body.companyId !== undefined) out.companyId = id(body.companyId, "That company is no longer here.");   // "" makes it a side project
+  if (body.about !== undefined) out.about = block(body.about, LIMITS.projectAbout, "What the project is");
+  if (body.links !== undefined) out.links = links(body.links);
+  if (body.tech !== undefined) out.tech = list(body.tech, LIMITS.tech, LIMITS.skillName, "Tech");
+  return guard(create ? out : some(out));
+}
+
+export const LEVELS = ["beginner", "intermediate", "advanced", "expert"];
+export function skillFields(body) {
+  const out = { name: oneLine(body.name ?? "", LIMITS.skillName, "The skill") };
+  if (!out.name) throw new Refused("A skill needs a name.");
+  if (body.level !== undefined) {
+    if (body.level !== "" && !LEVELS.includes(body.level)) throw new Refused("Unknown level.");
+    out.level = body.level;
+  }
+  if (body.wantToLearn !== undefined) out.wantToLearn = yesNo(body.wantToLearn, "Want to learn");
+  return guard(out);
+}
+
+export const STATUSES = ["saved", "applied", "interview", "offer", "closed"];
+export function jobFields(body, { create }) {
+  const out = {};
+  if (body.title !== undefined || create) {
+    out.title = oneLine(body.title ?? "", LIMITS.jobTitle, "The job title");
+    if (!out.title) throw new Refused("A job needs a title.");
+  }
+  if (body.company !== undefined) out.company = oneLine(body.company, LIMITS.jobCompany, "The company");
+  if (body.place !== undefined) out.place = oneLine(body.place, LIMITS.jobPlace, "The place");
+  if (body.url !== undefined) {
+    out.url = oneLine(body.url, LIMITS.linkLength, "The link");
+    if (out.url && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(out.url)) throw new Refused("The link must be a web address.");
+  }
+  if (body.text !== undefined) out.text = block(body.text, LIMITS.pageText, "The job text");
+  if (body.requirements !== undefined) out.requirements = list(body.requirements, LIMITS.requirements, LIMITS.requirementLength, "Requirements");
+  if (body.notes !== undefined) out.notes = block(body.notes, LIMITS.jobNotes, "The notes");
+  if (body.status !== undefined) {
+    if (!STATUSES.includes(body.status)) throw new Refused("Unknown status.");
+    out.status = body.status;
+  }
+  return guard(create ? out : some(out));
+}
+
+export function resumeFields(body) {
+  const out = { name: oneLine(body.name ?? "", LIMITS.resumeName, "The file name"), text: block(body.text ?? "", LIMITS.resumeText, "The resume") };
+  if (!out.text) throw new Refused("We could not read any text in that file.");
+  return guard(out);
+}
+
+/** What a search asks for. */
+export function searchFields(body) {
+  const out = { q: oneLine(body.q ?? "", LIMITS.searchQuery, "The question"), limit: 10 };
+  if (body.kind !== undefined && body.kind !== "") {
+    if (!KINDS.includes(body.kind)) throw new Refused("Unknown kind of entry.");
+    out.kind = body.kind;
+  }
+  if (body.tag !== undefined && body.tag !== "") out.tag = tagOf(body.tag);
+  if (body.projectId !== undefined && body.projectId !== "") out.projectId = id(body.projectId, "That project is no longer here.");
+  for (const k of ["from", "to"]) {
+    if (body[k] === undefined || body[k] === "") continue;
+    if (!realDay(body[k])) throw new Refused("That date is not one we can use.");
+    out[k] = body[k];
+  }
+  if (body.limit !== undefined) {
+    if (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > LIMITS.searchLimit) throw new Refused(`Ask for 1 to ${LIMITS.searchLimit} results.`);
+    out.limit = body.limit;
+  }
+  return guard(out);
+}
+
+export function gifQuery(body) {
+  const q = oneLine(body.q ?? "", LIMITS.gifQuery, "The search");
+  if (!q) throw new Refused("Type something to search for.");
+  return guard({ q }).q;
 }

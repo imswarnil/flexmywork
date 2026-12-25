@@ -1,13 +1,206 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Check, Label, Pill, Progress, Row, Screen, Segmented, Stat, T, useView , soonInLive } from '@/components/ui';
+import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/forms';
+import { PageText } from '@/components/page-text';
+import { Button, Card, Check, Field, Label, Notice, Outside, Pill, Progress, Row, Screen, Segmented, Stat, T, Warn, liveOr, useView } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
+import { JOB_STATUS, live, type Job, type JobStatus, type Page } from '@/data/live';
 import { COMPANIES, FOUND, JOBS, OPENINGS, PREP, PROFILE, matchJob } from '@/data/sample';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
+import { messageOf } from '@/lib/api';
 
 const TABS = ['Board', 'For you', 'Find by link', 'Target companies'] as const;
+
+// ---- A signed-in person's own jobs, saved to their account ----
+const LIVE_TABS = ['Your jobs', 'Find by link'] as const;
+const STATUS: Record<JobStatus, { label: string; color: string }> = {
+  saved: { label: 'Saved', color: '#8a8d95' }, applied: { label: 'Applied', color: Brand.sun }, interview: { label: 'Interview', color: Brand.orange },
+  offer: { label: 'Offer', color: Brand.teal }, closed: { label: 'Closed', color: '#5d616b' },
+};
+const statusName = (s: JobStatus) => STATUS[s].label;
+type Draft = { title: string; company: string; place: string; url: string; text: string; requirements: string };
+const NO_DRAFT: Draft = { title: '', company: '', place: '', url: '', text: '', requirements: '' };
+
+/** The fields of a job before it is saved: filled from a page that was read, or typed by hand. */
+function JobDraft({ start, page, onSaved, onCancel }: { start: Draft; page?: Page; onSaved: (job: Job) => void; onCancel: () => void }) {
+  const theme = useTheme();
+  const [f, setF] = useState(start);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Pages drawn by scripts come back nearly empty: the person can paste the text in its place.
+  const thin = !!page && page.text.trim().length < 200;
+  const [pasting, setPasting] = useState(false);
+  const set = (patch: Partial<Draft>) => setF({ ...f, ...patch });
+  const save = async () => {
+    if (!f.title.trim()) return setProblem('The job needs a title.');
+    setSaving(true);
+    try {
+      const job = await live.saveJob({ title: f.title.trim(), company: f.company.trim(), place: f.place.trim(), url: f.url.trim() || undefined, text: f.text.trim() || undefined, requirements: listOf(f.requirements.replace(/,/g, ' ')).slice(0, 40), status: 'saved' });
+      track('job_saved');
+      onSaved(job);
+    } catch (e) { setProblem(messageOf(e)); setSaving(false); }
+  };
+  return (
+    <Card>
+      <Label>{page ? 'What we read. Check it, then save.' : 'Add a job by hand'}</Label>
+      {page?.job === null && <Warn>This page does not look like a job posting. You can still save it: fill in the title.</Warn>}
+      <View style={formStyles.grid}>
+        <Field label="Job title" value={f.title} onChangeText={(title) => set({ title })} maxLength={160} box={formStyles.whole} />
+        <Field label="Company" value={f.company} onChangeText={(company) => set({ company })} maxLength={120} box={formStyles.half} />
+        <Field label="Place" value={f.place} onChangeText={(place) => set({ place })} maxLength={120} box={formStyles.half} />
+        {!page && <Field label="Link (optional)" value={f.url} onChangeText={(url) => set({ url })} maxLength={300} autoCapitalize="none" placeholder="https://…" box={formStyles.whole} />}
+        <Field label="What it asks for, one per line" tall value={f.requirements} onChangeText={(requirements) => set({ requirements })} box={formStyles.whole} />
+        {(!page || pasting) && <Field label="The job description, pasted as text" tall value={f.text} onChangeText={(text) => set({ text })} maxLength={12000} box={formStyles.whole} style={styles.paste} />}
+      </View>
+      {thin && !pasting && <Warn>The page came back nearly empty. Some job boards draw themselves with scripts or need a sign-in.</Warn>}
+      {thin && !pasting && <Row><Button quiet onPress={() => { set({ text: '' }); setPasting(true); }}>Paste the text instead</Button></Row>}
+      {page && !pasting && <>
+        <Row style={styles.between}><Label>The page</Label><T size="xs" tone="soft" numberOfLines={1} style={styles.flex}>{page.site || page.url}</T></Row>
+        <ScrollView style={[styles.pageBox, { borderColor: theme.line, backgroundColor: theme.background }]} contentContainerStyle={styles.pageIn} accessibilityLabel="The page as text">
+          {page.text.trim() ? <PageText text={page.text} /> : <T size="sm" tone="soft">Nothing could be read from this page.</T>}
+        </ScrollView>
+        {page.truncated && <T size="xs" tone="soft">The page was long: only the first part was read and will be saved.</T>}
+      </>}
+      <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel="Save to your jobs" />
+    </Card>
+  );
+}
+
+/** One saved job, opened: the status, your notes and the text that was saved with it. */
+function JobOpen({ job, onChange, onRemoved, onClose }: { job: Job; onChange: (job: Job) => void; onRemoved: () => void; onClose: () => void }) {
+  const theme = useTheme();
+  const [full, setFull] = useState<Job | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [notes, setNotes] = useState(job.notes);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  useEffect(() => {
+    if (!job.hasText) return;
+    let gone = false;
+    live.job(job.id).then((j) => { if (!gone) setFull(j); }, (e) => { if (!gone) setProblem(messageOf(e)); });
+    return () => { gone = true; };
+  }, [job.id, job.hasText]);
+  const change = async (patch: Partial<Job>) => {
+    try { const next = await live.saveJob({ id: job.id, ...patch }); onChange(next); setProblem(null); return true; }
+    catch (e) { setProblem(messageOf(e)); return false; }
+  };
+  return (
+    <Card>
+      <Row style={styles.between}>
+        <View style={styles.flex}><T size="lg" bold>{job.title}</T><T size="sm" tone="soft">{[job.company, job.place].filter(Boolean).join(' · ') || 'No company yet'}</T></View>
+        <Button quiet onPress={onClose}>Close</Button>
+      </Row>
+      <Choice label="Status" options={JOB_STATUS} names={statusName} value={job.status} onChange={(status) => { if (status && status !== job.status) change({ status }).then((ok) => { if (ok) track('job_status_changed', { status }); }); }} />
+      {job.url !== '' && <Row><Outside href={job.url}>Open the posting ↗</Outside></Row>}
+      {job.requirements.length > 0 && <><Label>What it asks for</Label><PageText text={job.requirements.map((r) => `- ${r}`).join('\n')} /></>}
+      <Field label="Your notes" tall value={notes} onChangeText={(t) => { setNotes(t); setState('idle'); }} maxLength={2000} placeholder="Who you spoke to, what to prepare, when to follow up" />
+      <Row>
+        {notes.trim() !== job.notes && <Button disabled={state === 'saving'} onPress={async () => { setState('saving'); setState((await change({ notes: notes.trim() })) ? 'saved' : 'idle'); }}>{state === 'saving' ? 'Saving.' : 'Save notes'}</Button>}
+        {state === 'saved' && <T size="xs" tone="soft">Saved.</T>}
+      </Row>
+      {problem && <Warn>{problem}</Warn>}
+      {job.hasText && <>
+        <Label>The posting, as saved</Label>
+        <ScrollView style={[styles.pageBox, { borderColor: theme.line, backgroundColor: theme.background }]} contentContainerStyle={styles.pageIn}>
+          {full?.text ? <PageText text={full.text} /> : <T size="sm" tone="soft">{problem ? 'The text could not be loaded.' : 'Loading the text.'}</T>}
+        </ScrollView>
+      </>}
+      <Row><RemoveAsk what="this job" onRemove={async () => { try { await live.removeJob(job.id); track('job_removed'); onRemoved(); return null; } catch (e) { return messageOf(e); } }} /></Row>
+    </Card>
+  );
+}
+
+function LiveJobs() {
+  const theme = useTheme();
+  const [tab, setTab] = useView(LIVE_TABS);
+  const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  const [only, setOnly] = useState<JobStatus | ''>('');
+  const [open, setOpen] = useState<string | null>(null);
+  // Find by link
+  const [link, setLink] = useState('');
+  const [reading, setReading] = useState(false);
+  const [page, setPage] = useState<Page | null>(null);
+  const [byHand, setByHand] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let gone = false;
+    live.jobs().then((all) => { if (!gone) { setJobs(all); setFailed(null); } }, (e) => { if (!gone) setFailed(messageOf(e)); });
+    return () => { gone = true; };
+  }, [tries]);
+
+  const read = async () => {
+    const url = link.trim();
+    if (!url) return setProblem('Paste the link to the job first.');
+    if (!/^https:\/\//i.test(url)) return setProblem('We can only read public https pages. The link should start with https://');
+    setReading(true); setProblem(null); setPage(null); setByHand(false);
+    try { setPage(await live.readLink(url)); track('job_link_read', { ok: true }); }
+    catch (e) { setProblem(messageOf(e)); track('job_link_read', { ok: false }); }
+    setReading(false);
+  };
+  const saved = (job: Job) => { setJobs((all) => [job, ...(all ?? [])]); setPage(null); setByHand(false); setLink(''); setOpen(job.id); setTab('Your jobs'); };
+  const shown = (jobs ?? []).filter((j) => !only || j.status === only);
+  const count = (s: JobStatus) => (jobs ?? []).filter((j) => j.status === s).length;
+
+  return (
+    <Screen title="Jobs" lede="Every job you are going for, saved from its link, with where each one stands." action={<Segmented options={LIVE_TABS} value={tab} onChange={setTab} />}>
+      {tab === 'Your jobs' && <>
+        {jobs === null && !failed && <Notice loading>Loading your jobs.</Notice>}
+        {failed && <Notice error={failed} onRetry={() => { setFailed(null); setTries((n) => n + 1); }} />}
+        {jobs !== null && !failed && jobs.length === 0 && <Notice title="No jobs saved yet." action={<Button onPress={() => setTab('Find by link')}>Add a job by its link</Button>}>Paste the link to a posting. We read the page, you check it, and it is kept here with its status.</Notice>}
+        {jobs !== null && jobs.length > 0 && <>
+          <Row gap={Spacing.three}>
+            <Stat label="In play" value={`${jobs.filter((j) => j.status !== 'closed').length}`} />
+            <Stat label="Applied" value={`${count('applied')}`} />
+            <Stat label="Interviews" value={`${count('interview')}`} />
+            <Stat label="Offers" value={`${count('offer')}`} />
+          </Row>
+          <Choice label="Show" none="All" options={JOB_STATUS} names={(s) => `${statusName(s)} ${count(s)}`} value={only} onChange={setOnly} />
+          {shown.length === 0 && <Notice>No job has that status.</Notice>}
+          {shown.map((j) => open === j.id
+            ? <JobOpen key={j.id} job={j} onClose={() => setOpen(null)} onChange={(next) => setJobs((all) => (all ?? []).map((x) => (x.id === next.id ? { ...next, hasText: next.hasText ?? x.hasText } : x)))} onRemoved={() => { setJobs((all) => (all ?? []).filter((x) => x.id !== j.id)); setOpen(null); }} />
+            : (
+              <Card key={j.id}>
+                <Row style={styles.between}>
+                  <View style={styles.flex}><T size="lg" bold>{j.title}</T><T size="sm" tone="soft">{[j.company, j.place].filter(Boolean).join(' · ') || 'No company yet'}</T></View>
+                  <Pill dot={STATUS[j.status].color}>{statusName(j.status)}</Pill>
+                </Row>
+                {j.notes !== '' && <T size="sm" tone="soft" numberOfLines={2}>{j.notes}</T>}
+                <Row style={styles.between}>
+                  <T size="xs" tone="soft">{j.requirements.length > 0 ? `${j.requirements.length} things asked for · ` : ''}saved {new Date(j.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</T>
+                  <Button quiet label={`Open ${j.title}`} onPress={() => setOpen(j.id)}>Open</Button>
+                </Row>
+              </Card>
+            ))}
+        </>}
+      </>}
+
+      {tab === 'Find by link' && <>
+        <Card>
+          <Label>Paste a link to a job</Label>
+          <T size="sm" tone="soft">From a company&apos;s careers page or a job board. We read that one public page and show you what matters. Nothing is saved until you say so.</T>
+          <Row style={styles.nowrap}>
+            <TextInput value={link} onChangeText={(t) => { setLink(t); setProblem(null); }} placeholder="https://…" placeholderTextColor={theme.textSecondary} accessibilityLabel="Job link" autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={read}
+              style={[styles.input, { borderColor: theme.line, color: theme.text, backgroundColor: theme.background }]} />
+            <Button onPress={read} disabled={reading}>{reading ? 'Reading.' : 'Read this page'}</Button>
+          </Row>
+          {problem && <Warn>{problem}</Warn>}
+          <Row style={styles.between}>
+            <T size="xs" tone="soft" style={styles.flex}>20 pages a day. Pages that need a sign-in cannot be read.</T>
+            {!byHand && !page && <Button quiet onPress={() => { setByHand(true); setProblem(null); }}>No link? Add it by hand</Button>}
+          </Row>
+        </Card>
+        {reading && <Notice loading>Reading the page. This can take a few seconds.</Notice>}
+        {page && <JobDraft key={page.url} page={page} start={{ ...NO_DRAFT, title: page.job?.title || page.title, company: page.job?.company || page.site, place: page.job?.place ?? '', url: page.url, text: page.text, requirements: (page.job?.requirements ?? []).join('\n') }} onSaved={saved} onCancel={() => setPage(null)} />}
+        {byHand && <JobDraft start={{ ...NO_DRAFT, url: /^https?:\/\//i.test(link.trim()) ? link.trim() : '' }} onSaved={saved} onCancel={() => setByHand(false)} />}
+      </>}
+    </Screen>
+  );
+}
 
 function Jobs() {
   const theme = useTheme();
@@ -89,13 +282,13 @@ function Jobs() {
       {tab === 'Find by link' && <>
         <Card>
           <Label>Paste a link to a job</Label>
-          <T size="sm" tone="soft">From a company's careers page or a job board. We read the page and compare it with your log.</T>
+          <T size="sm" tone="soft">From a company&apos;s careers page or a job board. We read the page and compare it with your log.</T>
           <Row style={styles.nowrap}>
             <TextInput value={link} onChangeText={setLink} placeholder="https://…" placeholderTextColor={theme.textSecondary} accessibilityLabel="Job link" autoCapitalize="none"
               style={[styles.input, { borderColor: theme.line, color: theme.text, backgroundColor: theme.background }]} />
             <Button onPress={() => { if (!link) setLink(FOUND.url); setRead(true); }}>Read this job</Button>
           </Row>
-          <T size="xs" tone="soft">No link? Paste the job description as text in Resumes, under "Tailor it from your log".</T>
+          <T size="xs" tone="soft">No link? Paste the job description as text in Resumes, under &quot;Tailor it from your log&quot;.</T>
         </Card>
         {read && (
           <Card>
@@ -138,6 +331,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   right: { alignItems: 'flex-end' },
   nowrap: { flexWrap: 'nowrap' },
+  paste: { minHeight: 180 },
+  pageBox: { maxHeight: 460, borderWidth: 1, borderRadius: 12 },
+  pageIn: { padding: Spacing.three },
   input: { flex: 1, borderWidth: 1, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 14, ...({ outlineStyle: 'none' } as object) },
   board: { gap: Spacing.three, paddingBottom: Spacing.one },
   lane: { width: 272, gap: Spacing.two + 2, borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, padding: Spacing.two + 4, alignSelf: 'flex-start', minHeight: 140 },
@@ -147,5 +343,4 @@ const styles = StyleSheet.create({
   company: { flexGrow: 1, flexBasis: 300, maxWidth: 420 },
 });
 
-// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
-export default soonInLive(Jobs, 'Jobs');
+export default liveOr(LiveJobs, Jobs);

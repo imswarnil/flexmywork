@@ -67,6 +67,7 @@
       "Action": [
         "ses:GetAccount",
         "cloudwatch:GetMetricData",
+        "cloudwatch:ListMetrics",
         "ce:GetCostAndUsage",
         "ce:GetCostForecast"
       ],
@@ -82,6 +83,22 @@
       "Sid": "AccountCount",
       "Effect": "Allow",
       "Action": "cognito-idp:DescribeUserPool",
+      "Resource": "arn:aws:cognito-idp:ap-south-1:424052746059:userpool/ap-south-1_UdlcFcDxy"
+    },
+    {
+      "Sid": "AccountsInOurPoolOnly",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:ListUsers",
+        "cognito-idp:ListGroups",
+        "cognito-idp:ListUsersInGroup",
+        "cognito-idp:AdminGetUser",
+        "cognito-idp:AdminListGroupsForUser",
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:AdminDisableUser",
+        "cognito-idp:AdminEnableUser",
+        "cognito-idp:AdminDeleteUser"
+      ],
       "Resource": "arn:aws:cognito-idp:ap-south-1:424052746059:userpool/ap-south-1_UdlcFcDxy"
     },
     {

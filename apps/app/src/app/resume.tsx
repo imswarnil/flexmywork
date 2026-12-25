@@ -58,7 +58,7 @@ function Resume() {
           <Card>
             <Label>1 · The job</Label>
             <Segmented options={FROM} value={from} onChange={setFrom} />
-            <TextInput multiline={from === 'Job description'} placeholder={from === 'Job role' ? 'A job title, like "GTM Salesforce engineer"' : from === 'Job description' ? 'Paste the job description here' : 'https://…'} placeholderTextColor={theme.textSecondary} accessibilityLabel={from}
+            <TextInput multiline={from === 'Job description'} placeholder={from === 'Job role' ? 'A job title, like "Staff engineer, platform"' : from === 'Job description' ? 'Paste the job description here' : 'https://…'} placeholderTextColor={theme.textSecondary} accessibilityLabel={from}
               style={[styles.input, from === 'Job description' && styles.tall, { borderColor: theme.line, color: theme.text, backgroundColor: theme.background }]} />
           </Card>
           <Card>

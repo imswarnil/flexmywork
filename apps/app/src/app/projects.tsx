@@ -4,10 +4,90 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Check, Divider, Field, Label, Pill, Row, Screen, Segmented, Split, Stat, T , soonInLive } from '@/components/ui';
+import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/forms';
+import { Button, Card, Check, Divider, Field, Label, Notice, Pill, Row, Screen, Segmented, Split, Stat, T, liveOr } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
+import type { Project as SavedProject } from '@/data/live';
 import { KIND, PROJECT_INFO, PROJECT_TYPES, WORK, shortDay, type Project } from '@/data/sample';
 import { useStore } from '@/data/store';
+import { useWork } from '@/data/work';
+
+function ProjectForm({ project, onDone }: { project?: SavedProject; onDone: () => void }) {
+  const { companies, saveProject } = useWork();
+  const [name, setName] = useState(project?.name ?? '');
+  const [companyId, setCompanyId] = useState(project?.companyId ?? '');
+  const [about, setAbout] = useState(project?.about ?? '');
+  const [tech, setTech] = useState((project?.tech ?? []).join(', '));
+  const [links, setLinks] = useState((project?.links ?? []).join('\n'));
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = async () => {
+    if (!name.trim()) return setProblem('The project needs a name.');
+    setSaving(true);
+    const said = await saveProject({ id: project?.id, name: name.trim(), companyId, about: about.trim(), tech: listOf(tech).slice(0, 20), links: listOf(links).slice(0, 5) });
+    setSaving(false);
+    if (said) setProblem(said); else onDone();
+  };
+  return (
+    <Card>
+      <Label>{project ? 'Change this project' : 'Add a project'}</Label>
+      <Choice label="Where it belongs" none="Side project" options={companies.map((c) => c.id)} names={(id) => companies.find((c) => c.id === id)?.name ?? ''} value={companyId} onChange={setCompanyId} />
+      <View style={formStyles.grid}>
+        <Field label="Name" value={name} onChangeText={setName} maxLength={100} placeholder="Like: Faster reports" box={formStyles.whole} autoFocus />
+        <Field label="What it is" tall value={about} onChangeText={setAbout} maxLength={500} placeholder="One or two plain sentences" box={formStyles.whole} />
+        <Field label="Technologies, separated by commas" value={tech} onChangeText={setTech} box={formStyles.half} />
+        <Field label="Links, one per line (up to 5)" tall value={links} onChangeText={setLinks} box={formStyles.half} autoCapitalize="none" />
+      </View>
+      <FormBar onSave={save} onCancel={onDone} saving={saving} problem={problem} saveLabel={project ? 'Save' : 'Add project'} />
+    </Card>
+  );
+}
+
+// A signed-in person's own projects, saved to their account.
+function LiveProjects() {
+  const { entries } = useStore();
+  const { companies, projects, loading, failed, reload, removeProject } = useWork();
+  const [editing, setEditing] = useState<string | null>(null);   // an id, or 'new'
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const shown = projects.filter((p) => filter === 'All' || (filter === 'Side project') === !p.companyId);
+  const count = (p: SavedProject) => entries.filter((e) => e.projectId === p.id).length;
+  return (
+    <Screen title="Projects" lede="What you built and with what. Pick a project when you write an entry, and the entries gather here." action={<Button onPress={() => setEditing(editing === 'new' ? null : 'new')}>{editing === 'new' ? 'Close' : 'Add a project'}</Button>}>
+      {editing === 'new' && <ProjectForm onDone={() => setEditing(null)} />}
+      {loading ? <Notice loading>Loading your projects.</Notice>
+        : failed ? <Notice error={failed} onRetry={reload} />
+        : projects.length === 0 ? (editing !== 'new' && <Notice title="No projects yet." action={<Button onPress={() => setEditing('new')}>Add your first project</Button>}>A project can belong to a company or be your own. Entries you file under it are counted here.</Notice>)
+        : <>
+          <Row style={styles.between}>
+            <Segmented options={FILTERS} value={filter} onChange={setFilter} />
+            <T size="sm" tone="soft">{shown.length} {shown.length === 1 ? 'project' : 'projects'}</T>
+          </Row>
+          {shown.length === 0 && <Notice>None of that kind yet.</Notice>}
+          <View style={styles.grid}>
+            {shown.map((p) => {
+              if (editing === p.id) return <View key={p.id} style={styles.whole}><ProjectForm project={p} onDone={() => setEditing(null)} /></View>;
+              const company = companies.find((c) => c.id === p.companyId);
+              const n = count(p);
+              return (
+                <View key={p.id} style={styles.tile}>
+                  <Card style={styles.fill}>
+                    <Row style={styles.between}><Pill dot={company ? Brand.teal : Brand.sun}>{company ? 'Company project' : 'Side project'}</Pill><T size="xs" tone="soft">{n} {n === 1 ? 'entry' : 'entries'} loaded</T></Row>
+                    <T size="lg" bold>{p.name}</T>
+                    {company && <T size="xs" tone="soft">{company.name}{company.confidential ? '  🔒' : ''}</T>}
+                    {p.about !== '' && <T size="sm" tone="soft">{p.about}</T>}
+                    {p.tech.length > 0 && <Row>{p.tech.map((t) => <Pill key={t}>{t}</Pill>)}</Row>}
+                    {p.links.length > 0 && <Row>{p.links.map((l) => <T key={l} size="xs" tone="soft" numberOfLines={1}>↗ {l}</T>)}</Row>}
+                    <View style={styles.fill} />
+                    <Row><Button quiet label={`Edit ${p.name}`} onPress={() => setEditing(p.id)}>Edit</Button><RemoveAsk what={p.name} note="No entry is deleted." onRemove={() => removeProject(p.id)} /></Row>
+                  </Card>
+                </View>
+              );
+            })}
+          </View>
+        </>}
+    </Screen>
+  );
+}
 
 const FILTERS = ['All', ...PROJECT_TYPES] as const;
 const BLANK = { name: '', what: '', features: '', tech: '', skills: '', links: '', dates: '' };
@@ -125,7 +205,7 @@ const styles = StyleSheet.create({
   form: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 2 },
   half: { flexGrow: 1, flexBasis: 280 },
   whole: { flexBasis: '100%' },
+  between2: { justifyContent: 'space-between' },
 });
 
-// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
-export default soonInLive(Projects, 'Projects');
+export default liveOr(LiveProjects, Projects);

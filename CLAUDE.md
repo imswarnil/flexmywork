@@ -49,6 +49,19 @@ self-host, paid hosted version.
   which takes on `flexmywork-app-data-role` narrowed to that one person. Limits: `src/limits.mjs`. Checks and the
   secret check: `src/check.mjs`. Never log entry text, names or ids. Tests: `pnpm --filter @flexmywork/app-api test`.
   Created once with `infra/create-app-api.sh`, published with `scripts/deploy-app-api.sh`.
+  It also holds companies, projects, skills, saved jobs, an imported resume, search and export; every route is in
+  `services/app/API.md`. It reads one public page when a person pastes a job link (`src/fetch.mjs`: https only, public
+  addresses only, checked again on every redirect; do not loosen it). Entries get an embedding from one Bedrock model
+  when that is switched on (`src/embed.mjs`); private entries and confidential companies are never sent. Counts of
+  routes used go to CloudWatch (`Flexmywork/App`), names only. Settings: `scripts/set-app-key.sh`.
+- The Claude connector (`services/app/src/mcp.mjs`, `docs/connector.md`) is written and tested but NOT switched on:
+  `infra/create-connector.sh` has never been run and needs the owner's go-ahead (a second function, an unsigned
+  address guarded by a header only CloudFront knows, and a Cognito client).
+- The app has guest mode ("Explore as a guest"): the made-up person, nothing sent or saved. App analytics
+  (`apps/app/src/lib/analytics.ts`) send event names only and follow the same consent rule as the site.
+- The console also lists sign-in accounts (invite, disable, remove; never yourself or an owner), app usage, and has
+  one search over everything (`services/admin/src/{accounts,appusage,search}.mjs`). Blog and newsletter share one
+  block editor (`infra/admin/js/editor.js`).
 - `scripts/deploy-app.sh` publishes the app's web build to `app.flexmywork.com` in `live` mode (sign-in, then the saved log; `EXPO_PUBLIC_MODE=preview` gives sign-in, then
   sample data). Those files are public, so everyone in `src/data/sample.ts` is made up; keep it that way.
 - The app's base layer: `apps/app/src/lib/` (`config`, `session`, `api`) and `src/data/repo.ts` (sample or live,

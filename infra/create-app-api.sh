@@ -10,6 +10,15 @@
 #                              the second role.
 #   flexmywork-app-data-role   can read and write rows of the table. The function takes it on for one
 #                              person at a time, narrowed to that person's rows (services/app/src/scope.mjs).
+# The function's own role may also call one Bedrock model, to make an embedding of an entry (the log as
+# memory). That model must be switched on for the account in the Bedrock console (Model access), which
+# only the owner can do; until then entries are saved without one and search goes by words.
+#
+# Settings the function reads (none is needed for it to start). The secret ones are never written here:
+#   GIPHY_KEY          GIF search for entries          scripts/set-app-key.sh GIPHY_KEY
+#   CONNECTOR_CLIENT   the Claude connector's client   infra/create-connector.sh sets it
+#   EMBED_MODEL, EMBED_REGION   default amazon.titan-embed-text-v2:0 in this region. Another region or
+#                      model also needs the Resource in infra/app-api-role-policy.json changed.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export AWS_PROFILE="${AWS_PROFILE:-flexmywork}" AWS_REGION=ap-south-1 AWS_DEFAULT_REGION=ap-south-1 AWS_PAGER=""
@@ -63,16 +72,23 @@ fi
 aws iam put-role-policy --role-name "$DATA_ROLE" --policy-name app-data --policy-document "$(policy app-data-role-policy.json)"
 
 echo "==> Function"
-# the app API's code, plus the token check it shares with the public API
-(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs api/src/token.mjs)
+# the app API's code, plus what it shares with the public API: the token check and the GIF search
+(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs)
 if ! aws lambda get-function --function-name "$FN" >/dev/null 2>&1; then
   aws logs create-log-group --log-group-name "/aws/lambda/$FN" 2>/dev/null || true
   aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 30
   # no reserved concurrency: the account's limit is low, and reserving some would take it from the other functions
   aws lambda create-function --function-name "$FN" --runtime nodejs24.x --architectures arm64 --handler app/index.handler \
-    --role "arn:aws:iam::$ACCOUNT:role/$ROLE" --timeout 10 --memory-size 256 --zip-file "fileb://$TMP/app.zip" \
+    --role "arn:aws:iam::$ACCOUNT:role/$ROLE" --timeout 20 --memory-size 512 --zip-file "fileb://$TMP/app.zip" \
     --environment "Variables={TABLE_NAME=$TABLE,DATA_ROLE_ARN=arn:aws:iam::$ACCOUNT:role/$DATA_ROLE}" --query FunctionArn --output text
   aws lambda wait function-active --function-name "$FN"
+fi
+# Set every run, so a function made earlier gets them too. Reading a page by its link may take 8 seconds
+# and a search compares a few thousand vectors; the settings (environment) are not touched by this.
+if [ "$(aws lambda get-function-configuration --function-name "$FN" --query '[Timeout,MemorySize]' --output text | tr '\t' ' ')" != "20 512" ]; then
+  aws lambda wait function-updated --function-name "$FN"
+  aws lambda update-function-configuration --function-name "$FN" --timeout 20 --memory-size 512 --query LastModified --output text
+  aws lambda wait function-updated --function-name "$FN"
 fi
 
 echo "==> Address, open to CloudFront only"
@@ -121,3 +137,4 @@ else
 fi
 echo "==> Done. Later changes to the code: scripts/deploy-app-api.sh"
 echo "    Then publish the app in live mode: EXPO_PUBLIC_MODE=live scripts/deploy-app.sh"
+echo "    GIF search: scripts/set-app-key.sh GIPHY_KEY     The Claude connector: infra/create-connector.sh"
