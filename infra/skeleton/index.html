@@ -8,8 +8,12 @@
 <title>Flexmywork __NAME__</title>
 <style>
   html, body { height: 100%; margin: 0; }
-  body { display: grid; place-items: center; background: #f6f4ee; color: #14161a; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { width: min(26rem, calc(100vw - 3rem)); transition: width 0.2s; border: 1px solid #e4dfd2; border-radius: 1.5rem; background: #fffdf8; padding: 2rem; text-align: center; }
+  body { display: grid; place-items: center; background: #f6f4ee url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3Cpattern id=%22d%22 width=%2236%22 height=%2236%22 patternUnits=%22userSpaceOnUse%22%3E%3Ccircle cx=%2218%22 cy=%2218%22 r=%221.6%22 fill=%22%2314161a%22 opacity=%220.14%22/%3E%3C/pattern%3E%3C/defs%3E%3Crect width=%221600%22 height=%221000%22 fill=%22%23f6f4ee%22/%3E%3Crect width=%221600%22 height=%221000%22 fill=%22url%28%23d%29%22/%3E%3Ccircle cx=%221500%22 cy=%22-40%22 r=%22260%22 fill=%22%231fa59c%22/%3E%3Ccircle cx=%221560%22 cy=%22980%22 r=%22300%22 fill=%22%23ff5a1f%22/%3E%3Ccircle cx=%2260%22 cy=%22940%22 r=%22190%22 fill=%22%23f2b705%22/%3E%3Cg transform=%22translate%28150 150%29 rotate%28-8%29%22%3E%3Crect width=%22150%22 height=%22190%22 rx=%2214%22 fill=%22%23fffdf8%22 stroke=%22%2314161a%22 stroke-width=%225%22/%3E%3Cpath d=%22M110 0 L150 40 L110 40 Z%22 fill=%22%23ff5a1f%22 stroke=%22%2314161a%22 stroke-width=%225%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 78h98M26 108h98M26 138h62%22 stroke=%22%2314161a%22 stroke-width=%227%22 stroke-linecap=%22round%22/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat fixed; color: #14161a; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { width: min(26rem, calc(100vw - 3rem)); transition: width 0.2s; border: 1px solid #e4dfd2; border-radius: 1.5rem; background: #fffdf8; padding: 2.4rem 2rem; text-align: center; box-shadow: 0 30px 60px -30px rgb(20 22 26 / 0.45); }
+  .tag { margin: 0.9rem 0 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: #14161a; }
+  .tag span { color: #ff5a1f; }
+  .safe { margin-top: 1rem; font-size: 0.8rem; }
+  #signin { width: 100%; }
   .mark { display: inline-grid; gap: 5px; margin-bottom: 1rem; }
   .mark i { display: block; height: 9px; border-radius: 9px; background: #14161a; }
   .mark i:nth-child(1) { width: 44px; } .mark i:nth-child(2) { width: 30px; } .mark i:nth-child(3) { width: 9px; background: #ff5a1f; }
@@ -36,6 +40,7 @@
 <main>
   <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
   <h1>Flexmywork __NAME__</h1>
+  <p class="tag" id="tag">Log what you did.<br><span>We remember the rest.</span></p>
   <p id="line">__LINE__</p>
   <div id="in" hidden>
     <p class="who" id="who"></p><p id="note"></p>
@@ -45,7 +50,6 @@
       <h2>Where to look</h2>
       <div class="links">
         <a href="https://us.posthog.com/project/645720" rel="noopener"><b>PostHog</b><small>Pages, buttons, funnels</small></a>
-        <a href="https://analytics.google.com/analytics/web/#/a421941305p571584395/reports/intelligenthome" rel="noopener"><b>Google Analytics</b><small>Where visitors come from</small></a>
         <a href="https://search.google.com/search-console?resource_id=sc-domain%3Aflexmywork.com" rel="noopener"><b>Search Console</b><small>How Google sees the site</small></a>
         <a href="https://ap-south-1.console.aws.amazon.com/console/home?region=ap-south-1" rel="noopener"><b>AWS</b><small>Hosting, sign-in, email, cost</small></a>
         <a href="https://github.com/imswarnil/flexmywork" rel="noopener"><b>GitHub</b><small>Code, pull requests, deploys</small></a>
@@ -57,6 +61,7 @@
     <button class="quiet" id="signout">Sign out</button>
   </div>
   <button id="signin" hidden>Sign in</button>
+  <p class="safe" id="safe">Password, then a code sent to your email.</p>
 </main>
 <script>
 // Sign-in with the Flexmywork user pool: the standard code flow with PKCE, no secret in the page.
@@ -87,14 +92,14 @@ async function numbers() {
 function show() {
   const c = claims(sessionStorage.getItem('id') || '');
   const ok = c && c.exp * 1000 > Date.now() && c.aud === CLIENT;
-  $('signin').hidden = !!ok; $('in').hidden = !ok;
+  $('signin').hidden = !!ok; $('in').hidden = !ok; $('tag').hidden = !!ok; $('safe').hidden = !!ok;
   if (!ok) return;
   const groups = c['cognito:groups'] || [];
   const allowed = !NEEDS.length || NEEDS.some((g) => groups.includes(g));
   $('who').textContent = 'Signed in as ' + c.email;
   const board = NEEDS.length > 0 && allowed;   // only the admin address has a console
   $('note').textContent = board ? '' : allowed ? 'You are in. The rest is being built.' : 'This account may not open this page.';
-  $('console').hidden = !board; document.querySelector('main').classList.toggle('wide', board); $('line').hidden = board;
+  $('console').hidden = !board; document.querySelector('main').classList.toggle('wide', board); $('line').hidden = board; $('tag').hidden = true; $('safe').hidden = true;
   if (board) numbers();
 }
 (async () => {
