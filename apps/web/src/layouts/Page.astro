@@ -6,8 +6,8 @@ import Base from './Base.astro';
 import NavIcon from '../components/NavIcon.astro';
 import Logo from '../components/Logo.astro';
 import Footer from '../components/Footer.astro';
-interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][]; ruled?: boolean }
-const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs, ruled = false } = Astro.props;
+interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][] }
+const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs } = Astro.props;
 const crumbLd = crumbs && { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://www.flexmywork.com${href === '/' ? '' : href}` })) };
 const menu = [['Blog', '/blog', 'blog'], ['Contact', '/contact', 'contact']];
 ---
@@ -24,7 +24,7 @@ const menu = [['Blog', '/blog', 'blog'], ['Contact', '/contact', 'contact']];
       </div>
     </header>
 
-    <div class:list={['page-band border-b border-line', ruled && 'ruled']}>
+    <div class="page-band border-b border-line">
       <div class="mx-auto w-full max-w-5xl px-6 pb-10 pt-12 sm:pt-16">
         {crumbs && (
           <nav class="crumbs" aria-label="Breadcrumb">
@@ -92,11 +92,6 @@ const menu = [['Blog', '/blog', 'blog'], ['Contact', '/contact', 'contact']];
 </script>
 
 <style is:global>
-  .page-band.ruled { position: relative; background:
-    radial-gradient(60rem 18rem at 85% -30%, rgb(255 90 31 / 0.12), transparent 70%),
-    linear-gradient(90deg, transparent 0 calc(50% - 31.2rem), rgb(217 69 15 / 0.28) calc(50% - 31.2rem) calc(50% - 31.2rem + 1.5px), transparent calc(50% - 31.2rem + 1.5px)),
-    repeating-linear-gradient(180deg, transparent 0 2.1rem, rgb(20 22 26 / 0.07) 2.1rem calc(2.1rem + 1px)),
-    var(--card); }
   .crumbs { margin-bottom: 1.1rem; font-size: 0.85rem; color: var(--muted); }
   .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem; }
   .crumbs li { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
