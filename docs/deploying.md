@@ -22,6 +22,20 @@ CloudFront. There are two environments.
 The admin page has no staging: it is worked on locally and published straight to
 `admin.flexmywork.com` (`PAGE_ONLY=1 infra/create-site.sh admin`).
 
+## Addresses
+
+| Address | What it is | Staging |
+|---|---|---|
+| `flexmywork.com` | The public site (`apps/web`) | `staging.flexmywork.com` |
+| `www.flexmywork.com` | Redirects to `flexmywork.com` | |
+| `app.flexmywork.com` | The product app (`apps/app`), behind sign-in | `staging-app.flexmywork.com`, to be made when the app is first deployed |
+| `admin.flexmywork.com` | The team's console, owner and admin only | none: local, then live |
+| `flexmywork.auth.ap-south-1.amazoncognito.com` | The sign-in page | the same one |
+
+Each address has its own private bucket and its own CloudFront distribution, so a mistake in one cannot
+change another. A new address is made with `infra/create-site.sh`. The app will get the same two-branch
+flow as the site: `staging` publishes to its staging address, `main` to the live one.
+
 ## Names in AWS
 
 Names say what the thing is, in plain words, starting with `flexmywork-`: `flexmywork-newsletter`
