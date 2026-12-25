@@ -102,6 +102,14 @@ test("a message can be answered, and the answer is kept with it", async () => {
   assert.deepEqual(sent.at(-1).Destination.ToAddresses, ["dee@example.com"]);
   assert.match(sent.at(-1).Content.Simple.Body.Text.Data, /On 1 January\.[\s\S]*> When does it open\?/);
   assert.deepEqual([contact.get("m1").status, contact.get("m1").replies.length], ["answered", 1]);
+  assert.ok(sent.at(-1).Content.Simple.Body.Html.Data.includes("On 1 January."), "and it goes out designed too");
+  const look = await out(m.messagePreview({ id: "m1", text: "**Soon**" }));
+  assert.ok(/<strong[^>]*>Soon<\/strong>/.test(look.html) && look.html.includes("When does it open?"));
+  const n = sent.length;
+  assert.equal((await out(m.messagePreview({ id: "nope", text: "x" }))).status, 400);
+  assert.equal(sent.length, n, "a look sends nothing");
+  assert.equal((await out(m.messageReply({ id: "m1", text: "All set.", done: true }))).state, "done");
+  assert.deepEqual([contact.get("m1").status, contact.get("m1").replies.length], ["done", 2], "send and mark done closes it");
 });
 
 test("the roadmap and changelog are cleaned before they are saved", async () => {
@@ -110,6 +118,23 @@ test("the roadmap and changelog are cleaned before they are saved", async () => 
   assert.deepEqual(saved.board.roadmap.map((c) => [c.id, c.state]), [["the-work-log", "building"], ["the-work-log-2", "planned"]]);
   assert.deepEqual(saved.board.changelog.map((s) => s.title), ["New", "Old"]);
   assert.equal((await out(m.contentRead())).board.roadmap.length, 2);
+});
+
+test("roadmap cards have a type, and a changelog entry being written stays out of what the site reads", async () => {
+  const pic = "https://flexmywork.com/media/2026/12/shot-ab12cd.png";
+  const saved = await out(m.contentWrite({ roadmap: [{ id: "work-log", title: "Log", type: "bug", state: "building" }, { title: "Old card", kind: "idea" }, { title: "Odd", type: "<x>" }],
+    changelog: [{ title: "Shipped", date: "2026-12-20", tags: ["new", "nonsense", "new"], body: "## Faster\n\n- **Search** is quicker\n\n![A shot](" + pic + "#wide)\n*Caption*\n\n![no](https://evil.example/x.png)\n\n---".replace(/\\n/g, "\n") },
+      { title: "Not yet", date: "2026-12-26", status: "draft", points: ["Soon"] }] }));
+  assert.deepEqual(saved.board.roadmap.map((c) => [c.id, c.type, c.kind]), [["work-log", "bug", "fix"], ["old-card", "idea", "idea"], ["odd", "feature", "plan"]], "a vote stays with its id, and the site's first shape is kept");
+  assert.deepEqual(saved.board.changelog.map((s) => [s.title, s.status]), [["Not yet", "draft"], ["Shipped", "published"]]);
+  const stored = JSON.parse(list.get("#content").board);
+  assert.deepEqual(stored.changelog.map((s) => s.title), ["Shipped"], "the public API only ever holds published entries");
+  assert.ok(!list.get("#content").board.includes("Not yet"));
+  const s = stored.changelog[0];
+  assert.deepEqual([s.tags, s.pictures, s.status], [["new"], [{ url: pic, alt: "A shot" }], undefined], "pictures only from our library");
+  assert.deepEqual(s.points, ["Faster", "Search is quicker", "Caption", "![no](https://evil.example/x.png)"].slice(0, 3).concat(s.points.slice(3)));
+  assert.ok(!s.points.join(" ").includes(pic));
+  assert.equal((await out(m.contentRead())).board.changelog.length, 2, "the console sees both");
 });
 
 test("pictures: only real picture types, named from your words, under media/", async () => {
@@ -126,15 +151,40 @@ test("the words of each email can be changed, previewed and put back", async () 
   assert.deepEqual(first.map((t) => t.id), ["welcome", "update", "reply"]);
   const field = (list, id, key) => list.find((t) => t.id === id).fields.find((f) => f.key === key).value;
   assert.match(field(first, "welcome", "subject"), /Welcome to Flexmywork/);
+  assert.deepEqual(first[2].placeholders.map((p) => p.key), ["name", "answer", "date", "message"], "the reply says what it fills in");
   const preview = await out(m.templatePreview({ id: "welcome", values: { heading: "Hello <b>you</b>" } }));
   assert.ok(preview.html.includes("Hello &lt;b&gt;you&lt;/b&gt;"));
   assert.equal((await m.templatePreview({ id: "nope", values: {} })).statusCode, 400);
-  const saved = (await out(m.templateWrite({ id: "welcome", values: { subject: "Welcome aboard", paragraphs: "One.\n\nTwo." } }))).templates;
-  assert.deepEqual([saved[0].changed, field(saved, "welcome", "subject"), field(saved, "welcome", "paragraphs")], [true, "Welcome aboard", "One.\n\nTwo."]);
+  const saved = (await out(m.templateWrite({ id: "welcome", values: { subject: "Welcome aboard", body: "One.\n\n> **Note:** Two <i>." } }))).templates;
+  assert.deepEqual([saved[0].changed, field(saved, "welcome", "subject"), field(saved, "welcome", "body")], [true, "Welcome aboard", "One.\n\n> **Note:** Two <i>."]);
   assert.ok(saved[0].html.includes("One.") && saved[0].html.includes("on the list."), "what was left empty keeps the original words");
+  assert.ok(saved[0].html.includes("Two &lt;i&gt;.") && !saved[0].html.includes("Two <i>"), "the words are written as text");
   assert.equal(saved[1].changed, false, "other emails are untouched");
-  const reply = (await out(m.templateWrite({ id: "reply", values: { greeting: "Hello {name}," } }))).templates[2];
+  const reply = (await out(m.templateWrite({ id: "reply", values: { body: "Hello {name},\n\n{answer}\n\nBye" } }))).templates[2];
   assert.ok(reply.html.includes("Hello Sam,"));
+  const other = await out(m.templatePreview({ id: "reply", values: { body: "Hello {name},\n\n{answer}" }, samples: { name: "<Ravi>" } }));
+  assert.ok(other.html.includes("Hello &lt;Ravi,") && !other.html.includes("<Ravi"), "sample values are shown as text");
   const back = (await out(m.templateWrite({ id: "welcome", reset: true }))).templates;
   assert.deepEqual([back[0].changed, field(back, "welcome", "subject")], [false, field(first, "welcome", "subject")]);
+  await out(m.templateWrite({ id: "reply", reset: true }));
 });
+
+test("a test of an email goes to the person signed in, and to nobody else", async () => {
+  const before = sent.length;
+  assert.equal((await out(m.templateTest({ id: "welcome", values: {} }, {}))).status, 400, "no address, no test");
+  assert.equal((await out(m.templateTest({ id: "nope", values: {} }, { email: "owner@example.com" }))).status, 400);
+  assert.equal(sent.length, before);
+  assert.equal((await out(m.templateTest({ id: "reply", values: { subject: "Hi" }, to: "ada@example.com" }, { email: "owner@example.com" }))).status, 200);
+  assert.equal(sent.length, before + 1);
+  assert.deepEqual(sent.at(-1).Destination, { ToAddresses: ["owner@example.com"] }, "an address in the request is not used");
+  assert.match(sent.at(-1).Content.Simple.Subject.Data, /^\[Test\] Hi/);
+});
+
+test("the answer to a message: what the visitor wrote can never become a link or a picture", () => {
+  const mail = m.replyMail({}, { name: "<b>Dee</b>", answer: "On **1 January**.\n\n[**See the roadmap**](https://flexmywork.com/roadmap)", date: "2026-12-24", message: "Look ![x](https://evil.example/p.png) and [here](https://evil.example) <script>" });
+  assert.ok(/<strong[^>]*>1 January<\/strong>/.test(mail.html) && mail.html.includes('href="https://flexmywork.com/roadmap"'), "the owner's own words keep their marks");
+  assert.ok(!mail.html.includes("evil.example/p.png\"") && !mail.html.includes('href="https://evil.example"') && !mail.html.includes("<script>") && !mail.html.includes("<b>Dee"));
+  assert.match(mail.text, /On 1 January\.[\s\S]*> Look/);
+  assert.ok(m.replyMail({ body: "No answer here" }, { name: "Dee", answer: "Kept.", message: "x" }).text.includes("Kept."), "the answer is never left out");
+});
+

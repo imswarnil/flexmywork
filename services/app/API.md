@@ -32,6 +32,28 @@ Never 403 or 404 (CloudFront turns those into a page).
   text field of every route below.
 - A field the API does not name is ignored, never stored.
 - A request body may be 16 KB; `job` may be 64 KB and `resume` 200 KB.
+- **No model writes anything here.** The only model call is the embedding of an entry for search. The plan,
+  the interview preparation, the careers check and the resume reader are plain rules over the person's own
+  rows: every count, date and line they answer comes from something the person wrote or saved.
+- **One route needs no sign-in:** `GET public` (a published page). Every other route does.
+
+Routes at a glance:
+
+| About | GET | POST |
+| --- | --- | --- |
+| Profile | `me`, `export` | `me`, `account-remove` |
+| Entries | `entries` | `entry`, `entry-remove`, `gifs` |
+| Work | `companies`, `projects`, `skills` | `company`, `company-remove`, `project`, `project-remove`, `skill`, `skill-remove` |
+| Jobs | `jobs`, `job` | `job`, `job-remove`, `link` |
+| Resume | `resume` | `resume`, `resume-apply` |
+| Search | | `search`, `reindex` |
+| Documents | `docs` | `doc`, `doc-remove`, `folder`, `folder-remove` |
+| Website | `site`, `public` (no sign-in) | `site`, `site-publish` |
+| Dream roles | `watches` | `watch`, `watch-remove`, `watch-check` |
+| Roadmap | `plan` | `plan-step` |
+| Interview | `prepare` | `prepare-note` |
+| Notifications | `notifications` | `notifications-read` |
+| Support | `support` | `support`, `support-read` |
 
 ## Limits (all in `src/limits.mjs`)
 
@@ -43,6 +65,14 @@ Never 403 or 404 (CloudFront turns those into a page).
 | Searches of the log a day | 200 | 429 |
 | Embeddings a day (entries saved, edits, searches, reindex) | 300 | never an error: the entry is saved and filled in later, search falls back to words |
 | Companies / projects / skills / saved jobs | 50 / 200 / 200 / 100 | 422 `"You can keep up to 50 here. Remove one first."` |
+| Folders / documents / watches | 50 / 500 / 20 | 422, the same line |
+| Careers page checks a day | 10 | 429 |
+| Openings kept on one watch | 100 | the best matches are kept |
+| Entries chosen for the website | 30 | 422 |
+| Reads of public pages a minute, by one warm function | 120 | 429 |
+| Notifications kept | newest 100, each for 90 days | older ones go by themselves |
+| Support messages a day | 20, each up to 4000 characters | 429 / 422 |
+| Notes for one job's interview | 60, each up to 2000 characters | 422 |
 | Entry text | 2000 characters | 422 |
 | Resume text | 60 000 characters | 422 |
 
@@ -56,21 +86,27 @@ not counted, except a GIF search that GIPHY itself failed.
 ### `GET me`
 ```json
 { "ok": true, "name": "", "headline": "", "place": "", "about": "", "targetRole": "", "links": [],
+  "education": [{ "school": "", "degree": "", "start": "2014", "end": "2018" }],
   "counts": { "entries": 12, "today": 2, "perDay": 100 } }
 ```
 
 ### `POST me`
 Body: any of `name` (80), `headline` (160), `place` (80), `about` (1000, new lines kept), `targetRole` (120),
-`links` (up to 8, each up to 300). A field not sent is left alone; `""` or `[]` empties it.
-Answer: `{ ok, name, headline, place, about, targetRole, links }`. Nothing to save: 400.
+`links` (up to 8, each up to 300), `education` (up to 10 of `{ school (120), degree (160), start, end }`; `start`
+and `end` are `yyyy-mm`, `yyyy` or `""`; each needs a school or a degree; the list sent replaces the whole list).
+A field not sent is left alone; `""` or `[]` empties it.
+Answer: `{ ok, name, headline, place, about, targetRole, links, education }`. Nothing to save: 400.
 
 ### `GET export`
 Everything the person has, as one object. No vectors, no keys.
 ```json
 { "ok": true, "exportedAt": "2026-12-25T10:00:00.000Z",
-  "profile": { "name": "", "headline": "", "place": "", "about": "", "targetRole": "", "links": [] },
+  "profile": { "name": "", "headline": "", "place": "", "about": "", "targetRole": "", "links": [], "education": [] },
   "entries": [Entry], "companies": [Company], "projects": [Project], "skills": [Skill],
   "jobs": [Job with text], "resume": { "name": "", "text": "", "savedAt": "" } | null,
+  "folders": [Folder], "docs": [Doc], "site": Site, "watches": [Watch],
+  "planDone": { "<step id>": "<time>" }, "prepare": [{ "jobId": "", "notes": {}, "checks": {} }],
+  "support": [SupportMessage],
   "next": null }
 ```
 If the log is very large the answer stops near 4 MB of entries and `next` is an entry id: call
@@ -79,7 +115,9 @@ The export is the person's own copy, so confidential company names are in it as 
 
 ### `POST account-remove`
 Body: `{ "confirm": "delete my account" }` exactly; anything else is 422.
-Deletes every row of this person: profile, entries, companies, projects, skills, jobs, resume, counters.
+Deletes every row of this person: profile, entries, companies, projects, skills, jobs, resume, counters,
+documents, watches, notifications, notes, the site (the public page comes down and the handle is free again)
+and their support chat in the support table.
 Answer: `{ ok: true, done: true, next: "sign-out" }`. With a very large log one call may run out of time and
 answer `{ ok: true, done: false, next: "again" }`: call it again until `done` is true, then sign out and
 clear what the app keeps on the device.
@@ -112,10 +150,10 @@ No `id`: a new entry. With `id`: change only the fields sent.
 | `links` or `link` | up to 5, each up to 300 |
 | `project` | free text, up to 80; `""` takes it off |
 | `projectId` | the id of one of the person's projects; `""` takes it off. An id that is not theirs: 422 `"That project is no longer here."` |
-| `skills` | names, up to 10, each up to 40 |
+| `skills` | names, up to 10, each up to 40. **Tied to the skills list:** a name that is already one of the person's skills (whatever the capitals) is saved as the list has it; a name that is not is added to the list (until it holds 200; past that the name stays on the entry only) |
 | `gif` | one GIF: a GIPHY or Tenor file address, or a GIPHY page link (as `gifs` below returns). Anything else: 422. `""` takes it off |
 | `date` | `yyyy-mm-dd`, from 1950 to tomorrow; default today (UTC) |
-| `private` | `true` keeps it out of search by meaning, the connector and resumes |
+| `private` | `true` keeps it out of search by meaning, the connector, resumes and the public page |
 
 Answer: `{ ok, entry: Entry }`. An `id` that is not there: 400 `"That entry is no longer here."`.
 Saving never waits on, or fails because of, the embedding (see Search).
@@ -143,7 +181,7 @@ type Company = { id: string; name: string; industry: string; role: string;
 type Project = { id: string; name: string; companyId?: string /* none: a side project */; about: string;
   links: string[]; tech: string[]; createdAt: string; updatedAt: string };
 type Skill = { id: string; name: string; level?: "beginner" | "intermediate" | "advanced" | "expert";
-  wantToLearn: boolean; createdAt: string; updatedAt: string };
+  wantToLearn: boolean; icon?: string; createdAt: string; updatedAt: string };
 ```
 
 ### `GET companies` → `{ ok, companies: Company[] }` (latest start first)
@@ -171,8 +209,13 @@ The free-text `project` on an entry is never touched.
 
 ### `GET skills` → `{ ok, skills: Skill[] }` (by name)
 ### `POST skill`
-`{ name (40), level?, wantToLearn? }`. A skill is known by its name, whatever the capitals: sending a name that
+`{ name (40), level?, wantToLearn?, icon? }`. A skill is known by its name, whatever the capitals: sending a name that
 exists changes that skill. `level: ""` takes the level off. Answer `{ ok, skill }`.
+
+`icon` is a slug (`^[a-z0-9-]{1,32}$`) the app maps to a picture; `icon: ""` takes the person's choice off. When
+the person chose none, the answer carries the slug from the built-in map when the skill's name is in it
+(`Postgres` → `postgres`), else no `icon` at all: show a letter or a dot. The map is `SKILL_ICONS` and
+`iconFor(name)` in `packages/shared/src/model.ts` (the same data as `src/icons.mjs`; a test keeps them equal).
 ### `POST skill-remove`
 `{ id }` → `{ ok: true }`.
 
@@ -220,7 +263,7 @@ No `id`: new (`title` needed). `title` (160), `company` (120), `place` (120), `u
 `http://`), `text` (up to 12 000, the same as `link` gives), `requirements` (up to 40 lines, each up to 300), `status` (default
 `saved`), `notes` (2000). Answer `{ ok, job }`. Unknown `id`: 400 `"That job is no longer here."`.
 ### `POST job-remove`
-`{ id }` → `{ ok: true }`.
+`{ id }` → `{ ok: true }`. The notes made to prepare for it (`prepare-note`) go with it.
 
 ---
 
@@ -230,26 +273,46 @@ The app reads the PDF or DOCX in the browser and sends **text only**.
 
 ### `POST resume`
 `{ name, text }`: `name` is the file's name (120), `text` up to 60 000 characters. Saves it (one per person; a
-new one replaces the old) and answers `{ ok, resume: { name, savedAt, chars }, parsed }`.
+new one replaces the old) and answers `{ ok, resume: { name, savedAt, chars }, parsed }`. It also writes one
+notification (`resume`).
 
 ```ts
 type Parsed = {
-  name: string; summary: string;
+  name: string; headline: string; place: string; links: string[]; summary: string;
   experience: { title: string; company: string; place: string; start: string; end: string; current: boolean; bullets: string[] }[];
   education: { school: string; degree: string; start: string; end: string; lines: string[] }[];
   skills: string[];
-  other: { heading: string; lines: string[] }[];
+  projects: { name: string; about: string; tech: string[]; links: string[] }[];
+  other: { heading: string; lines: string[] }[];   // what is left: certifications, languages...
 };
 ```
-`start` and `end` are `yyyy-mm`, `yyyy` or `""`. Parsing uses headings and date patterns, no AI: it is a
-best effort for the person to correct, and any part may be empty.
+`start` and `end` are `yyyy-mm`, `yyyy` or `""` (read from "March 2021", "Mar '21", "03/2021", "03-2021",
+"2021-03", "2021"). `headline`, `place` and `links` are read from the lines above the first heading (web links
+only; an email address or a phone number is never taken). `tech` is filled only when a line says so
+("Tech: Go, Postgres"). Parsing uses headings and date patterns, no AI: it is a best effort for the person to
+correct, and any part may be empty.
 
 ### `GET resume` → `{ ok, resume: { name, text, savedAt } | null, parsed: Parsed | null }`
 ### `POST resume-apply`
-`{ companies: [{ name, role?, start?, end?, place?, industry? }], skills: ["Python", ...] }`: what the person
-ticked. Up to 20 companies and 100 skills a call. Creates each one that is not already there (a company is
-"already there" when name, role and start match; a skill when its name matches).
-Answer `{ ok, companies: Company[], skills: Skill[], skipped: <n> }` (the ones made).
+Resume to profile. The person ticks what to take; the app sends only that. Everything is optional.
+```json
+{ "profile": { "name": "", "headline": "", "place": "", "about": "", "targetRole": "", "links": [],
+               "education": [{ "school": "", "degree": "", "start": "2014", "end": "2018" }] },
+  "companies": [{ "name": "", "role": "", "start": "2022-01", "end": "", "place": "", "industry": "" }],
+  "projects": [{ "name": "", "about": "", "tech": [], "links": [], "company": "Northwind Labs" }],
+  "skills": ["Python"] }
+```
+- `profile`: the same fields and rules as `POST me`. Each field sent replaces what the profile holds; a field
+  not sent is left alone. (`about` is where the resume's summary goes.)
+- `companies`: up to 20. One is made unless a company with the same name, role and start is there.
+- `projects`: up to 20. `company` is a company's **name**: the project is tied to the person's company of that
+  name (one made in this call counts; the one that started last when there are several), or becomes a side
+  project when none matches or it is left out. One is made unless a project of the same name is there.
+- `skills`: up to 100 names. One is made unless it is there.
+
+Answer: `{ ok, profile: Profile | null, companies: Company[], projects: Project[], skills: Skill[], skipped: <n> }`:
+what was made (`profile` as it now is, or `null` when none was sent), and how many were already there.
+Nothing sent at all: 400. Over a cap (50 companies, 200 projects, 200 skills): 422, and none of that call is made.
 
 ---
 
@@ -273,13 +336,352 @@ was off or failing), and takes the embedding off entries that should not have on
 company made confidential, since). `left` is how many still wait: call again while it is above 0 and `filled`
 is above 0. `filled: 0` with `left` above 0 means embeddings are not working now; stop and try another day.
 
+## Documents
+
+Folders and documents are rows: **names, notes and links only. No file is uploaded or stored in this round**;
+`link` points at wherever the person keeps the file.
+
+```ts
+type Folder = { id: string; name: string; parentId?: string; createdAt: string; updatedAt: string };
+type Doc = { id: string; name: string; folderId?: string;
+  kind: "offer" | "payslip" | "certificate" | "letter" | "review" | "id" | "resume" | "contract" | "other";
+  note: string; link: string; tags: string[]; companyId?: string; date: string /* yyyy-mm-dd or "" */;
+  createdAt: string; updatedAt: string };
+```
+
+### `GET docs` → `{ ok, folders: Folder[] (by name), docs: Doc[] (newest first) }`
+### `POST folder`
+No `id`: new (`name` needed, 80). With `id`: change what was sent. `parentId`: one of the person's folders
+that itself has no parent (two levels at most); `""` moves it to the top. A folder that has folders inside
+cannot be given a parent. Answer `{ ok, folder }`. Unknown `id`: 400 `"That folder is no longer here."`; a
+`parentId` that is not theirs: 422 with the same line.
+### `POST folder-remove`
+`{ id }` → `{ ok: true, docs: <n>, folders: <n> }`. **No document is deleted**: the documents in it are moved
+out of any folder, and the folders inside it move to the top.
+### `POST doc`
+No `id`: new (`name` needed, 120). `folderId` (`""` takes it out of the folder), `kind` (default `other`),
+`note` (1000, new lines kept), `link` (300, `https://` or `http://`), `tags` (as on an entry, up to 10),
+`companyId` (one of the person's companies; `""` takes it off), `date` (`yyyy-mm-dd`, `""` takes it off).
+Answer `{ ok, doc }`. Unknown `id`: 400 `"That document is no longer here."`. A `folderId` or `companyId`
+that is not theirs: 422 `"That folder is no longer here."` / `"That company is no longer here."`.
+### `POST doc-remove`
+`{ id }` → `{ ok: true }`.
+
+---
+
+## Website (the public profile)
+
+One page per person at a handle they choose. Nothing is public until they publish, and only what they chose.
+
+```ts
+type Theme = "paper" | "ink" | "mono" | "serif" | "bold" | "grid";
+type Pick = { show: boolean; items: "all" | string[] /* ids, in the order to show */ };
+type Site = {
+  handle: string /* "" until chosen */; published: boolean; publishedAt: string /* "" */; theme: Theme;
+  sections: {
+    about: { show: boolean };          // the about text. Name, headline and place are always shown
+    links: { show: boolean };          // the profile's links
+    experience: Pick;                  // company ids
+    projects: Pick;                    // project ids, a company's and side projects alike
+    skills: Pick;                      // skill ids
+    log: { show: boolean; items: string[] };   // entry ids, up to 30; never "all"
+  };
+  updatedAt: string;
+};
+```
+A person who never saved a site gets: no handle, not published, theme `paper`, about, links, experience,
+projects and skills shown with `"all"`, log not shown with no entries.
+
+### `GET site` → `{ ok, site: Site, preview: PublicPage, themes: Theme[] }`
+`preview` is the page exactly as it would be published now (see `PublicPage` below), published or not.
+
+### `POST site`
+Any of `handle`, `theme`, `sections` (any of its six parts; a part sent replaces that part whole).
+- `handle`: lower-cased; 3 to 30 of `a-z 0-9 -`, starting and ending with a letter or a number, no `--`.
+  Reserved words (`admin`, `api`, `app`, `blog`, `help`, `login`, `support`, `www`, `flexmywork`, `flexa` and
+  the like): 422 `"That handle is not available."`. Taken by someone else: 422, the same line. Changing the
+  handle gives the old one up at once (anyone may then take it). `""` gives the handle up and unpublishes.
+- An id in `items` that is not one of the person's is dropped without an error (a malformed one is 422).
+Answer `{ ok, site, preview }`. When the site is published, the public page is rewritten in the same call.
+
+### `POST site-publish`
+`{ published: true | false }` → `{ ok, site, preview }`. Publishing with no handle: 422
+`"Choose a handle first."`. Unpublishing keeps the handle.
+
+**When the public page changes.** The public page is a copy made when the person saves the site or publishes.
+It is also made again, in the same call, whenever a published person changes their profile, a company, a
+project or a skill, or edits or removes an entry that is on the page; so making an entry private, or a
+company confidential, takes effect on the page at once. If that copy cannot be made, the page is taken down
+(`published` becomes `false`) rather than left as it was: publish again.
+
+### `GET public?handle=<handle>` (no sign-in)
+`{ ok: true, page: PublicPage }` with `cache-control: public, max-age=300`. No token is read. A handle that is
+unknown, reserved, malformed or not published: 400 `"There is no page here."` (one answer for all of them).
+More than 120 reads a minute on one warm function: 429 `"Too many readers just now. Try again in a minute."`.
+
+```ts
+type PublicProject = { name: string; about: string; tech: string[]; links: string[] };
+type PublicPage = {
+  handle: string; theme: Theme; name: string; headline: string; place: string;
+  about: string;                       // "" when not shown
+  links: string[];                     // [] when not shown; http(s) or bare web addresses only
+  experience: { company: string; role: string; industry: string; place: string; start: string; end: string;
+                projects: PublicProject[] }[];          // latest start first, or the order chosen
+  projects: PublicProject[];           // chosen projects that are not under a shown company (side projects)
+  skills: { name: string; level?: string; icon?: string }[];
+  entries: { date: string; text: string; kind: string; tags: string[]; skills: string[]; project?: string }[];
+  publishedAt: string;                 // when this copy was made
+};
+```
+What can never be on the page, whatever was chosen: a private entry; an entry whose project belongs to a
+confidential company; the name of a confidential company (its alias is shown, or "a confidential company") and
+the names of its projects ("a project at <alias>"), also inside any text, and the links of those projects; an
+email address (taken out of every text); a link that is not a web address (`mailto:`, `tel:`, `javascript:` and
+the like are dropped); any id; GIFs; entry links; anything not listed in `PublicPage`. Render the texts as
+text, never as HTML.
+
+How it is kept: the page anyone reads is a **copy** kept in one row outside every person's space
+(`HANDLE#<handle>`), written by the person's own request, already filtered. `GET public` reads that one row
+by its exact key with the function's own sign-in, which can reach no person's rows. The edge does not cache
+`/api/*` today, so `cache-control` helps a browser only; the per-minute cap is per warm function, not per
+visitor. A real edge cache or rate rule for this one path is not set up yet.
+
+---
+
+## Dream roles and career pages
+
+A watch is a company the person wants to work at, the titles they want there, and, when they have it, the
+address of its careers page.
+
+```ts
+type Finding = { title: string; url: string /* "" when the page gave none */; score: number /* 0 to 100 */;
+  match: boolean; matched: string[] /* the wanted words found */; firstSeen: string /* yyyy-mm-dd */; lastSeen: string };
+type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[];
+  findings: Finding[] /* matches first, best first */; lastChecked: string /* time, or "" */;
+  lastResult: "" | "ok" | "empty"; createdAt: string; updatedAt: string };
+```
+
+### `GET watches` → `{ ok, watches: Watch[] (newest first), checksLeft: <n today> }`
+### `POST watch`
+No `id`: new (`company` needed, 120). `url` (the careers page: `https://` only, a public address, up to 300;
+`""` for none), `titles` (up to 10, each up to 80: "Staff Engineer"), `keywords` (up to 20, each up to 40:
+"payments", "remote"). Changing titles or keywords scores the kept findings again. Changing `url` empties them.
+Answer `{ ok, watch }`. Unknown `id`: 400 `"That watch is no longer here."`.
+### `POST watch-remove`
+`{ id }` → `{ ok: true }`.
+### `POST watch-check`
+`{ id }` → reads that watch's careers page once, now.
+```json
+{ "ok": true, "watch": Watch, "result": "ok", "found": 14, "matches": 3, "fresh": [Finding],
+  "message": "14 openings listed, 3 match what you want, 1 of them new." }
+```
+- Job titles and their links are taken from the page's links and from JSON-LD `JobPosting` blocks. A link is
+  kept only when it is `https` and on the page's own site or a well-known applicant system (Greenhouse, Lever,
+  Ashby, Workable, Workday, SmartRecruiters and the like). **No link is followed**: one page is read, once.
+- Score: the best share of a wanted title's words found in the job's title, as 0 to 100, plus 10 for each
+  keyword found (100 at most). `match` is `score >= 50`; with no titles and no keywords every opening matches.
+- `fresh`: the matches that were not in the findings before this check. An opening is known by its title
+  (whatever the capitals), and keeps the day it was first seen. One no longer on the page is dropped. Each
+  check with new matches writes one notification (`match`).
+- A link that is not `https`, or points somewhere else, is not kept: the opening is listed with `url: ""`.
+- `result: "empty"`: the page held no openings we could read, which is what a page drawn by scripts looks
+  like. The kept findings are left as they were, and `message` says
+  `"We could not read any openings on that page. Some careers pages draw their list with scripts, which we do not run. Try the link of the list itself."`
+- No `url` on the watch: 422 `"Add the careers page link first."`. The page's refusals are those of
+  `POST link` (not public, no answer, an error, too large), without "Paste the job text instead". 10 checks a
+  person a day, then 429; a check that the page failed still counts.
+- **There is no background schedule in this round.** A watch is checked when the person presses Check (or
+  when the app chooses to call this as the page opens). Show `lastChecked`.
+
+---
+
+## Roadmap
+
+### `GET plan`
+A career plan built from the person's own rows only, the same way every time.
+```ts
+type Plan = {
+  goal: { title: string; company: string; from: "profile" | "watch" | "job" | "" };
+  have: { name: string; icon?: string; count: number; firstUsed: string; lastUsed: string /* yyyy-mm-dd */;
+          level?: string; asked: number }[];            // skills seen in the log, most used first
+  missing: { name: string; icon?: string; jobs: number; watches: number; wantToLearn: boolean }[];
+          // asked for by saved jobs or watches, or marked "want to learn", and not seen in the log
+  steps: { id: string; kind: "goal" | "learn" | "refresh" | "prove" | "log" | "apply"; title: string;
+           reason: string; skill?: string; jobId?: string; done: boolean; doneAt: string }[];
+  basis: { entries: number; jobs: number; watches: number; firstEntry: string; lastEntry: string };
+};
+```
+→ `{ ok, plan: Plan }`.
+- **Goal**: the profile's `targetRole`; else the first title of the newest watch (with its company); else the
+  title of the newest saved job that is not closed; else `from: ""` and a first step to set one.
+- **A skill is "seen" in an entry** when it is in the entry's `skills`, is one of its tags, or its name stands
+  as a whole word in the entry's text. The names looked for are the person's skills list, their projects'
+  `tech`, and the built-in list of technology names. Two spellings of one technology ("Postgres", "PostgreSQL")
+  are one skill, shown as the person wrote it, else as the text has it. A name that is also a plain word
+  ("Go", "REST", "Excel", "React") is found in text only when written with its capitals, so "the rest of the
+  team" is not REST; the limit of that rule is a plain word that starts a sentence ("Spring is here").
+  Private entries count: this is the person's own view. It looks through the newest 3000 entries.
+- **"Asked for"**: the same names, looked for in each saved job's title, requirements and text (jobs not
+  closed), and in each watch's titles and keywords.
+- **Steps**, in this order, 12 at most. Each `reason` states the count or date it came from:
+  1. `goal`: only when there is no goal. "Set the role you want".
+  2. `learn`: asked for and not seen in the log, the most asked first. "Asked for in 2 saved jobs and 1 watch. Nothing in your log shows it yet."
+  3. `refresh`: asked for, and last seen in the log more than 12 months ago. "Asked for in 1 saved job. Last in your log 14 months ago."
+  4. `prove`: asked for, and seen in fewer than 3 entries. "Asked for in 2 saved jobs. 1 entry in your log shows it."
+  5. `learn`: marked "want to learn" and not seen in the log. "You marked it as one to learn. Nothing in your log shows it yet."
+  6. `log`: the newest entry is more than 14 days old, or there is none. "Your last entry is 23 days old."
+  7. `apply`: a saved job (status `saved`) whose text names at least one skill, all of them seen in the log. "Your log shows all 4 skills its text names."
+  At most 4 of kind 2, 2 each of kinds 3, 4, 5 and 7.
+- A step's `id` stays the same while its cause does (`learn:<16 hex of the skill>`, `refresh:...`, `prove:...`,
+  `apply:<job id>`, `goal`, `log`). A tick lasts while its step does: when the cause is gone the step is gone,
+  and if it comes back it is not ticked.
+
+### `POST plan-step`
+`{ id, done: true | false }` → `{ ok, plan }`. An `id` that is not a step of the plan now: 400
+`"That step is no longer in your plan."`.
+
+---
+
+## Interview preparation
+
+### `GET prepare?jobId=<id>`
+```ts
+type Prepare = {
+  job: { id: string; title: string; company: string; status: string; hasText: boolean };
+  themes: { id: string; kind: "skill" | "duty"; title: string; question: string;
+            evidence: { entry: Entry; score: number /* 0 to 1 */ }[] /* up to 3, best first */;
+            note: string }[];
+  gaps: string[];                      // the ids of themes with no evidence
+  checklist: { id: string; text: string; done: boolean }[];
+  note: string;                        // the person's general note for this job
+};
+```
+→ `{ ok, prepare: Prepare }`. Unknown job: 400 `"That job is no longer here."`.
+- **Themes** come from the job's own words: up to 12 skills named in its title, requirements and text (the
+  same names as the plan looks for), then up to 8 duties (its `requirements` lines; when it has none, the list
+  items of its text). A job with no text and no requirements has no themes: say "Add the job text first".
+- **`question`** is a fixed form around the job's words: `Tell me about a time you used <skill>.` and
+  `Tell me about your experience with this: "<the line>"`. No question is made up.
+- **Evidence** is the person's own entries, found by words (no embeddings, so it costs nothing): for a skill,
+  entries where the skill is seen (score 1 when it is named in the entry's `skills`, else 0.8), newest first;
+  for a duty, entries that share at least two of its main words and a third of them (the score is the share).
+  One shared word is not proof, so a duty is more often a gap than a wrong match.
+  Private entries are included (flagged by `entry.private`): this is the person's own view.
+- **Checklist**: a short fixed list filled from the job, each line with its tick: `gaps` (when there are
+  gaps), `stories` (when a theme has evidence), `company` (when the job names one), `questions`, `link` (when
+  the job has one), `notes`.
+- Counts as one search of the day's 200 (429 past that).
+
+### `POST prepare-note`
+`{ jobId, themeId?, note?, check?, done? }`:
+- `{ jobId, themeId, note }` keeps the person's own answer for one theme (2000; `""` takes it off).
+  `themeId: "general"` is the note for the whole job.
+- `{ jobId, check: "<checklist id>", done: true | false }` ticks a checklist line.
+→ `{ ok, prepare }` (this one is not counted as a search). Notes stay with the job and are removed with it
+(`job-remove`). An unknown `themeId` or job: 400.
+
+---
+
+## Notifications
+
+Rows the API itself writes. Nothing here is sent by email or push.
+```ts
+type Notification = { id: string; kind: "match" | "support" | "resume"; title: string; body: string;
+  screen: "jobs" | "support" | "resume"; ref: string /* a watch id, or "" */; read: boolean; createdAt: string };
+```
+- `match`: a `watch-check` found new matches. `ref` is the watch's id.
+- `support`: the team answered in the support chat. Written the next time the app asks for notifications,
+  once per answer, while the answer is unread.
+- `resume`: a resume was read by `POST resume`.
+
+### `GET notifications` → `{ ok, notifications: Notification[] (newest first, up to 50), unread: <n> }`
+### `POST notifications-read`
+`{ ids: ["..."] }` (up to 50) or `{ all: true }` → `{ ok: true, unread: <n> }`. An id that is not there is ignored.
+
+---
+
+## Support chat
+
+### `GET support`
+`{ ok, thread: { status: "none" | "open" | "answered" | "closed", unread: boolean, lastAt: string },
+   messages: [{ id, at, from: "person" | "team", text }] (oldest first, the newest 200) }`
+### `POST support`
+`{ text }` (1 to 4000 characters, new lines kept, the key check applies) → `{ ok, message, thread }`.
+20 messages a person a day, then 429 `"That is 20 messages today, which is the limit. Write again tomorrow."`.
+Writing to a closed thread opens it again.
+### `POST support-read`
+`{}` → `{ ok: true, thread }`. Clears the person's unread flag.
+
+### Support table (shared with the admin API)
+
+Table **`flexmywork-support`** (created by `infra/create-support-table.sh`: pay per request, KMS, point-in-time
+recovery, delete protection). Keys: `pk` (string), `sk` (string). One index, **`inbox`**: partition key
+`inbox` (string), sort key `lastAt` (string), all attributes; only `THREAD` rows carry `inbox`, so the index
+holds one row per person who ever wrote.
+
+**A message row**
+
+| Attribute | Value |
+| --- | --- |
+| `pk` | `USER#<sub>` |
+| `sk` | `MSG#<at>#<id>`: `at` is the ISO time (`2026-12-25T10:15:00.123Z`), `id` 12 hex characters |
+| `id` | the same 12 hex characters |
+| `at` | the same ISO time |
+| `from` | `"person"` (written by the app API) or `"team"` (written by the admin API) |
+| `text` | up to 4000 characters |
+
+Messages of one person in time order: `Query pk = USER#<sub> AND begins_with(sk, "MSG#")`.
+
+**The thread row** (one per person, made by the first message)
+
+| Attribute | Value |
+| --- | --- |
+| `pk` / `sk` | `USER#<sub>` / `THREAD` |
+| `inbox` | always the string `"THREAD"` (the index's partition) |
+| `email` | the person's email from their sign-in token, so the team sees who wrote. Nothing else personal |
+| `status` | `"open"` (the person wrote last), `"answered"` (the team wrote last), `"closed"` (the team closed it) |
+| `lastAt` | ISO time of the newest message |
+| `lastFrom` | `"person"` or `"team"` |
+| `lastTeamAt` | ISO time of the team's newest message (absent until they answer) |
+| `unreadForTeam` | `true` when the person wrote and the team has not opened it |
+| `unreadForPerson` | `true` when the team wrote and the person has not opened it |
+| `count` | how many messages, a number |
+| `createdAt`, `updatedAt` | ISO times |
+
+**What the app API does.** On `POST support`: puts the message row, then updates `THREAD` with
+`SET inbox = "THREAD", email, status = "open", lastAt, lastFrom = "person", unreadForTeam = true, updatedAt,
+createdAt = if_not_exists(createdAt, now) ADD count 1`. On `POST support-read` and on `GET support` it never
+changes anything but `unreadForPerson = false` (support-read only).
+
+**What the admin API must do.**
+- List threads: `Query` the index `inbox` with `inbox = "THREAD"`, `ScanIndexForward: false` (newest first).
+- Answer: put a message row with `from: "team"` (same `sk` form), then update `THREAD` with
+  `SET status = "answered", lastAt = <at>, lastFrom = "team", lastTeamAt = <at>, unreadForPerson = true,
+  unreadForTeam = false, updatedAt = <at> ADD count 1`, with the condition `attribute_exists(pk)`.
+  **`from: "team"` and `unreadForPerson = true` are what the person's app reads**; `lastTeamAt` (exactly the
+  form `2026-12-25T10:15:00.123Z`) is what makes the person's "support" notification: the app API writes it
+  the next time the person's app asks for notifications, once per `lastTeamAt`, while `unreadForPerson` is true.
+- Open a thread: `SET unreadForTeam = false`. Close: `SET status = "closed"`.
+- The admin API reaches this table with its own role. It must never write to `flexmywork-app`.
+
+The app API reaches this table only as the signed-in person: the same narrowed role as the app table
+(`dynamodb:LeadingKeys = USER#<sub>`), so one person can never read another's thread. That role has no right
+to the `inbox` index.
+
+`account-remove` deletes the person's messages and thread here too. `export` includes the messages.
+Until the table exists (`infra/create-support-table.sh`), the three `support` routes answer 500 and everything
+else works.
+
+---
+
 ---
 
 ## Feature usage
 
 Nothing to call. Each successful call writes one CloudWatch metric line (namespace `Flexmywork/App`, metric
-`Calls`, dimension `Route`, for example `GET me`, `POST entry`, `mcp add_entry`) and, on a person's first call of
-a UTC day, one `ActivePeople` count. No ids and no text.
+`Calls`, dimension `Route`, for example `GET me`, `POST entry`, `GET plan`, `POST watch-check`, `GET public`,
+`mcp add_entry`) and, on a person's first call of a UTC day, one `ActivePeople` count. `GET public` counts no
+person. No ids and no text.
 
 ---
 

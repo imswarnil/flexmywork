@@ -33,6 +33,37 @@ test("the sign-in is narrowed to one person's rows", async () => {
   assert.equal((await db.config.credentials()).accessKeyId, "key-1", "the table is reached with the narrowed sign-in");
 });
 
+test("the support table is narrowed the same way, and a handle can only be put or deleted", () => {
+  const policy = policyFor(ADA);
+  assert.equal(policy.Statement.length, 4);
+  const [rows, , chat, handles] = policy.Statement;
+  assert.equal(chat.Resource, "arn:aws:dynamodb:ap-south-1:000000000000:table/flexmywork-support");
+  assert.deepEqual(chat.Condition, rows.Condition, "the same one person, in the support table");
+  assert.ok(!chat.Action.includes("dynamodb:Scan") && !chat.Action.some((a) => a.includes("*")));
+  assert.ok(!JSON.stringify(chat).includes("index"), "no way into the team's inbox index");
+  assert.deepEqual([handles.Action, handles.Resource, handles.Condition], [["dynamodb:PutItem", "dynamodb:DeleteItem"], rows.Resource, { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["HANDLE#*"] } }], "no read, no query, no update of a handle's row");
+  for (const s of policy.Statement) assert.equal(s.Effect, "Allow");
+  assert.ok(JSON.stringify(policy).length < 2048, "AWS takes a session policy of at most 2048 characters");
+});
+
+test("the policy files give the two roles what the code asks for and no more", async () => {
+  const { readFileSync } = await import("node:fs");
+  const file = (name) => JSON.parse(readFileSync(new URL(`../../../infra/${name}`, import.meta.url), "utf8")).Statement;
+  const data = file("app-data-role-policy.json"), own = file("app-api-role-policy.json");
+  const table = "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-app";
+  // the data role: what a narrowed sign-in may be given at most. The session policy is the same, with one person's id in it.
+  const session = policyFor(ADA).Statement;
+  const actions = (list, resource, like) => list.filter((s) => [s.Resource].flat().includes(resource) && JSON.stringify(s.Condition).includes(like)).flatMap((s) => [s.Action].flat()).sort();
+  assert.deepEqual(actions(data, table, "USER#*"), actions(session, table.replace("ACCOUNT_ID", "000000000000"), `USER#${ADA}`));
+  assert.deepEqual(actions(data, table.replace("flexmywork-app", "flexmywork-support"), "USER#*"), actions(session, table.replace("ACCOUNT_ID", "000000000000").replace("flexmywork-app", "flexmywork-support"), `USER#${ADA}`));
+  assert.deepEqual(actions(data, table, "HANDLE#*"), ["dynamodb:DeleteItem", "dynamodb:PutItem"]);
+  assert.ok(data.every((s) => s.Condition), "nothing in the data role is without a condition");
+  // the function's own role: one read, of a handle's row, and nothing of any person
+  const reads = own.filter((s) => JSON.stringify(s.Action).includes("dynamodb"));
+  assert.deepEqual(reads.map((s) => [s.Action, s.Resource, s.Condition]), [["dynamodb:GetItem", table, { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": "HANDLE#*" } }]]);
+  assert.ok(!JSON.stringify(own).includes("USER#") && !JSON.stringify(own).includes("flexmywork-support"), "the function itself has no way to a person's rows or to the chat");
+});
+
 test("it is kept per person and never shared between people", async () => {
   const again = await tableFor(ADA);
   assert.equal(calls.length, 1, "the second call for the same person asks nothing");

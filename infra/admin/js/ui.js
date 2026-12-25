@@ -1,6 +1,9 @@
 // The console's building blocks. Every page is made from these, so a change here changes every page.
 // Text that came from visitors or the API is always put on the page as text, never as markup.
 
+import { flexa } from './flexa.js';
+export { flexa };
+
 export const h = (tag, props, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) { if (k === 'class') el.className = v; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (v !== false && v != null) el.setAttribute(k, v); }
@@ -63,6 +66,22 @@ const ICONS = {
   cta: 'M4 8h16v8H4z M8.5 12h7',
   focus: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
   enter: 'M19 5v8H6 M10 9l-4 4 4 4',
+  callout: 'M4 5h16v11H10l-5 4v-4H4z M12 8v3 M12 13.5h.01',
+  gallery: 'M3.5 6h7.5v12H3.5z M13 6h7.5v12H13z',
+  table: 'M4 5h16v14H4z M4 10h16 M4 14.5h16 M10 5v14',
+  undo: 'M8 5 3.5 9.5 8 14 M3.5 9.5h10a6 6 0 0 1 0 12h-3',
+  redo: 'M16 5l4.5 4.5L16 14 M20.5 9.5h-10a6 6 0 0 0 0 12h3',
+  keys: 'M3 7h18v10H3z M7 11h.01 M11 11h.01 M15 11h.01 M8 14h8',
+  outline: 'M4 6h10 M8 11h10 M8 16h7 M4 11h.01 M4 16h.01',
+  support: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z M6.3 6.3l3.6 3.6 M14.1 14.1l3.6 3.6 M17.7 6.3l-3.6 3.6 M9.9 14.1l-3.6 3.6',
+  movein: 'M12 4v10 M8 10l4 4 4-4 M5 19h14',
+  calendar: 'M4 6h16v14H4z M4 10.5h16 M8.5 3.5v4 M15.5 3.5v4',
+  left: 'M14.5 6l-6 6 6 6', right: 'M9.5 6l6 6-6 6', fold: 'M7 10l5 5 5-5',
+  feature: 'M12 3.5l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7-5-3-5 3 1.2-5.7L4 9.4l5.6-.6z',
+  bug: 'M9 8.5a3 3 0 0 1 6 0 M8 9h8v6a4 4 0 0 1-8 0z M4.5 9.5l3.5 1.5 M19.5 9.5 16 11 M4 15h4 M16 15h4 M5.5 20l3-2.5 M18.5 20l-3-2.5 M12 12v7',
+  improvement: 'M4 17l5-5 3.5 3.5L20 8 M14.5 8H20v5.5',
+  idea: 'M9.5 17.5h5 M10.5 20.5h3 M8.5 14.5a6 6 0 1 1 7 0c-.7.6-1 1.2-1 3h-5c0-1.8-.3-2.4-1-3z',
+  inbox: 'M4 13.5 6.5 5.5h11l2.5 8v5H4z M4 13.5h5a3 3 0 0 0 6 0h5',
 };
 const SVG = 'http://www.w3.org/2000/svg';
 export const icon = (name, px = 16) => {
@@ -79,7 +98,7 @@ export const chip = (text) => h('span', { class: 'chip' }, text);
 export const chips = (list) => list.length ? h('div', { class: 'chips' }, list.map(chip)) : h('span', { class: 'muted' }, 'none');
 export const card = (title, ...kids) => h('section', { class: 'card' }, title && h('h2', null, title), ...kids);   // title: text, or a few nodes
 export const tile = (value, label, name) => h('div', { class: 'card tile' }, h('span', null, name && icon(name, 14), label), h('b', null, value));
-export const empty = (title, text, action) => h('div', { class: 'card empty' }, h('div', { class: 'mark', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', null, title), text && h('span', null, text), action);
+export const empty = (title, text, action) => h('div', { class: 'card empty' }, flexa('shy', 64), h('b', null, title), text && h('span', null, text), action);
 export const section = (title, text, ...actions) => h('div', { class: 'sec' }, h('h2', null, title), h('p', { class: 'muted' }, text), ...actions);   // a heading inside a page, with its actions on the right
 export const pageHead = (title, lede, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', null, lede)), h('div', { class: 'acts' }, ...actions));
 
@@ -153,6 +172,85 @@ export const sure = ({ title, text, go = 'Yes', kind = 'pri' }) => {
 export const input = (props) => h('input', { type: 'text', ...props });
 export const area = (props, value = '') => { const t = h('textarea', props); t.value = value; return t; };
 export const pick = (options, value, props) => { const el = h('select', props, options.map(([v, t]) => h('option', { value: v }, t))); el.value = value; return el; };
+// ---- a date, chosen from a calendar ----
+// One date picker for the whole console. It stands where an <input type="date"> would: it has `.value`
+// ('YYYY-MM-DD'), and tells of a change with `input` and `change`. Keys in the calendar: arrows move a day
+// or a week, Page Up and Page Down a month, Home and End to the ends of the week, Enter chooses, Escape closes.
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateOf = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); const d = m && new Date(+m[1], +m[2] - 1, +m[3]); return d && !isNaN(d) ? d : null; };
+export function datePick({ value = '', name, label = 'Date' } = {}) {
+  let now = dateOf(value) ? value : '', at = dateOf(now) || new Date(), pop = null;
+  const text = h('span'), box = h('span', { class: 'date' });
+  const btn = h('button', { type: 'button', class: 'date-btn', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', ...(name ? { name } : {}) }, icon('calendar', 15), text);
+  const say = () => { text.textContent = now ? day(now) : 'Choose a date'; btn.setAttribute('aria-label', `${label}: ${now ? day(now) : 'none chosen'}. Press to change.`); };
+  const close = (back = true) => { if (!pop) return; pop.remove(); pop = null; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', away, true); if (back) btn.focus(); };
+  const away = (e) => { if (!box.contains(e.target)) close(false); };
+  const choose = (v) => { const was = now; now = v; say(); close(); if (was !== v) { box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true })); } };
+  const move = (days, months = 0) => { const d = new Date(at); if (months) { const want = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + months); d.setDate(Math.min(want, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); } d.setDate(d.getDate() + days); at = d; paintCal(true); };
+  function paintCal(focus) {
+    const first = new Date(at.getFullYear(), at.getMonth(), 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));   // weeks start on Monday
+    const grid = h('div', { class: 'date-grid', role: 'grid', 'aria-label': first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) }, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => h('span', { class: 'date-wd', 'aria-hidden': 'true' }, d)));
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i); const v = iso(d);
+      if (i >= 35 && d.getMonth() !== at.getMonth() && d.getDate() <= 7 && i % 7 === 0) break;   // no sixth row of only next month
+      grid.append(h('button', { type: 'button', class: 'date-day' + (d.getMonth() !== at.getMonth() ? ' out' : '') + (v === iso(new Date()) ? ' today' : ''), tabindex: v === iso(at) ? '0' : '-1', 'aria-pressed': String(v === now), 'aria-label': d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), 'data-v': v, onclick: () => choose(v) }, String(d.getDate())));
+    }
+    pop.textContent = '';
+    pop.append(h('div', { class: 'date-head' }, h('button', { type: 'button', class: 'btn quiet sm icon', 'aria-label': 'The month before', onclick: () => move(0, -1) }, icon('left', 15)),
+      h('b', { 'aria-live': 'polite' }, first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })), h('button', { type: 'button', class: 'btn quiet sm icon', 'aria-label': 'The month after', onclick: () => move(0, 1) }, icon('right', 15))),
+      grid, h('div', { class: 'date-foot' }, h('button', { type: 'button', class: 'btn quiet sm', onclick: () => choose(iso(new Date())) }, 'Today'), h('span', { class: 'muted' }, 'Arrows move, Enter chooses')));
+    if (focus) grid.querySelector('[tabindex="0"]')?.focus();
+  }
+  const KEYS = { ArrowLeft: [-1], ArrowRight: [1], ArrowUp: [-7], ArrowDown: [7], PageUp: [0, -1], PageDown: [0, 1] };
+  function open() {
+    if (pop) return close();
+    at = dateOf(now) || new Date();
+    pop = h('div', { class: 'date-pop', role: 'dialog', 'aria-label': 'Choose a date' });
+    pop.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return close(); }
+      if (!e.target.classList.contains('date-day')) return;
+      if (KEYS[e.key]) { e.preventDefault(); move(...KEYS[e.key]); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); const wd = (at.getDay() + 6) % 7; move(e.key === 'Home' ? -wd : 6 - wd); }
+    });
+    box.append(pop); btn.setAttribute('aria-expanded', 'true'); paintCal(true);
+    const r = pop.getBoundingClientRect(); pop.classList.toggle('up', r.bottom > innerHeight - 8 && r.height < btn.getBoundingClientRect().top); pop.classList.toggle('end', r.right > innerWidth - 8);
+    document.addEventListener('pointerdown', away, true);
+  }
+  btn.addEventListener('click', open);
+  btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && !pop) { e.preventDefault(); open(); } });
+  box.append(btn); say();
+  Object.defineProperty(box, 'value', { get: () => now, set: (v) => { now = dateOf(v) ? v : ''; say(); } });
+  box.focus = () => btn.focus();
+  return box;
+}
+
+// ---- one of a few things, each with its own icon ----
+// options: [value, words, icon name]. Shows the chosen one; opens a list. Up, Down, Enter, Escape. It has `.value`.
+export function choice(options, value, { label = 'Choose', onPick = () => {}, small = false } = {}) {
+  let now = options.some((o) => o[0] === value) ? value : options[0][0], list = null;
+  const box = h('span', { class: 'choice' }), btn = h('button', { type: 'button', class: 'choice-btn' + (small ? ' sm' : ''), 'aria-haspopup': 'listbox', 'aria-expanded': 'false' });
+  const say = () => { const o = options.find((x) => x[0] === now); btn.textContent = ''; btn.append(icon(o[2], 15), h('span', null, o[1]), icon('fold', 13)); btn.setAttribute('aria-label', `${label}: ${o[1]}. Press to change.`); box.dataset.v = now; };
+  const close = (back = true) => { if (!list) return; list.remove(); list = null; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', away, true); if (back) btn.focus(); };
+  const away = (e) => { if (!box.contains(e.target)) close(false); };
+  const pickIt = (v) => { const was = now; now = v; say(); close(); if (was !== v) { onPick(v); box.dispatchEvent(new Event('input', { bubbles: true })); } };
+  btn.addEventListener('click', () => {
+    if (list) return close();
+    list = h('div', { class: 'choice-list', role: 'listbox', 'aria-label': label }, options.map(([v, words, ic]) => h('button', { type: 'button', role: 'option', 'aria-selected': String(v === now), 'data-v': v, onclick: () => pickIt(v) }, icon(ic, 15), words)));
+    list.addEventListener('keydown', (e) => {
+      const all = [...list.children], i = all.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); all.at(e.key === 'Home' ? 0 : -1).focus(); }
+      else if (e.key === 'Tab') close(false);
+    });
+    box.append(list); btn.setAttribute('aria-expanded', 'true'); (list.querySelector('[aria-selected=true]') || list.firstChild).focus();
+    document.addEventListener('pointerdown', away, true);
+  });
+  box.append(btn); say();
+  Object.defineProperty(box, 'value', { get: () => now, set: (v) => { if (options.some((o) => o[0] === v)) { now = v; say(); } } });
+  return box;
+}
+
 export const field = (label, el, hint) => h('label', { class: 'f' }, label, el, hint && h('small', null, hint));
 // counter: how long the text is against a limit. { min, max } marks it when outside; { aim } only advises
 export const counter = (el, { min = 0, max, aim } = {}, word = '') => {

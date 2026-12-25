@@ -1,10 +1,14 @@
 // What the tests share. The table is a fake that behaves like the narrowed sign-in: a client made for one
-// person is refused any key that is not that person's, as AWS would refuse it. Tokens are signed with a
-// key made here, and the handler is given its public half.
+// person is refused any key that is not that person's, as AWS would refuse it, in the app table and in the
+// support table alike. The one exception is the one the real policy makes: a put or a delete (never a
+// read) of a HANDLE# row in the app table. `fakePublic` is the function's own sign-in: it can get one
+// HANDLE# row by its key and nothing else. Tokens are signed with a key made here, and the handler is
+// given its public half.
 import { generateKeyPairSync, sign } from "node:crypto";
 import { ISSUER, APP_CLIENT } from "../../api/src/token.mjs";
 
-export const rows = new Map();   // "pk|sk" -> row
+export const rows = new Map();   // the app table: "pk|sk" -> row
+export const support = new Map();   // the support table, the same way
 export const asked = [];         // every call: who the client was made for, and the partition it named
 const denied = () => Object.assign(new Error("denied"), { name: "AccessDeniedException" });
 const failed = () => Object.assign(new Error("condition"), { name: "ConditionalCheckFailedException" });
@@ -14,8 +18,11 @@ export const fakeTable = (sub) => ({
   async send(cmd) {
     const i = cmd.input, name = cmd.constructor.name;
     const pk = i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues?.[":pk"];
-    asked.push({ sub, name, pk });
-    if (pk !== `USER#${sub}` || (i.ExclusiveStartKey && i.ExclusiveStartKey.pk !== pk)) throw denied();
+    asked.push({ sub, name, pk, table: i.TableName });
+    if (i.TableName !== "flexmywork-app" && i.TableName !== "flexmywork-support") throw denied();
+    const rows = i.TableName === "flexmywork-support" ? support : appRows;
+    const handle = i.TableName === "flexmywork-app" && typeof pk === "string" && pk.startsWith("HANDLE#") && (name === "PutCommand" || name === "DeleteCommand");
+    if ((pk !== `USER#${sub}` && !handle) || (i.ExclusiveStartKey && i.ExclusiveStartKey.pk !== pk)) throw denied();
     const at = (k) => `${k.pk}|${k.sk}`;
     const N = (n) => i.ExpressionAttributeNames?.[n] ?? n, V = (v) => i.ExpressionAttributeValues[v];
     const holds = (row) => {
@@ -23,12 +30,14 @@ export const fakeTable = (sub) => ({
       if (!c) return true;
       if (c === "attribute_exists(pk)") return !!row;
       if (c === "attribute_not_exists(pk)") return !row;
+      if (c === "attribute_not_exists(pk) OR #holder = :me") return !row || row[N("#holder")] === V(":me");
+      if (c === "#holder = :me") return !!row && row[N("#holder")] === V(":me");
       if (c === "attribute_not_exists(#c) OR #c < :max") return !row || row[N("#c")] === undefined || row[N("#c")] < V(":max");
       throw new Error("unexpected condition " + c);
     };
     if (name === "GetCommand") { const row = rows.get(at(i.Key)); return { Item: row && { ...row } }; }
     if (name === "PutCommand") { if (!holds(rows.get(at(i.Item)))) throw failed(); rows.set(at(i.Item), kept(i.Item)); return {}; }
-    if (name === "DeleteCommand") { rows.delete(at(i.Key)); return {}; }
+    if (name === "DeleteCommand") { if (!holds(rows.get(at(i.Key)))) throw failed(); rows.delete(at(i.Key)); return {}; }
     if (name === "UpdateCommand") {
       const old = rows.get(at(i.Key));
       if (!holds(old)) throw failed();
@@ -54,6 +63,18 @@ export const fakeTable = (sub) => ({
       return { Items: page.map((r) => ({ ...r })), LastEvaluatedKey: list.length > page.length ? { pk, sk: page.at(-1).sk } : undefined };
     }
     throw new Error("unexpected " + name);
+  },
+});
+
+const appRows = rows;
+/** The function's own sign-in: one HANDLE# row of the app table by its exact key, and nothing else. */
+export const fakePublic = () => ({
+  async send(cmd) {
+    const i = cmd.input, name = cmd.constructor.name;
+    asked.push({ sub: null, name, pk: i.Key?.pk, table: i.TableName });
+    if (name !== "GetCommand" || i.TableName !== "flexmywork-app" || !String(i.Key?.pk).startsWith("HANDLE#")) throw denied();
+    const row = rows.get(`${i.Key.pk}|${i.Key.sk}`);
+    return { Item: row && structuredClone(row) };
   },
 });
 

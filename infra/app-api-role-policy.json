@@ -8,6 +8,31 @@
       "Resource": "arn:aws:iam::ACCOUNT_ID:role/flexmywork-app-data-role"
     },
     {
+      "Sid": "ReadOnePublishedPageByItsHandle",
+      "Effect": "Allow",
+      "Action": "dynamodb:GetItem",
+      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-app",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": "HANDLE#*"
+        }
+      }
+    },
+    {
+      "Sid": "TableKeyThroughDynamoDBOnly",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Decrypt",
+        "kms:DescribeKey"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "dynamodb.ap-south-1.amazonaws.com"
+        }
+      }
+    },
+    {
       "Sid": "EmbedEntriesWithOneModelOnly",
       "Effect": "Allow",
       "Action": "bedrock:InvokeModel",

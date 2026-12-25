@@ -31,6 +31,19 @@
       "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-contact"
     },
     {
+      "Sid": "SupportInbox",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:Query",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-support",
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-support/index/inbox"
+      ]
+    },
+    {
       "Sid": "SendFromOurDomainOnly",
       "Effect": "Allow",
       "Action": "ses:SendEmail",
@@ -98,6 +111,15 @@
         "cognito-idp:AdminDisableUser",
         "cognito-idp:AdminEnableUser",
         "cognito-idp:AdminDeleteUser"
+      ],
+      "Resource": "arn:aws:cognito-idp:ap-south-1:424052746059:userpool/ap-south-1_UdlcFcDxy"
+    },
+    {
+      "Sid": "SignInCodeEmailOfOurPoolOnly",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:GetUserPoolMfaConfig",
+        "cognito-idp:SetUserPoolMfaConfig"
       ],
       "Resource": "arn:aws:cognito-idp:ap-south-1:424052746059:userpool/ap-south-1_UdlcFcDxy"
     },

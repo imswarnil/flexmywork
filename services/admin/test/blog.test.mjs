@@ -2,6 +2,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { S3Client } from "@aws-sdk/client-s3";
 
 const rows = new Map();
 mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
@@ -25,8 +26,12 @@ let github = 204;
 let siteAnswer = null, siteAsked = 0;   // what the live site's list of posts answers; null means it cannot be reached
 mock.method(globalThis, "fetch", async (url, init) => {
   if (String(url) === "https://flexmywork.com/blog/posts.json") { siteAsked += 1; if (!siteAnswer) throw new Error("down"); return { ok: true, status: 200, json: async () => siteAnswer }; }
+  if (pics.has(String(url))) { fetched.push(String(url)); const [type, bytes] = pics.get(String(url)); return { ok: true, status: 200, headers: { get: () => type }, arrayBuffer: async () => Buffer.alloc(bytes, 1) }; }
+  if (String(url).startsWith("https://flexmywork.com/")) { fetched.push(String(url)); return { ok: false, status: 404, headers: { get: () => "text/html" } }; }
   asked.push({ url, init }); return { status: github };
 });
+const pics = new Map(), fetched = [], kept = [];   // pictures the live site has, what was asked of it, what went into the library
+mock.method(S3Client.prototype, "send", async (cmd) => { kept.push(cmd.input); return {}; });
 
 const blog = await import("../src/blog.mjs");
 const { makeHandler } = await import("../src/handler.mjs");
@@ -161,3 +166,42 @@ test("a picture alone on a line becomes a figure, with the line under it as its 
   assert.ok(!html.includes("<b>on</b>"));
   assert.ok(blog.mdPage(pic).includes("<figure>") && !blog.mdPage(pic).includes("<figcaption>"));
 });
+
+test("a file post moves into the console with its words, its pictures and its address", async () => {
+  const file = { slug: "a-week-of-entries", title: "What a week of entries looks like", description: "Seven days, seven short lines. Here is a real week from the work log, and what it became.", tag: "Notes", date: "2026-12-18", cover: "/blog/week-cover.png", coverAlt: "Seven short entries in a list", from: "file",
+    body: "A week.\n\n![Seven entries](/blog/week.png)\n*One line a day*\n\n![Same again](/blog/week.png)\n\n![In the library](https://flexmywork.com/media/2026/12/kept-ab12cd.png)\n\n```md\n![not a picture](/blog/in-code.png)\n```\n\n![Elsewhere](https://evil.example/x.png)\n\n![Gone](/blog/gone.png)" };
+  blog.forgetSite(); siteAnswer = { ok: true, posts: [file, { ...file, slug: "written-here", from: "console" }] };
+  pics.set("https://flexmywork.com/blog/week.png", ["image/png", 400]); pics.set("https://flexmywork.com/blog/week-cover.png", ["image/png; charset=binary", 400]);
+  fetched.length = 0; kept.length = 0;
+  for (const slug of ["written-here", "nope", "../x", "new"]) assert.equal(read(await blog.postImport({ slug })).status, 400, slug);
+  assert.equal(kept.length, 0, "nothing is copied for a post that cannot be moved");
+  const out = read(await blog.postImport({ slug: file.slug }));
+  assert.equal(out.status, 200);
+  assert.deepEqual([out.post.slug, out.post.title, out.post.tag, out.post.date, out.post.coverAlt, out.file], [file.slug, file.title, "Notes", "2026-12-18", file.coverAlt, "apps/web/src/content/blog/a-week-of-entries.md"]);
+  assert.equal(out.copied, 2, "one picture used twice is copied once, and the cover");
+  assert.equal(kept.length, 2);
+  assert.ok(kept.every((k) => /^media\/\d{4}\/\d{2}\/week(-cover)?-[a-f0-9]{6}\.png$/.test(k.Key) && k.ContentType === "image/png"));
+  assert.ok(fetched.every((u) => u.startsWith("https://flexmywork.com/")) && !fetched.some((u) => u.includes("evil") || u.includes("in-code") || u.includes("/media/")), "only our own site is read, and never for what is already in the library");
+  const body = out.post.body, lib = "https://flexmywork.com/media/";
+  assert.equal(body.match(/!\[Seven entries\]\(https:\/\/flexmywork\.com\/media\/[^)]+\)\n\*One line a day\*/g).length, 1, "the link is rewritten and the caption stays");
+  assert.ok(body.includes("![In the library](" + lib + "2026/12/kept-ab12cd.png)") && body.includes("![not a picture](/blog/in-code.png)"), "what is in the library, and what is in code, is left alone");
+  assert.ok(body.includes("[Elsewhere](https://evil.example/x.png)") && !body.includes("![Elsewhere]") && !body.includes("gone.png"), "a picture that cannot be copied becomes its words");
+  assert.match(out.post.cover, /^https:\/\/flexmywork\.com\/media\/.*week-cover-[a-f0-9]{6}\.png$/);
+  assert.deepEqual([out.post.status, out.notes.length], ["draft", 1], "something needs a look, so it waits as a draft");
+  assert.match(out.notes[0], /^2 pictures could not be copied/);
+  assert.equal(read(await blog.postImport({ slug: file.slug })).status, 400, "it cannot be moved twice");
+});
+
+test("a clean file post is published from the console at once, so nothing changes for readers", async () => {
+  const file = { slug: "clean-post", title: "A clean post with nothing to fix", description: "Seven days, seven short lines. Here is a real week from the work log, and what it became.", tag: "", date: "2026-12-19", cover: "", coverAlt: "", from: "file", body: "## One\n\nWords, and [a link](https://flexmywork.com/blog)." };
+  blog.forgetSite(); siteAnswer = { ok: true, posts: [file] }; kept.length = 0;
+  const out = read(await blog.postImport({ slug: file.slug }));
+  assert.deepEqual([out.status, out.post.status, out.copied, out.notes, out.post.tag, kept.length], [200, "published", 0, [], "Notes", 0]);
+  assert.ok(rows.get("#posts").slugs.includes("clean-post"), "the site's list of console posts has it");
+  const short = { ...file, slug: "short-one", description: "Too short." };
+  blog.forgetSite(); siteAnswer = { ok: true, posts: [short] };
+  const two = read(await blog.postImport({ slug: short.slug }));
+  assert.deepEqual([two.post.status, /description needs 60 to 165/.test(two.notes[0])], ["draft", true], "what a save would refuse is said, and it waits as a draft");
+});
+
+test("after the import tests the site is forgotten again", () => { blog.forgetSite(); siteAnswer = null; });

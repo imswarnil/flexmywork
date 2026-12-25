@@ -6,8 +6,11 @@
 // the address, the query or the body is ever used to choose whose rows are read or written.
 //
 // Table flexmywork-app: pk USER#<sub>; sk PROFILE, ENTRY#<id>, COMPANY#<id>, PROJECT#<id>, SKILL#<id>,
-// JOB#<id>, RESUME, COUNT#<day>. An id starts with the time it was made, so the newest page is one query
-// and an edit never moves the row. The table is reached only through scope.mjs, as that one person.
+// JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>.
+// An id starts with the time it was made, so the newest page is one query and an edit never moves the
+// row. The table is reached only through scope.mjs, as that one person. One kind of row sits outside
+// every person: HANDLE#<handle> / SITE, the copy of a published page (site.mjs says how it is kept safe).
+// Table flexmywork-support: pk USER#<sub>; sk THREAD, MSG#<time>#<id>. Shared with the admin API.
 //
 //   handler.mjs  who is asking, which route, the answer        store.mjs   the few ways the table is read and written
 //   check.mjs    what a request may hold                       limits.mjs  every limit
@@ -15,6 +18,11 @@
 //   people.mjs   profile, resume, export, removing the account  resume.mjs  a resume's text as a structure
 //   work.mjs     companies, projects, skills, jobs, links      fetch.mjs, html.mjs, page.mjs   reading a page by its link
 //   usage.mjs    feature counts                                mcp.mjs, bearer.mjs   the Claude connector
+//   docs.mjs     folders and documents                         site.mjs    the public page and its handle
+//   watch.mjs    dream roles and careers pages                 careers.mjs the openings on a careers page
+//   plan.mjs     the roadmap, from the person's own rows       prepare.mjs getting ready for an interview
+//   notes.mjs    notifications                                 support.mjs the chat with the team
+//   wires.mjs    rows as the app gets them                     icons.mjs   technology names and their icons
 //
 // Status codes: never 403 or 404, which CloudFront turns into a page. 401 sign in, 400 bad request, 422 refused,
 // 429 too many today. Logs hold route names and error names only: never text, names, addresses or ids.
@@ -31,6 +39,13 @@ import * as people from "./people.mjs";
 import * as work from "./work.mjs";
 import { active, called } from "./usage.mjs";
 import { mcp, metadata } from "./mcp.mjs";
+import * as docs from "./docs.mjs";
+import * as site from "./site.mjs";
+import * as watch from "./watch.mjs";
+import * as plan from "./plan.mjs";
+import * as prepare from "./prepare.mjs";
+import * as notes from "./notes.mjs";
+import * as support from "./support.mjs";
 
 const json = (statusCode, obj) => ({
   statusCode,
@@ -42,18 +57,24 @@ const json = (statusCode, obj) => ({
 const READ = {
   me: people.meRead, entries: (ctx, q) => log.entriesRead(ctx, { before: q.before }), export: (ctx, q) => people.exportAll(ctx, { before: q.before }), resume: people.resumeRead,
   companies: work.companiesRead, projects: work.projectsRead, skills: work.skillsRead, jobs: work.jobsRead, job: work.jobRead,
+  docs: docs.docsRead, site: site.siteRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }),
+  notifications: notes.notificationsRead, support: support.supportRead,
 };
 const WRITE = {
   me: people.meWrite, "account-remove": people.accountRemove, resume: people.resumeWrite, "resume-apply": people.resumeApply,
   entry: (ctx, body) => log.entryWrite(ctx, body), "entry-remove": log.entryRemove, gifs: log.gifs, search: (ctx, body) => log.search(ctx, body), reindex: log.reindex,
   company: work.companyWrite, "company-remove": work.companyRemove, project: work.projectWrite, "project-remove": work.projectRemove,
   skill: work.skillWrite, "skill-remove": work.skillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
+  doc: docs.docWrite, "doc-remove": docs.docRemove, folder: docs.folderWrite, "folder-remove": docs.folderRemove,
+  site: site.siteWrite, "site-publish": site.sitePublish, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-check": watch.watchCheck,
+  "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "notifications-read": notes.notificationsMark,
+  support: support.supportWrite, "support-read": support.supportMark,
 };
 
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Everything but `jwks` has a real default; tests pass their own. */
-export const makeHandler = ({ jwks, tableFor = scope.tableFor, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage() } = {}) => async (event) => {
+export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage() } = {}) => async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
@@ -67,6 +88,21 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, embed = makeEmbed
   if (process.env.CONNECTOR_ONLY) return json(400, { ok: false, error: "Unknown route." });   // that way in serves the connector and nothing else
 
   if (method !== "GET" && method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+
+  // A published page, for anyone: no token is read, no person is taken on, and the function's own
+  // sign-in can read nothing but the one row a handle names (site.mjs).
+  if (method === "GET" && route === "public") {
+    try {
+      const out = await site.publicRead(publicTable(), event?.queryStringParameters || {});
+      called("GET public");
+      return { ...json(200, { ok: true, ...out }), headers: { "content-type": "application/json", "cache-control": `public, max-age=${LIMITS.publicCacheSeconds}`, "x-content-type-options": "nosniff" } };
+    } catch (err) {
+      if (err instanceof Refused) return json(err.status, { ok: false, error: err.message });
+      console.error("app error", route, err?.name || "error");
+      return json(500, { ok: false, error: "That did not work. Try again." });
+    }
+  }
+
   const who = await checkToken(event?.headers?.["x-fmw-token"], { clients: [APP_CLIENT], jwks });
   if (!who || !scope.SUB.test(who.sub)) return json(401, { ok: false, error: "Sign in again." });
   const sub = who.sub;
@@ -85,7 +121,9 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, embed = makeEmbed
     }
     const db = await tableFor(sub);
     await active(db, sub);
-    const out = await run({ db, sub, deps }, input);
+    const ctx = { db, sub, deps, email: who.email };   // the address is used by the support chat only, and never logged
+    const out = await run(ctx, input);
+    if (method === "POST") await site.refresh(ctx, route, input);   // a published page follows what it was made from
     called(`${method} ${route}`);
     return json(200, { ok: true, ...out });
   } catch (err) {

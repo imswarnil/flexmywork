@@ -1,15 +1,17 @@
 // Blog: start a post, write it in the block editor, save it as a draft, publish it. A published post shows
 // on flexmywork.com/blog after the site rebuilds, which the button on the list page starts. The list also
-// shows the posts that are files in the repository: they can be read here and copied in, not changed.
-import { h, icon, when, day, today, pill, chip, card, button, link, confirm, sure, input, area, field, counter, say, dataTable } from '../ui.js';
+// shows the posts that are files in the repository: one press moves such a post into the console, with its
+// pictures. Until its file is deleted from the repository the file wins on the site, and the list says so.
+import { h, icon, when, day, today, datePick, pill, chip, card, button, link, confirm, sure, modal, copy, input, area, field, counter, say, dataTable } from '../ui.js';
 import { api } from '../api.js';
 import { open, paint, actions } from '../shell.js';
 import { choosePicture, takesPictures } from '../picture.js';
 import { writer } from '../editor.js';
-import { unwrap } from '../markdown.js';
 
 const STATE = { draft: 'Draft', published: 'Published' };
 const MEDIA = /^https:\/\/flexmywork\.com\/media\//;
+const fileOf = (slug) => `apps/web/src/content/blog/${slug}.md`;
+const WINS = 'While the file is in the repository, the site shows the file and not what you change here.';
 const slugify = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 // What was typed and not saved to the server yet is kept on this computer, one copy per post.
 const key = (slug) => 'fmw-admin-post:' + (slug || 'new');
@@ -48,33 +50,60 @@ function list(d, item) {
   actions(button('Write a post', 'pri', () => setup(d), 'plus'));
   const publish = button('Publish changes to the site', '', async () => { await api('site-rebuild', {}); say('The site is rebuilding. Changes show in a few minutes.'); open('blog'); }, 'globe');
   publish.disabled = r.ready === false;
-  const copyIn = async (p) => {
-    const file = `apps/web/src/content/blog/${p.slug}.md`;
-    const ok = await sure({ title: 'Copy this post into the console', go: 'Copy it in', text: [
-      `"${p.title}" is a file in the repository: ${file}. Copying brings its words here as a draft with the same address, so it can be edited in the console.`,
-      'After you publish it from the console, delete that file from the repository. As long as the file is there it wins when the site is built, and what you change here does not show.'] });
+  // posts that are in the console and still have their file: the file wins until it is deleted
+  const doubled = d.posts.filter((p) => inFiles.has(p.slug)), waiting = files.filter((p) => !mine.has(p.slug));
+  const openPost = async (slug, note) => editor(d, (await api('post-read', { slug })).post, { stored: true, note });
+  const moved = (r) => [r.post.status === 'published' ? 'It is published from the console now, with the same address.' : 'It is kept as a draft, because something in it needs a look first.',
+    r.copied ? `${r.copied} ${r.copied === 1 ? 'picture was' : 'pictures were'} copied into the picture library.` : '', ...r.notes, `Now delete ${r.file} from the repository. ${WINS}`].filter(Boolean).join(' ');
+  const moveIn = async (p) => {
+    const ok = await sure({ title: 'Move this post into the console', go: 'Move it in', text: [
+      `"${p.title}" is a file in the repository: ${fileOf(p.slug)}. Moving it keeps its words, title, description, tag, date, cover and address, and copies its pictures into the picture library.`,
+      'It is published from the console at once, so nothing changes for readers. Afterwards, delete the file from the repository: as long as the file is there it wins when the site is built.'] });
     if (!ok) return;
-    const post = (await api('post-read', { slug: p.slug, file: true })).post, cover = MEDIA.test(post.cover || '') ? post.cover : '';
-    editor(d, { ...post, body: unwrap(post.body || ''), cover, coverAlt: cover ? post.coverAlt : '', status: 'draft' }, { note: `Copied from ${file}. Nothing is saved yet. After you publish this from the console, delete that file: while it is there, the file wins when the site is built.`
-      + (post.cover && !cover ? ' Its cover is not in the picture library, so it was left off: upload it under Pictures and choose it again.' : '') });
+    const r = await api('post-import', { slug: p.slug });
+    d.posts = [{ ...r.post, updatedAt: new Date().toISOString() }, ...d.posts];
+    editor(d, r.post, { stored: true, note: 'Moved into the console. ' + moved(r) });
+  };
+  const moveAll = async (b) => {
+    const ok = await sure({ title: `Move ${waiting.length} ${waiting.length === 1 ? 'post' : 'posts'} into the console`, go: 'Move all', text: [
+      'Every post that is a file in the repository is moved in, one after another, with its pictures. Each keeps its address and is published from the console, so nothing changes for readers.',
+      'At the end you get the list of files to delete from the repository.'] });
+    if (!ok) return;
+    const done = [], failed = [], text = b.lastChild;
+    for (const [i, p] of waiting.entries()) {
+      text.textContent = `Moving ${i + 1} of ${waiting.length}`;
+      try { done.push({ ...(await api('post-import', { slug: p.slug })), title: p.title }); } catch (e) { if (e.message === 'signed out') return; failed.push(`${p.title}: ${e.message}`); }
+    }
+    const m = modal('Moved into the console', 'small'), names = done.map((r) => r.file).join('\n');
+    await m.show(m.head, h('p', null, `${done.length} of ${waiting.length} moved.`),
+      done.length ? h('div', { class: 'stack-y tight' }, h('b', null, 'Delete these files from the repository'), h('p', { class: 'muted' }, WINS), h('pre', { class: 'files' }, names),
+        done.filter((r) => r.notes.length).map((r) => h('p', { class: 'muted' }, `${r.title}: ${r.notes.join(' ')}`))) : null,
+      failed.length ? h('div', { class: 'alert' }, failed.map((f) => h('p', null, f))) : null,
+      h('footer', null, done.length ? button('Copy the list of files', '', () => copy(names, 'List of files'), 'copy') : null, h('span', { class: 'grow' }), button('Done', 'pri', () => m.close(true))));
+    open('blog');
   };
   return [
     h('div', { class: 'card note' }, h('div', null, h('b', null, 'Published posts appear on flexmywork.com/blog after the site rebuilds, which takes a few minutes.'),
       h('p', { class: 'muted' }, r.ready === false ? 'Publishing from here is not set up yet, so the button is off.' : r.lastAt ? 'Last rebuilt ' + when(r.lastAt) + '.' : 'Not rebuilt from here yet.')), publish),
+    waiting.length ? h('div', { class: 'card note' }, h('div', null, h('b', null, waiting.length === 1 ? 'One post is a Markdown file in the repository.' : `${waiting.length} posts are Markdown files in the repository.`),
+      h('p', { class: 'muted' }, 'Move them into the console to write and change them here. Words, pictures, date and address are kept.')), button(waiting.length === 1 ? 'Move it into the console' : 'Move all into the console', 'pri', moveAll, 'movein')) : null,
+    doubled.length ? h('div', { class: 'card filewins', role: 'status' }, h('div', null, h('b', null, doubled.length === 1 ? 'One post is here and still has its file. The file wins on the site.' : `${doubled.length} posts are here and still have their files. The files win on the site.`),
+      h('p', { class: 'muted' }, 'Delete these from the repository and publish the site. Then the site shows what is written here.')),
+      h('ul', { class: 'files' }, doubled.map((p) => h('li', null, h('code', null, fileOf(p.slug)), button('Copy', 'quiet sm', () => copy(fileOf(p.slug), 'File name'), 'copy'))))) : null,
     d.sitePosts === null && h('p', { class: 'alert' }, 'The live site could not be read just now, so posts that are files in the repository are not listed. The posts written here are all below.'),
     dataTable({ rows, noun: 'posts', search: (p) => p.title + ' ' + (p.tag || '') + ' ' + p.slug, searchLabel: 'Search a title, tag or address', none: ['No posts yet.', 'Write the first one with the button at the top.'], mark: item && ((p) => p.slug === item),
       filters: [{ kind: 'seg', label: 'Which posts', options: [['', 'All'], ['published', 'Published'], ['draft', 'Drafts'], ['file', 'In the repository']], test: (p, v) => (v === 'file' ? p.from === 'file' : p.from !== 'file' && p.status === v) }],
       columns: [
         { label: 'Post', sort: (p) => p.title, cell: (p) => h('div', { class: 'post' }, MEDIA.test(p.cover || '') || /^data:image\//.test(p.cover || '') ? h('img', { src: p.cover, alt: '', loading: 'lazy' }) : h('i'), h('div', null, h('span', { class: 'clip wide', title: p.title }, p.title), h('small', { class: 'clip wide' }, (p.tag ? p.tag + ' · ' : '') + '/blog/' + p.slug))) },
-        { label: 'State', sort: (p) => p.from + p.status, cell: (p) => h('div', { class: 'chips nowrap' }, pill(p.status, STATE[p.status] || p.status), p.from === 'file' && chip('In the repository'), p.shadowed && h('span', { class: 'chip warn', title: 'A file in the repository has this address. The file wins when the site is built: delete it to show this one.' }, 'A file has this address')) },
+        { label: 'State', sort: (p) => p.from + p.status, cell: (p) => h('div', { class: 'chips nowrap' }, pill(p.status, STATE[p.status] || p.status), p.from === 'file' && chip('In the repository'), p.shadowed && h('span', { class: 'chip warn', title: `${fileOf(p.slug)} is still in the repository. ${WINS}` }, 'The file still wins')) },
         { label: 'Date', cls: 'nw', sort: (p) => p.date || '', cell: (p) => [day(p.date), h('small', null, p.from === 'file' ? 'Changes with the code' : 'Changed ' + when(p.updatedAt))] },
         { label: '', cls: 'acts', cell: (p) => p.from === 'file'
-          ? [button('Copy into the console to edit', '', () => copyIn(p), 'copy'), link('View', 'https://flexmywork.com/blog/' + p.slug, 'quiet')]
-          : [button('Edit', '', async () => editor(d, (await api('post-read', { slug: p.slug })).post, { stored: true }), 'edit'),
+          ? [button('Move into the console', '', () => moveIn(p), 'movein'), link('View', 'https://flexmywork.com/blog/' + p.slug, 'quiet')]
+          : [button('Edit', '', () => openPost(p.slug, p.shadowed ? `This post still has its file, ${fileOf(p.slug)}. ${WINS} Delete the file from the repository to show this one.` : ''), 'edit'),
             p.status === 'published' && link('View', 'https://flexmywork.com/blog/' + p.slug, 'quiet'),
             confirm('Delete', 'Delete for good?', async () => { await api('post-remove', { slug: p.slug }); kept.drop(p.slug); open('blog'); }, 'stop')] },
       ] }),
-    files.length ? h('p', { class: 'muted' }, 'Posts marked "In the repository" are Markdown files that ship with the site\'s code. They are read-only here. Copy one in to edit it, then delete its file.') : null];
+    waiting.length ? h('p', { class: 'muted' }, 'Posts marked "In the repository" are Markdown files that ship with the site\'s code. They are read-only here until they are moved in.') : null];
 }
 
 // The first step of a new post: what it is, before the words. Only the title is needed to go on.
@@ -107,7 +136,7 @@ function editor(d, post, { stored = false, note = '', write = false, fresh = fal
   const f = { title: h('input', { type: 'text', class: 'doc-title', value: post.title || '', maxlength: 120, placeholder: 'Title', 'aria-label': 'Title' }),
     slug: input({ value: post.slug || slugify(post.title || ''), maxlength: 80, placeholder: 'made-from-the-title', ...(live ? { readonly: '' } : {}) }),
     description: area({ rows: 3, maxlength: 400, placeholder: 'One or two sentences. This is the line shown under the title in search results.' }, post.description || ''),
-    tag: input({ value: post.tag || '', maxlength: 30, list: 'tags', placeholder: 'For example: Notes' }), date: h('input', { type: 'date', value: post.date || today() }) };
+    tag: input({ value: post.tag || '', maxlength: 30, list: 'tags', placeholder: 'For example: Notes' }), date: datePick({ value: post.date || today(), label: 'Date of the post' }) };
   const cover = coverControl(post, () => { touch(); w.poke(); });
   const mine = (status) => ({ slug: slugify(f.slug.value), title: f.title.value.trim(), description: f.description.value.trim(), tag: f.tag.value.trim(), date: f.date.value, cover: cover.get().url, coverAlt: cover.get().alt.trim(), body: w.value(), status });
   // what stops a save, as [sentence, the box to go to], or null
@@ -175,7 +204,7 @@ function editor(d, post, { stored = false, note = '', write = false, fresh = fal
       h('div', { class: 'stack-y tight' },
         field('Description', f.description, counter(f.description, { min: 60, max: 165 }, 'Between 60 and 165 characters. Search results show it under the title.')),
         field('Address', f.slug, [where2, h('span', null, live ? 'Fixed once published, so links to it keep working.' : 'Made from the title. Fixed once published.')]),
-        h('div', { class: 'line' }, field('Tag', f.tag), h('label', { class: 'f date' }, 'Date', f.date)), tagList(d)),
+        h('div', { class: 'line' }, field('Tag', f.tag), h('div', { class: 'f' }, 'Date', f.date)), tagList(d)),
       cover.el));
   const barBox = h('div', { class: 'savebar' });
   function drawBar() {

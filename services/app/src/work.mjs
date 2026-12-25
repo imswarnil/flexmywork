@@ -1,19 +1,19 @@
 // Companies, projects, skills and saved jobs: where the work in the log was done, and where it may go next.
 import { LIMITS } from "./limits.mjs";
 import { Refused, companyFields, projectFields, skillFields, jobFields } from "./check.mjs";
-import { ID, newId, get, put, patch, del, all, count, bump } from "./store.mjs";
-import { companyWire, projectWire, skillWire, jobWire, skillId } from "./people.mjs";
+import { ID, newId, skillId, get, put, patch, del, all, count, bump } from "./store.mjs";
+import { companyWire, projectWire, skillWire, jobWire } from "./wires.mjs";
 import { checkUrl } from "./fetch.mjs";
 import { readPage } from "./page.mjs";
 
-const byName = (a, b) => a.name.localeCompare(b.name);
-const idOf = (body, gone) => {
+export const byName = (a, b) => a.name.localeCompare(b.name);
+export const idOf = (body, gone) => {
   if (typeof body.id !== "string" || !ID.test(body.id)) throw new Refused(gone, 400);
   return body.id;
 };
 
-/** List, write and remove for one kind of row. `before(ctx, fields)` checks what a row points at. */
-function kind({ prefix, name, max, fields, wire, before = async () => {}, sort }) {
+/** List, write and remove for one kind of row. `before(ctx, fields, id)` checks what a row points at (no id: a new row). */
+export function kind({ prefix, name, max, fields, wire, before = async () => {}, sort }) {
   const gone = `That ${name} is no longer here.`;
   return {
     async list({ db, sub }) { return (await all(db, sub, prefix)).sort(sort || (() => 0)).map((r) => wire(r)); },
@@ -28,7 +28,7 @@ function kind({ prefix, name, max, fields, wire, before = async () => {}, sort }
         return wire(row, true);
       }
       const id = idOf(body, gone), f = fields(body, { create: false });
-      await before(ctx, f);
+      await before(ctx, f, id);
       const row = await patch(db, sub, prefix + id, f, { mustExist: true });
       if (!row) throw new Refused(gone, 400);
       return wire(row, true);
@@ -78,7 +78,8 @@ export async function jobRead({ db, sub }, { id } = {}) {
   return { job: jobWire(row, true) };
 }
 export const jobWrite = async (ctx, body) => ({ job: await jobs.write(ctx, body) });
-export const jobRemove = async (ctx, body) => { await jobs.remove(ctx, body); return {}; };
+/** The notes made to prepare for it go with it. */
+export const jobRemove = async (ctx, body) => { await jobs.remove(ctx, body); await del(ctx.db, ctx.sub, `PREP#${body.id}`); return {}; };
 
 /** Reads the page behind a link and answers the parts that matter. Nothing is saved, and nothing of the page is logged. */
 export async function link({ db, sub, deps }, body) {

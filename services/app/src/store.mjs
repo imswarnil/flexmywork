@@ -1,12 +1,14 @@
 // The few ways the table is read and written. Every key comes from scope.keyOf, from the token's id;
 // `db` is the table as that one person (scope.tableFor), so AWS refuses anything outside their rows.
 import { GetCommand, PutCommand, UpdateCommand, DeleteCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { TABLE, keyOf } from "./scope.mjs";
 
 export const ID = /^\d{8}T\d{9}Z-[0-9a-f]{12}$/;   // 20261225T101500123Z-1a2b3c4d5e6f
 /** An id made here, never taken from the request. It starts with the time, so ids sort by time. */
 export const newId = (now = new Date().toISOString()) => `${now.replace(/[-:.]/g, "")}-${randomBytes(6).toString("hex")}`;
+/** A skill is known by its name, whatever the capitals: its id is made from the name. */
+export const skillId = (name) => createHash("sha256").update(name.toLowerCase()).digest("hex").slice(0, 16);
 export const today = () => new Date().toISOString().slice(0, 10);
 const missing = (err) => err?.name === "ConditionalCheckFailedException";
 

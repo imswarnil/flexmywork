@@ -52,6 +52,7 @@ const topics = [['question', 'A question'], ['bug', 'Something is broken'], ['id
 
 <script>
   import { postJson } from '../lib/api';
+  import { watchCaptcha, captchaToken, resetCaptcha } from '../lib/captcha';
   const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   const form = document.querySelector<HTMLFormElement>('form[data-contact]')!;
   const msg = form.querySelector<HTMLElement>('.msg')!;
@@ -60,6 +61,7 @@ const topics = [['question', 'A question'], ['bug', 'Something is broken'], ['id
   const text = field<HTMLTextAreaElement>('message'), count = form.querySelector<HTMLElement>('[data-count]')!;
   text.addEventListener('input', () => { count.textContent = `${text.value.length} / 2000`; });
   const show = (t: string, kind?: 'ok' | 'err') => { msg.textContent = t; msg.style.color = kind === 'err' ? 'var(--err)' : kind === 'ok' ? 'var(--ok)' : 'var(--muted)'; };
+  watchCaptcha(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = field<HTMLInputElement>('name'), email = field<HTMLInputElement>('email');
@@ -70,11 +72,11 @@ const topics = [['question', 'A question'], ['bug', 'Something is broken'], ['id
     try {
       const res = await postJson('/api/contact', {
         name: name.value.trim(), email: email.value.trim(), topic: field<HTMLSelectElement>('topic').value, message: text.value.trim(),
-        newsletter: field<HTMLInputElement>('newsletter').checked, website: field<HTMLInputElement>('website').value, source: 'contact',
+        newsletter: field<HTMLInputElement>('newsletter').checked, website: field<HTMLInputElement>('website').value, source: 'contact', captcha: await captchaToken(form),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok !== false && (res.headers.get('content-type') || '').includes('json')) { form.reset(); count.textContent = '0 / 2000'; show('Thank you. Your message is in, and a reply will come by email.', 'ok'); }
-      else show(data.error || 'Could not send your message. Please email us instead.', 'err');
+      else { if (data.captcha) resetCaptcha(form); show(data.error || 'Could not send your message. Please email us instead.', 'err'); }
     } catch { show('Could not reach the server. Please email us instead.', 'err'); }
     finally { btn.disabled = false; }
   });

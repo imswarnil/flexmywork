@@ -6,6 +6,7 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, DeleteCommand, GetCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { esc } from "../../api/src/emails/layout.mjs";
+import { storePicture, PICTURE_TYPES } from "./manage.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const REPO = "imswarnil/flexmywork", WORKFLOW = "deploy-web.yml";
@@ -21,6 +22,7 @@ const json = (statusCode, obj) => ({ statusCode, headers: { "content-type": "app
 const bad = (error) => json(400, { ok: false, error });
 const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const media = (url) => MEDIA_RE.test(url) && !url.includes("..");
+const picture = (url) => media(String(url).replace(/#wide$/, ""));   // a picture in the text may ask to be shown wide
 const key = (slug) => `#post#${slug}`;
 const row = async (k) => (await db.send(new GetCommand({ TableName: TABLE, Key: { email: k } }))).Item;
 const slugFrom = (title) => title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
@@ -47,7 +49,7 @@ async function published() {
 // The site's build renders the Markdown as it does a file post: these checks are what keeps markup out.
 function bodyProblem(body) {
   const text = body.replace(/^ {0,3}(```|~~~)[\s\S]*?^ {0,3}\1[^\n]*$/gm, "").replace(/`[^`\n]+`/g, "");
-  for (const m of text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) if (!media(m[1])) return "Pictures in a post must be uploaded here first (flexmywork.com/media/).";
+  for (const m of text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) if (!picture(m[1])) return "Pictures in a post must be uploaded here first (flexmywork.com/media/).";
   for (const m of text.matchAll(/\]\(\s*<?([^)\s>]*)/g)) if (!/^(https:\/\/|mailto:|\/(?!\/)|#)/i.test(m[1])) return "Links must start with https://, mailto:, / or #.";
   if (/^ {0,3}\[[^\]]+\]:/m.test(text)) return "Write links as [words](address).";
   if (/<[a-zA-Z\/!?]/.test(text)) return "Write the post in Markdown, without HTML tags. Put code between backticks.";
@@ -97,6 +99,70 @@ export async function postRead(body) {
   const have = await row(key(body.slug));
   if (!have) return bad("Unknown post.");
   return json(200, { ok: true, post: shape(have) });
+}
+
+// ---- Moving a file post into the console ----
+// One action: the post that is a Markdown file in the repository becomes a row here, with the same address,
+// title, description, tag, date, cover and words. Pictures in it that live on the site (not yet in the
+// picture library) are copied into the library and their links rewritten. Nothing is read from anywhere
+// but our own site. The file still wins when the site is built, until it is deleted from the repository.
+const SITE = "https://flexmywork.com", MAX_COPIES = 24, MAX_PICTURE = 3 * 1024 * 1024;
+export const fileOf = (slug) => `apps/web/src/content/blog/${slug}.md`;
+const onSite = (src) => { try { const u = new URL(src, SITE + "/"); return u.origin === SITE && !/^\/\//.test(src) && !u.pathname.includes("..") ? u : null; } catch { return null; } };
+async function copyPicture(src) {
+  const u = onSite(src);
+  if (!u) return null;
+  if (media(SITE + u.pathname)) return SITE + u.pathname;   // already in the library
+  try {
+    const res = await fetch(SITE + u.pathname, { redirect: "error", signal: AbortSignal.timeout(8000), headers: { "user-agent": "flexmywork-admin" } });
+    const type = String(res.headers?.get?.("content-type") || "").split(";")[0].trim();
+    if (!res.ok || !PICTURE_TYPES[type]) return null;
+    const data = Buffer.from(await res.arrayBuffer());
+    if (data.length < 50 || data.length > MAX_PICTURE) return null;
+    return await storePicture({ name: u.pathname.split("/").pop(), type, data });
+  } catch (err) { console.error("picture copy error", err?.name || "error"); return null; }
+}
+/** { slug } moves one file post in. Answers the post as kept, how many pictures were copied, and what still needs a look. */
+export async function postImport(body) {
+  if (!SLUG_RE.test(body.slug || "") || RESERVED.includes(body.slug)) return bad("Unknown post.");
+  const hit = ((await sitePosts()) || []).find((p) => p.slug === body.slug && p.from === "file");
+  if (!hit) return bad("That post is not a file on the live site. Refresh the page and try again.");
+  if (await row(key(hit.slug))) return bad("The console already has a post with that address.");
+
+  // every picture in the words, outside code: copied once each, then its link rewritten
+  const copies = new Map(), notes = [];
+  let text = String(hit.body ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim();
+  const PICS = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+  const code = [], hide = (t) => t.replace(/^ {0,3}(```|~~~)[\s\S]*?^ {0,3}\1[^\n]*$/gm, (c) => `\u0000${code.push(c) - 1}\u0000`);
+  text = hide(text);
+  for (const m of text.matchAll(PICS)) if (!copies.has(m[2]) && copies.size < MAX_COPIES) copies.set(m[2], null);
+  const coverSrc = hit.cover || "";
+  if (coverSrc && !copies.has(coverSrc)) copies.set(coverSrc, null);
+  await Promise.all([...copies.keys()].map(async (src) => copies.set(src, await copyPicture(src))));
+  let copied = 0, lost = 0;
+  for (const [src, url] of copies) if (url && url !== src) copied += 1;
+  text = text.replace(PICS, (all, alt, src) => { const url = copies.get(src); if (url) return `![${alt}](${url})`; lost += 1; return /^https:\/\//.test(src) ? `[${alt || "picture"}](${src})` : alt; })
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => code[i]);
+  if (lost) notes.push(lost === 1 ? "One picture could not be copied into the library. It is left as its words: add it again from Pictures." : `${lost} pictures could not be copied into the library. They are left as their words: add them again from Pictures.`);
+  let cover = coverSrc ? copies.get(coverSrc) || "" : "", coverAlt = cover ? clean(hit.coverAlt, 160) : "";
+  if (coverSrc && !cover) notes.push("The cover could not be copied into the library, so the post has none. Choose it again under Post details.");
+  if (cover && coverAlt.length < 5) { cover = ""; coverAlt = ""; notes.push("The cover had no words that describe it, so it was left off. Choose it again under Post details."); }
+
+  // what the console would refuse on a save is said now, and the post is kept as a draft until it is put right
+  const title = clean(hit.title, 200), description = clean(hit.description, 400), tag = clean(hit.tag, 30) || "Notes";
+  const date = DATE_RE.test(hit.date) ? hit.date : new Date().toISOString().slice(0, 10);
+  const problem = title.length < 3 || title.length > 90 ? "The title needs 3 to 90 characters." : description.length < 60 || description.length > 165 ? `The description needs 60 to 165 characters. It has ${description.length}.`
+    : Buffer.byteLength(text) > MAX_POST ? "The post is too long (60 KB at most)." : bodyProblem(text);
+  if (problem) notes.push("Before it can be saved again: " + problem);
+  const status = notes.length ? "draft" : "published", now = new Date().toISOString();
+  const out = await db.send(new UpdateCommand({
+    TableName: TABLE, Key: { email: key(hit.slug) }, ReturnValues: "ALL_NEW", ConditionExpression: "attribute_not_exists(email)",
+    UpdateExpression: "SET title = :ti, description = :de, tag = :ta, #d = :da, #s = :st, cover = :co, coverAlt = :ca, body = :bo, updatedAt = :t, createdAt = :t, movedFrom = :f",
+    ExpressionAttributeNames: { "#d": "date", "#s": "status" },
+    ExpressionAttributeValues: { ":ti": title.slice(0, 200), ":de": description, ":ta": tag, ":da": date, ":st": status, ":co": cover, ":ca": coverAlt, ":bo": text.slice(0, MAX_POST), ":t": now, ":f": fileOf(hit.slug) },
+  }));
+  if (status === "published") await published();
+  return json(200, { ok: true, post: shape(out.Attributes), copied, notes, file: fileOf(hit.slug) });
 }
 
 // `slug` names the post: one that exists is changed, a new one is made. Without it the address comes
@@ -153,21 +219,45 @@ export async function postRemove(body) {
 const inline = (s) => {
   const code = [];
   return esc(s).replace(/`([^`]+)`/g, (_, c) => `\u0000${code.push(c) - 1}\u0000`)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => media(src) ? `<img src="${src}" alt="${alt}" loading="lazy" />` : alt)
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => picture(src) ? `<img src="${src.replace(/#wide$/, "")}" alt="${alt}" loading="lazy" />` : alt)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, url) => `<a href="${/^(https:\/\/|mailto:)/i.test(url) ? url : "#"}" target="_blank" rel="noopener noreferrer">${words}</a>`)
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
     .replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${code[i]}</code>`);
 };
+// A paragraph that is a block of its own: a picture (with the line under it as its caption), a gallery of
+// two or three, a button, a link as a card, or a table. Written by the console's writer (infra/admin/js/markdown.js).
+const PIC = /^!\[([^\]]*)\]\(([^)\s]+)\)$/, CAPTION = /^\*([^*]+)\*$/;
+const BUTTON = /^\[\*\*([^\]*]+)\*\*\]\(((?:https:\/\/|\/(?!\/))[^)\s"'<>]*)\)$/, CARD = /^\[([^\]]+)\]\((https:\/\/[^)\s"'<>]+)\)$/;
+const TROW = /^\|.*\|$/, TSEP = /^\|(\s*:?-{1,}:?\s*\|)+$/;
+const cells = (line) => line.replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+function special(t) {
+  const last = t[t.length - 1], cap = t.length > 1 && !PIC.test(last) ? last.match(CAPTION) : null, main = cap ? t.slice(0, -1) : t;
+  const pics = main.map((l) => l.match(PIC)), under = cap ? `<figcaption>${esc(cap[1])}</figcaption>` : "";
+  const img = (m) => `<img src="${m[2].replace(/#wide$/, "")}" alt="${esc(m[1])}" loading="lazy" />`;
+  if (pics.every((m) => m && picture(m[2])) && pics.length <= 3) return pics.length === 1 ? `<figure${/#wide$/.test(pics[0][2]) ? ' class="wide"' : ""}>${img(pics[0])}${under}</figure>` : `<figure class="gallery n${pics.length}"><div>${pics.map(img).join("")}</div>${under}</figure>`;
+  let m;
+  if (t.length === 1 && (m = t[0].match(BUTTON))) return `<p class="cta"><a href="${/^https:/.test(m[2]) ? esc(m[2]) : "#"}" target="_blank" rel="noopener noreferrer">${esc(m[1])}</a></p>`;
+  if (main.length === 1 && (m = main[0].match(CARD))) return `<a class="linkcard" href="${esc(m[2])}" target="_blank" rel="noopener noreferrer"><b>${esc(m[1])}</b>${cap ? `<span>${esc(cap[1])}</span>` : ""}<small>${esc(m[2].replace(/^https:\/\//, "").split(/[/?#]/)[0])}</small></a>`;
+  if (t.length >= 2 && t.every((l) => TROW.test(l)) && TSEP.test(t[1])) {
+    const n = cells(t[0]).length, row = (l, tag) => `<tr>${Array.from({ length: n }, (_, i) => `<${tag}>${inline(cells(l)[i] ?? "")}</${tag}>`).join("")}</tr>`;
+    return `<table><thead>${row(t[0], "th")}</thead><tbody>${t.slice(2).map((l) => row(l, "td")).join("")}</tbody></table>`;
+  }
+  return "";
+}
 export function mdPage(text) {
   const out = [];
   let list = "", para = [], quote = [], fence = null;
   const flush = () => {
     // a picture alone in its paragraph, with an optional line in *italics* under it as the caption
-    const pic = para.length && para.length < 3 && para[0].trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/), cap = para.length === 2 ? para[1].trim().match(/^\*([^*]+)\*$/) : null;
-    if (pic && media(pic[2]) && (para.length === 1 || cap)) { out.push(`<figure><img src="${pic[2]}" alt="${esc(pic[1])}" loading="lazy" />${cap ? `<figcaption>${esc(cap[1])}</figcaption>` : ""}</figure>`); para = []; }
+    const block = para.length ? special(para.map((l) => l.trim())) : "";
+    if (block) { out.push(block); para = []; }
     if (para.length) { out.push(`<p>${para.map(inline).join(" ")}</p>`); para = []; }
-    if (quote.length) { out.push(`<blockquote><p>${quote.map(inline).join(" ")}</p></blockquote>`); quote = []; }
+    if (quote.length) {
+      const tone = quote[0].match(/^\*\*(Note|Tip|Important):\*\*\s*(.*)$/);
+      out.push(tone ? `<aside class="callout"><b>${tone[1]}</b><p>${[tone[2], ...quote.slice(1)].filter((l) => l.trim()).map(inline).join(" ")}</p></aside>` : `<blockquote><p>${quote.map(inline).join(" ")}</p></blockquote>`);
+      quote = [];
+    }
     if (list) { out.push(`</${list}>`); list = ""; }
   };
   for (const raw of String(text ?? "").replace(/\u0000/g, "").split("\n")) {
@@ -190,7 +280,7 @@ export function mdPage(text) {
   flush();
   return out.join("\n");
 }
-const CSS = "body{margin:0;background:#f6f4ee;color:#4a4e57;font:17px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1,h2,h3,h4,strong{color:#14161a}h1{font-size:2.2rem;line-height:1.08;letter-spacing:-.03em;margin:0 0 1.2rem}h2{font-size:1.5rem;line-height:1.2;margin:2.2rem 0 0}h3,h4{font-size:1.15rem;margin:1.6rem 0 0}p,ul,ol,blockquote,pre{margin:1rem 0 0}img{display:block;max-width:100%;height:auto;border-radius:14px;margin:.5rem 0}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 1.5rem}a{color:#14161a;font-weight:600}blockquote{border-left:3px solid #ff5a1f;padding-left:1rem}blockquote p{margin:0}code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid #dedad0;border-radius:6px;padding:.1em .35em}pre{background:#14161a;color:#f6f4ee;border-radius:14px;padding:1rem;overflow:auto}pre code{background:none;border:0;padding:0;color:inherit}hr{border:0;border-top:1px solid #dedad0;margin:2rem 0}figure{margin:1.5rem 0 0}figcaption{margin-top:.4rem;font-size:.9rem;color:#6b6f78;text-align:center}";
+const CSS = "body{margin:0;background:#f6f4ee;color:#4a4e57;font:17px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1,h2,h3,h4,strong{color:#14161a}h1{font-size:2.2rem;line-height:1.08;letter-spacing:-.03em;margin:0 0 1.2rem}h2{font-size:1.5rem;line-height:1.2;margin:2.2rem 0 0}h3,h4{font-size:1.15rem;margin:1.6rem 0 0}p,ul,ol,blockquote,pre{margin:1rem 0 0}img{display:block;max-width:100%;height:auto;border-radius:14px;margin:.5rem 0}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 1.5rem}a{color:#14161a;font-weight:600}blockquote{border-left:3px solid #ff5a1f;padding-left:1rem}blockquote p{margin:0}code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid #dedad0;border-radius:6px;padding:.1em .35em}pre{background:#14161a;color:#f6f4ee;border-radius:14px;padding:1rem;overflow:auto}pre code{background:none;border:0;padding:0;color:inherit}hr{border:0;border-top:1px solid #dedad0;margin:2rem 0}figure{margin:1.5rem 0 0}figcaption{margin-top:.4rem;font-size:.9rem;color:#6b6f78;text-align:center}figure.wide{margin-left:-1.25rem;margin-right:-1.25rem}figure.wide img{border-radius:0}.gallery div{display:grid;gap:.5rem;grid-template-columns:1fr 1fr}.gallery.n3 div{grid-template-columns:1fr 1fr 1fr}.gallery img{width:100%;height:100%;aspect-ratio:4/3;object-fit:cover;margin:0}.callout{margin:1.2rem 0 0;border-radius:14px;background:#fff3e6;padding:.9rem 1.1rem;color:#14161a}.callout b{font:700 .7rem ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:#ff5a1f}.callout p{margin:.25rem 0 0}.cta{text-align:center;margin-top:1.6rem}.cta a{display:inline-block;border-radius:99px;background:#14161a;color:#fff;padding:.8rem 1.7rem;text-decoration:none;font-weight:700}.linkcard{display:grid;gap:.2rem;margin:1.2rem 0 0;border:1px solid #dedad0;border-radius:14px;background:#fff;padding:.9rem 1.1rem;text-decoration:none}.linkcard b{color:#14161a}.linkcard span{font-weight:400;color:#4a4e57;font-size:.95rem}.linkcard small{font:.75rem ui-monospace,Menlo,monospace;color:#7b7f88}table{width:100%;border-collapse:collapse;margin:1.2rem 0 0;font-size:.95rem}th,td{border-bottom:1px solid #dedad0;padding:.5rem .6rem;text-align:left;vertical-align:top}th{color:#14161a;font-size:.85rem}";
 export async function postPreview(body) {
   const text = String(body.body ?? "");
   if (Buffer.byteLength(text) > MAX_POST) return bad("The post is too long (60 KB at most).");

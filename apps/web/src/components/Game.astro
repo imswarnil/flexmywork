@@ -37,7 +37,7 @@
         <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <button type="button" data-start class="rounded-full bg-accent px-6 py-3 text-[0.95rem] font-semibold text-white transition hover:brightness-110">Start typing</button>
         </div>
-        <form class="mx-auto mt-5 hidden max-w-sm space-y-2" data-save novalidate>
+        <form class="mx-auto mt-5 hidden max-w-sm space-y-2" data-save data-captcha-theme="dark" novalidate>
           <div class="grid grid-cols-2 gap-2">
             <input name="name" maxlength="24" autocomplete="nickname" placeholder="Name" aria-label="Name for the scoreboard" class="min-w-0 rounded-full bg-white/10 px-4 py-2.5 text-[0.92rem] text-white outline-none placeholder:text-white/45 focus:bg-white/15" />
             <input name="email" type="email" autocomplete="email" placeholder="Email (never shown)" aria-label="Email" class="min-w-0 rounded-full bg-white/10 px-4 py-2.5 text-[0.92rem] text-white outline-none placeholder:text-white/45 focus:bg-white/15" />
@@ -69,6 +69,7 @@
 
 <script>
   import { postJson } from '../lib/api';
+  import { watchCaptcha, captchaToken, resetCaptcha } from '../lib/captcha';
 
   type Word = { text: string; x: number; y: number; w: number; typo: boolean };
   type Pop = { x: number; y: number; t: number; text: string };
@@ -297,6 +298,9 @@
       } catch { offline = true; renderTop(readLocal()); }
     };
 
+    watchCaptcha(saveForm);
+    // the API asked for the check again: say so, and do not fall back to this device
+    const refused = async (res: Response) => { if (res.status !== 400) return false; const d = await res.clone().json().catch(() => ({})); if (!d.captcha) return false; resetCaptcha(saveForm); saveMsg.textContent = d.error; return true; };
     saveForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(saveForm);
@@ -308,9 +312,11 @@
       saveMsg.textContent = 'Saving…';
       try {
         if (offline) throw new Error('offline');
-        const sub = await postJson('/api/subscribe', { email, source: 'game' });
+        const sub = await postJson('/api/subscribe', { email, source: 'game', captcha: await captchaToken(saveForm) });
+        if (await refused(sub)) return;
         if (!sub.ok) throw new Error('failed');
-        const res = await postJson('/api/scores', { email, name, score, wpm: lastWpm });
+        const res = await postJson('/api/scores', { email, name, score, wpm: lastWpm, captcha: await captchaToken(saveForm) });
+        if (await refused(res)) return;
         if (!res.ok) throw new Error('failed');
         saveMsg.textContent = 'Saved. You are on the list and in the running.';
         await loadTop(true);

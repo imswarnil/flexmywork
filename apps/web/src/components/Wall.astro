@@ -116,6 +116,7 @@ import Flexa from '../flexa/Flexa.astro';
 
 <script>
   import { postJson } from '../lib/api';
+  import { watchCaptcha, captchaToken, resetCaptcha } from '../lib/captcha';
   import { cleanGif } from '../lib/gif';
   type Note = { message: string; createdAt: string; gif?: string; sample?: boolean };
 
@@ -415,6 +416,7 @@ import Flexa from '../flexa/Flexa.astro';
     gifQ.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(gifTimer); gifLook(); } });   // Enter must not post the note
     gifPreview.addEventListener('error', () => { gifPreview.hidden = true; });
 
+    watchCaptcha(form);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
@@ -431,11 +433,12 @@ import Flexa from '../flexa/Flexa.astro';
       try {
         if (offline) throw new Error('offline');
         // the email signs you up first; the wall only accepts notes from people on the list
-        const sub = await postJson('/api/subscribe', { email, source: 'wall' });
-        if (sub.status === 400) { show('That email does not look right.', 'err'); return; }
+        const sub = await postJson('/api/subscribe', { email, source: 'wall', captcha: await captchaToken(form) });
+        if (sub.status === 400) { const why = await sub.json().catch(() => ({})); if (why.captcha) resetCaptcha(form); show(why.captcha ? why.error : 'That email does not look right.', 'err'); return; }
         if (!sub.ok) throw new Error('failed');
-        const res = await postJson('/api/wall', { message, email, gif });
+        const res = await postJson('/api/wall', { message, email, gif, captcha: await captchaToken(form) });
         const data = await res.json().catch(() => ({}));
+        if (data.captcha) resetCaptcha(form);
         if (res.status === 400 || res.status === 422) { show(data.error || 'That note could not be posted.', 'err'); return; }
         if (!res.ok) throw new Error('failed');
         form.reset(); resetGif();

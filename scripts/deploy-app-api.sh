@@ -28,4 +28,6 @@ for NAME in "$FN" "$CONNECTOR"; do
 done
 # What the two roles may do is written only by infra/create-app-api.sh (an administrator runs it).
 # After changing a policy file in infra/, run that script again; this one publishes code only.
+# The support chat needs its table first (infra/create-support-table.sh); until then `support` answers
+# "That did not work" and everything else works.
 echo "==> Done"
