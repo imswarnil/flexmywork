@@ -12,10 +12,13 @@ matched to a job, what to study next, your documents found. It never invents.
 ```
 flexmywork/
 ├─ apps/web/       # the public site: Astro (static) + Tailwind + GSAP
+├─ apps/app/       # the product app, a skeleton: Expo, one codebase for web, iOS and Android
+├─ apps/admin/     # the team's admin panel, a skeleton with sample numbers (not deployed)
+├─ packages/shared # the shapes of the data, shared by app, admin and API
 ├─ services/api/   # the newsletter API: signup, preferences, unsubscribe, wall notes, welcome email (one Lambda)
 ├─ infra/          # environments, CloudFront function, GitHub deploy role template
 ├─ scripts/        # deploys, the pre-deploy site check, newsletter and wall tools
-├─ docs/           # deploying.md
+├─ docs/           # deploying.md, product.md (how the pieces fit), brand.md
 └─ web/            # the first plain HTML landing, kept for reference
 ```
 
