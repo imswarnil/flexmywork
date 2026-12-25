@@ -35,6 +35,7 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { renderWelcomeEmail } from "./emails/welcome.mjs";
 import { cleanGif } from "./gif.mjs";
+import { searchGiphy } from "./giphy.mjs";
 import { TOPICS, ALL_TOPICS, cleanTopics } from "./topics.mjs";
 import { VOTE_IDS, VOTES_ANYONE, VOTES_SIGNED_IN } from "./board.mjs";
 import { checkToken, APP_CLIENT, ADMIN_CLIENT } from "./token.mjs";
@@ -403,25 +404,31 @@ async function statsRead() {
 }
 
 // ---- GIF search for the guestbook ----
-// The key stays here; the page only ever gets picture addresses, and only ones cleanGif accepts.
+// The key stays here; the page only ever gets picture addresses. A free GIPHY key allows 100 searches
+// an hour for the whole product, so: what a word found is kept for a day (most searches are the same
+// few words), and the searches that do reach GIPHY are counted per hour and stopped short of the limit.
 const GIPHY_KEY = process.env.GIPHY_KEY || "";
-const GIF_DAILY_CAP = Number(process.env.GIF_DAILY_CAP || 3000);
+const GIF_HOURLY_CAP = Number(process.env.GIF_HOURLY_CAP || 80);
 async function gifs(body) {
-  const q = clean(body.q, 50);
+  const q = clean(body.q, 50).toLowerCase().replace(/\s+/g, " ");
   if (!GIPHY_KEY) return json(422, { ok: false, error: "GIF search is not set up yet. Paste a GIPHY link." });
   if (q.length < 2) return json(400, { ok: false, error: "Type a word to search." });
+  const now = Math.floor(Date.now() / 1000), cacheKey = { email: `#gifq#${q}` };
   try {
+    const kept = (await db.send(new GetCommand({ TableName: TABLE, Key: cacheKey }))).Item;
+    if (kept?.found && kept.expiresAt > now) return json(200, { ok: true, gifs: JSON.parse(kept.found) });
     await db.send(new UpdateCommand({
-      TableName: TABLE, Key: { email: `#gifs#${new Date().toISOString().slice(0, 10)}` },
+      TableName: TABLE, Key: { email: `#gifs#${new Date().toISOString().slice(0, 13)}` },
       UpdateExpression: "ADD n :one SET expiresAt = :x", ConditionExpression: "attribute_not_exists(n) OR n < :max",
-      ExpressionAttributeValues: { ":one": 1, ":max": GIF_DAILY_CAP, ":x": Math.floor(Date.now() / 1000) + 2 * 86400 },
+      ExpressionAttributeValues: { ":one": 1, ":max": GIF_HOURLY_CAP, ":x": now + 2 * 86400 },
     }));
-    const res = await fetch(`https://api.giphy.com/v1/gifs/search?${new URLSearchParams({ api_key: GIPHY_KEY, q, limit: "12", rating: "g", lang: "en" })}`, { signal: AbortSignal.timeout(4000) });
-    if (!res.ok) throw new Error("giphy");
-    const found = ((await res.json()).data || []).map((g) => ({ gif: cleanGif(`https://media.giphy.com/media/${g.id}/giphy.gif`), small: cleanGif(`https://media.giphy.com/media/${g.id}/100w.gif`), title: clean(g.title, 80) })).filter((g) => g.gif && g.small);
+    // the same count per day, for the usage page in the admin console
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: `#gifs#${new Date().toISOString().slice(0, 10)}` }, UpdateExpression: "ADD n :one SET expiresAt = :x", ExpressionAttributeValues: { ":one": 1, ":x": now + 2 * 86400 } }));
+    const found = await searchGiphy(GIPHY_KEY, q);
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: cacheKey, UpdateExpression: "SET #f = :f, expiresAt = :x", ExpressionAttributeNames: { "#f": "found" }, ExpressionAttributeValues: { ":f": JSON.stringify(found), ":x": now + 86400 } }));
     return json(200, { ok: true, gifs: found });
   } catch (err) {
-    if (err?.name === "ConditionalCheckFailedException") return json(429, { ok: false, error: "GIF search is resting for today. Paste a GIPHY link." });
+    if (err?.name === "ConditionalCheckFailedException" || err?.name === "GiphyBusy") return json(429, { ok: false, error: "GIF search is resting for a little while. Paste a GIPHY link, or try again later." });
     console.error("gif search error", err?.name || "error");
     return json(500, { ok: false, error: "Could not search. Paste a GIPHY link." });
   }

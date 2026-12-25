@@ -1,212 +1,471 @@
 ---
-// The idea, shown on one screen that stays put: a small app window whose page changes.
-// No camera and no flying between scenes. A tab lights up, the page fills in, one line of words
-// says what it is. Things that are not open yet carry a "Coming" tag, so nothing is promised.
-// It plays while on screen and loops. One control: click to pause, and a play button shows.
+// The idea as a tiny story, in seven beats, with no screens of the product in it:
+// a year of real work fades, a blank page asks what you did, one line a day piles up,
+// the lines become a resume, and every resume line stays tied to the day it was written.
+// One timeline (the script at the bottom) drives every piece with transform and opacity only.
+// It plays while on screen and loops; click or press the button to pause.
+// With reduced motion, or without scripts, the same story shows as a plain numbered list,
+// and that list is also what a screen reader reads while the film plays.
+import '../flexa/flexa.css';
 import { flexaSvg, FLEXA_VIEWBOX } from '../flexa/flexa';
 
-type Scene = { id: string; tab: string; big: string; hot: string; soon?: boolean };
-const scenes: Scene[] = [
-  { id: 'problem', tab: '', big: 'You did the work.', hot: 'Then you forgot it.' },
-  { id: 'log', tab: 'Log', big: 'So write', hot: 'one line a day.' },
-  { id: 'projects', tab: 'Projects', big: 'It adds up.', hot: 'Work and side projects.' },
-  { id: 'resume', tab: 'Resume', big: 'A resume', hot: 'that is all true.' },
-  { id: 'roadmap', tab: 'Roadmap', big: 'See', hot: 'what to learn next.', soon: true },
-  { id: 'board', tab: 'Leaderboard', big: 'Bid your side project.', hot: 'Get seen.' },
+const INK = '#14161a', PAPER = '#fffdf8', ORANGE = '#ff5a1f', TEAL = '#1fa59c', SUN = '#f2b705', RULE = '#d9d3c4', SOFT = '#5d6068';
+const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const mx = (i: number) => 60 + (i * 680) / 11;
+
+// three things a person really did: first they fade, then they are written down, then they become the resume
+const work = [
+  { date: '3 MAR', kind: 'SHIPPED', c: ORANGE, a: 'Fixed the', b: 'checkout bug.', line: 'Fixed the checkout bug' },
+  { date: '17 JUN', kind: 'HELPED', c: SUN, a: 'Helped Maya', b: 'set up tests.', line: 'Helped Maya set up tests' },
+  { date: '9 OCT', kind: 'LEARNED', c: TEAL, a: 'Learned how', b: 'queues retry.', line: 'Learned how queues retry' },
 ];
-const d = (s: number) => `--d:${s}s`;
+const cardAt = [[143, 330, -4], [400, 346, 2.5], [657, 326, -2]];
+const slipY = [-114, 0, 114];           // inside the pile
+const fromY = [136, 250, 364];          // where each slip sits once the pile has moved left
+const toY = [238, 318, 398];            // the resume line it becomes
+const outs = [{ x: 140, name: 'Resume' }, { x: 400, name: 'Review notes' }, { x: 660, name: 'What to learn next' }];
+
+// ink: the words in ink. hot: the words in orange. text: the same beat as one plain sentence for the list.
+const beats = [
+  { ink: 'You do real work', hot: 'every day.', text: 'You do real work every day.' },
+  { ink: 'By December,', hot: 'most of it is gone.', text: 'By December, most of it is gone.' },
+  { ink: 'So you guess.', hot: 'Or make things up.', text: 'Then you need a resume, and the page is blank. So you guess. Or make things up.' },
+  { ink: 'Instead, write', hot: 'one line a day.', text: 'Instead, write one line a day. Flexmywork keeps every line.' },
+  { ink: 'Later, we build your resume', hot: 'from those lines.', text: 'Later, we build your resume from those lines.' },
+  { ink: 'Nothing is invented.', hot: 'Every line traces back to a day you wrote.', text: 'Nothing is invented. Every line traces back to a day you wrote.' },
+  { ink: 'Flexmywork', hot: 'opens 1 January 2027.', text: 'The same lines make your resume, notes for your review and what to learn next. Flexmywork opens 1 January 2027.' },
+];
 ---
 <section class="relative" aria-labelledby="film-title">
   <div class="mx-auto w-full max-w-5xl px-6 pb-28">
-    <h2 id="film-title" class="sr-only">What you can do with Flexmywork, a short animation</h2>
-    <div class="story relative z-10 overflow-hidden rounded-[1.6rem] shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]"
-      data-explainer-stage data-story role="group" aria-roledescription="animation" aria-label="What you can do with Flexmywork" tabindex="0">
-      <div class="fw" aria-hidden="true">
-        <div class="fw-bar"><i></i><i></i><i></i><b>flexmywork</b></div>
-        <div class="fw-body">
-          <ul class="fw-tabs">
-            {scenes.map((s, i) => s.tab && <li data-tab={i}><span></span>{s.tab}{s.soon && <em>Coming</em>}</li>)}
-          </ul>
-          <div class="fw-page">
-            <!-- 0. the problem: a resume to write, and a year that has faded -->
-            <div class="pane" data-pane="0">
-              <div class="p-blank">
-                <div class="p-sheet in" style={d(0)}><b>Your resume</b><small>What did you do this year?</small><span class="p-cursor"></span></div>
-                <div class="p-mem">
-                  {[['March', 0.75], ['June', 0.45], ['September', 0.22], ['December', 0.08]].map(([m, o], i) => (
-                    <div class="in" style={d(0.4 + i * 0.45)}><small>{m}</small><span style={`opacity:${o}`}></span></div>
-                  ))}
-                  <b class="in" style={d(2.4)}>?</b>
-                </div>
-              </div>
-            </div>
-            <!-- 1. the log -->
-            <div class="pane" data-pane="1">
-              <p class="p-h in" style={d(0)}>Friday, 25 December</p>
-              {[['#ff5a1f', 'Fixed the checkout bug. 40% fewer failed payments.', 86], ['#1fa59c', 'Helped Maya set up the test suite.', 62], ['#f2b705', 'Learned how queues retry.', 48]].map(([c, t, w], i) => (
-                <div class="p-row in" style={d(0.3 + i * 0.7)}><i style={`background:${c}`}></i><span class="type" style={`--w:${w}%;${d(0.4 + i * 0.7)}`}>{t}</span></div>
+    <h2 id="film-title" class="sr-only">The idea behind Flexmywork, a short animation</h2>
+
+    <div class="flm relative z-10 overflow-hidden rounded-[1.6rem] shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]"
+      data-explainer-stage data-film role="group" aria-roledescription="animation" aria-label="The idea behind Flexmywork, in seven short scenes. The same story is written out below.">
+      <div class="flm-art" aria-hidden="true">
+        <svg viewBox="0 0 800 600" focusable="false">
+          <defs>
+            {work.map((w, i) => (
+              <g id={`flm-slip-${i}`}>
+                <rect x="-150" y="-44" width="300" height="100" rx="14" fill={INK} opacity="0.1" />
+                <rect x="-150" y="-50" width="300" height="100" rx="14" fill={PAPER} stroke={INK} stroke-width="3" />
+                <circle cx="-124" cy="-25" r="7" fill={w.c} stroke={INK} stroke-width="2" />
+                <text class="flm-mono" x="-108" y="-20" font-size="13" fill={SOFT}>{w.date}</text>
+                <text class="flm-type" x="-126" y="11" font-size="26" fill={INK}>{w.a}</text>
+                <text class="flm-type" x="-126" y="39" font-size="26" fill={INK}>{w.b}</text>
+              </g>
+            ))}
+          </defs>
+
+          <!-- the year: a line of months with a marker that walks along it -->
+          <g data-a="yr">
+            <line x1="60" y1="52" x2="740" y2="52" stroke={INK} stroke-width="2.5" stroke-linecap="round" opacity="0.3" />
+            {months.map((m, i) => (
+              <g transform={`translate(${mx(i).toFixed(1)} 52)`}>
+                <line y1="-6" y2="6" stroke={INK} stroke-width="2.5" stroke-linecap="round" opacity="0.45" />
+                <text class="flm-mono" y="-17" text-anchor="middle" font-size="13" fill={SOFT}>{m}</text>
+                <circle data-a={`yd${i}`} r="7" fill={ORANGE} stroke={INK} stroke-width="2.5" />
+              </g>
+            ))}
+            <g transform="translate(60 52)"><g data-a="yrm"><circle r="11" fill={PAPER} stroke={INK} stroke-width="3" /><circle r="5" fill={ORANGE} /></g></g>
+          </g>
+
+          <!-- beats 1 and 2: three days of real work, which then fade -->
+          {work.map((w, i) => (
+            <g transform={`translate(${cardAt[i][0]} ${cardAt[i][1]}) rotate(${cardAt[i][2]})`}>
+              <g data-a={`c${i}`}>
+                <rect x="-114" y="-120" width="228" height="240" rx="16" fill="none" stroke="#b9b3a4" stroke-width="2.5" stroke-dasharray="7 7" />
+                <g data-a={`cl${i}`}>
+                  <rect x="-114" y="-112" width="228" height="240" rx="16" fill={INK} opacity="0.1" />
+                  <rect x="-114" y="-120" width="228" height="240" rx="16" fill={PAPER} stroke={INK} stroke-width="3" />
+                  <path d="M-114-70v-34a16 16 0 0 1 16-16h196a16 16 0 0 1 16 16v34z" fill={INK} />
+                  <text class="flm-mono" x="-92" y="-88" font-size="19" font-weight="700" fill={PAPER}>{w.date}</text>
+                  <g data-a={`ct${i}`}>
+                    <circle cx="-86" cy="-38" r="7" fill={w.c} stroke={INK} stroke-width="2" />
+                    <text class="flm-mono" x="-70" y="-33" font-size="13" fill={SOFT}>{w.kind}</text>
+                    <text class="flm-type" x="-94" y="8" font-size="27" fill={INK}>{w.a}</text>
+                    <text class="flm-type" x="-94" y="42" font-size="27" fill={INK}>{w.b}</text>
+                    <path d="M44 76l13 13 26-30" fill="none" stroke={w.c} stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                </g>
+              </g>
+            </g>
+          ))}
+
+          <!-- beat 3: the blank page -->
+          <g transform="translate(400 338) rotate(-1.5)">
+            <g data-a="sh">
+              <path d="M-232-192H200l50 50v332a18 18 0 0 1-18 18h-464a18 18 0 0 1-18-18v-364a18 18 0 0 1 18-18z" fill={INK} opacity="0.1" />
+              <path d="M-232-200H200l50 50v332a18 18 0 0 1-18 18h-464a18 18 0 0 1-18-18v-364a18 18 0 0 1 18-18z" fill={PAPER} stroke={INK} stroke-width="3" stroke-linejoin="round" />
+              <path d="M200-200v32a18 18 0 0 0 18 18h32z" fill="#efeadd" stroke={INK} stroke-width="3" stroke-linejoin="round" />
+              <text class="flm-disp" x="-210" y="-128" font-size="42" fill={INK}>Resume</text>
+              <line x1="-210" y1="-100" x2="210" y2="-100" stroke={RULE} stroke-width="3" stroke-linecap="round" />
+              <text class="flm-type" x="-210" y="-42" font-size="31" fill={INK}>What did you do this year?</text>
+              <g transform="translate(216 -72)"><rect data-m="mq" x="-430" y="0" width="430" height="44" fill={PAPER} /></g>
+              <text class="flm-type" x="-210" y="24" font-size="31" fill="#8a8d95">Worked on... things?</text>
+              <g transform="translate(216 -6)"><rect data-m="mg" x="-430" y="0" width="430" height="44" fill={PAPER} /></g>
+              <g data-a="cur"><rect class="flm-blink" x="114" y="-4" width="4" height="34" fill={ORANGE} /></g>
+              <path d="M-210 76H210M-210 128H120" fill="none" stroke={RULE} stroke-width="3" stroke-linecap="round" stroke-dasharray="12 10" />
+              <g transform="translate(176 118) rotate(10)"><g data-a="qm"><text class="flm-disp" text-anchor="middle" y="44" font-size="130" fill={ORANGE}>?</text></g></g>
+            </g>
+          </g>
+
+          <!-- beat 4: one line a day, and the pile under them grows -->
+          <g transform="translate(470 300)">
+            <g data-a="g">
+              {[7, 6, 5, 4, 3, 2, 1, 0].map((k) => (
+                <g transform={`translate(${k % 2 ? 5 : -5} ${140 + 6 * k})`}>
+                  <rect data-a={`lip${k}`} x="-150" y="0" width="300" height="30" rx="10" fill={PAPER} stroke={INK} stroke-width="2.5" />
+                </g>
               ))}
-              <div class="p-add in" style={d(2.5)}>+ one more line</div>
-            </div>
-            <!-- 2. projects -->
-            <div class="pane" data-pane="2">
-              <div class="p-cols">
-                <div><p class="p-h in" style={d(0)}>At work</p>
-                  {[['Checkout rebuild', '#ff5a1f', 14], ['Billing alerts', '#1fa59c', 9]].map(([n, c, k], i) => (
-                    <div class="p-card in" style={d(0.3 + i * 0.35)}><i style={`background:${c}`}></i><b>{n}</b><small>{k} entries</small></div>
-                  ))}</div>
-                <div><p class="p-h in" style={d(0.9)}>Your own</p>
-                  {[['Recipe app', '#f2b705', 21], ['Trail map', '#14161a', 6]].map(([n, c, k], i) => (
-                    <div class="p-card in" style={d(1.2 + i * 0.35)}><i style={`background:${c}`}></i><b>{n}</b><small>{k} entries</small></div>
-                  ))}</div>
-              </div>
-            </div>
-            <!-- 3. the resume -->
-            <div class="pane" data-pane="3">
-              <div class="p-sheet in" style={d(0)}>
-                <b class="in" style={d(0.3)}>Your name</b><small class="in" style={d(0.45)}>Software engineer</small>
-                {[92, 78, 85].map((w, i) => <span class="bar" style={`--w:${w}%;${d(0.8 + i * 0.4)}`}></span>)}
-                <em class="in" style={d(2.2)}>from your entry on 12 March</em>
-              </div>
-              <div class="p-side">
-                {['Classic', 'Modern', 'Compact'].map((t, i) => <span class={`in ${i === 1 ? 'pick' : ''}`} style={d(1.4 + i * 0.2)}>{t}</span>)}
-              </div>
-            </div>
-            <!-- 4. roadmap and jobs -->
-            <div class="pane" data-pane="4">
-              <svg class="p-road" viewBox="0 0 300 120">
-                <path class="draw" style={d(0.1)} pathLength="1" d="M20 96C80 96 70 40 140 52S200 96 280 26" fill="none" stroke="#14161a" stroke-width="4" stroke-linecap="round" stroke-dasharray="1" />
-                {[[20, 96, '#1fa59c'], [140, 52, '#f2b705'], [280, 26, '#ff5a1f']].map(([x, y, c], i) => <circle class="pop" style={d(0.5 + i * 0.5)} cx={x} cy={y} r="11" fill={c} stroke="#14161a" stroke-width="3" />)}
-              </svg>
-              <div class="p-steps">
-                {['Where you are', 'Learn next', 'The role you want'].map((t, i) => <span class="in" style={d(0.6 + i * 0.5)}>{t}</span>)}
-              </div>
-              <div class="p-job in" style={d(2.2)}><b>Jobs that fit your log</b><em>Coming</em></div>
-            </div>
-            <!-- 5. the leaderboard -->
-            <div class="pane" data-pane="5">
-              <div class="p-pod">
-                {[['2', 52, '#1fa59c', 0.5], ['1', 80, '#ff5a1f', 0.1], ['3', 30, '#f2b705', 0.9]].map(([n, h, c, t]) => (
-                  <div><span class="p-proj in" style={d(Number(t) + 0.5)}></span><i class="rise" style={`--h:${h}%;background:${c};${d(Number(t))}`}>{n}</i></div>
-                ))}
-              </div>
-              <div class="p-seen"><span class="p-bid in" style={d(1.9)}>Outbid? Bid again.</span>
-                <span class="p-crowd">{Array.from({ length: 9 }, (_, i) => <i class="in" style={d(2.2 + i * 0.12)}></i>)}<b class="in" style={d(3.3)}>people watching</b></span></div>
-            </div>
-          </div>
-        </div>
-        <svg class="fw-flexa" viewBox={FLEXA_VIEWBOX} set:html={flexaSvg('happy')} />
+              {work.map((w, i) => (
+                <g transform={`translate(0 ${slipY[i]})`}>
+                  <g data-a={`s${i}`}>
+                    <use href={`#flm-slip-${i}`} />
+                    <g transform="translate(143 -13)"><rect data-m={`m${i}a`} x="-272" y="0" width="272" height="29" fill={PAPER} /></g>
+                    <g transform="translate(143 16)"><rect data-m={`m${i}b`} x="-272" y="0" width="272" height="31" fill={PAPER} /></g>
+                    <rect data-a={`rg${i}`} x="-150" y="-50" width="300" height="100" rx="14" fill="none" stroke={ORANGE} stroke-width="5" />
+                  </g>
+                </g>
+              ))}
+            </g>
+          </g>
+
+          <!-- beats 5 and 6: the resume, built from those lines and tied back to them -->
+          <g transform="translate(450 70)">
+            <g data-a="rs">
+              <path d="M16 8H286l44 44V402a16 16 0 0 1-16 16H16a16 16 0 0 1-16-16V24A16 16 0 0 1 16 8z" fill={INK} opacity="0.1" />
+              <path d="M16 0H286l44 44V394a16 16 0 0 1-16 16H16a16 16 0 0 1-16-16V16A16 16 0 0 1 16 0z" fill={PAPER} stroke={INK} stroke-width="3" stroke-linejoin="round" />
+              <path d="M286 0v28a16 16 0 0 0 16 16h28z" fill="#efeadd" stroke={INK} stroke-width="3" stroke-linejoin="round" />
+              <text class="flm-disp" x="28" y="60" font-size="31" fill={INK}>Your name</text>
+              <rect x="28" y="76" width="124" height="9" rx="4.5" fill={RULE} />
+              <line x1="28" y1="108" x2="302" y2="108" stroke={RULE} stroke-width="3" stroke-linecap="round" />
+              <text class="flm-mono" x="28" y="136" font-size="12" fill={SOFT}>RESUME</text>
+              {work.map((w, i) => {
+                const y = 175 + 80 * i;
+                return (
+                  <g>
+                    <rect data-a={`ph${i}`} x="30" y={y - 13} width="236" height="12" rx="6" fill="none" stroke={RULE} stroke-width="2.5" stroke-dasharray="10 8" />
+                    <g data-a={`rl${i}`}>
+                      <circle cx="36" cy={y - 7} r="6" fill={w.c} stroke={INK} stroke-width="2" />
+                      <text class="flm-sans" x="52" y={y} font-size="20" fill={INK}>{w.line}</text>
+                    </g>
+                    <g transform={`translate(111 ${y + 25})`}>
+                      <g data-a={`tg${i}`}>
+                        <rect x="-59" y="-12" width="118" height="24" rx="12" fill="#fff3e6" stroke={ORANGE} stroke-width="1.8" stroke-dasharray="4 3" />
+                        <text class="flm-mono" y="4.5" text-anchor="middle" font-size="12" fill={INK}>FROM {w.date}</text>
+                      </g>
+                    </g>
+                  </g>
+                );
+              })}
+            </g>
+          </g>
+          {work.map((w, i) => {
+            const a = fromY[i], b = toY[i], d = `M320 ${a}C400 ${a} 406 ${b} 486 ${b}`;
+            return (
+              <g>
+                <path data-a={`th${i}`} d={d} fill="none" stroke={INK} stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 8" />
+                <path data-a={`to${i}`} d={d} fill="none" stroke={ORANGE} stroke-width="5" stroke-linecap="round" />
+                <g transform={`translate(486 ${b})`}><circle data-a={`de${i}`} r="11" fill="none" stroke={ORANGE} stroke-width="4" /></g>
+                <g transform={`translate(320 ${a})`}><circle data-a={`ds${i}`} r="8" fill={ORANGE} stroke={INK} stroke-width="2.5" /></g>
+                <circle data-a={`pu${i}`} data-path={`486,${b},406,${b},400,${a},320,${a}`} r="8" fill={ORANGE} stroke={INK} stroke-width="2.5" />
+                <g data-a={`fly${i}`} data-path={`170,${a},300,${a - 70},520,${b - 70},615,${b - 4}`}><use href={`#flm-slip-${i}`} /></g>
+              </g>
+            );
+          })}
+
+          <!-- beat 7: one line, and what it turns into -->
+          {outs.map((o, i) => (
+            <g>
+              <path data-a={`et${i}`} d={`M400 462C400 400 ${o.x} 410 ${o.x} 334`} fill="none" stroke={ORANGE} stroke-width="4" stroke-linecap="round" />
+              <g transform={`translate(${o.x} 176)`}>
+                <g data-a={`ep${i}`}>
+                  <rect x="-70" y="-79" width="140" height="170" rx="14" fill={INK} opacity="0.1" />
+                  <rect x="-70" y="-85" width="140" height="170" rx="14" fill={PAPER} stroke={INK} stroke-width="3" />
+                  {i === 0 && (
+                    <g>
+                      <rect x="-48" y="-62" width="58" height="10" rx="5" fill={INK} />
+                      <rect x="-48" y="-44" width="36" height="6" rx="3" fill={RULE} />
+                      {[ORANGE, SUN, TEAL].map((c, k) => <g><circle cx="-43" cy={-8 + k * 26} r="5" fill={c} /><rect x="-30" y={-12 + k * 26} width={[72, 58, 66][k]} height="8" rx="4" fill={RULE} /></g>)}
+                    </g>
+                  )}
+                  {i === 1 && (
+                    <g>
+                      <rect x="-48" y="-62" width="72" height="10" rx="5" fill={INK} />
+                      {[0, 1, 2].map((k) => <g><path d={`M-48 ${-24 + k * 30}l6 6 11-13`} fill="none" stroke={TEAL} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /><rect x="-22" y={-30 + k * 30} width={[66, 52, 60][k]} height="8" rx="4" fill={RULE} /></g>)}
+                    </g>
+                  )}
+                  {i === 2 && (
+                    <g>
+                      <path d="M-44 56C-4 56-22 0 6 -2S24-44 46-56" fill="none" stroke={INK} stroke-width="4" stroke-linecap="round" />
+                      <circle cx="-44" cy="56" r="8" fill={TEAL} stroke={INK} stroke-width="2.5" /><circle cx="4" cy="-2" r="8" fill={SUN} stroke={INK} stroke-width="2.5" /><circle cx="46" cy="-56" r="9" fill={ORANGE} stroke={INK} stroke-width="2.5" />
+                    </g>
+                  )}
+                </g>
+              </g>
+              <text data-a={`el${i}`} class="flm-disp" x={o.x} y="314" text-anchor="middle" font-size="23" fill={INK}>{o.name}</text>
+            </g>
+          ))}
+          <g transform="translate(400 502)">
+            <g data-a="es">
+              <rect x="-150" y="-34" width="300" height="80" rx="14" fill={INK} opacity="0.1" />
+              <rect x="-150" y="-40" width="300" height="80" rx="14" fill={PAPER} stroke={INK} stroke-width="3" />
+              <circle cx="-118" cy="0" r="8" fill={ORANGE} stroke={INK} stroke-width="2" />
+              <text class="flm-type" x="-96" y="9" font-size="25" fill={INK}>One line a day.</text>
+              <g transform="translate(140 -18)"><rect data-m="me" x="-240" y="0" width="240" height="38" fill={PAPER} /></g>
+            </g>
+          </g>
+        </svg>
+        <div class="flm-flexa" data-a="fx" data-flexa data-mood="happy"><svg class="flexa" viewBox={FLEXA_VIEWBOX} focusable="false" set:html={flexaSvg()} /></div>
       </div>
-      <ol class="story-caps">
-        {scenes.map((s, i) => (
-          <li class="cap" data-cap={i}><p class="story-big">{s.big} <span>{s.hot}</span></p></li>
+
+      <div class="flm-words" aria-hidden="true">
+        {beats.map((b, i) => (
+          <p class="flm-cap" data-a={`cap${i}`}><small>{i + 1} / {beats.length}</small>{b.ink} <span>{b.hot}</span></p>
         ))}
-      </ol>
-      <button type="button" class="story-play" data-toggle aria-label="Pause"><span aria-hidden="true"></span></button>
+        <div class="flm-prog">{beats.map((_, i) => <i><b data-a={`pg${i}`}></b></i>)}</div>
+      </div>
+      <button type="button" class="flm-play" data-toggle aria-label="Pause the animation"><span aria-hidden="true"></span></button>
     </div>
+
+    <!-- the same story in words: read by screen readers, and shown when motion is off -->
+    <ol id="film-story" class="flm-story">
+      {beats.map((b, i) => (
+        <li>
+          <svg viewBox="0 0 96 64" aria-hidden="true" focusable="false">
+            {i < 2 && [0, 1, 2].map((k) => (
+              <g opacity={i ? [0.25, 0.4, 0.7][k] : 1}>
+                <rect x={8 + k * 28} y="12" width="24" height="40" rx="4" fill={PAPER} stroke={INK} stroke-width="2.5" stroke-dasharray={i ? '4 3' : undefined} />
+                {!i && <rect x={8 + k * 28} y="12" width="24" height="10" rx="4" fill={INK} />}
+                {!i && <circle cx={20 + k * 28} cy="36" r="4.5" fill={[ORANGE, SUN, TEAL][k]} />}
+              </g>
+            ))}
+            {i === 2 && <g><rect x="26" y="6" width="44" height="52" rx="5" fill={PAPER} stroke={INK} stroke-width="2.5" /><text class="flm-disp" x="48" y="44" text-anchor="middle" font-size="34" fill={ORANGE}>?</text></g>}
+            {i === 3 && [0, 1, 2].map((k) => <g><rect x="10" y={8 + k * 17} width="76" height="14" rx="5" fill={PAPER} stroke={INK} stroke-width="2.5" /><circle cx="19" cy={15 + k * 17} r="3" fill={[ORANGE, SUN, TEAL][k]} /><path d={`M27 ${15 + k * 17}h${[46, 34, 40][k]}`} stroke={INK} stroke-width="2.5" stroke-linecap="round" /></g>)}
+            {(i === 4 || i === 5) && (
+              <g>
+                <rect x="52" y="6" width="38" height="52" rx="5" fill={PAPER} stroke={INK} stroke-width="2.5" />
+                <path d="M60 18h16" stroke={INK} stroke-width="3" stroke-linecap="round" />
+                {[0, 1, 2].map((k) => <g>
+                  <rect x="6" y={12 + k * 15} width="28" height="11" rx="4" fill={PAPER} stroke={INK} stroke-width="2.5" />
+                  <path d={`M64 ${30 + k * 9}h18`} stroke={i === 5 ? INK : RULE} stroke-width="3" stroke-linecap="round" />
+                  <path d={`M34 ${17.5 + k * 15}C46 ${17.5 + k * 15} 46 ${30 + k * 9} 59 ${30 + k * 9}`} fill="none" stroke={i === 5 ? ORANGE : INK} stroke-width={i === 5 ? 2.5 : 1.5} stroke-linecap="round" stroke-dasharray={i === 5 ? undefined : '1 4'} />
+                  {i === 5 && <circle cx="59" cy={30 + k * 9} r="2.6" fill={ORANGE} />}
+                </g>)}
+              </g>
+            )}
+            {i === 6 && <svg x="18" y="0" width="60" height="64" viewBox={FLEXA_VIEWBOX} set:html={flexaSvg('happy')} />}
+          </svg>
+          <p><small>{i + 1} / {beats.length}</small>{b.text}</p>
+        </li>
+      ))}
+    </ol>
   </div>
 </section>
 
 <style is:global>
-  .story { width: 100%; aspect-ratio: 16 / 9; background: #f6f4ee; background-image: radial-gradient(rgb(20 22 26 / 0.13) 1.5px, transparent 1.5px); background-size: 26px 26px; border: 1px solid var(--line); container-type: inline-size; }
-  @media (max-width: 640px) { .story { aspect-ratio: 1 / 1; } }
-  /* the window: it never moves */
-  .fw { position: absolute; left: 6%; right: 6%; top: 7%; bottom: 25%; display: flex; flex-direction: column; border: 2px solid #14161a; border-radius: 1.1rem; background: #fffdf8; box-shadow: 0.5rem 0.5rem 0 #14161a; font-size: clamp(0.62rem, 1.75cqw, 1rem); }
-  .fw-bar { display: flex; align-items: center; gap: 0.4em; padding: 0.6em 0.9em; border-bottom: 2px solid #14161a; }
-  .fw-bar i { width: 0.7em; height: 0.7em; border-radius: 99px; background: #ff5a1f; } .fw-bar i:nth-child(2) { background: #f2b705; } .fw-bar i:nth-child(3) { background: #1fa59c; }
-  .fw-bar b { margin-left: 0.6em; font-family: var(--font-display); letter-spacing: -0.02em; }
-  .fw-body { flex: 1; display: flex; min-height: 0; }
-  .fw-tabs { width: 32%; max-width: 12.5em; margin: 0; padding: 0.7em 0.6em; list-style: none; border-right: 2px solid #14161a; display: grid; align-content: start; gap: 0.25em; }
-  .fw-tabs li { display: flex; align-items: center; gap: 0.5em; padding: 0.45em 0.6em; border-radius: 0.7em; font-weight: 700; white-space: nowrap; min-width: 0; color: #5d6068; transition: background 0.35s, color 0.35s; }
-  .fw-tabs li span { width: 0.6em; height: 0.6em; border-radius: 99px; background: currentColor; opacity: 0.4; flex: none; }
-  .fw-tabs li em, .p-job em { margin-left: auto; font-style: normal; font-size: 0.62em; letter-spacing: 0.06em; text-transform: uppercase; border: 1.5px solid currentColor; border-radius: 99px; padding: 0.05em 0.5em; }
-  .fw-tabs li.on { background: #14161a; color: #fffdf8; } .fw-tabs li.on span { background: #ff5a1f; opacity: 1; }
-  .fw-page { position: relative; flex: 1; min-width: 0; }
-  .fw .pane { position: absolute; inset: 0; padding: 1em 1.2em; opacity: 0; visibility: hidden; transition: opacity 0.3s; display: flex; flex-direction: column; gap: 0.55em; }
-  .fw .pane.on { opacity: 1; visibility: visible; }
-  /* everything inside a page arrives when its page is on */
-  .fw .pane .in, .fw .pane .pop { opacity: 0; } .pane .type, .fw .pane .bar { clip-path: inset(0 100% 0 0); } .pane .rise { height: 0; } .pane .draw { stroke-dashoffset: 1; }
-  .fw .pane.on .in { animation: fw-in 0.45s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards; }
-  .fw .pane.on .pop { animation: fw-pop 0.4s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.5) forwards; transform-box: fill-box; transform-origin: center; }
-  .fw .pane.on .type, .fw .pane.on .bar { animation: fw-type 0.7s var(--d, 0s) steps(22) forwards; }
-  .fw .pane.on .rise { animation: fw-rise 0.6s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.15) forwards; }
-  .fw .pane.on .draw { animation: fw-draw 1.3s var(--d, 0s) ease-out forwards; }
-  @keyframes fw-in { from { opacity: 0; translate: 0 0.6em; } to { opacity: 1; translate: 0 0; } }
-  @keyframes fw-pop { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
-  @keyframes fw-type { to { clip-path: inset(0 0 0 0); } }
-  @keyframes fw-rise { to { height: var(--h); } }
-  @keyframes fw-draw { to { stroke-dashoffset: 0; } }
-  .p-h { margin: 0; font-size: 0.72em; letter-spacing: 0.1em; text-transform: uppercase; color: #5d6068; font-weight: 700; }
-  .p-row { display: flex; align-items: center; gap: 0.6em; border: 1.5px solid var(--line); border-radius: 0.8em; padding: 0.55em 0.7em; background: #fff; }
-  .p-row i { width: 0.7em; height: 0.7em; border-radius: 99px; flex: none; }
-  .p-row span { font-family: var(--font-type); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #14161a; }
-  .p-add { border: 1.5px dashed #b9b3a4; border-radius: 0.8em; padding: 0.5em 0.7em; color: #5d6068; }
-  .p-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9em; } .p-cols > div { display: grid; gap: 0.5em; align-content: start; }
-  .p-card { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6em; align-items: center; border: 1.5px solid #14161a; border-radius: 0.8em; padding: 0.5em 0.65em; background: #fff; }
-  .p-card i { grid-row: span 2; width: 1.9em; height: 1.9em; border-radius: 0.55em; } .p-card b { line-height: 1.1; } .p-card small { color: #5d6068; font-size: 0.75em; }
-  .fw .pane[data-pane="3"] { flex-direction: row; gap: 1em; }
-  .p-sheet { flex: 1; display: flex; flex-direction: column; gap: 0.45em; border: 1.5px solid #14161a; border-radius: 0.6em; background: #fff; padding: 0.8em 0.9em; }
-  .p-sheet b { font-family: var(--font-display); font-size: 1.15em; line-height: 1; } .p-sheet small { color: #5d6068; margin-bottom: 0.3em; }
-  .p-sheet .bar { height: 0.55em; width: var(--w); border-radius: 99px; background: #d9d3c4; } .p-sheet .bar:first-of-type { background: #ff5a1f; }
-  .p-sheet em { margin-top: auto; align-self: flex-start; font-style: normal; font-size: 0.72em; background: #fff3e6; border: 1.5px dashed #ff5a1f; border-radius: 99px; padding: 0.15em 0.7em; }
-  .p-side { display: grid; align-content: start; gap: 0.4em; } .p-side span { border: 1.5px solid var(--line); border-radius: 0.6em; padding: 0.35em 0.7em; font-weight: 700; font-size: 0.8em; background: #fff; }
-  .p-side .pick { border-color: #14161a; background: #14161a; color: #fffdf8; }
-  .p-road { width: 100%; flex: 1; min-height: 0; }
-  .p-steps { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.8em; }
-  .p-job { display: flex; align-items: center; border: 1.5px dashed #b9b3a4; border-radius: 0.8em; padding: 0.45em 0.7em; color: #5d6068; }
-  .p-pod { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; align-items: end; padding: 0 8%; }
-  .p-pod > div { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.35em; }
-  .p-pod i { width: 100%; display: grid; place-items: center; overflow: hidden; border: 2px solid #14161a; border-bottom: 0; border-radius: 0.6em 0.6em 0 0; font-style: normal; font-family: var(--font-display); font-weight: 800; font-size: 1.5em; color: #14161a; }
-  .p-proj { width: 62%; height: 1.5em; border: 1.5px solid #14161a; border-radius: 0.45em; background: #fff; flex: none; }
-  .p-seen { display: flex; align-items: center; justify-content: center; gap: 1em; flex-wrap: wrap; }
-  .p-crowd { display: inline-flex; align-items: center; } .p-crowd i { width: 1.25em; height: 1.25em; margin-left: -0.3em; border-radius: 99px; border: 2px solid #fffdf8; background: #14161a; } .p-crowd i:nth-child(3n) { background: #ff5a1f; } .p-crowd i:nth-child(3n+1) { background: #1fa59c; }
-  .p-crowd b { margin-left: 0.5em; font-size: 0.8em; }
-  .p-blank { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.1fr 1fr; gap: 1em; }
-  .p-cursor { width: 2px; height: 1.2em; background: #ff5a1f; animation: fw-blink 0.9s steps(1) infinite; } @keyframes fw-blink { 50% { opacity: 0; } }
-  .p-mem { display: grid; align-content: center; gap: 0.5em; } .p-mem div { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 0.5em; }
-  .p-mem small { color: #5d6068; font-weight: 700; } .p-mem span { height: 0.6em; border-radius: 99px; background: #14161a; }
-  .p-mem b { justify-self: center; font-family: var(--font-display); font-size: 2.4em; line-height: 1; color: #ff5a1f; }
-  .p-bid { align-self: center; font-weight: 700; background: #14161a; color: #fffdf8; border-radius: 99px; padding: 0.3em 1em; }
-  .fw-flexa { position: absolute; right: -1.6em; bottom: -1.9em; width: 5.2em; rotate: 8deg; animation: fw-bob 3s ease-in-out infinite; }
-  @keyframes fw-bob { 50% { translate: 0 -0.35em; } }
-  /* the words, under the window */
-  .story-caps { position: absolute; left: 6%; right: 6%; bottom: 0; height: 25%; margin: 0; padding: 0; list-style: none; }
-  .story-caps .cap { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; opacity: 0; translate: 0 0.5rem; transition: opacity 0.35s, translate 0.35s; }
-  .story-caps .cap.on { opacity: 1; translate: 0 0; }
-  .story-big { margin: 0; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; font-size: clamp(1.05rem, 3.6cqw, 2.3rem); color: #14161a; text-wrap: balance; }
-  .story-big span { color: #d9450f; }
-  .story-play { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; }
-  .story-play span { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 99px; background: #14161a; box-shadow: 0 14px 30px -10px rgb(0 0 0 / 0.6); opacity: 0; scale: 0.8; transition: opacity 0.2s, scale 0.2s; }
-  .story-play span::before { content: ''; margin-left: 0.35rem; border-left: 1.5rem solid #fffdf8; border-top: 0.95rem solid transparent; border-bottom: 0.95rem solid transparent; }
-  .story.stopped .story-play span { opacity: 1; scale: 1; }
-  .story.stopped .pane *, .story.stopped .fw-flexa { animation-play-state: paused; }
-  @media (max-width: 640px) { .fw { top: 5%; bottom: 30%; left: 4%; right: 5%; } .story-caps { height: 30%; } .fw-tabs li em { display: none; } .fw-flexa { width: 4em; } }
-  @media (prefers-reduced-motion: reduce) { .pane.on .in, .pane.on .pop, .pane.on .type, .fw .pane.on .bar, .pane.on .rise, .pane.on .draw, .fw-flexa { animation-duration: 0.01s; animation-delay: 0s; } }
+  /* the story as a list: what shows without scripts or with motion turned off */
+  .flm { display: none; }
+  .flm-story { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+  .flm-story li { display: flex; align-items: center; gap: 1rem; border: 1px solid var(--line); border-radius: 1.25rem; background: #fffdf8; padding: 1rem 1.15rem; }
+  .flm-story svg { width: 5.25rem; flex: none; }
+  .flm-story p { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.08rem; line-height: 1.22; letter-spacing: -0.02em; color: var(--ink); }
+  .flm-story small, .flm-cap small { display: block; font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.14em; color: var(--muted); }
+  .flm-story small { font-size: 0.68rem; margin-bottom: 0.3rem; }
+  @media (min-width: 700px) { .flm-story { grid-template-columns: 1fr 1fr; } .flm-story li:last-child { grid-column: 1 / -1; } }
+
+  /* the film */
+  @media (prefers-reduced-motion: no-preference) {
+    .js .flm { display: flex; align-items: center; gap: 3cqw; padding: 2.6cqw; }
+    .js .flm-story { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  .flm { width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; border: 1px solid var(--line); background: #f6f4ee; background-image: radial-gradient(rgb(20 22 26 / 0.11) 1.5px, transparent 1.5px); background-size: 26px 26px; }
+  .flm-art { position: relative; flex: none; width: 67.6cqw; aspect-ratio: 4 / 3; }
+  .flm-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .flm [data-a] { opacity: 0; }
+  .flm-art text { text-rendering: geometricPrecision; } /* so words keep the same width at every size */
+  .flm-mono { font-family: var(--font-mono); letter-spacing: 0.08em; }
+  .flm-type { font-family: var(--font-type); }
+  .flm-disp { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.03em; }
+  .flm-sans { font-family: var(--font-sans); font-weight: 600; }
+  .flm-blink { animation: flm-blink 0.9s steps(1) infinite; }
+  @keyframes flm-blink { 50% { opacity: 0; } }
+  .flm-flexa { position: absolute; left: 11.25%; top: 41.67%; width: 21.25%; aspect-ratio: 120 / 132; transform-origin: 0 0; }
+
+  /* the words, beside the picture; under it on a phone */
+  .flm-words { position: relative; flex: 1; min-width: 0; align-self: stretch; }
+  .flm-cap { position: absolute; left: 0; right: 0; top: 46%; translate: 0 -50%; margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 3.55cqw; line-height: 1.04; letter-spacing: -0.035em; color: #14161a; text-wrap: balance; }
+  .flm-cap span { color: #d9450f; }
+  .flm-cap small { font-size: 1.25cqw; margin-bottom: 1.2cqw; }
+  .flm-prog { position: absolute; left: 0; right: 0; bottom: 0.4cqw; display: flex; gap: 0.6cqw; }
+  .flm-prog i { flex: 1; height: 4px; border-radius: 99px; background: rgb(20 22 26 / 0.14); overflow: hidden; }
+  .flm-prog b { display: block; height: 100%; border-radius: 99px; background: #14161a; transform-origin: 0 50%; }
+
+  .flm-play { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; border-radius: inherit; }
+  .flm-play:focus-visible { outline: 3px solid #14161a; outline-offset: -6px; }
+  .flm-play span { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 99px; background: #14161a; box-shadow: 0 14px 30px -10px rgb(0 0 0 / 0.6); opacity: 0; scale: 0.8; transition: opacity 0.2s, scale 0.2s; }
+  .flm-play span::before { content: ''; margin-left: 0.35rem; border-left: 1.5rem solid #fffdf8; border-top: 0.95rem solid transparent; border-bottom: 0.95rem solid transparent; }
+  .flm.stopped .flm-play span { opacity: 1; scale: 1; }
+  .flm.stopped.flm-still .flm-play span { opacity: 0; }
+  .flm.stopped .flm-blink, .flm.stopped [data-flexa] * { animation-play-state: paused; }
+
+  @media (max-width: 680px) {
+    .flm { aspect-ratio: 9 / 10; }
+    .js .flm { flex-direction: column; align-items: stretch; gap: 0; padding: 3.5cqw; }
+    .flm-art { width: 93cqw; }
+    .flm-cap { top: 42%; text-align: center; font-size: 6.4cqw; }
+    .flm-cap small { font-size: 2.9cqw; margin-bottom: 1.6cqw; }
+    .flm-prog { gap: 1.2cqw; bottom: 0.6cqw; }
+    .flm-play span { width: 4rem; height: 4rem; }
+  }
 </style>
 
 <script>
-  // One page at a time, each for a few seconds, only while the film is on screen.
-  const story = document.querySelector<HTMLElement>('[data-story]');
-  if (story) {
-    const panes = [...story.querySelectorAll('[data-pane]')], tabs = [...story.querySelectorAll('[data-tab]')], caps = [...story.querySelectorAll('[data-cap]')];
-    const HOLD = 4200;
-    let at = -1, timer = 0, seen = false, stopped = false;
-    const show = (i: number) => {
-      at = (i + panes.length) % panes.length;
-      [panes, tabs, caps].forEach((set) => set.forEach((el) => { const d = (el as HTMLElement).dataset; el.classList.toggle('on', Number(d.pane ?? d.tab ?? d.cap) === at); }));
+  // One timeline for the whole film. Every moving piece gets a single looping animation made of
+  // keyframes placed on that timeline, so pausing, looping and jumping to a moment are one line each.
+  // A key is [second, what changes, how it arrives]; whatever a key leaves out stays as it was.
+  type State = { o: number; x: number; y: number; s: number; sx: number; r: number };
+  type Key = [number, Partial<State>, string?];
+
+  const film = document.querySelector<HTMLElement>('[data-film]');
+  if (film && 'animate' in film && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const T = [0, 4, 8.2, 12.6, 18.2, 23.2, 28.8], END = 33.2, TOTAL = 34; // where each beat starts, in seconds
+    const EASE: Record<string, string> = { out: 'cubic-bezier(0.2,0.8,0.2,1)', back: 'cubic-bezier(0.3,1.5,0.5,1)', io: 'cubic-bezier(0.65,0,0.35,1)', in: 'cubic-bezier(0.5,0,0.85,0.35)' };
+    const anims: Animation[] = [];
+
+    const track = (name: string, keys: Key[], unit = 'px') => {
+      const node = film.querySelector(`[data-a="${name}"], [data-m="${name}"]`);
+      if (!node) return;
+      let now: State = { o: 1, x: 0, y: 0, s: 1, sx: 1, r: 0 };
+      const frames: Keyframe[] = keys.map(([t, change]) => {
+        now = { ...now, ...change };
+        return { offset: Math.min(1, t / TOTAL), opacity: now.o, transform: `translate(${now.x}${unit},${now.y}${unit}) rotate(${now.r}deg) scale(${now.s * now.sx},${now.s})`, easing: 'linear' };
+      });
+      keys.forEach(([, , ease], i) => { if (i && ease) frames[i - 1].easing = EASE[ease] || ease; });
+      if (frames[0].offset! > 0) frames.unshift({ ...frames[0], offset: 0, easing: 'linear' });
+      if (frames[frames.length - 1].offset! < 1) frames.push({ ...frames[frames.length - 1], offset: 1 });
+      const a = node.animate(frames, { duration: TOTAL * 1000, iterations: Infinity, fill: 'both' });
+      a.pause();
+      anims.push(a);
     };
-    const run = () => { clearInterval(timer); if (seen && !stopped) timer = window.setInterval(() => show(at + 1), HOLD); };
-    new IntersectionObserver(([e]) => {
-      seen = e.isIntersecting;
-      if (seen && at < 0) show(0);
-      run();
-    }, { threshold: 0.35 }).observe(story);
-    const btn = story.querySelector<HTMLButtonElement>('[data-toggle]')!;
-    btn.addEventListener('click', () => {
-      stopped = !stopped;
-      story.classList.toggle('stopped', stopped);
-      btn.setAttribute('aria-label', stopped ? 'Play' : 'Pause');
-      run();
+    // points along a curve, for the things that fly
+    const along = (name: string, from: number, dur: number, extra: (u: number) => Partial<State>): Key[] => {
+      const p = (film.querySelector<HTMLElement | SVGElement>(`[data-a="${name}"]`)?.dataset.path || '').split(',').map(Number);
+      const at = (u: number, k: number) => { const v = 1 - u; return v * v * v * p[k] + 3 * v * v * u * p[2 + k] + 3 * v * u * u * p[4 + k] + u * u * u * p[6 + k]; };
+      const N = 12;
+      return Array.from({ length: N + 1 }, (_, j) => {
+        const u = j / N, e = u * u * (3 - 2 * u);
+        return [from + dur * u, { x: at(e, 0), y: at(e, 1), ...extra(e) }] as Key;
+      });
+    };
+
+    // the year line: the marker walks it twice. The first time nothing stays, the second time every month keeps a dot.
+    const month = (i: number) => (i * 680) / 11;
+    track('yr', [[0, { o: 0, y: -8 }], [0.5, { o: 1, y: 0 }, 'out'], [7.7, {}], [8.2, { o: 0, y: -8 }, 'in'], [12.8, {}], [13.3, { o: 1, y: 0 }, 'out'], [18.1, {}], [18.6, { o: 0, y: -8 }, 'in']]);
+    track('yrm', [[0.3, {}], [3.3, { x: month(9) }], [4.3, {}], [6.8, { x: 680 }, 'io'], [8.3, {}], [8.4, { x: 0 }], [13.1, {}], [17.3, { x: 680 }]]);
+    for (let i = 0; i < 12; i++) {
+      const p = 13.1 + (4.2 * i) / 11;
+      track(`yd${i}`, [[0, { o: 0, s: 0.2 }], [p, {}], [p + 0.3, { o: 1, s: 1 }, 'back'], [18.7, {}], [18.8, { o: 0, s: 0.2 }]]);
+    }
+
+    // beats 1 and 2: the days arrive, then fade, oldest first
+    [0.9, 1.95, 3.15].forEach((p, i) => {
+      const f = 4.5 + i * 0.6;
+      track(`c${i}`, [[0, { o: 0, y: 36, s: 0.9, r: 5 }], [p, {}], [p + 0.55, { o: 1, y: 0, s: 1, r: 0 }, 'back'], [4.3, {}], [7.6, { y: 14, r: [-2, 2, -1.5][i] }, 'io'], [8.15, { o: 0, y: 30, s: 0.96 }, 'in']]);
+      track(`cl${i}`, [[0, {}], [f, {}], [f + 1.7, { o: [0.05, 0.12, 0.34][i] }, 'io'], [8.3, {}], [8.4, { o: 1 }]]);
+      track(`ct${i}`, [[0, {}], [f, {}], [f + 1.7, { o: 0.6, y: -10 }, 'io'], [8.3, {}], [8.4, { o: 1, y: 0 }]]);
     });
+
+    // beat 3: the blank page
+    track('sh', [[0, { o: 0, y: 50, s: 0.96, r: -4 }], [8.3, {}], [8.95, { o: 1, y: 0, s: 1, r: 0 }, 'out'], [12.25, {}], [12.75, { o: 0, x: -50, y: 40, s: 0.94, r: -9 }, 'in']]);
+    track('mq', [[0, {}], [8.85, {}], [9.65, { sx: 0 }, 'steps(26)'], [13, {}], [13.1, { sx: 1 }]]);
+    track('mg', [[0, {}], [9.95, {}], [10.65, { sx: 0 }, 'steps(20)'], [13, {}], [13.1, { sx: 1 }]]);
+    track('cur', [[0, { o: 0 }], [10.65, {}], [10.67, { o: 1 }]]);
+    track('qm', [[0, { o: 0, y: 10, s: 0.3, r: -20 }], [10.85, {}], [11.35, { o: 1, y: 0, s: 1, r: 0 }, 'back']]);
+
+    // beat 4: three lines are written, the pile under them grows; beat 5: the pile steps aside
+    const lit = [0, 1, 2].map((k) => 23.7 + 1.05 * k); // beat 6: when each thread lights up
+    track('g', [[0, { o: 0, y: 24 }], [12.7, {}], [13.1, { o: 1 }], [13.5, {}], [17.1, { y: 0 }, 'io'], [18.2, {}], [19.0, { x: -300, y: -50 }, 'io'], [28.6, {}], [29.1, { o: 0, x: -316, s: 0.97 }, 'in']]);
+    [13.45, 14.65, 16.0].forEach((a, i) => {
+      const h = lit[i] + 0.75;
+      track(`s${i}`, [[0, { o: 0, y: 14, s: 0.97 }], [a, {}], [a + 0.4, { o: 1, y: 0, s: 1 }, 'out'], [h, {}], [h + 0.18, { s: 1.05 }, 'out'], [h + 0.55, { s: 1 }, 'io']]);
+      track(`m${i}a`, [[0, {}], [a + 0.35, {}], [a + 0.7, { sx: 0 }, 'steps(10)'], [29.5, {}], [29.6, { sx: 1 }]]);
+      track(`m${i}b`, [[0, {}], [a + 0.75, {}], [a + 1.15, { sx: 0 }, 'steps(13)'], [29.5, {}], [29.6, { sx: 1 }]]);
+      track(`rg${i}`, [[0, { o: 0 }], [h, {}], [h + 0.3, { o: 1 }, 'out']]);
+    });
+    for (let k = 0; k < 8; k++) { const p = 16.45 + 0.15 * k; track(`lip${k}`, [[0, { o: 0, y: -6 }], [p, {}], [p + 0.3, { o: 1, y: 0 }, 'out']]); }
+
+    // beat 5: the resume arrives and each line flies into it; beat 6: every line is tied back to its day
+    track('rs', [[0, { o: 0, x: 30, y: 40, s: 0.97, r: 2 }], [18.6, {}], [19.25, { o: 1, x: 0, y: 0, s: 1, r: 0 }, 'out'], [28.6, {}], [29.1, { o: 0, x: 16, s: 0.97 }, 'in']]);
+    [19.4, 20.4, 21.4].forEach((f, i) => {
+      const land = f + 0.76, s = lit[i], h = s + 0.75;
+      const fly = along(`fly${i}`, f, 0.9, (u) => ({ s: 1 - 0.5 * u, r: 5 * Math.sin(Math.PI * u), o: u < 0.72 ? 1 : Math.max(0, 1 - (u - 0.72) / 0.28) }));
+      track(`fly${i}`, [[0, { ...fly[0][1], o: 0 }], [f - 0.01, {}], ...fly]);
+      track(`ph${i}`, [[0, {}], [land, {}], [land + 0.25, { o: 0 }], [29.5, {}], [29.6, { o: 1 }]]);
+      track(`rl${i}`, [[0, { o: 0, x: -12 }], [land, {}], [land + 0.35, { o: 1, x: 0 }, 'out']]);
+      track(`th${i}`, [[0, { o: 0 }], [f + 0.15, {}], [f + 0.9, { o: 0.55 }, 'out'], [28.6, {}], [29.0, { o: 0 }]]);
+      track(`to${i}`, [[0, { o: 0 }], [s, {}], [s + 0.45, { o: 1 }, 'out'], [28.6, {}], [29.0, { o: 0 }]]);
+      track(`tg${i}`, [[0, { o: 0, y: -6, s: 0.8 }], [s + 0.05, {}], [s + 0.4, { o: 1, y: 0, s: 1 }, 'back']]);
+      track(`de${i}`, [[0, { o: 0, s: 0.2 }], [s, {}], [s + 0.3, { o: 1, s: 1 }, 'back'], [28.6, {}], [29.0, { o: 0 }]]);
+      track(`ds${i}`, [[0, { o: 0, s: 0.2 }], [h, {}], [h + 0.3, { o: 1, s: 1 }, 'back'], [28.6, {}], [29.0, { o: 0 }]]);
+      const pulse = along(`pu${i}`, s + 0.1, 0.65, () => ({ o: 1 }));
+      track(`pu${i}`, [[0, { ...pulse[0][1], o: 0 }], [s + 0.09, {}], ...pulse, [h + 0.1, { o: 0 }]]);
+    });
+
+    // beat 7: one line, and the three things it turns into
+    track('es', [[0, { o: 0, y: 30 }], [29.2, {}], [29.75, { o: 1, y: 0 }, 'out'], [END, {}], [END + 0.5, { o: 0, y: 10 }, 'in']]);
+    track('me', [[0, {}], [29.75, {}], [30.4, { sx: 0 }, 'steps(15)'], [33.85, {}], [33.9, { sx: 1 }]]);
+    [0, 1, 2].forEach((i) => {
+      const p = 30.45 + 0.28 * i;
+      track(`et${i}`, [[0, { o: 0 }], [p, {}], [p + 0.4, { o: 0.75 }, 'out'], [END, {}], [END + 0.4, { o: 0 }]]);
+      track(`ep${i}`, [[0, { o: 0, y: 24, s: 0.7 }], [p + 0.05, {}], [p + 0.55, { o: 1, y: 0, s: 1 }, 'back'], [END, {}], [END + 0.5, { o: 0, y: -8 }, 'in']]);
+      track(`el${i}`, [[0, { o: 0, y: 8 }], [p + 0.3, {}], [p + 0.7, { o: 1, y: 0 }, 'out'], [END, {}], [END + 0.4, { o: 0 }]]);
+    });
+
+    // Flexa arrives with the habit and stays to the end. His moves are in parts of his own size.
+    track('fx', [[0, { o: 0, y: 40 }], [12.8, {}], [13.3, { o: 1, y: 0 }, 'back'], [18.2, {}], [19.0, { x: 8.8, y: 108, s: 0.765 }, 'io'], [28.6, {}], [29.0, { o: 0 }], [29.2, { x: 291, y: 112, s: 0.824 }], [29.8, { o: 1, y: 89.8 }, 'back'], [END, {}], [END + 0.5, { o: 0 }]], '%');
+    const moods: [number, string][] = [[0, 'happy'], [13.4, 'joy'], [17.3, 'happy'], [19.2, 'watch'], [28.7, 'happy']];
+
+    // the words and the seven bars under them
+    T.forEach((t, i) => {
+      const next = T[i + 1] ?? END;
+      track(`cap${i}`, [[0, { o: 0, y: 14 }], [t + 0.2, {}], [t + 0.7, { o: 1, y: 0 }, 'out'], [next - 0.3, {}], [next + 0.05, { o: 0, y: -8 }, 'in']]);
+      track(`pg${i}`, [[0, { sx: 0 }], [t, {}], [next, { sx: 1 }], [33.5, {}], [33.9, { o: 0 }]]);
+    });
+
+    const flexa = film.querySelector<HTMLElement>('[data-flexa]')!;
+    const btn = film.querySelector<HTMLButtonElement>('[data-toggle]')!;
+    let seen = false, stopped = false, timer = 0;
+    const sync = () => {
+      const t = ((Number(anims[0].currentTime) || 0) / 1000) % TOTAL;
+      const mood = moods.filter(([at]) => at <= t).pop()![1];
+      if (flexa.dataset.mood !== mood) flexa.dataset.mood = mood;
+      flexa.style.setProperty('--px', mood === 'watch' ? '4px' : '0px');
+      flexa.style.setProperty('--py', mood === 'watch' ? '-2px' : '0px');
+    };
+    const seek = (s: number) => { anims.forEach((a) => (a.currentTime = s * 1000)); sync(); };
+    const run = () => {
+      const on = seen && !stopped;
+      const t = anims[0].currentTime; // keep every piece on the same clock
+      anims.forEach((a) => { if (on) a.play(); else { a.pause(); a.currentTime = t; } });
+      clearInterval(timer);
+      if (on) timer = window.setInterval(sync, 160);
+    };
+    const stop = (yes: boolean) => {
+      stopped = yes;
+      film.classList.toggle('stopped', yes);
+      btn.setAttribute('aria-label', yes ? 'Play the animation' : 'Pause the animation');
+      run();
+    };
+    btn.addEventListener('click', () => { film.classList.remove('flm-still'); stop(!stopped); });
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.35 }).observe(film);
+
+    // ?film=3 opens the page on the third beat, held still; ?film=t12.5 on that second. For checking and for linking.
+    const want = new URLSearchParams(location.search).get('film');
+    if (want) {
+      const n = Number(want), s = want[0] === 't' ? Number(want.slice(1)) : n >= 1 && n <= T.length ? (T[n] ?? END) - 0.4 : NaN;
+      if (s >= 0 && s < TOTAL) { film.classList.add('flm-still'); stop(true); seek(s); film.scrollIntoView({ block: 'center' }); }
+    }
   }
 </script>

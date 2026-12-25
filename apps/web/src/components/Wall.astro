@@ -397,7 +397,7 @@ import Flexa from '../flexa/Flexa.astro';
     };
     const gifLook = async () => {
       const q = gifQ.value.trim().toLowerCase(), ask = ++gifAsk;
-      if (q.length < 2) { gifFound.hidden = true; gifNote.textContent = 'Powered by GIPHY. Or paste a link below.'; return; }
+      if (q.length < 3) { gifFound.hidden = true; gifNote.textContent = 'Powered by GIPHY. Or paste a link below.'; return; }
       if (gifSeen.has(q)) return gifShow(gifSeen.get(q)!);
       gifNote.textContent = 'Searching…';
       try {
@@ -411,7 +411,7 @@ import Flexa from '../flexa/Flexa.astro';
       } catch { if (ask === gifAsk) gifNote.textContent = 'Could not search. Paste a link below.'; }
     };
     // results appear as you type, a moment after the last key
-    gifQ.addEventListener('input', () => { clearTimeout(gifTimer); gifTimer = window.setTimeout(gifLook, 350); });
+    gifQ.addEventListener('input', () => { clearTimeout(gifTimer); gifTimer = window.setTimeout(gifLook, 600); });
     gifQ.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(gifTimer); gifLook(); } });   // Enter must not post the note
     gifPreview.addEventListener('error', () => { gifPreview.hidden = true; });
 
