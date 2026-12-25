@@ -31,7 +31,7 @@ import Flexa from '../flexa/Flexa.astro';
           <div id="wall-gif-box" class="wall-gif-box" hidden>
             <div data-gif-search>
               <label for="wall-gif-q" class="sr-only">Search GIPHY</label>
-              <input id="wall-gif-q" type="search" maxlength="50" autocomplete="off" placeholder="Search GIPHY, then press Enter" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+              <input id="wall-gif-q" type="search" maxlength="50" autocomplete="off" placeholder="Search GIPHY" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
               <div class="wall-gif-found" data-gif-found hidden></div>
               <p class="wall-gif-hint" data-gif-note>Powered by GIPHY. Or paste a link below.</p>
             </div>
@@ -383,27 +383,36 @@ import Flexa from '../flexa/Flexa.astro';
     // search: our API asks GIPHY, so the key never reaches the page. Without a key the box hides and pasting still works.
     const gifSearch = form.querySelector<HTMLElement>('[data-gif-search]')!, gifQ = form.querySelector<HTMLInputElement>('#wall-gif-q')!;
     const gifFound = form.querySelector<HTMLElement>('[data-gif-found]')!, gifNote = form.querySelector<HTMLElement>('[data-gif-note]')!;
-    gifQ.addEventListener('keydown', async (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      const q = gifQ.value.trim();
-      if (q.length < 2) return;
+    const gifSeen = new Map<string, any[]>();   // what each word found, so typing back and forth asks once
+    let gifTimer = 0, gifAsk = 0;
+    const gifShow = (found: any[]) => {
+      gifFound.replaceChildren(...found.map((g: any) => {
+        const b = document.createElement('button'), img = document.createElement('img');
+        b.type = 'button'; b.setAttribute('aria-label', g.title || 'GIF'); img.src = cleanGif(g.small)!; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+        b.append(img); b.addEventListener('click', () => { gifInput.value = cleanGif(g.gif)!; showGif(); gifFound.hidden = true; gifNote.textContent = 'Picked. Powered by GIPHY.'; });
+        return b;
+      }));
+      gifFound.hidden = !found.length;
+      gifNote.textContent = found.length ? 'Pick one. Powered by GIPHY.' : 'Nothing found. Try another word.';
+    };
+    const gifLook = async () => {
+      const q = gifQ.value.trim().toLowerCase(), ask = ++gifAsk;
+      if (q.length < 2) { gifFound.hidden = true; gifNote.textContent = 'Powered by GIPHY. Or paste a link below.'; return; }
+      if (gifSeen.has(q)) return gifShow(gifSeen.get(q)!);
       gifNote.textContent = 'Searching…';
       try {
         const res = await postJson('/api/gifs', { q });
         const d = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
         if (res.status === 422) { gifSearch.hidden = true; return; }
-        const found = (d?.gifs || []).filter((g: any) => cleanGif(g.gif) && cleanGif(g.small));
-        gifFound.replaceChildren(...found.map((g: any) => {
-          const b = document.createElement('button'), img = document.createElement('img');
-          b.type = 'button'; b.setAttribute('aria-label', g.title || 'GIF'); img.src = cleanGif(g.small)!; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
-          b.append(img); b.addEventListener('click', () => { gifInput.value = cleanGif(g.gif)!; showGif(); gifFound.hidden = true; });
-          return b;
-        }));
-        gifFound.hidden = !found.length;
-        gifNote.textContent = d?.ok ? (found.length ? 'Pick one. Powered by GIPHY.' : 'Nothing found. Try another word.') : d?.error || 'Could not search. Paste a link below.';
-      } catch { gifNote.textContent = 'Could not search. Paste a link below.'; }
-    });
+        if (ask !== gifAsk) return;   // a newer word is already being looked up
+        if (!d?.ok) { gifNote.textContent = d?.error || 'Could not search. Paste a link below.'; return; }
+        const found = (d.gifs || []).filter((g: any) => cleanGif(g.gif) && cleanGif(g.small));
+        gifSeen.set(q, found); gifShow(found);
+      } catch { if (ask === gifAsk) gifNote.textContent = 'Could not search. Paste a link below.'; }
+    };
+    // results appear as you type, a moment after the last key
+    gifQ.addEventListener('input', () => { clearTimeout(gifTimer); gifTimer = window.setTimeout(gifLook, 350); });
+    gifQ.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(gifTimer); gifLook(); } });   // Enter must not post the note
     gifPreview.addEventListener('error', () => { gifPreview.hidden = true; });
 
     form.addEventListener('submit', async (e) => {

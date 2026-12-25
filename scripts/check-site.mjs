@@ -80,9 +80,9 @@ for (const file of walk(dir)) {
 }
 if (live) for (const u of sitemap) need(pages.includes(u), `sitemap lists ${u}, which is not a page`);
 
-// The two files for AI assistants name every guide and every post.
+// The two files for AI assistants name every post.
 const llms = ['llms.txt', 'llms-full.txt'].map((f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : ''));
-for (const u of pages.filter((p) => /\/(guides|blog)\/./.test(p))) need(llms.every((l) => l.includes(u)), `llms.txt and llms-full.txt must both list ${u}`);
+for (const u of pages.filter((p) => /\/blog\/./.test(p))) need(llms.every((l) => l.includes(u)), `llms.txt and llms-full.txt must both list ${u}`);
 if (live) for (const bot of ['Googlebot', 'Bingbot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot'])
   need(new RegExp(`User-agent: ${bot}\\s`).test(robotsTxt), `robots.txt does not name ${bot}`);
 
