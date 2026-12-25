@@ -1,0 +1,19 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import { journeys } from '../data';
+---
+<Panel title="Email journeys" about="Emails that go out by themselves when something happens: joined, went quiet, made a first résumé.">
+  <Kpis items={[{ label: 'Journeys live', value: '1' }, { label: 'In draft', value: '2' }, { label: 'Emails sent by journeys', value: '612', note: 'last 30 days' }, { label: 'Unsubscribed after one', value: '1' }]} />
+  <div class="row" style="justify-content:space-between"><h2 class="t">All journeys</h2><button type="button" class="primary">New journey</button></div>
+  <div class="grid2">
+    {journeys.map((j) => (
+      <section class="card pad stack">
+        <div class="row" style="justify-content:space-between"><b style="font-size:16px">{j.name}</b><span class="pill"><i aria-hidden="true" style={`color:var(--${j.state === 'Live' ? 'good' : j.state === 'Draft' ? 'warn' : 'muted'})`}>●</i>{j.state}</span></div>
+        <p class="muted">Starts when someone {j.when}.</p>
+        <div class="steps">{j.steps.map((s, i) => <>{i > 0 && <i>→</i>}<span>{s}</span></>)}</div>
+        <div class="row muted" style="gap:18px"><span>Sent <b style="color:var(--ink)">{j.sent}</b></span><span>Opened <b style="color:var(--ink)">{j.opened}</b></span><span>Finished <b style="color:var(--ink)">{j.done}</b></span><button type="button" class="chip" style="margin-left:auto">Edit</button></div>
+      </section>
+    ))}
+  </div>
+</Panel>

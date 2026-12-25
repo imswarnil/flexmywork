@@ -1,0 +1,16 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Bars from '../components/Bars.astro';
+import { roadmap } from '../data';
+const all = Object.values(roadmap).flat().sort((a, b) => b[1] - a[1]).slice(0, 6);
+---
+<Panel title="Roadmap and votes" about="What people ask for, how many want it, and what we decided. Drag an idea to change its state.">
+  <Kpis items={[{ label: 'Ideas', value: '10' }, { label: 'Votes', value: '582', delta: 31 }, { label: 'People who voted', value: '211' }, { label: 'Shipped this month', value: '2' }]} />
+  <div class="board">
+    {Object.entries(roadmap).map(([lane, ideas]) => (
+      <div class="lane"><h2>{lane}<span>{ideas.length}</span></h2>{ideas.map(([title, votes]) => <div class="card idea"><span class="votes">{votes}<i>votes</i></span><b>{title}</b></div>)}</div>
+    ))}
+  </div>
+  <Bars title="Most wanted" note="votes" rows={all} />
+</Panel>

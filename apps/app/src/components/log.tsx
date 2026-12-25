@@ -1,0 +1,97 @@
+// The pieces of the work log that more than one screen shows: the box you write in, one entry,
+// and the twelve-week picture of how often you wrote.
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { Brand, Spacing } from '@/constants/theme';
+import { KIND, heat, type Entry, type Kind } from '@/data/sample';
+import { useStore } from '@/data/store';
+import { useTheme } from '@/hooks/use-theme';
+
+import { Button, Card, Label, Pill, Row, T } from './ui';
+
+export function Composer({ focusOn }: { focusOn?: number }) {
+  const theme = useTheme();
+  const { add } = useStore();
+  const [text, setText] = useState('');
+  const [kind, setKind] = useState<Kind>('shipped');
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => { if (focusOn) input.current?.focus(); }, [focusOn]);
+  const tags = (text.match(/#[\w-]+/g) ?? []).map((t) => t.slice(1).toLowerCase());
+  const save = () => {
+    const clean = text.replace(/#[\w-]+/g, '').replace(/\s+/g, ' ').trim();
+    if (clean.length < 3) { input.current?.focus(); return; }
+    add(clean, kind, tags);
+    setText('');
+  };
+  return (
+    <Card>
+      <TextInput
+        ref={input} value={text} onChangeText={setText} multiline
+        placeholder="What did you do today? One or two lines is enough. Add #tags if you like."
+        placeholderTextColor={theme.textSecondary} accessibilityLabel="New entry"
+        style={[styles.input, { color: theme.text }]}
+      />
+      <Row style={styles.between}>
+        <Row>
+          {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(k)}>{KIND[k].label}</Pill>)}
+          {tags.map((t) => <Pill key={t}>#{t}</Pill>)}
+        </Row>
+        <Button onPress={save}>Save entry</Button>
+      </Row>
+    </Card>
+  );
+}
+
+export function EntryRow({ entry, compact }: { entry: Entry; compact?: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.entry}>
+      <View style={styles.rail}><View style={[styles.node, { backgroundColor: KIND[entry.kind].color }]} /><View style={[styles.line, { backgroundColor: theme.line }]} /></View>
+      <View style={styles.entryBody}>
+        <Row><Label>{entry.time} · {KIND[entry.kind].label}</Label></Row>
+        <T numberOfLines={compact ? 2 : undefined}>{entry.text}</T>
+        {!compact && (entry.tags.length > 0 || entry.link) && (
+          <Row>
+            {entry.tags.map((t) => <Pill key={t}>#{t}</Pill>)}
+            {entry.link && <T size="xs" tone="soft">↗ {entry.link}</T>}
+          </Row>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function Heat() {
+  const theme = useTheme();
+  const { entries } = useStore();
+  const days = heat(entries);
+  const shade = (n: number) => (n === 0 ? theme.backgroundSelected : n === 1 ? '#f9c3ad' : n === 2 ? '#ff8f66' : Brand.orange);
+  return (
+    <View style={styles.heatWrap}>
+      <View style={styles.heat}>
+        {Array.from({ length: 12 }, (_, w) => (
+          <View key={w} style={styles.week}>
+            {days.slice(w * 7, w * 7 + 7).map((n, d) => <View key={d} accessibilityLabel={`${n} entries`} style={[styles.cell, { backgroundColor: shade(n) }]} />)}
+          </View>
+        ))}
+      </View>
+      <Row gap={4}><T size="xs" tone="soft">Less</T>{[0, 1, 2, 3].map((n) => <View key={n} style={[styles.key, { backgroundColor: shade(n) }]} />)}<T size="xs" tone="soft">More</T></Row>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  input: { minHeight: 76, fontSize: 16, lineHeight: 23, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
+  between: { justifyContent: 'space-between', gap: Spacing.three },
+  entry: { flexDirection: 'row', gap: Spacing.two + 4 },
+  rail: { alignItems: 'center', width: 12, paddingTop: 4 },
+  node: { width: 10, height: 10, borderRadius: 5 },
+  line: { flex: 1, width: 1, marginTop: 4 },
+  entryBody: { flex: 1, gap: 5, paddingBottom: Spacing.three },
+  heatWrap: { gap: Spacing.two },
+  heat: { flexDirection: 'row', gap: 4 },
+  week: { flex: 1, gap: 4, maxWidth: 22 },
+  cell: { aspectRatio: 1, borderRadius: 4 },
+  key: { width: 11, height: 11, borderRadius: 3 },
+});

@@ -1,11 +1,15 @@
 // The web layout: a sidebar with the menu on the left, a top bar with search, and the section on the
 // right. On a narrow window the sidebar becomes a bar along the bottom, like the phone apps.
+import { useRouter } from 'expo-router';
 import { Tabs, TabList, TabTrigger, TabSlot, TabTriggerSlotProps, TabListProps } from 'expo-router/ui';
 import type { ComponentProps } from 'react';
+import { Fragment } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { TABS } from '@/constants/tabs';
 import { Brand, Spacing } from '@/constants/theme';
+import { PERSON } from '@/data/sample';
+import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
@@ -17,11 +21,15 @@ export default function AppTabs() {
     <Tabs style={[styles.shell, !wide && styles.shellNarrow]}>
       <TabList asChild>
         <Menu wide={wide}>
-          {TABS.map((tab) => (
-            <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
-              <MenuItem icon={tab.icon} wide={wide}>{tab.label}</MenuItem>
-            </TabTrigger>
+          {TABS.filter((tab) => wide || tab.phone).map((tab, i, all) => (
+            <Fragment key={tab.name}>
+              {wide && tab.group !== all[i - 1]?.group && <ThemedText type="code" themeColor="textSecondary" style={styles.group}>{tab.group.toUpperCase()}</ThemedText>}
+              <TabTrigger name={tab.name} href={tab.href} asChild>
+                <MenuItem icon={tab.icon} wide={wide}>{tab.label}</MenuItem>
+              </TabTrigger>
+            </Fragment>
           ))}
+          {!wide && TABS.filter((tab) => !tab.phone).map((tab) => <TabTrigger key={tab.name} name={tab.name} href={tab.href} style={styles.hidden} />)}
         </Menu>
       </TabList>
       <View style={styles.main}>
@@ -49,14 +57,13 @@ function Menu({ wide, children, ...props }: TabListProps & { wide: boolean }) {
   return (
     <View {...props} style={[styles.side, { borderColor: theme.line }]}>
       <View style={styles.brand}><Mark /><ThemedText style={styles.brandText}>flexmywork</ThemedText></View>
-      <ThemedText type="code" themeColor="textSecondary" style={styles.group}>YOUR WORK</ThemedText>
       {children}
       <View style={styles.grow} />
       <ThemedView type="backgroundElement" style={[styles.account, { borderColor: theme.line }]}>
-        <View style={styles.avatar}><ThemedText type="smallBold" style={styles.avatarText}>S</ThemedText></View>
+        <View style={styles.avatar}><ThemedText type="smallBold" style={styles.avatarText}>{PERSON.initials}</ThemedText></View>
         <View style={styles.accountText}>
-          <ThemedText type="smallBold">Sample person</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">Not signed in</ThemedText>
+          <ThemedText type="smallBold">{PERSON.name}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">Sample data · free plan</ThemedText>
         </View>
       </ThemedView>
     </View>
@@ -77,17 +84,21 @@ function MenuItem({ children, isFocused, icon, wide, ...props }: MenuItemProps) 
 
 function TopBar({ wide }: { wide: boolean }) {
   const theme = useTheme();
+  const router = useRouter();
+  const { query, setQuery, askCompose } = useStore();
   return (
     <View style={[styles.top, { borderColor: theme.line }]}>
       {!wide && <Mark />}
       <TextInput
-        placeholder="Search your log, résumés and documents"
+        value={query}
+        onChangeText={(text) => { setQuery(text); if (text) router.navigate('/log'); }}
+        placeholder="Search your log"
         placeholderTextColor={theme.textSecondary}
         accessibilityLabel="Search"
         style={[styles.search, { borderColor: theme.line, backgroundColor: theme.backgroundElement, color: theme.text }]}
       />
       {wide && <ThemedText type="small" themeColor="textSecondary">Help</ThemedText>}
-      <Pressable style={styles.new} accessibilityRole="button"><ThemedText type="smallBold" style={styles.newText}>+ New entry</ThemedText></Pressable>
+      <Pressable style={styles.new} accessibilityRole="button" onPress={() => { router.navigate('/log'); askCompose(); }}><ThemedText type="smallBold" style={styles.newText}>+ New entry</ThemedText></Pressable>
     </View>
   );
 }
@@ -102,10 +113,11 @@ const styles = StyleSheet.create({
   brandText: { fontSize: 18, fontWeight: 700, letterSpacing: -0.4 },
   mark: { gap: 2.5, width: 20 },
   bar: { height: 5.5, borderRadius: 3 },
-  group: { paddingHorizontal: Spacing.two, paddingTop: Spacing.two, paddingBottom: Spacing.one, letterSpacing: 1 },
+  group: { paddingHorizontal: Spacing.two, paddingTop: Spacing.three, paddingBottom: Spacing.one, letterSpacing: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + Spacing.half, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two, borderRadius: Spacing.two + Spacing.half },
   icon: { width: 20, textAlign: 'center', fontSize: 15, lineHeight: 20 },
   pressed: { opacity: 0.7 },
+  hidden: { display: 'none' },
   grow: { flex: 1 },
   account: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderRadius: Spacing.three, borderWidth: 1 },
   accountText: { flexShrink: 1 },

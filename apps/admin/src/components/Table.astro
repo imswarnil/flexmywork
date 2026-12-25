@@ -1,0 +1,27 @@
+---
+// A table with an optional toolbar. A cell whose text is a known state is drawn as a labelled pill.
+interface Props { title?: string; note?: string; columns: string[]; rows: (string | number)[][]; search?: string; filters?: string[]; action?: string }
+const { title, note, columns, rows, search, filters = [], action } = Astro.props;
+const STATE: Record<string, string> = {
+  Active: 'good', Live: 'good', Paid: 'good', On: 'good', Closed: 'muted', Shipped: 'good',
+  Quiet: 'warn', Draft: 'warn', Some: 'warn', 'Waiting on them': 'warn', Refunded: 'warn', Normal: 'muted', Low: 'muted', Free: 'muted', Idea: 'muted', Off: 'muted',
+  Gone: 'bad', Failed: 'bad', 'Waiting on us': 'bad', High: 'bad',
+};
+const MARK: Record<string, string> = { good: '●', warn: '▲', bad: '◆', muted: '○' };
+---
+<section class="card">
+  {(title || search || action) && (
+    <header class="bar">
+      {title && <div><b>{title}</b>{note && <span>{note}</span>}</div>}
+      <div class="tools">
+        {search && <input type="search" placeholder={search} aria-label={search} />}
+        {filters.map((f) => <button type="button" class="chip">{f} ▾</button>)}
+        {action && <button type="button" class="primary">{action}</button>}
+      </div>
+    </header>
+  )}
+  <div class="scroll"><table>
+    <thead><tr>{columns.map((c) => <th>{c}</th>)}</tr></thead>
+    <tbody>{rows.map((r) => <tr>{r.map((c) => <td>{STATE[String(c)] ? <span class={`pill ${STATE[String(c)]}`}><i aria-hidden="true">{MARK[STATE[String(c)]]}</i>{c}</span> : c}</td>)}</tr>)}</tbody>
+  </table></div>
+</section>

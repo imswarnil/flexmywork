@@ -1,0 +1,16 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Line from '../components/Line.astro';
+import Bars from '../components/Bars.astro';
+import Table from '../components/Table.astro';
+import { DAYS, mrr, payments, aws } from '../data';
+---
+<Panel title="Money" about="What comes in and what goes out." range>
+  <Kpis items={[{ label: 'Monthly revenue', value: `$${mrr.at(-1)}`, delta: 18, trend: mrr }, { label: 'Paying', value: '22', delta: 10 }, { label: 'Stopped paying', value: '1', note: 'this month' }, { label: 'AWS this month', value: '$1.03', note: 'budget $40, alert at $30' }, { label: 'Left after costs', value: `$${mrr.at(-1)! - 1}` }]} />
+  <div class="grid2">
+    <Line title="Monthly revenue" note="what the current subscriptions add up to" labels={DAYS} series={[{ name: 'Monthly revenue', values: mrr }]} unit="$" />
+    <Bars title="AWS cost by service" note="this month, US dollars" rows={aws} unit="$" decimals={2} />
+  </div>
+  <Table title="Latest payments" columns={['Date', 'Person', 'What', 'Amount', 'State']} rows={payments} />
+</Panel>

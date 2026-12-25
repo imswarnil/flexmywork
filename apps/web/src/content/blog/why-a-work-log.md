@@ -2,7 +2,7 @@
 title: Why a work log
 description: Most of what you do at work is gone from memory within a year. A minute a day of writing it down fixes that, and gives AI something true to work from.
 date: 2026-12-25
-draft: true
+tag: The idea
 ---
 
 Try to list what you did at work in March. Not the project names: the actual things. The bug you

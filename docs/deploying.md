@@ -69,6 +69,10 @@ pnpm --filter @flexmywork/api test
 scripts/deploy-api.sh
 ```
 
+- Table `flexmywork-contact`: one row per message from the contact page (`id`, `createdAt`, `status`,
+  `name`, `email`, `topic`, `message`, `newsletter`, `source`). Same protections as the list. Each message
+  is also emailed to `admin@flexmywork.com` with the sender as reply-to, at most 200 a day
+  (`CONTACT_DAILY_CAP`). The sender joins the list only if they ticked the box.
 - Table `flexmywork-newsletter`: one row per email. Encrypted, point-in-time recovery, delete protection.
 
   | Field | What it holds |

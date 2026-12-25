@@ -1,0 +1,17 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Line from '../components/Line.astro';
+import Bars from '../components/Bars.astro';
+import Table from '../components/Table.astro';
+import { DAYS, active, entries, users } from '../data';
+---
+<Panel title="Users" about="Everyone with an account: when they joined, when they last wrote, what plan they are on." range>
+  <Kpis items={[{ label: 'Accounts', value: '318', delta: 41 }, { label: 'Active, 7 days', value: '131', delta: 12, trend: active }, { label: 'Active, 30 days', value: '204', delta: 19 }, { label: 'Went quiet', value: '57', note: 'no entry for 14 days' }, { label: 'Entries per active person', value: '4.3', note: 'a week' }]} />
+  <div class="grid2">
+    <Line title="Entries written per day" labels={DAYS} series={[{ name: 'Entries', values: entries }]} />
+    <Bars title="How people log" note="share of entries, last 30 days" rows={[['Web app', 61], ['iPhone', 22], ['Android', 11], ['From GitHub', 6]]} unit="" />
+  </div>
+  <Table title="People" note="10 of 318" search="Search by name or email" filters={['State', 'Plan', 'Joined']} action="Export"
+    columns={['Person', 'State', 'Plan', 'Entries', 'Last entry', 'Joined']} rows={users.map((u) => [u.name, u.state, u.plan, u.entries, u.last, u.joined])} />
+</Panel>

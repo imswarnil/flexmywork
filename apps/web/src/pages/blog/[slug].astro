@@ -1,12 +1,36 @@
 ---
 import { render } from 'astro:content';
 import Page from '../../layouts/Page.astro';
-import { posts, day } from '../../lib/blog';
-export async function getStaticPaths() { return (await posts()).map((post) => ({ params: { slug: post.id }, props: { post } })); }
-const { post } = Astro.props;
+import Cover from '../../components/Cover.astro';
+import WaitlistForm from '../../components/WaitlistForm.astro';
+import { posts, day, minutes } from '../../lib/blog';
+export async function getStaticPaths() {
+  const all = await posts();
+  return all.map((post, i) => ({ params: { slug: post.id }, props: { post, next: all[i + 1] ?? (all.length > 1 ? all[0] : undefined) } }));
+}
+const { post, next } = Astro.props;
 const { Content } = await render(post);
+const url = `https://www.flexmywork.com/blog/${post.id}`;
+const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Flexmywork', url: 'https://www.flexmywork.com' }, publisher: { '@type': 'Organization', name: 'Flexmywork' } };
 ---
-<Page title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={day(post.data.date)} heading={post.data.title}>
-  <Content />
-  <p><a href="/blog">← All notes</a></p>
+<Page title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide>
+  <p slot="meta" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"><span class="font-semibold text-ink">The maker of Flexmywork</span><span>·</span><time datetime={post.data.date.toISOString()}>{day(post.data.date)}</time><span>·</span><span>{minutes(post.body ?? '')} min read</span></p>
+  <article class="mx-auto max-w-2xl">
+    <Cover seed={post.data.title} class="mb-10 aspect-[16/7] w-full rounded-[1.5rem]" />
+    <div class="prose"><Content /></div>
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm">
+      <a href="/blog" class="font-semibold hover:text-accent">← All notes</a>
+      <span class="flex gap-4 text-soft">
+        <a class="hover:text-ink" rel="noopener" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>Share on LinkedIn</a>
+        <a class="hover:text-ink" rel="noopener" href={`https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`}>Share on X</a>
+      </span>
+    </div>
+    {next && <a href={`/blog/${next.id}`} class="mt-6 block rounded-[1.25rem] border border-line bg-card p-5 hover:border-ink"><span class="font-mono text-[0.7rem] uppercase tracking-[0.12em] text-muted">Read next</span><strong class="mt-1 block font-display text-xl tracking-[-0.02em]">{next.data.title}</strong></a>}
+  </article>
+  <section slot="after" class="border-t border-line bg-card px-6 py-14 text-center">
+    <h2 class="font-display text-[clamp(1.6rem,3.4vw,2.3rem)] font-extrabold tracking-[-0.03em]">Start your log on day one.</h2>
+    <p class="mx-auto mt-2 max-w-md text-soft">Flexmywork opens on 1 January 2027. One email when it does.</p>
+    <div class="mt-6"><WaitlistForm /></div>
+  </section>
+  <script type="application/ld+json" set:html={JSON.stringify(ld)} />
 </Page>

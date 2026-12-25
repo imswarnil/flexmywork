@@ -6,9 +6,16 @@ import { SESv2Client } from "@aws-sdk/client-sesv2";
 
 const rows = new Map();
 const sent = [];
+const messages = [];
+let contactToday = 0;
 mock.method(SESv2Client.prototype, "send", async (cmd) => { sent.push(cmd.input); return {}; });
 mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
   const i = cmd.input, name = cmd.constructor.name;
+  if (i.TableName === "flexmywork-contact") {
+    if (name === "PutCommand") { messages.push({ ...i.Item }); return {}; }
+    if (contactToday >= i.ExpressionAttributeValues[":max"]) throw Object.assign(new Error("cap"), { name: "ConditionalCheckFailedException" });
+    contactToday += 1; return {};
+  }
   if (name === "PutCommand") {
     if (rows.has(i.Item.email)) throw Object.assign(new Error("exists"), { name: "ConditionalCheckFailedException" });
     rows.set(i.Item.email, { ...i.Item }); return {};
@@ -123,4 +130,30 @@ test("public lists may be cached by the CDN, everything else may not", async () 
   assert.match((await get("/api/wall")).headers["cache-control"], /s-maxage=30/);
   assert.match((await get("/api/scores")).headers["cache-control"], /s-maxage=30/);
   assert.equal((await get("/api/nope")).headers["cache-control"], "no-store");
+});
+
+test("a contact message is stored, the owner is told, and the list grows only when asked", async () => {
+  const good = { name: "Grace", email: "Grace@Example.com", topic: "idea", message: "Could the log import my old notes?" };
+  assert.equal((await call("POST", "/api/contact", { ...good, name: "" })).status, 400);
+  assert.equal((await call("POST", "/api/contact", { ...good, email: "nope" })).status, 400);
+  assert.equal((await call("POST", "/api/contact", { ...good, message: "hi" })).status, 400);
+  assert.equal((await call("POST", "/api/contact", { ...good, website: "x" })).status, 200);
+  assert.equal(messages.length, 0);
+
+  const before = sent.length;
+  assert.equal((await call("POST", "/api/contact", { ...good, topic: "made-up" })).status, 200);
+  assert.equal(messages.length, 1);
+  assert.deepEqual([messages[0].email, messages[0].topic, messages[0].newsletter, messages[0].status], ["grace@example.com", "other", false, "new"]);
+  assert.equal(sent.length, before + 1);
+  assert.deepEqual(sent.at(-1).Destination.ToAddresses, ["admin@flexmywork.com"]);
+  assert.deepEqual(sent.at(-1).ReplyToAddresses, ["grace@example.com"]);
+  assert.equal(rows.has("grace@example.com"), false);
+
+  assert.equal((await call("POST", "/api/contact", { ...good, newsletter: true })).status, 200);
+  assert.equal(rows.get("grace@example.com").status, "active");
+  assert.equal(rows.get("grace@example.com").source, "contact");
+
+  contactToday = 1e9;
+  assert.equal((await call("POST", "/api/contact", good)).status, 429);
+  assert.equal(messages.length, 2);
 });

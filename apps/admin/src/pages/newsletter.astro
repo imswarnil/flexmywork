@@ -1,0 +1,17 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Line from '../components/Line.astro';
+import Bars from '../components/Bars.astro';
+import Table from '../components/Table.astro';
+import { DAYS, joined, sends, topics, segments } from '../data';
+---
+<Panel title="Newsletter" about="The list, by topic and by segment, and how each email did." range>
+  <Kpis items={[{ label: 'Active on the list', value: '612', delta: 24, trend: joined }, { label: 'Unsubscribed', value: '9', note: '1.4% of everyone who joined' }, { label: 'Average opened', value: '59%' }, { label: 'Average clicked', value: '22%' }, { label: 'Bounced or complained', value: '0' }]} />
+  <div class="grid2">
+    <Line title="Joined the list per day" labels={DAYS} series={[{ name: 'Joined', values: joined }]} />
+    <Bars title="What people chose to get" note="people per topic" rows={topics} />
+  </div>
+  <Table title="Emails sent" action="New email" columns={['Email', 'Sent to', 'People', 'Opened', 'Clicked', 'Unsubscribed', 'When']} rows={sends} />
+  <Table title="Segments" note="labels we put on people, to send to one group only" columns={['Segment', 'People', 'Meaning']} rows={segments} />
+</Panel>

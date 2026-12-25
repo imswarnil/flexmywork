@@ -5,11 +5,12 @@ A fresh start (Dec 2026): the career-workspace product, rebuilt to run cheaply o
 self-host, paid hosted version.
 
 ## Current state
-- `apps/web/` is the public site: **Astro 5 (static) + Tailwind v4 + GSAP**, one page built from
+- `apps/web/` is the public site: **Astro (static) + Tailwind v4 + GSAP**. Homepage built from
   `src/components/*.astro` (Hero, Film, Idea, Founder, Game, Wall, Faq, Share with Scene). Build with
   `cd apps/web && pnpm exec astro build`; preview with `pnpm exec astro preview --port 4399`.
-- `apps/app/` is the product app, a skeleton: **Expo** (one codebase for web, iOS and Android), four
-  placeholder sections. `apps/admin/` is the team's admin panel, a skeleton with sample numbers, **not
+- `apps/app/` is the product app: **Expo** (one codebase for web, iOS and Android). Eight designed
+  screens on SAMPLE DATA (`src/data/sample.ts`), no sign-in and nothing saved yet; screens are built from
+  `src/components/ui.tsx`. `apps/admin/` is the team's admin panel, ten designed pages with charts on SAMPLE DATA (`src/data.ts`), **not
   deployed and not to be until it has sign-in**. `packages/shared` holds the data shapes. How it all
   fits, and how changes ship: `docs/product.md`. Follow `apps/app/AGENTS.md` for Expo work.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
@@ -21,7 +22,7 @@ self-host, paid hosted version.
   JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in
   `Faq.astro`). When the copy changes, change the visible text, the JSON-LD and the two llms files together.
 - `services/api/` is the newsletter API, one Lambda (`flexmywork-subscribe`) behind CloudFront `/api/*`:
-  subscribe, unsubscribe, preferences, wall, scores. One DynamoDB table, `flexmywork-newsletter`, one row
+  subscribe, unsubscribe, preferences, wall, scores, contact (its own table, `flexmywork-contact`). One DynamoDB table, `flexmywork-newsletter`, one row
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.

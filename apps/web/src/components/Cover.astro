@@ -1,0 +1,20 @@
+---
+// The picture on a blog post: a page of log entries drawn from the post's title, so every post gets
+// its own without anyone making an image. Decorative.
+interface Props { seed: string; class?: string }
+const { seed, class: cls } = Astro.props;
+let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 9973;
+const rnd = () => (h = (h * 137 + 71) % 9973) / 9973;
+const tones = ['#ff5a1f', '#1fa59c', '#f2b705'];
+const rows = Array.from({ length: 6 }, (_, i) => ({ y: 46 + i * 34, w: 120 + Math.round(rnd() * 250), tone: tones[Math.floor(rnd() * 3)], tag: 46 + Math.round(rnd() * 40) }));
+---
+<svg viewBox="0 0 640 280" class={cls} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect width="640" height="280" fill="#14161a" />
+  <g opacity=".07" stroke="#fff">{Array.from({ length: 16 }, (_, i) => <line x1={i * 44} x2={i * 44} y1="0" y2="280" />)}</g>
+  <rect x="70" y="22" width="500" height="300" rx="18" fill="#fffdf8" />
+  {rows.map((r) => (<>
+    <circle cx="100" cy={r.y + 9} r="6" fill={r.tone} />
+    <rect x="118" y={r.y} width={r.w} height="18" rx="9" fill="#14161a" opacity=".86" />
+    <rect x={128 + r.w} y={r.y + 2} width={r.tag} height="14" rx="7" fill={r.tone} opacity=".35" />
+  </>))}
+</svg>

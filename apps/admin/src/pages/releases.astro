@@ -1,0 +1,13 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Table from '../components/Table.astro';
+import { releases, history, flags } from '../data';
+---
+<Panel title="Releases" about="Which version is live where, what went out, and which features are switched on for whom.">
+  <Table title="Live now" columns={['Where', 'Version', 'State', 'Last release']} rows={releases} />
+  <div class="grid2">
+    <Table title="What went out" columns={['Date', 'Where', 'What']} rows={history} />
+    <Table title="Feature switches" note="turn a feature on for some people first" action="New switch" columns={['Feature', 'State', 'Who has it']} rows={flags} />
+  </div>
+  <Table title="How a change ships" columns={['Change', 'How', 'Time to people']} rows={[['Website and web app', 'merge to main', 'minutes'], ['App screens, text, logic', 'over-the-air update', 'minutes'], ['New native feature', 'store build, then Apple and Google review', '1 to 3 days'], ['API', 'deploy script, by hand', 'minutes']]} />
+</Panel>

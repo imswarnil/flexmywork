@@ -8,6 +8,12 @@
       "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-newsletter"
     },
     {
+      "Sid": "ContactMessages",
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem", "dynamodb:UpdateItem"],
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-contact"
+    },
+    {
       "Sid": "WallAndScoreLists",
       "Effect": "Allow",
       "Action": "dynamodb:Query",

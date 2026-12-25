@@ -9,6 +9,7 @@ const blog = defineCollection({
     title: z.string(),
     description: z.string().min(60).max(165),
     date: z.coerce.date(),
+    tag: z.string().default('Notes'),
     draft: z.boolean().default(false),
   }),
 });

@@ -49,6 +49,21 @@ folder in `apps/` and one more bucket and distribution.
 - Admin accounts live in their own user pool, separate from customers, so a customer account can
   never become an admin by mistake.
 
+## Where the numbers come from
+
+The admin dashboard needs three kinds of numbers. Each has one source, added in this order:
+
+| Numbers | Source | Cost | When |
+| --- | --- | --- | --- |
+| Accounts, entries, who keeps writing, paying, cases, votes | our own database, through the admin API | nothing extra | with sign-in |
+| Which searches bring people to the site | Google Search Console (no script on the site, no cookies) | free | now: the owner verifies the domain |
+| How people move through the app: funnels, drop-off | PostHog, in the app only, cookieless, EU hosting | free up to a large monthly allowance | once people use the app |
+| Revenue, failed payments | the payments provider | its fees | with the paid plan |
+
+Not Google Analytics: it sets cookies, needs a consent banner, and the privacy page promises no
+tracking on the website. Visitor counts for the website can come from CloudFront's own reports.
+When any of these is switched on, the privacy page changes first.
+
 ## One database for web, iOS and Android
 
 The three apps never talk to a database. They all call the same API, and the API owns the data. So
