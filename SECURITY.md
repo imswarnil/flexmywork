@@ -24,9 +24,10 @@ You will get an answer within a few days.
   network address, made with a secret kept in the function's settings. The address is not stored.
 - **The admin API is separate.** `services/admin` runs as its own function with its own role, behind
   `admin.flexmywork.com/api/*`. Every call must carry a sign-in token made for the admin page, and the
-  function checks the signature, issuer, audience, expiry and group itself. It returns the list as
-  counts only; the one place an address is returned is a contact message, so it can be answered. Its
-  role cannot send email, delete rows or read anything else. It is deployed by hand too.
+  function checks the signature, issuer, audience, expiry and group itself. Addresses are
+  returned only to that signed-in owner (the people table and contact messages) and never written to a
+  log. Its role can send email only from our domain, write pictures only under `media/` of the site
+  bucket, and cannot read anything else. It is deployed by hand too.
 - **The data.** One DynamoDB table, encrypted, with point-in-time recovery and delete protection.
   The API's role can read and write single rows and the two public lists, nothing else.
 

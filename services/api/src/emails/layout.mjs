@@ -16,6 +16,7 @@ const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:17p
  * @param {string} [o.tag]       a small label above the heading, like "LOG ENTRY 001"
  * @param {string} o.heading     the big line at the top
  * @param {string[]} o.paragraphs  body paragraphs. Plain text: each one is escaped.
+ * @param {{html: string, text: string}} [o.body]  a ready-made body after the paragraphs (from md.mjs, already escaped)
  * @param {{src: string, alt: string}} [o.hero]   a picture across the top (a PNG on the site, 1280 x 571)
  * @param {{icon: string, title: string, text: string}[]} [o.steps]  three illustrated steps, side by side
  * @param {string} [o.stepsTitle]
@@ -27,10 +28,11 @@ const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:17p
  * @param {string} [o.siteUrl]
  * @param {string} [o.unsubscribeUrl]
  */
-export function renderEmail({ subject, preheader, tag = "", heading, paragraphs, hero, steps = [], stepsTitle = "", features, note, button, signoff = "", reason, siteUrl = "https://flexmywork.com", unsubscribeUrl = "" }) {
+export function renderEmail({ subject, preheader, tag = "", heading, paragraphs = [], body, hero, steps = [], stepsTitle = "", features, note, button, signoff = "", reason, siteUrl = "https://flexmywork.com", unsubscribeUrl = "" }) {
   const text = [
     heading, "",
     ...paragraphs.flatMap((t) => [t, ""]),
+    body ? body.text : "", "",
     stepsTitle, ...steps.map((s, i) => `${i + 1}. ${s.title}: ${s.text}`), "",
     features ? features.title : "", ...(features ? features.items.map((f) => `- ${f.title}: ${f.text}`) : []), "",
     note ? note.title : "", ...(note ? note.paragraphs.flatMap((t) => [t, ""]) : []), note ? note.sign : "", "",
@@ -100,7 +102,7 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs,
             ${tag ? `<div style="font-family:${MONO};font-size:11px;font-weight:bold;letter-spacing:0.16em;text-transform:uppercase;color:${C.accent};padding-bottom:12px;">${esc(tag)}</div>` : ""}
             <h1 class="h1" style="margin:0;font-family:${FONT};font-size:42px;line-height:1.05;font-weight:800;letter-spacing:-0.035em;color:${C.ink};">${esc(heading)}</h1>
           </td></tr>
-          <tr><td class="px" style="padding:2px 44px 0;">${paragraphs.map((t) => p(esc(t))).join("")}</td></tr>
+          <tr><td class="px" style="padding:2px 44px 0;">${paragraphs.map((t) => p(esc(t))).join("")}${body ? body.html : ""}</td></tr>
           ${steps.length ? `${rule}<tr><td class="px" style="padding:30px 44px 0;">
             ${stepsTitle ? label(stepsTitle) : ""}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;"><tr>${stepCols}</tr></table>

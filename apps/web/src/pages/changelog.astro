@@ -4,7 +4,7 @@ import { shipped } from '../data/board';
 const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 <Page icon="doc" title="Changelog · Flexmywork" description="What has shipped on Flexmywork, newest first." path="/changelog" kicker="Changelog" heading="What shipped." lede="Newest first. What comes next is on the roadmap." crumbs={[['Home', '/'], ['Changelog', '/changelog']]}>
-  <ol class="log">
+  <ol class="log" data-log>
     {shipped.map((s) => (
       <li id={s.id}>
         <time datetime={s.date}>{day(s.date)}</time>
@@ -16,7 +16,22 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB'
   <p><a href="/roadmap">See the roadmap →</a></p>
 </Page>
 
-<style>
+<script>
+  // The entries as saved in the admin console, when there are any. Built with text nodes only.
+  fetch('/api/board').then((r) => r.json()).then((d) => {
+    const list = d?.board?.changelog;
+    if (!list?.length) return;
+    const el = (tag: string, text?: string) => { const n = document.createElement(tag); if (text) n.textContent = text; return n; };
+    document.querySelector('[data-log]')!.replaceChildren(...list.map((s: any) => {
+      const li = el('li'), time = el('time', new Date(s.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })) as HTMLTimeElement, ul = el('ul');
+      li.id = s.id; time.dateTime = s.date; ul.append(...(s.points || []).map((p: string) => el('li', p)));
+      li.append(time, el('h2', s.title), ul); return li;
+    }));
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }).catch(() => {});
+</script>
+
+<style is:global>
   .log { list-style: none; padding: 0; margin: 0 0 2rem; border-left: 2px solid var(--line); }
   .log > li { position: relative; padding: 0 0 2rem 1.5rem; scroll-margin-top: 6rem; }
   .log > li::before { content: ''; position: absolute; left: -0.45rem; top: 0.35rem; width: 0.75rem; height: 0.75rem; border-radius: 99px; background: #ff5a1f; }

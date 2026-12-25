@@ -12,10 +12,14 @@ echo "==> Testing"
 
 echo "==> Packaging"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-# the admin code, plus the three small files it shares with the public API (token check, topics, vote cards)
-(cd "$ROOT/services" && zip -q "$TMP/admin.zip" admin/index.mjs admin/src/*.mjs api/src/token.mjs api/src/topics.mjs api/src/board.mjs)
+# the admin code, plus the small files it shares with the public API (token check, topics, vote cards, email layout)
+(cd "$ROOT/services" && zip -q "$TMP/admin.zip" admin/index.mjs admin/src/*.mjs api/src/token.mjs api/src/topics.mjs api/src/board.mjs api/src/emails/layout.mjs api/src/emails/md.mjs)
 
 echo "==> Uploading"
 aws lambda update-function-code --function-name "$FN" --zip-file "fileb://$TMP/admin.zip" --architectures arm64 --query LastModified --output text
+aws lambda wait function-updated --function-name "$FN"
+# what the function may do is kept in step with the file in this repository
+aws iam put-role-policy --role-name flexmywork-admin-api-role --policy-name admin-api --policy-document "file://$ROOT/infra/admin-api-role-policy.json"
+aws lambda update-function-configuration --function-name "$FN" --timeout 30 --memory-size 512 --query "[Timeout,MemorySize]" --output text
 aws lambda wait function-updated --function-name "$FN"
 echo "==> Done"

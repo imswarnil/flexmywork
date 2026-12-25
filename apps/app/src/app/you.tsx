@@ -18,7 +18,8 @@ function AccountCard() {
   const [name, setName] = useState(profile.name);
   const [headline, setHeadline] = useState(profile.headline);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-  const sample = config.mode === 'sample';
+  const sample = config.mode !== 'live';        // the data is sample data
+  const noAccount = config.mode === 'sample';   // and there is no sign-in at all
   // The profile can arrive after this card is shown (live mode), so follow it.
   useEffect(() => { setName(profile.name); setHeadline(profile.headline); }, [profile.name, profile.headline]);
   const changed = name.trim() !== profile.name || headline.trim() !== profile.headline;
@@ -46,7 +47,7 @@ function AccountCard() {
       <Row style={styles.between}><T size="sm" tone="soft">Mode</T><T size="sm">{sample ? 'Sample data, nothing is saved' : 'Signed in, saved to your account'}</T></Row>
       <Row style={styles.between}><T size="sm" tone="soft">Daily reminder</T><T size="sm">6:00 pm, weekdays</T></Row>
       <Row style={styles.between}>
-        <T size="xs" tone="soft" style={styles.flex}>{sample ? 'There is no account in sample mode, so there is nothing to sign out of.' : 'Signing out removes your sign-in from this browser tab.'}</T>
+        <T size="xs" tone="soft" style={styles.flex}>{noAccount ? 'There is no account in sample mode, so there is nothing to sign out of.' : 'Signing out removes your sign-in from this browser tab.'}</T>
         <Button quiet onPress={signOut}>Sign out</Button>
       </Row>
     </Card>

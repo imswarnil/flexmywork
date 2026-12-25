@@ -73,7 +73,7 @@ async function restore(): Promise<string | null> {
 const Ctx = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const live = config.mode === 'live';
+  const live = config.mode !== 'sample';   // preview and live both ask for sign-in
   // Live mode starts as `loading` on every platform, so the page built ahead of time and the
   // browser agree; the token is read after the first paint.
   const [status, setStatus] = useState<Session['status']>(live ? 'loading' : 'in');

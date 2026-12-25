@@ -133,7 +133,9 @@ const jsonLd = {
       // tell our own counter that a page is open: once per visit, then once a minute while it is on screen.
       // Only a count is kept. Nothing about the visitor is sent or stored.
       import { postJson } from '../lib/api';
-      const ping = (first: boolean) => postJson('/api/hit', { first }).catch(() => {});
+      // `from`: the site the visitor came from (its name only), or the `utm_source` of the link they followed
+      const from = new URLSearchParams(location.search).get('utm_source') || (document.referrer ? new URL(document.referrer).hostname : '');
+      const ping = (first: boolean) => postJson('/api/hit', first ? { first, from } : { first }).catch(() => {});
       let seen = false;
       try { seen = sessionStorage.getItem('fmw-visit') === '1'; sessionStorage.setItem('fmw-visit', '1'); } catch { /* counts as a new visit */ }
       ping(!seen);

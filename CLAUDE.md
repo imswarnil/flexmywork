@@ -31,11 +31,15 @@ self-host, paid hosted version.
   CloudFront Function on `/api/*` (`infra/cf-api-viewer.js`); never trust `x-forwarded-for` there. The cards that can be voted on are listed in
   `services/api/src/board.mjs` and must match `apps/web/src/data/board.ts` (a test checks it).
 - `services/admin/` is the admin API, its own Lambda (`flexmywork-admin-api`) and role, behind
-  `admin.flexmywork.com/api/*`: list counts, contact messages, wall notes, the email switches (a `#settings` row
-  the public API obeys), usage and cost. Owner and admin group only, checked on every call
+  `admin.flexmywork.com/api/*`: the people table, newsletters written and sent from the console (`#campaign#` rows),
+  contact messages and replies, guestbook notes, the email switches (a `#settings` row the public API obeys), the
+  roadmap and changelog (a `#content` row, served by `GET /board`), pictures (`media/` in the site bucket, which
+  site deploys never delete), usage and cost. Changing parts are in `src/manage.mjs`. Owner and admin group only, checked on every call
   (`services/api/src/token.mjs`). Created once with `infra/create-admin-api.sh`, published with
   `scripts/deploy-admin-api.sh`. The console page that reads it is one file, `infra/admin/index.html`
   (`PAGE_ONLY=1 infra/create-site.sh admin`). `apps/admin` stays the design reference on sample data.
+- `scripts/deploy-app.sh` publishes the app's web build to `app.flexmywork.com` in `preview` mode (sign-in, then
+  sample data). Not run yet: the sample person must be made up first, since those files are public.
 - The app's base layer: `apps/app/src/lib/` (`config`, `session`, `api`) and `src/data/repo.ts` (sample or live,
   chosen by `EXPO_PUBLIC_MODE`; live has no backend yet). Screens read through `useStore()`.
 - Analytics on the public site, production only (`src/lib/analytics.ts`): PostHog without cookies until the visitor

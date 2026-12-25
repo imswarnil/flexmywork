@@ -8,6 +8,7 @@
 //   GET  /scores                                           the three best typing scores
 //   POST /scores       { email, name?, score, wpm }        keep a score if it beats the person's best
 //   POST /contact      { name, email, topic, message, newsletter? }   a message from the contact page
+//   GET  /board                                            the roadmap and changelog as edited in the admin console
 //   GET  /votes                                            how many votes each roadmap card has
 //   POST /vote         { item?, on?, token? }              vote for a card, or take the vote back
 //
@@ -84,7 +85,7 @@ function readBody(event) {
 const SETTINGS_TTL = Number(process.env.SETTINGS_TTL_MS ?? 60000);
 let switches = null, switchesAt = 0;
 async function emailOn(kind) {
-  if (!switches || Date.now() - switchesAt > SETTINGS_TTL) {
+  if (!switches || Date.now() - switchesAt >= SETTINGS_TTL) {
     try { switches = (await db.send(new GetCommand({ TableName: TABLE, Key: { email: "#settings" } }))).Item || {}; switchesAt = Date.now(); }
     catch (err) { console.error("settings error", err?.name || "error"); switches = switches || {}; }
   }
@@ -223,17 +224,17 @@ async function wallRead() {
     return json(200, { ok: true, notes });
   } catch (err) {
     console.error("wall read error", err?.name || "error");
-    return json(500, { ok: false, error: "Could not load the wall." });
+    return json(500, { ok: false, error: "Could not load the guestbook." });
   }
 }
 
 async function wallWrite(body) {
-  if (!WALL_OPEN) return json(422, { ok: false, error: "The wall is closed for now." });
+  if (!WALL_OPEN) return json(422, { ok: false, error: "The guestbook is closed for now." });
   const email = String(body.email || "").trim().toLowerCase();
   const message = clean(body.message, 280);
   const gif = cleanGif(body.gif);
   if (message.length < 2) return json(400, { ok: false, error: "Write a few words first." });
-  if (LINK_RE.test(message)) return json(400, { ok: false, error: "Links are not allowed on the wall." });
+  if (LINK_RE.test(message)) return json(400, { ok: false, error: "Links are not allowed in the guestbook." });
   if (gif === null) return json(400, { ok: false, error: "Only GIF links from GIPHY or Tenor can be added." });
   if (!validEmail(email)) return json(422, { ok: false, error: "Sign up with your email first, then post." });
   try {
@@ -352,10 +353,26 @@ async function bump(field) {
     }));
   } catch (err) { console.error("stats error", err?.name || "error"); }
 }
+// Where a visit came from, as one of a fixed set of names (never the full address of the page before).
+// One row per month, `#src#<yyyy-mm>`, a counter per name.
+const SOURCES = { google: /(^|\.)google\./, bing: /(^|\.)bing\.com$/, duckduckgo: /duckduckgo\.com$/, instagram: /instagram\.com$/, youtube: /(youtube\.com|youtu\.be)$/, x: /(^|\.)(twitter|x)\.com$|^t\.co$/, linkedin: /(linkedin\.com|lnkd\.in)$/, facebook: /(facebook|fb)\.com$/, github: /github\.com$/, reddit: /reddit\.com$/, producthunt: /producthunt\.com$/, hackernews: /news\.ycombinator\.com$/, chatgpt: /(chatgpt\.com|openai\.com)$/, claude: /claude\.ai$/, perplexity: /perplexity\.ai$/, email: /^email$/ };
+export function sourceName(from) {
+  const host = String(from ?? "").toLowerCase().replace(/^https?:\/\//, "").split(/[/?#]/)[0].slice(0, 80);
+  if (!host || /flexmywork\.com$/.test(host)) return "direct";
+  return Object.keys(SOURCES).find((k) => host === k || SOURCES[k].test(host)) || "other";
+}
+async function countSource(from) {
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: `#src#${new Date().toISOString().slice(0, 7)}` },
+      UpdateExpression: "ADD #f :inc", ExpressionAttributeNames: { "#f": sourceName(from) }, ExpressionAttributeValues: { ":inc": 1 },
+    }));
+  } catch (err) { console.error("source error", err?.name || "error"); }
+}
 // A page tells us it is open: `first` once per visit (counts a visit), then once a minute while it is on screen.
 async function hit(body) {
   if (body.website) return json(200, { ok: true });
-  if (body.first === true) await bump("visits");
+  if (body.first === true) { await bump("visits"); await countSource(body.from); }
   try {
     await db.send(new UpdateCommand({
       TableName: TABLE, Key: { email: minuteKey(Date.now()) },
@@ -402,10 +419,28 @@ async function voter(event, body) {
   if (!ip || !VOTE_SALT) return null;
   return { key: `#voter#ip#${createHash("sha256").update(`${VOTE_SALT}|${ip}`).digest("hex").slice(0, 32)}`, max: VOTES_ANYONE, keep: true };
 }
+// The roadmap and changelog, when they have been edited in the admin console (one row, `#content`).
+// Until then the site shows what it was built with, and `board` is null.
+let content = null, contentAt = 0;
+async function boardContent() {
+  if (!content || Date.now() - contentAt >= SETTINGS_TTL) {
+    try {
+      const row = (await db.send(new GetCommand({ TableName: TABLE, Key: { email: "#content" } }))).Item;
+      content = row?.board ? JSON.parse(row.board) : {}; contentAt = Date.now();
+    } catch (err) { console.error("content error", err?.name || "error"); content = content || {}; }
+  }
+  return content;
+}
+// the cards that can be voted on: the edited roadmap's, or the built-in list
+const voteIds = async () => { const b = await boardContent(); return Array.isArray(b.roadmap) ? b.roadmap.map((c) => c.id) : VOTE_IDS; };
+async function boardRead() {
+  const b = await boardContent();
+  return json(200, { ok: true, board: Array.isArray(b.roadmap) ? { roadmap: b.roadmap, changelog: b.changelog || [] } : null });
+}
 async function votesRead() {
   try {
     const row = (await db.send(new GetCommand({ TableName: TABLE, Key: { email: "#votes" } }))).Item || {};
-    return json(200, { ok: true, votes: Object.fromEntries(VOTE_IDS.map((id) => [id, Math.max(0, row[id] || 0)])) });
+    return json(200, { ok: true, votes: Object.fromEntries((await voteIds()).map((id) => [id, Math.max(0, row[id] || 0)])) });
   } catch (err) {
     console.error("votes read error", err?.name || "error");
     return json(500, { ok: false, error: "Could not load the votes." });
@@ -418,7 +453,7 @@ async function vote(event, body) {
   try {
     if (body.item === undefined) return json(200, { ok: true, mine: await mine(), max: who.max });
     const item = String(body.item);
-    if (!VOTE_IDS.includes(item)) return json(400, { ok: false, error: "That card cannot be voted on." });
+    if (!(await voteIds()).includes(item)) return json(400, { ok: false, error: "That card cannot be voted on." });
     const off = body.on === false;
     const expires = who.keep ? " SET expiresAt = :x" : "";
     try {
@@ -460,7 +495,7 @@ export const handler = async (event) => {
 
   if (method === "GET") {
     // these lists are public; the admin console on its own address may read them too
-    const read = { wall: wallRead, scores: scoresRead, stats: statsRead, votes: votesRead }[route];
+    const read = { wall: wallRead, scores: scoresRead, stats: statsRead, votes: votesRead, board: boardRead }[route];
     if (read) {
       const res = shared(await read());
       return { ...res, headers: { ...res.headers, "access-control-allow-origin": "https://admin.flexmywork.com", vary: "origin" } };

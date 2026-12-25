@@ -11,7 +11,7 @@ import Flexa from '../flexa/Flexa.astro';
         <span class="wall-bubble">I won't spam. You have it on paper.</span>
       </div>
       <div class="wall-holder" data-holder aria-hidden="true"></div>
-      <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">The wall</p>
+      <p class="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted">The guestbook</p>
       <h2 class="mt-2 font-display text-[clamp(2rem,4.4vw,2.7rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">Say anything.</h2>
       <p class="mx-auto mt-3 max-w-[32ch] text-[0.98rem] leading-relaxed text-soft">
         Wish me luck. Pitch an idea. Tell me why it will fail. It has been waiting all day.
@@ -403,7 +403,7 @@ import Flexa from '../flexa/Flexa.astro';
         localStorage.setItem(KEY, JSON.stringify(notes));
         form.reset(); resetGif();
         await pinUp(posted, () => render(notes));
-        show('Saved in this browser only. The wall service is not reachable.', 'err');
+        show('Saved in this browser only. The guestbook is not reachable.', 'err');
       } finally {
         btn.disabled = false;
       }

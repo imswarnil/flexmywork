@@ -65,6 +65,24 @@
   .btn:hover { background: var(--ink); color: #fff; } .btn.stop { border-color: var(--bad); color: var(--bad); } .btn.stop:hover { background: var(--bad); color: #fff; } .btn:disabled { opacity: 0.5; }
   .muted { color: var(--soft); font-size: 0.86rem; } .mt { margin-top: 0.8rem; }
   .meter { height: 0.8rem; border-radius: 99px; background: rgb(20 22 26 / 0.08); overflow: hidden; margin: 0.6rem 0 0.4rem; } .meter i { display: block; height: 100%; background: var(--teal); } .meter i.high { background: var(--orange); }
+  .load { display: grid; gap: 5px; padding: 2.5rem 0; justify-items: start; } .load i { display: block; height: 9px; border-radius: 9px; background: var(--ink); animation: ld 0.9s ease-in-out infinite alternate; }
+  .load i:nth-child(1) { width: 44px; } .load i:nth-child(2) { width: 30px; animation-delay: 0.15s; } .load i:nth-child(3) { width: 9px; background: var(--orange); animation-delay: 0.3s; } .load span { margin-top: 0.6rem; color: var(--soft); font-size: 0.86rem; }
+  @keyframes ld { from { transform: scaleX(0.35); opacity: 0.35; } to { transform: scaleX(1); opacity: 1; } } .load i { transform-origin: left; }
+  @media (prefers-reduced-motion: reduce) { .load i { animation: none; } }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.8rem; }
+  input[type=text], input[type=search], input[type=date], input[type=url], select, textarea { font: inherit; border: 1px solid var(--line); border-radius: 0.7rem; background: #fff; padding: 0.5rem 0.7rem; color: var(--ink); max-width: 100%; }
+  textarea { width: 100%; min-height: 6rem; resize: vertical; } input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
+  label.f, div.f { display: grid; gap: 0.25rem; font-size: 0.8rem; font-weight: 600; color: var(--soft); } label.f > *, div.f > * { font-weight: 400; } label.c { display: inline-flex; gap: 0.35rem; align-items: center; margin-right: 0.8rem; font-size: 0.88rem; }
+  .scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-size: 0.88rem; } th { text-align: left; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); font-weight: 600; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; } tr:hover td { background: rgb(20 22 26 / 0.025); } td.acts { white-space: nowrap; text-align: right; } td .btn { padding: 0.15rem 0.6rem; font-size: 0.78rem; margin-left: 0.25rem; }
+  .chip { display: inline-block; border-radius: 99px; background: rgb(20 22 26 / 0.07); padding: 0 0.5rem; font-size: 0.74rem; margin: 0 0.2rem 0.2rem 0; }
+  .compose { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } @media (max-width: 1000px) { .compose { grid-template-columns: 1fr; } }
+  .compose form { display: grid; gap: 0.7rem; } .tools { display: flex; flex-wrap: wrap; gap: 0.3rem; } .tools .btn { padding: 0.15rem 0.6rem; font-size: 0.8rem; }
+  iframe.mail { width: 100%; height: 44rem; border: 1px solid var(--line); border-radius: 1rem; background: #fff; }
+  .thread { margin-top: 0.5rem; border-left: 3px solid var(--teal); padding-left: 0.7rem; } .pill.answered { background: #d9f2ef; color: #0d5e58; }
+  .pics { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); } .pics figure { margin: 0; border: 1px solid var(--line); border-radius: 0.9rem; background: #fff; padding: 0.5rem; } .pics img { width: 100%; height: 7rem; object-fit: cover; border-radius: 0.5rem; background: var(--cream); } .pics figcaption { font-size: 0.74rem; color: var(--soft); overflow-wrap: anywhere; margin: 0.3rem 0; }
+  .ed { display: grid; gap: 0.5rem; border: 1px solid var(--line); border-radius: 0.9rem; background: #fff; padding: 0.7rem; } .ed .line { display: flex; flex-wrap: wrap; gap: 0.5rem; } .ed input[type=text] { flex: 1 1 12rem; }
+  a.btn { display: inline-block; color: var(--ink); text-decoration: none; }
   a.tool { display: block; border: 1px solid var(--line); border-radius: 1rem; background: #fff; padding: 0.8rem 0.9rem; color: var(--ink); text-decoration: none; } a.tool:hover { border-color: var(--orange); } a.tool b { display: block; } a.tool small { color: var(--soft); }
   @media (max-width: 760px) {
     .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; } .side nav { grid-auto-flow: column; overflow-x: auto; } .side nav button { white-space: nowrap; gap: 0.4rem; } .side .who { margin-top: 0.6rem; }
@@ -139,6 +157,14 @@ const days = (list, key = 'n', word = '') => {   // one bar per day; hover a bar
     h('div', { class: 'axis' }, h('span', null, list[0].day), h('span', null, `highest day ${num(max)}`), h('span', null, list[list.length - 1].day)));
 };
 
+const input = (props) => h('input', { type: 'text', ...props });
+const field = (label, el) => h('label', { class: 'f' }, label, el);
+const pick = (options, value, props) => { const el = h('select', props, options.map(([v, t]) => h('option', { value: v }, t))); el.value = value; return el; };
+const sure = (btn, word, run) => btn.addEventListener('click', async () => { if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = word; setTimeout(() => { if (btn.isConnected && !btn.disabled) { btn.dataset.sure = ''; btn.textContent = btn.dataset.label; } }, 4000); return; } btn.disabled = true; try { await run(); } catch (e) { fail(e); } });
+const button = (label, cls, run) => { const b = h('button', { class: 'btn ' + (cls || ''), type: 'button', 'data-label': label }, label); if (run) b.addEventListener('click', async () => { b.disabled = true; try { await run(b); } catch (e) { fail(e); } b.disabled = false; }); return b; };
+const say = (text) => { const n = h('p', { class: 'alert', role: 'status' }, text); $('view').firstChild.after(n); setTimeout(() => n.remove(), 5000); };
+const copy = (text, what) => navigator.clipboard.writeText(text).then(() => say(what + ' copied.'), () => say(text));
+
 async function api(path, body) {
   const headers = { 'x-fmw-token': sessionStorage.getItem('id') || '' };
   let opt = { headers };
@@ -165,10 +191,12 @@ const SECTIONS = {
       h('div', { class: 'grid' }, tile(num(d.visits), 'Visits'), tile(num(d.live), 'Pages open now'), tile(num(d.signups), 'Sign-ups counted'), tile(d.list ? num(d.list.active) : '-', 'On the list'), tile(d.newMessages == null ? '-' : num(d.newMessages), 'New messages')),
       h('div', { class: 'two' },
         card('People joining, last 30 days', d.list ? days(d.list.days, 'joined', 'joined') : h('p', { class: 'muted' }, 'Could not read the list.')),
+        card('Where visits came from, this month', bars((d.sources || []).map((x) => [x.name, x.visits])), h('p', { class: 'muted mt' }, 'Counted by us, as a name only: google, instagram, direct and so on.')),
         card('Votes on the roadmap', bars(d.votes.filter((v) => v.votes > 0).map((v) => [v.id.replace(/-/g, ' '), v.votes])))),
     ];
   }],
-  newsletter: ['Newsletter', 'The list as numbers. Addresses are never shown here.', async () => {
+  people: ['People', 'Everyone on the list. Edit what they get, unsubscribe them, or delete them for good.', async () => drawPeople(await api('people'))],
+  newsletter: ['Newsletter', 'The list as numbers, what was sent, and a new one to write.', async () => {
     const d = await api('newsletter');
     return [
       h('div', { class: 'grid' }, tile(num(d.active), 'Active'), tile(num(d.unsubscribed), 'Unsubscribed'), tile(num(d.welcomed), 'Got the welcome email'), tile(num(d.notes), 'Notes on the wall')),
@@ -178,10 +206,7 @@ const SECTIONS = {
         card('What people chose to get', bars(d.topics.map((t) => [t.name, t.people]))),
         card('Where they signed up', bars(Object.entries(d.bySource).sort((a, b) => b[1] - a[1]))),
         card('Labels we put on people', bars(Object.entries(d.bySegment).sort((a, b) => b[1] - a[1]))),
-        card('Send an update', h('p', { class: 'muted' }, 'Sending to the whole list stays a deliberate step, by hand, from the project folder:'),
-          h('div', { class: 'rows mt' },
-            h('div', { class: 'row' }, h('div', null, h('code', null, 'node scripts/newsletter.mjs preview update'), h('p', null, 'See the email first.'))),
-            h('div', { class: 'row' }, h('div', null, h('code', null, 'node scripts/newsletter.mjs send update'), h('p', null, 'Shows how many people would get it. Add --yes to send.')))))),
+        card('Newsletters', await drawCampaigns())),
     ];
   }],
   email: ['Email', 'What we send, what triggers it, and the switches.', async () => drawEmail(await api('email'))],
@@ -189,13 +214,16 @@ const SECTIONS = {
     const d = await api('messages');
     badge('messages', d.messages.filter((m) => m.status === 'new').length);
     if (!d.messages.length) return [card(null, h('p', { class: 'muted' }, 'No messages yet.'))];
-    return [h('div', { class: 'rows' }, d.messages.map((m) => {
-      const mark = h('button', { class: 'btn', onclick: async () => { mark.disabled = true; try { await api('message', { id: m.id, status: m.status === 'new' ? 'done' : 'new' }); open('messages'); } catch (e) { fail(e); } } }, m.status === 'new' ? 'Mark done' : 'Mark new');
+    return [h('p', { class: 'muted', style: 'margin-bottom:0.8rem' }, 'Your answer is sent from admin@flexmywork.com and kept here. What the person writes back arrives in that mailbox.'),
+      h('div', { class: 'rows' }, d.messages.map((m) => {
+      const mark = button(m.status === 'done' ? 'Mark new' : 'Mark done', '', async () => { await api('message', { id: m.id, status: m.status === 'done' ? 'new' : 'done' }); open('messages'); });
+      const text = h('textarea', { placeholder: 'Write your answer', rows: 3, 'aria-label': 'Answer to ' + m.name });
+      const send = button('Send answer', '', async () => { await api('message-reply', { id: m.id, text: text.value }); open('messages'); });
       return h('div', { class: 'row' },
-        h('div', null, h('h3', null, m.name, ' ', h('span', { class: 'pill ' + (m.status === 'new' ? 'new' : '') }, m.status === 'new' ? 'New' : 'Done')),
-          h('p', null, `${m.topic || 'other'} · ${when(m.createdAt)}`), h('p', { class: 'body' }, m.message),
-          h('p', null, h('a', { href: 'mailto:' + encodeURIComponent(m.email).replace('%40', '@') }, 'Answer by email'), ' ', m.email)),
-        mark);
+        h('div', { style: 'flex:1' }, h('h3', null, m.name, ' ', h('span', { class: 'pill ' + m.status }, { new: 'New', done: 'Done', answered: 'Answered' }[m.status] || m.status)),
+          h('p', null, `${m.topic || 'other'} · ${when(m.createdAt)} · ${m.email}`), h('p', { class: 'body' }, m.message),
+          (m.replies || []).map((r) => h('div', { class: 'thread' }, h('p', null, 'You answered · ' + when(r.at)), h('p', { class: 'body' }, r.text))),
+          h('div', { class: 'mt' }, text), h('div', { class: 'bar mt' }, send, mark)));
     }))];
   }],
   wall: ['Wall', 'Every note on the public wall. Taking one down keeps the person on the list.', async () => {
@@ -206,6 +234,11 @@ const SECTIONS = {
       return h('div', { class: 'row' }, h('div', null, h('p', { class: 'body' }, n.message), h('p', null, when(n.createdAt) + (n.gif ? ' · with a GIF' : ''))), take);
     }))];
   }],
+  content: ['Roadmap and changelog', 'What the public roadmap and changelog pages show. Keep it short.', async () => drawContent(await api('content'))],
+  media: ['Pictures', 'Pictures for emails and blog posts. They live at flexmywork.com/media/.', async () => drawMedia(await api('media'))],
+  blog: ['Blog', 'Where posts live today.', async () => [card('Writing a post', h('p', null, 'Posts are files in the project, in apps/web/src/content, and go live with a deploy. Writing and publishing a post from this console is not built yet.'),
+    h('p', { class: 'muted mt' }, 'Pictures for a post can already be uploaded under Pictures: copy the link into the post.'),
+    h('div', { class: 'bar mt' }, h('a', { class: 'btn', href: 'https://flexmywork.com/blog', target: '_blank', rel: 'noopener' }, 'Open the blog'), h('a', { class: 'btn', href: 'https://github.com/imswarnil/flexmywork/tree/main/apps/web/src/content', target: '_blank', rel: 'noopener' }, 'Open the post files')))]],
   usage: ['Usage', 'How much of each service was used in the last 30 days.', async () => {
     const d = await api('usage');
     return [
@@ -246,6 +279,110 @@ const SECTIONS = {
         .map(([name, text, href]) => h('a', { class: 'tool', href, rel: 'noopener', target: '_blank' }, h('b', null, name), h('small', null, text)))),
   ]],
 };
+function drawPeople(d) {
+  const q = h('input', { type: 'search', placeholder: 'Search an address', 'aria-label': 'Search' });
+  const which = pick([['', 'Everyone'], ['active', 'Active'], ['unsubscribed', 'Unsubscribed'], ...d.topics.map((t) => ['t:' + t, 'Gets: ' + t]), ...d.segments.map((g) => ['g:' + g, 'Label: ' + g])], '', { 'aria-label': 'Filter' });
+  const body = h('tbody'), count = h('span', { class: 'muted' });
+  const save = async (p, change) => { await api('person', { email: p.email, ...change }); open('people'); };
+  const draw = () => {
+    const w = which.value, term = q.value.trim().toLowerCase();
+    const list = d.people.filter((p) => (!term || p.email.includes(term)) && (!w || p.status === w || (w.startsWith('t:') && p.topics.includes(w.slice(2))) || (w.startsWith('g:') && p.segments.includes(w.slice(2)))));
+    count.textContent = `${num(list.length)} of ${num(d.people.length)}`;
+    body.textContent = '';
+    body.append(...list.slice(0, 300).map((p) => {
+      const del = h('button', { class: 'btn stop', type: 'button', 'data-label': 'Delete' }, 'Delete');
+      sure(del, 'Delete for good?', async () => { await api('person-remove', { email: p.email }); open('people'); });
+      const edit = button('Edit', '', () => {
+        const boxes = (all, have, name) => all.map((x) => h('label', { class: 'c' }, h('input', { type: 'checkbox', name, value: x, ...(have.includes(x) ? { checked: '' } : {}) }), x));
+        const form = h('td', { colspan: 7 }, h('div', { class: 'ed' }, h('div', null, h('b', null, 'Gets: '), boxes(d.topics, p.topics, 'topics')), h('div', null, h('b', null, 'Labels: '), boxes(d.segments, p.segments, 'segments')),
+          h('div', { class: 'bar' }, button('Save', '', () => save(p, { topics: [...form.querySelectorAll('[name=topics]:checked')].map((x) => x.value), segments: [...form.querySelectorAll('[name=segments]:checked')].map((x) => x.value) })))));
+        row.after(h('tr', null, form)); edit.remove();
+      });
+      const row = h('tr', null, h('td', null, p.email), h('td', null, h('span', { class: 'pill ' + (p.status === 'active' ? 'on' : 'off') }, p.status === 'active' ? 'Active' : 'Unsubscribed')),
+        h('td', null, p.topics.map((t) => h('span', { class: 'chip' }, t))), h('td', null, p.segments.map((t) => h('span', { class: 'chip' }, t))),
+        h('td', null, (p.joined || '').slice(0, 10), h('br'), h('span', { class: 'muted' }, p.source)), h('td', null, num(p.sent), p.lastEmail ? h('span', { class: 'muted' }, ' · ' + p.lastEmail) : ''),
+        h('td', { class: 'acts' }, edit, button(p.status === 'active' ? 'Unsubscribe' : 'Subscribe again', '', () => save(p, { status: p.status === 'active' ? 'unsubscribed' : 'active' })), del));
+      return row;
+    }));
+    if (list.length > 300) body.append(h('tr', null, h('td', { colspan: 7, class: 'muted' }, 'Showing the first 300. Search to narrow it down.')));
+  };
+  q.addEventListener('input', draw); which.addEventListener('change', draw); draw();
+  return [h('div', { class: 'bar' }, q, which, count), h('div', { class: 'card scroll' }, h('table', null, h('thead', null, h('tr', null, ['Address', 'Status', 'Gets', 'Labels', 'Joined', 'Emails sent', ''].map((t) => h('th', null, t)))), body))];
+}
+async function drawCampaigns() {
+  const d = await api('campaigns');
+  const state = { draft: ['Draft', 'new'], sending: ['Sending', 'off'], sent: ['Sent', 'on'] };
+  return [h('div', { class: 'bar' }, button('Write a new one', '', () => compose(d, {}))),
+    d.campaigns.length ? h('div', { class: 'rows' }, d.campaigns.map((c) => h('div', { class: 'row' },
+      h('div', null, h('h3', null, c.subject, ' ', h('span', { class: 'pill ' + state[c.state][1] }, state[c.state][0])),
+        h('p', null, `To people who get "${c.topic}"${c.segment ? ', label "' + c.segment + '"' : ''} · ${c.state === 'draft' ? 'saved ' + when(c.updatedAt) : `${num(c.sent)} sent, ${num(c.failed)} failed · ${when(c.sentAt)}`}`)),
+      h('div', null, c.state === 'sent' ? button('Copy to a new one', '', () => compose(d, { ...c, id: undefined })) : button(c.state === 'draft' ? 'Edit' : 'Go on sending', '', () => compose(d, c)))))) : h('p', { class: 'muted' }, 'Nothing sent from here yet.')];
+}
+function compose(lists, c) {
+  let id = c.id;
+  const f = { subject: input({ value: c.subject || '', maxlength: 150 }), preheader: input({ value: c.preheader || '', maxlength: 200 }), heading: input({ value: c.heading || '', maxlength: 120 }),
+    body: h('textarea', { rows: 14 }), buttonLabel: input({ value: c.buttonLabel || '', maxlength: 40 }), buttonUrl: h('input', { type: 'url', value: c.buttonUrl || '', placeholder: 'https://flexmywork.com' }),
+    topic: pick(lists.topics.map((t) => [t, 'People who get: ' + t]), c.topic || 'product'), segment: pick([['', 'Any label'], ...lists.segments.map((g) => [g, 'Only label: ' + g])], c.segment || '') };
+  f.body.value = c.body || '';
+  const values = () => Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value]));
+  const frame = h('iframe', { class: 'mail', title: 'Preview of the email', sandbox: '' }), who = h('p', { class: 'muted' });
+  let timer;
+  const preview = () => { clearTimeout(timer); timer = setTimeout(async () => { try { const p = await api('campaign-preview', values()); frame.srcdoc = p.html; who.textContent = `${num(p.audience)} people would get this.`; send.dataset.label = send.textContent = `Send to ${num(p.audience)} people`; } catch { /* keeps the last preview */ } }, 500); };
+  const wrap = (before, after = '') => () => { const t = f.body, a = t.selectionStart, b = t.selectionEnd; t.setRangeText(before + (t.value.slice(a, b) || 'text') + after, a, b, 'select'); t.focus(); preview(); };
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: '' });
+  file.addEventListener('change', async () => { try { const url = await upload(file.files[0]); f.body.setRangeText(`\n![${file.files[0].name.replace(/\.[a-z0-9]+$/i, '')}](${url})\n`, f.body.selectionStart, f.body.selectionEnd, 'end'); preview(); } catch (e) { say(e.message); } file.value = ''; });
+  const saveDraft = async () => { const r = await api('campaign', { ...values(), id }); id = r.id; return r; };
+  const send = h('button', { class: 'btn stop', type: 'button', 'data-label': 'Send' }, 'Send');
+  sure(send, 'Really send it?', async () => {
+    await saveDraft();
+    for (;;) { const r = await api('campaign-send', { id }); send.textContent = r.done ? 'Sent' : `Sending, ${num(r.left)} left`; if (r.done) { say(`Sent to ${num(r.sent)} people. ${num(r.failed)} failed.`); break; } }
+    open('newsletter');
+  });
+  Object.values(f).forEach((el) => el.addEventListener('input', preview));
+  preview();
+  paint([h('div', { class: 'compose' },
+    h('form', { class: 'card', onsubmit: (e) => e.preventDefault() }, h('h2', null, c.state === 'sending' ? 'Go on sending' : 'Write a newsletter'),
+      field('Subject', f.subject), field('Preview line, shown beside the subject in the inbox', f.preheader), field('Big line at the top', f.heading),
+      h('div', { class: 'f' }, 'Body', h('div', null, h('div', { class: 'tools' }, [['Bold', wrap('**', '**')], ['Italic', wrap('*', '*')], ['Heading', wrap('\n## ')], ['List', wrap('\n- ')], ['Link', wrap('[', '](https://)')]].map(([t, run]) => { const b = h('button', { class: 'btn', type: 'button' }, t); b.addEventListener('click', run); return b; }), button('Picture', '', () => file.click()), file), h('div', { style: 'margin-top:0.4rem' }, f.body))),
+      h('div', { class: 'line', style: 'display:flex;gap:0.6rem;flex-wrap:wrap' }, field('Button text (optional)', f.buttonLabel), field('Button link', f.buttonUrl)),
+      h('div', { style: 'display:flex;gap:0.6rem;flex-wrap:wrap' }, field('Who gets it', f.topic), field('Narrow it', f.segment)), who,
+      h('div', { class: 'bar' }, button('Save draft', '', async () => { await saveDraft(); say('Draft saved.'); }), button('Send a test to me', '', async () => { await saveDraft(); await api('campaign-test', { id }); say('Test sent to your address.'); }), send,
+        id && c.state === 'draft' ? (() => { const del = h('button', { class: 'btn', type: 'button', 'data-label': 'Delete draft' }, 'Delete draft'); sure(del, 'Delete it?', async () => { await api('campaign-remove', { id }); open('newsletter'); }); return del; })() : null, button('Back', '', () => open('newsletter')))),
+    h('div', null, frame))]);
+}
+async function upload(f) {
+  if (!f) throw new Error('No picture chosen.');
+  if (f.size > 3 * 1024 * 1024) throw new Error('The picture must be under 3 MB.');
+  const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+  return (await api('upload', { name: f.name, type: f.type, data })).url;
+}
+function drawMedia(d) {
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', 'aria-label': 'Choose a picture' });
+  return [card('Add a picture', h('p', { class: 'muted' }, 'Name the file with plain words before you upload, like resume-builder-screen.png: the name becomes its address, which helps it get found in image search. PNG, JPG, WebP or GIF, under 3 MB. When you use it, always write what it shows (the alt text).'),
+      h('div', { class: 'bar mt' }, file, button('Upload', '', async () => { const url = await upload(file.files[0]); await copy(url, 'Uploaded. Link'); open('media'); }))),
+    h('div', { class: 'pics mt' }, d.files.map((x) => h('figure', null, h('img', { src: x.url, alt: '', loading: 'lazy' }), h('figcaption', null, x.name + ' · ' + size(x.bytes)),
+      h('div', null, button('Copy link', '', () => copy(x.url, 'Link')), button('For a post or email', '', () => copy(`![describe the picture](${x.url})`, 'Picture line'))))))];
+}
+function drawContent(d) {
+  const b = d.board || { roadmap: [{ title: 'The work log, with sign in', note: 'Write a line a day. Your log is yours alone.', state: 'building', release: 'Launch, 1 January 2027' }, { title: 'A resume from your log', note: 'Built only from what you logged.', state: 'planned', release: 'After launch' }],
+    changelog: [{ date: '2026-12-25', title: 'The site and the waitlist', points: ['Join the list for the launch on 1 January 2027.'] }] };
+  const road = h('div', { class: 'rows' }), log = h('div', { class: 'rows' });
+  const out = (label, run) => { const x = h('button', { class: 'btn', type: 'button' }, label); x.addEventListener('click', run); return x; };
+  const cardRow = (c) => { const el = h('div', { class: 'ed', 'data-id': c.id || '' }, h('div', { class: 'line' }, input({ name: 'title', value: c.title || '', placeholder: 'Title', maxlength: 80 }), pick([['building', 'Building now'], ['planned', 'Next'], ['later', 'Later']], c.state || 'planned', { name: 'state' }), input({ name: 'release', value: c.release || '', placeholder: 'When, in words', maxlength: 40 })),
+    h('div', { class: 'line' }, input({ name: 'note', value: c.note || '', placeholder: 'One sentence about it', maxlength: 240 }), out('Remove', () => el.remove()))); return el; };
+  const logRow = (x) => { const t = h('textarea', { name: 'points', rows: 3, placeholder: 'What changed, one line each' }); t.value = (x.points || []).join('\n');
+    const el = h('div', { class: 'ed', 'data-id': x.id || '' }, h('div', { class: 'line' }, h('input', { type: 'date', name: 'date', value: x.date || new Date().toISOString().slice(0, 10) }), input({ name: 'title', value: x.title || '', placeholder: 'Title', maxlength: 100 }), out('Remove', () => el.remove())), t); return el; };
+  road.append(...b.roadmap.map(cardRow)); log.append(...b.changelog.map(logRow));
+  const read = (box, names) => [...box.children].map((el) => ({ id: el.dataset.id || undefined, ...Object.fromEntries(names.map((n) => [n, el.querySelector(`[name=${n}]`).value])) }));
+  return [!d.board && h('p', { class: 'alert' }, 'Nothing has been saved from here yet, so the site shows the cards it was built with. Saving here replaces them.'),
+    h('div', { class: 'two', style: 'margin-top:0' },
+      card('Roadmap cards', road, h('div', { class: 'bar mt' }, out('Add a card', () => road.append(cardRow({}))))),
+      card('Changelog entries', log, h('div', { class: 'bar mt' }, out('Add an entry', () => log.prepend(logRow({})))))),
+    h('div', { class: 'bar mt' }, button('Save and show on the site', '', async () => {
+      await api('content', { roadmap: read(road, ['title', 'state', 'release', 'note']), changelog: read(log, ['date', 'title', 'points']).map((x) => ({ ...x, points: x.points.split('\n') })) });
+      say('Saved. The site shows it within a minute.'); open('content');
+    }), d.updatedAt && h('span', { class: 'muted' }, 'Last saved ' + when(d.updatedAt)), h('a', { class: 'btn', href: 'https://flexmywork.com/roadmap', target: '_blank', rel: 'noopener' }, 'Open the roadmap'))];
+}
 function drawEmail(d) {
   const flip = (key, on, btn) => async () => { btn.disabled = true; try { paint(drawEmail(await api('email', { key, on }))); } catch (e) { fail(e); } };
   const main = h('button', { class: 'btn ' + (d.on ? 'stop' : '') }, d.on ? 'Stop all email' : 'Start email again');
@@ -256,6 +393,8 @@ function drawEmail(d) {
     h('div', { class: 'two', style: 'margin-top:0' },
       card('The main switch', h('div', { class: 'row' }, h('div', null, h('h3', null, 'All email ', h('span', { class: 'pill ' + (d.on ? 'on' : 'off') }, d.on ? 'Sending' : 'Stopped')), h('p', null, 'Stops the welcome email, the contact notice and product updates. It takes effect within a minute.' + (d.changedAt ? ` Last changed ${when(d.changedAt)}.` : ''))), main)),
       card('Sending today', a ? [h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, a.sent / Math.max(1, a.max) * 100)}%` })), h('p', { class: 'muted' }, `${num(a.sent)} of ${num(a.max)} emails in the last 24 hours. Welcome emails today: ${num(d.welcomeToday)}.` + (a.sandbox ? ' The email service is still in test mode: it can only send to verified addresses.' : ''))] : h('p', { class: 'muted' }, 'Not available.'))),
+    d.sending && h('div', { class: 'grid mt' }, tile(num(d.sending.send), 'Sent, 30 days'), tile(num(d.sending.delivery), 'Delivered'), tile(num(d.sending.bounce), 'Bounced'), tile(num(d.sending.complaint), 'Marked as spam'), tile(num(d.sending.reject), 'Refused')),
+    d.sending && h('div', { class: 'card mt' }, h('h2', null, 'Emails sent per day'), days(d.sending.perDay, 'n', 'emails')),
     h('div', { class: 'card mt' }, h('h2', null, 'Journeys: what is sent, and what triggers it'), h('div', { class: 'rows' }, d.journeys.map((j) => {
       const on = j.on && (d.on || !j.stop && j.key === 'signinCode');
       const btn = j.stop && h('button', { class: 'btn ' + (j.on ? 'stop' : '') }, j.on ? 'Stop' : 'Start');
@@ -275,7 +414,7 @@ async function open(id) {
   const [title, lede, load] = SECTIONS[id];
   document.querySelectorAll('#nav button').forEach((b) => b.dataset.id === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const v = $('view'); v.textContent = '';
-  v.append(h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', null, lede)), h('button', { class: 'btn', onclick: () => open(id) }, 'Refresh')), h('p', { class: 'muted' }, 'Loading'));
+  v.append(h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', null, lede)), h('button', { class: 'btn', onclick: () => open(id) }, 'Refresh')), h('div', { class: 'load', role: 'status' }, h('i'), h('i'), h('i'), h('span', null, 'Loading ' + title.toLowerCase())));
   try { const nodes = await load(); if (current === id) paint(nodes); } catch (e) { if (current === id) fail(e); }
 }
 function show() {

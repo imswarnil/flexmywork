@@ -2,9 +2,15 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "ListAsCountsNotesAndSwitches",
+      "Sid": "ListSwitchesContentAndCampaigns",
       "Effect": "Allow",
-      "Action": ["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DescribeTable"],
+      "Action": [
+        "dynamodb:Scan",
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+      ],
       "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-newsletter"
     },
     {
@@ -16,13 +22,54 @@
     {
       "Sid": "ContactMessages",
       "Effect": "Allow",
-      "Action": ["dynamodb:Scan", "dynamodb:UpdateItem", "dynamodb:DescribeTable"],
+      "Action": [
+        "dynamodb:Scan",
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DescribeTable"
+      ],
       "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-contact"
+    },
+    {
+      "Sid": "SendFromOurDomainOnly",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": [
+        "arn:aws:ses:ap-south-1:424052746059:identity/*",
+        "arn:aws:ses:ap-south-1:424052746059:configuration-set/*"
+      ],
+      "Condition": {
+        "StringLike": {
+          "ses:FromAddress": "*@flexmywork.com"
+        }
+      }
+    },
+    {
+      "Sid": "PicturesFolderOnly",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::flexmywork-web-424052746059/media/*"
+    },
+    {
+      "Sid": "ListPictures",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::flexmywork-web-424052746059",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": "media/*"
+        }
+      }
     },
     {
       "Sid": "ReadOnlyNumbers",
       "Effect": "Allow",
-      "Action": ["ses:GetAccount", "cloudwatch:GetMetricData", "ce:GetCostAndUsage", "ce:GetCostForecast"],
+      "Action": [
+        "ses:GetAccount",
+        "cloudwatch:GetMetricData",
+        "ce:GetCostAndUsage",
+        "ce:GetCostForecast"
+      ],
       "Resource": "*"
     },
     {
@@ -40,7 +87,10 @@
     {
       "Sid": "OwnLogs",
       "Effect": "Allow",
-      "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
       "Resource": "arn:aws:logs:ap-south-1:424052746059:log-group:/aws/lambda/flexmywork-admin-api:*"
     }
   ]

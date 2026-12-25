@@ -12,11 +12,16 @@
 //   POST /message       { id, status: new | done }                      you need it to answer them)
 //   GET  /wall          every note on the wall
 //   POST /wall-remove   { id }                                          take one note down
+//   GET  /people, POST /person, /person-remove                          the list as a table: edit, unsubscribe, delete
+//   GET  /campaigns, POST /campaign, -preview, -test, -send, -remove    write a newsletter, pick who gets it, send it
+//   POST /message-reply { id, text }                                    answer a message from admin@flexmywork.com
+//   GET  /content, POST /content                                        the roadmap and changelog shown on the site
+//   GET  /media, POST /upload                                           pictures, kept at flexmywork.com/media/
 //   GET  /usage         how much of each service was used in the last 30 days
 //   GET  /costs         this month's bill by service, against the budget (kept for 12 hours)
 //
-// This function has its own role (infra/admin-api-role-policy.json). It cannot send email, delete rows
-// or read anyone's work log. Status codes: never 403 or 404, which CloudFront turns into a page.
+// This function has its own role (infra/admin-api-role-policy.json). It can send email only from our
+// domain, and cannot read anyone's work log. The parts that change things are in manage.mjs. Status codes: never 403 or 404, which CloudFront turns into a page.
 import { DynamoDBClient, DescribeTableCommand } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { SESv2Client, GetAccountCommand } from "@aws-sdk/client-sesv2";
@@ -28,6 +33,7 @@ import { createHash } from "node:crypto";
 import { checkToken, ADMIN_CLIENT } from "../../api/src/token.mjs";
 import { TOPICS, ALL_TOPICS } from "../../api/src/topics.mjs";
 import { VOTE_IDS } from "../../api/src/board.mjs";
+import * as manage from "./manage.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
@@ -38,7 +44,7 @@ const SITE_DISTRIBUTION = process.env.SITE_DISTRIBUTION || "E3NYV6QR2SS78M";
 const FUNCTIONS = ["flexmywork-subscribe", "flexmywork-admin-api"];
 const GROUPS = ["owner", "admin"];
 const COST_HOURS = 12;   // each look at the bill costs a cent, so it is kept
-const MAX_BODY = 2048;
+const MAX_BODY = 32 * 1024, MAX_UPLOAD = 4.5 * 1024 * 1024;   // a picture travels as text, a third larger than the file
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const raw = new DynamoDBClient({});
@@ -101,16 +107,19 @@ async function people() {
 
 async function overview() {
   const minute = (ms) => `#live#${new Date(ms).toISOString().slice(0, 16)}`;
-  const [stats, now, before, votes, list, messages, settings] = await Promise.all([
+  const [stats, now, before, votes, list, messages, settings, src, content] = await Promise.all([
     row("#stats"), row(minute(Date.now())), row(minute(Date.now() - 60000)), row("#votes"),
-    soft("people", people), soft("messages", readMessages), row("#settings"),
+    soft("people", people), soft("messages", readMessages), row("#settings"), row(`#src#${day(Date.now()).slice(0, 7)}`), row("#content"),
   ]);
+  const cards = content.board ? JSON.parse(content.board).roadmap.map((c) => c.id) : VOTE_IDS;
+  const { email: _key, ...sources } = src;
   return json(200, {
     ok: true,
     visits: stats.visits || 0, signups: stats.signups || 0, live: Math.max(now.n || 0, before.n || 0),
     list: list && { active: list.active, unsubscribed: list.unsubscribed, days: list.days },
     newMessages: messages ? messages.filter((m) => m.status === "new").length : null,
-    votes: VOTE_IDS.map((id) => ({ id, votes: Math.max(0, votes[id] || 0) })).sort((a, b) => b.votes - a.votes),
+    sources: Object.entries(sources).map(([name, visits]) => ({ name, visits })).sort((a, b) => b.visits - a.visits),
+    votes: cards.map((id) => ({ id, votes: Math.max(0, votes[id] || 0) })).sort((a, b) => b.votes - a.votes),
     emailStopped: settings.emailsOff === true,
   });
 }
@@ -128,7 +137,15 @@ async function emailRead() {
     row("#settings"), row(`#welcome#${day(Date.now())}`),
     soft("ses", async () => { const a = await ses.send(new GetAccountCommand({})); return { max: a.SendQuota?.Max24HourSend ?? 0, sent: a.SendQuota?.SentLast24Hours ?? 0, perSecond: a.SendQuota?.MaxSendRate ?? 0, sandbox: a.ProductionAccessEnabled === false, enabled: a.SendingEnabled !== false }; }),
   ]);
-  return json(200, { ok: true, on: settings.emailsOff !== true, changedAt: settings.updatedAt || null, journeys: journeys(settings), welcomeToday: today.n || 0, account });
+  const end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - 30 * 86400000);
+  const sending = await soft("ses metrics", async () => {
+    const names = ["Send", "Delivery", "Bounce", "Complaint", "Reject"];
+    const out = await watch.send(new GetMetricDataCommand({ StartTime: start, EndTime: end, ScanBy: "TimestampAscending",
+      MetricDataQueries: names.map((n) => ({ Id: n.toLowerCase(), MetricStat: { Metric: { Namespace: "AWS/SES", MetricName: n }, Period: 86400, Stat: "Sum" }, ReturnData: true })) }));
+    const by = Object.fromEntries((out.MetricDataResults || []).map((r) => [r.Id, r]));
+    return { ...Object.fromEntries(names.map((n) => [n.toLowerCase(), (by[n.toLowerCase()]?.Values || []).reduce((a, v) => a + v, 0)])), perDay: (by.send?.Timestamps || []).map((t, i) => ({ day: day(new Date(t).getTime()), n: by.send.Values[i] })) };
+  });
+  return json(200, { ok: true, sending, on: settings.emailsOff !== true, changedAt: settings.updatedAt || null, journeys: journeys(settings), welcomeToday: today.n || 0, account });
 }
 async function emailWrite(body) {
   if (!SWITCHES.includes(body.key) || typeof body.on !== "boolean") return json(400, { ok: false, error: "Unknown switch." });
@@ -144,7 +161,7 @@ async function emailWrite(body) {
 async function readMessages() {
   const items = await scanAll({ TableName: CONTACT_TABLE, FilterExpression: "attribute_exists(createdAt)" });   // the daily counters have no createdAt
   return items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 200)
-    .map((m) => ({ id: m.id, createdAt: m.createdAt, status: m.status || "new", name: m.name, email: m.email, topic: m.topic, message: m.message, source: m.source }));
+    .map((m) => ({ id: m.id, createdAt: m.createdAt, status: m.status || "new", name: m.name, email: m.email, topic: m.topic, message: m.message, source: m.source, replies: m.replies || [] }));
 }
 async function messageWrite(body) {
   if (typeof body.id !== "string" || body.id.length > 80 || !["new", "done"].includes(body.status)) return json(400, { ok: false, error: "Unknown message." });
@@ -246,13 +263,17 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "messages") return json(200, { ok: true, messages: await readMessages() });
       if (route === "wall") return json(200, { ok: true, notes: (await wallRows()).map((n) => ({ id: noteId(n.email), message: n.message, gif: n.gif || undefined, createdAt: n.noteAt })) });
       if (route === "usage") return await usage();
+      if (route === "people") return await manage.peopleList();
+      if (route === "campaigns") return await manage.campaignList();
+      if (route === "content") return await manage.contentRead();
+      if (route === "media") return await manage.mediaList();
       if (route === "costs") return await costs();
       return json(400, { ok: false, error: "Unknown route." });
     }
     let body;
     try {
       const text = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
-      if (text.length > MAX_BODY) throw new Error("too large");
+      if (text.length > (route === "upload" ? MAX_UPLOAD : MAX_BODY)) throw new Error("too large");
       body = JSON.parse(text);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
     } catch { return json(400, { ok: false, error: "Invalid request." }); }
@@ -260,6 +281,10 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
     if (route === "email") return await emailWrite(body);
     if (route === "message") return await messageWrite(body);
     if (route === "wall-remove") return await wallRemove(body);
+    const change = { person: manage.personWrite, "person-remove": manage.personRemove, campaign: manage.campaignWrite, "campaign-preview": manage.campaignPreview,
+      "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,
+      "message-reply": manage.messageReply, content: manage.contentWrite, upload: manage.mediaUpload }[route];
+    if (change) return await change(body, who);
     return json(400, { ok: false, error: "Unknown route." });
   } catch (err) {
     console.error("admin error", route, err?.name || "error");

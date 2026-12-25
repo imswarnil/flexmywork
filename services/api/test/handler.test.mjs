@@ -186,26 +186,26 @@ test("visits, sign-ups and people here now are counted, with nothing about the v
 
 test("a visitor has one vote, can move it, and cannot fake another address", async () => {
   const me = { "x-fmw-ip": "203.0.113.7" };
-  const first = await call("POST", "/api/vote", { item: "documents" }, me);
-  assert.deepEqual([first.status, first.mine, first.max], [200, ["documents"], 1]);
+  const first = await call("POST", "/api/vote", { item: "resume-from-log" }, me);
+  assert.deepEqual([first.status, first.mine, first.max], [200, ["resume-from-log"], 1]);
   const second = await call("POST", "/api/vote", { item: "work-log" }, me);
   assert.equal(second.status, 422, "one vote only");
-  assert.deepEqual(second.mine, ["documents"]);
+  assert.deepEqual(second.mine, ["resume-from-log"]);
   // a made-up forwarded address changes nothing: only the header CloudFront writes is read
   assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { ...me, "x-forwarded-for": "9.9.9.9" })).status, 422);
   assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-forwarded-for": "9.9.9.9" })).status, 422, "no address from CloudFront, no vote");
   assert.equal((await call("POST", "/api/vote", { item: "not-a-card" }, me)).status, 400);
-  assert.equal((await call("GET", "/api/votes")).votes.documents, 1);
+  assert.equal((await call("GET", "/api/votes")).votes["resume-from-log"], 1);
   // take it back, then use it somewhere else
-  assert.deepEqual((await call("POST", "/api/vote", { item: "documents", on: false }, me)).mine, []);
+  assert.deepEqual((await call("POST", "/api/vote", { item: "resume-from-log", on: false }, me)).mine, []);
   assert.equal((await call("POST", "/api/vote", { item: "work-log" }, me)).status, 200);
   const counts = (await call("GET", "/api/votes")).votes;
-  assert.deepEqual([counts.documents, counts["work-log"]], [0, 1]);
+  assert.deepEqual([counts["resume-from-log"], counts["work-log"]], [0, 1]);
   // someone else, on another network, has their own vote; one IPv6 home counts as one
   assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-fmw-ip": "2001:db8:1:2:aaaa::1" })).status, 200);
-  assert.equal((await call("POST", "/api/vote", { item: "documents" }, { "x-fmw-ip": "2001:db8:1:2:bbbb::9" })).status, 422);
+  assert.equal((await call("POST", "/api/vote", { item: "resume-from-log" }, { "x-fmw-ip": "2001:db8:1:2:bbbb::9" })).status, 422);
   assert.ok(![...rows.keys()].some((k) => k.includes("203.0.113.7")), "the address itself is never stored");
-  assert.equal((await call("POST", "/api/vote", { item: "documents", token: "not.a.token" }, me)).status, 422, "a bad sign-in token gets no votes");
+  assert.equal((await call("POST", "/api/vote", { item: "resume-from-log", token: "not.a.token" }, me)).status, 422, "a bad sign-in token gets no votes");
 });
 
 test("the admin switch stops the welcome email, not the signup", async () => {
@@ -217,4 +217,22 @@ test("the admin switch stops the welcome email, not the signup", async () => {
   await call("POST", "/api/contact", { name: "Ada", email: "ada2@example.com", topic: "question", message: "A question about the product." });
   assert.equal(sent.length, before, "no notice either when all email is stopped");
   rows.delete("#settings");
+});
+
+test("a visit's source becomes one of a fixed set of names", async () => {
+  const { sourceName } = await import("../src/handler.mjs");
+  assert.deepEqual(["https://www.google.co.in/search?q=x", "instagram", "l.instagram.com", "t.co", "", "https://flexmywork.com/blog", "evil.example/<script>", "news.ycombinator.com"].map(sourceName),
+    ["google", "instagram", "instagram", "x", "direct", "direct", "other", "hackernews"]);
+  await call("POST", "/api/hit", { first: true, from: "https://www.google.com/" });
+  assert.equal(rows.get(`#src#${new Date().toISOString().slice(0, 7)}`).google, 1);
+});
+
+test("an edited roadmap replaces the built-in cards for reading and voting", async () => {
+  assert.equal((await call("GET", "/api/board")).board, null);
+  rows.set("#content", { board: JSON.stringify({ roadmap: [{ id: "new-card", title: "New", note: "", state: "planned" }], changelog: [] }) });
+  assert.equal((await call("GET", "/api/board")).board.roadmap[0].id, "new-card");
+  assert.deepEqual(Object.keys((await call("GET", "/api/votes")).votes), ["new-card"]);
+  assert.equal((await call("POST", "/api/vote", { item: "documents" }, { "x-fmw-ip": "198.51.100.9" })).status, 400);
+  assert.equal((await call("POST", "/api/vote", { item: "new-card" }, { "x-fmw-ip": "198.51.100.9" })).status, 200);
+  rows.delete("#content");
 });

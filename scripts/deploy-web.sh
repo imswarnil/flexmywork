@@ -23,7 +23,8 @@ echo "==> Uploading to s3://$BUCKET"
 # 1. Fingerprinted assets: cached for a year, they never change under the same name.
 aws s3 sync "$DIST/_astro" "s3://$BUCKET/_astro" --delete --cache-control "public,max-age=31536000,immutable" --only-show-errors
 # 2. Everything else except pages: an hour in browsers, a day at the edge (cleared on every deploy).
-aws s3 sync "$DIST" "s3://$BUCKET" --delete --exclude "_astro/*" --exclude "*.html" --exclude "*.txt" --exclude "*.xml" \
+# media/ holds pictures uploaded from the admin console: they are not in the build, so they are never deleted here
+aws s3 sync "$DIST" "s3://$BUCKET" --delete --exclude "_astro/*" --exclude "media/*" --exclude "*.html" --exclude "*.txt" --exclude "*.xml" \
   --cache-control "public,max-age=3600,s-maxage=86400" --only-show-errors
 # 3. Pages and crawler files: always revalidated, so a deploy is visible at once.
 aws s3 sync "$DIST" "s3://$BUCKET" --delete --exclude "*" --include "*.html" --include "*.txt" --include "*.xml" \

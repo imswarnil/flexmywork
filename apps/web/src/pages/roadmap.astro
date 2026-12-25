@@ -18,7 +18,7 @@ const cols = [
     </div>
     <div class="board">
       {cols.map((c) => (
-        <section class={`col ${c.id}`} aria-label={c.title}>
+        <section class={`col ${c.id}`} aria-label={c.title} data-col={c.id}>
           <h2><span class="dot"></span>{c.title}<em>{c.cards.length}</em></h2>
           <ul>
             {c.cards.map((i) => (
@@ -32,7 +32,7 @@ const cols = [
           </ul>
         </section>
       ))}
-      <section class="col shipped" aria-label="Shipped">
+      <section class="col shipped" aria-label="Shipped" data-col="shipped">
         <h2><span class="dot"></span>Shipped<em>{shipped.length}</em></h2>
         <ul>
           {shipped.map((s) => <li><small>{s.date}</small><h3>{s.title}</h3><p>{s.points[0]}</p><a href={`/changelog#${s.id}`}>In the changelog →</a></li>)}
@@ -56,7 +56,7 @@ const cols = [
   </dialog>
 </Page>
 
-<style>
+<style is:global>
   .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13rem, 1fr); gap: 0.8rem; overflow-x: auto; padding-bottom: 0.5rem; align-items: start; }
   .col { border-radius: 1.25rem; background: rgb(20 22 26 / 0.045); padding: 0.75rem; }
   .col h2 { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0.3rem 0.7rem; font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; letter-spacing: -0.02em; }
@@ -94,12 +94,13 @@ const cols = [
   import { postJson } from '../lib/api';
   // Votes. The counts come from the API; which cards are yours is kept in this browser and corrected
   // by the API's answer, since the API is what counts one vote per visitor.
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-vote]')];
+  const board = document.querySelector<HTMLElement>('.board')!;
+  const buttons = () => [...board.querySelectorAll<HTMLButtonElement>('[data-vote]')];
   const voteMsg = document.querySelector<HTMLElement>('[data-vote-msg]')!;
   const counts: Record<string, number> = {};
   let mine: string[] = [];
   try { mine = JSON.parse(localStorage.getItem('fmw-votes') || '[]'); } catch { /* none */ }
-  const paint = () => buttons.forEach((b) => {
+  const paint = () => buttons().forEach((b) => {
     const id = b.dataset.vote!;
     b.setAttribute('aria-pressed', String(mine.includes(id)));
     b.querySelector('[data-count]')!.textContent = String(Math.max(counts[id] || 0, mine.includes(id) ? 1 : 0));
@@ -107,9 +108,11 @@ const cols = [
   const keep = (list: string[]) => { mine = list; try { localStorage.setItem('fmw-votes', JSON.stringify(mine)); } catch { /* private window */ } };
   paint();
   fetch('/api/votes').then((r) => r.json()).then((d) => { Object.assign(counts, d.votes || {}); paint(); }).catch(() => {});
-  buttons.forEach((b) => b.addEventListener('click', async () => {
+  board.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-vote]');
+    if (!b || b.disabled) return;
     const id = b.dataset.vote!, on = !mine.includes(id);
-    buttons.forEach((x) => (x.disabled = true));
+    buttons().forEach((x) => (x.disabled = true));
     try {
       const res = await postJson('/api/vote', { item: id, on });
       const d = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
@@ -120,9 +123,31 @@ const cols = [
       }
       voteMsg.textContent = d?.ok ? (on ? 'Thank you. Your vote is in.' : 'Your vote is back. Use it on any card.') : d?.error || 'Could not save your vote. Please try again.';
     } catch { voteMsg.textContent = 'Could not save your vote. Please try again.'; }
-    buttons.forEach((x) => (x.disabled = false));
+    buttons().forEach((x) => (x.disabled = false));
     paint();
-  }));
+  });
+
+  // The cards as saved in the admin console, when there are any. Built with text nodes only.
+  const el = (tag: string, text?: string, cls?: string) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
+  fetch('/api/board').then((r) => r.json()).then((d) => {
+    if (!d?.board) return;
+    const fill = (col: string, cards: HTMLElement[]) => {
+      const sec = board.querySelector<HTMLElement>(`[data-col="${col}"]`)!;
+      sec.querySelector('ul')!.replaceChildren(...cards); sec.querySelector('h2 em')!.textContent = String(cards.length);
+    };
+    for (const col of ['later', 'planned', 'building']) fill(col, d.board.roadmap.filter((c: any) => c.state === col).map((c: any) => {
+      const li = el('li', '', 'card'), text = el('div'), vote = el('button', '', 'vote') as HTMLButtonElement, count = el('b', '0');
+      text.append(el('small', c.release || ''), el('h3', c.title), el('p', c.note));
+      vote.type = 'button'; vote.dataset.vote = c.id; vote.setAttribute('aria-label', `Vote for ${c.title}`); count.dataset.count = '';
+      vote.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5l7 8H5z" fill="currentColor" /></svg>'; vote.append(count);
+      li.append(text, vote); return li;
+    }));
+    fill('shipped', d.board.changelog.map((s: any) => {
+      const li = el('li'), a = el('a', 'In the changelog →') as HTMLAnchorElement; a.href = `/changelog#${s.id}`;
+      li.append(el('small', s.date), el('h3', s.title), el('p', s.points?.[0] || ''), a); return li;
+    }));
+    paint();
+  }).catch(() => {});
 
   const box = document.querySelector<HTMLDialogElement>('[data-idea]')!;
   const form = box.querySelector<HTMLFormElement>('[data-idea-form]')!;
