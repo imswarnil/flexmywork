@@ -1,12 +1,12 @@
 ---
 import Page from '../../layouts/Page.astro';
 import Cover from '../../components/Cover.astro';
-import WaitlistForm from '../../components/WaitlistForm.astro';
+import BlogEnd from '../../components/BlogEnd.astro';
 import { posts, day, minutes } from '../../lib/blog';
 const all = await posts();
 const [first, ...rest] = all;
 ---
-<Page title="Blog · Flexmywork" description="Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way." path="/blog" kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide>
+<Page title="Blog · Flexmywork" description="Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way." path="/blog" kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide ruled crumbs={[['Home', '/'], ['Blog', '/blog']]}>
   {!first && <p class="text-soft">The first note is being written.</p>}
   {first && (
     <a href={`/blog/${first.id}`} class="post-card group grid overflow-hidden md:grid-cols-[1fr_1.05fr]">
@@ -33,11 +33,7 @@ const [first, ...rest] = all;
       ))}
     </div>
   )}
-  <section class="mt-14 rounded-[1.5rem] border border-line bg-card px-6 py-10 text-center">
-    <h2 class="font-display text-2xl font-extrabold tracking-[-0.03em]">New notes, by email.</h2>
-    <p class="mx-auto mt-2 max-w-md text-soft">A short email when there is something worth reading. Unsubscribe in one click.</p>
-    <div class="mt-5"><WaitlistForm /></div>
-  </section>
+  <BlogEnd slot="after" />
 </Page>
 
 <style is:global>

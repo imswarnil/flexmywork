@@ -44,5 +44,6 @@ admin@flexmywork.com · https://github.com/imswarnil/flexmywork
 - Contact: https://www.flexmywork.com/contact
 - Privacy: https://www.flexmywork.com/privacy
 - Terms: https://www.flexmywork.com/terms
+- Blog post, You got it done with AI. Did you keep what you learned?: https://www.flexmywork.com/blog/work-with-ai-keep-what-you-learned
 - Blog post, Why a work log: https://www.flexmywork.com/blog/why-a-work-log
 - Blog feed (RSS): https://www.flexmywork.com/rss.xml

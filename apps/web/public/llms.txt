@@ -19,6 +19,7 @@ Built by one person, for themselves first. Open core: free to self-host, paid ho
 - [Home](https://www.flexmywork.com/): the idea, a short slide story, a note from the founder, the waitlist
 - [Full text](https://www.flexmywork.com/llms-full.txt): the same content as plain text, with questions and answers
 - [Blog](https://www.flexmywork.com/blog): notes from building it
+  - [You got it done with AI. Did you keep what you learned?](https://www.flexmywork.com/blog/work-with-ai-keep-what-you-learned): with AI you finish more in a day and remember less of it; a work log keeps what you did and what you learned
   - [Why a work log](https://www.flexmywork.com/blog/why-a-work-log): most of what you do at work is forgotten within a year; a minute a day of writing it down fixes that
 - [Blog feed](https://www.flexmywork.com/rss.xml): new posts, as RSS
 - [Contact](https://www.flexmywork.com/contact): how to reach the maker
