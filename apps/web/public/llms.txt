@@ -2,7 +2,7 @@
 
 > Flexmywork is a work log. You write down what you did, learned and shipped, about
 > a minute a day, and keep your career documents beside it. AI then reads that log as
-> its memory of you: it builds a résumé matched to a job from real entries, shows what
+> its memory of you: it builds a resume matched to a job from real entries, shows what
 > to study for a target role, and finds your documents. It never invents achievements.
 
 ## Status
@@ -10,14 +10,22 @@ Not open yet. The first version opens on 1 January 2027. A waitlist is on the ho
 Built by one person, for themselves first. Open core: free to self-host, paid hosted version planned.
 
 ## The idea
-- People forget most of their own work by the time they update a résumé.
-- AI can tailor a résumé, but it only knows what is in the file you upload.
+- People forget most of their own work by the time they update a resume.
+- AI can tailor a resume, but it only knows what is in the file you upload.
 - A dated log of real work gives AI something true to retrieve from.
-- One log answers many questions: résumé for a job, what to learn next, where a document is, notes for an appraisal.
+- One log answers many questions: resume for a job, what to learn next, where a document is, notes for an appraisal.
 
 ## Pages
-- [Home](https://www.flexmywork.com/): the idea, a short slide story, a note from the founder, the waitlist
-- [Full text](https://www.flexmywork.com/llms-full.txt): the same content as plain text, with questions and answers
+- [Home](https://flexmywork.com/): the idea, a short slide story, a note from the founder, the waitlist
+- [Full text](https://flexmywork.com/llms-full.txt): the same content as plain text, with questions and answers
+- [Blog](https://flexmywork.com/blog): notes from building it
+  - [How to remember the work you do with AI](https://flexmywork.com/blog/work-with-ai-keep-what-you-learned): with AI you finish more in a day and remember less of it; a work log keeps what you did and what you learned
+- [Leaderboard](https://flexmywork.com/leaderboard): projects from real work logs, placed by bidding; opens after launch
+- [Roadmap](https://flexmywork.com/roadmap): what is being built now, after launch and later
+- [Changelog](https://flexmywork.com/changelog): what has shipped, newest first
+- [Blog feed](https://flexmywork.com/rss.xml): new posts, as RSS
+- [Contact](https://flexmywork.com/contact): how to reach the maker
+- [Privacy](https://flexmywork.com/privacy) and [Terms](https://flexmywork.com/terms)
 
 ## Contact
 - Email: admin@flexmywork.com

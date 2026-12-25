@@ -6,9 +6,16 @@ const year = new Date().getFullYear();
 <footer class="bg-ink text-white">
   <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-7 text-sm text-white/70">
     <Logo size={24} class="text-white" />
-    <nav class="flex items-center gap-5">
+    <nav class="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <a href="/blog" class="hover:text-white">Blog</a>
+      <a href="/contact" class="hover:text-white">Contact</a>
+      <a href="/leaderboard" class="hover:text-white">Leaderboard</a>
+      <a href="/roadmap" class="hover:text-white">Roadmap</a>
+      <a href="/changelog" class="hover:text-white">Changelog</a>
+      <a href="/privacy" class="hover:text-white">Privacy</a>
+      <a href="/terms" class="hover:text-white">Terms</a>
       <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="hover:text-white">Open source</a>
-      <a href="/unsubscribe" class="hover:text-white">Unsubscribe</a>
+      <a href="/unsubscribe" class="hover:text-white">Email choices</a>
       <span>© {year}</span>
     </nav>
   </div>

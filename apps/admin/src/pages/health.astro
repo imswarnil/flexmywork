@@ -1,0 +1,18 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Line from '../components/Line.astro';
+import Bars from '../components/Bars.astro';
+import Table from '../components/Table.astro';
+import { DAYS, blocked, automations, limits, flagged, sum, fmt } from '../data';
+---
+<Panel title="Health and limits" about="What keeps the service fast, cheap and fair: the limits each plan has, the jobs that clean up by themselves, and anyone pushing past the limits." range>
+  <Kpis items={[{ label: 'Requests refused', value: fmt(sum(blocked)), note: 'over a limit, last 30 days', trend: blocked }, { label: 'People flagged', value: '2', note: 'needs a look' }, { label: 'Clean-up jobs healthy', value: `${automations.length} of ${automations.length}` }, { label: 'Storage in use', value: '1.4 GB', delta: 9 }, { label: 'AI spend today', value: '$0.82', note: 'daily ceiling $5' }]} />
+  <Table title="Needs a look" note="people or networks pushing past the limits" columns={['Who', 'What happened', 'State', 'What was done', 'When']} rows={flagged} />
+  <Table title="Automations" note="jobs that run by themselves to keep storage and cost down" action="New automation" columns={['Job', 'What it does', 'Runs', 'Last run', 'State']} rows={automations} />
+  <div class="grid2">
+    <Line title="Requests refused per day" note="over a limit" labels={DAYS} series={[{ name: 'Refused', values: blocked }]} />
+    <Bars title="Why requests were refused" note="last 30 days" rows={[['Too many requests a minute', 388], ['Daily question limit', 214], ['Sign-up attempts', 97], ['Entry too long', 41], ['Storage full', 12]]} />
+  </div>
+  <Table title="Limits by plan" note="change a number here and it applies at once" action="Edit limits" columns={['Limit', 'Free', 'Paid', 'Why it exists']} rows={limits} />
+</Panel>

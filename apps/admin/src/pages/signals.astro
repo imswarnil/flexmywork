@@ -1,0 +1,33 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import { signals, heavy, userTags } from '../data';
+const open = signals[0];
+---
+<Panel title="Signals" about="Groups of people worth acting on, found from how they use the product. Each signal is a rule; people enter and leave it by themselves.">
+  <Kpis items={[{ label: 'Signals', value: String(signals.length) }, { label: 'People in a signal', value: '83' }, { label: 'Heavy users, not paying', value: '14', delta: 27 }, { label: 'Moved to paid after an offer', value: '3', note: 'last 30 days' }]} />
+  <div class="sig">{signals.map((s) => <section class={`card ${s.id === open.id ? 'sel' : ''}`}><span class="muted">{s.name}</span><b class="n">{s.n}</b><span class="muted" style="font-size:12.5px">{s.about}</span></section>)}</div>
+  <div class="grid3">
+    <section class="card">
+      <header class="bar"><div><b>{open.name}</b><span>{open.n} people, strongest first</span></div><div class="tools"><button type="button" class="chip">Add a tag</button><button type="button" class="chip">Export</button><button type="button" class="primary">{open.action}</button></div></header>
+      <div class="scroll"><table>
+        <thead><tr><th>Person</th><th>Use score</th><th>Entries, 30 days</th><th>Resumes made</th><th>Country</th><th>Tags</th><th>Last seen</th></tr></thead>
+        <tbody>{heavy.map(([name, score, entries, resumes, country, tags, seen]) => <tr><td>{name}</td><td data-tip={`${name}|Use score ${score} of 100`}><span class="meter"><i style={`width:${score}%`}></i></span>{score}</td><td>{entries}</td><td>{resumes}</td><td>{country}</td><td>{tags.map((t) => <span class="tag">{t}</span>)}</td><td>{seen}</td></tr>)}</tbody>
+      </table></div>
+    </section>
+    <div class="stack" style="gap:16px">
+      <section class="card pad stack">
+        <b>The rule</b>
+        <div class="rule">{open.rule.map(([what, is], i) => <>{i > 0 && <em>AND</em>}<code>{what} {is}</code></>)}</div>
+        <p class="muted">The use score counts entries, questions asked, resumes made and days active, over 30 days.</p>
+        <div class="row"><button type="button" class="chip">Edit rule</button><button type="button" class="chip">New signal</button></div>
+      </section>
+      <section class="card pad stack">
+        <b>Tags</b>
+        <p class="muted">Labels you put on people by hand, or that a signal adds.</p>
+        <div>{userTags.map(([t, n]) => <span class="tag" style="margin-bottom:6px">{t} · {n}</span>)}</div>
+        <div class="row"><input type="text" placeholder="New tag" aria-label="New tag" style="border-radius:10px;flex:1" /><button type="button" class="primary">Add</button></div>
+      </section>
+    </div>
+  </div>
+</Panel>

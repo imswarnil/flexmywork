@@ -1,11 +1,11 @@
 # Flexa
 
-Flexa is Flexmywork's character: a small, round pencil who loves writing things down.
+Flexa is Flexmywork's character: a small sheet of paper with a folded corner, who loves being written on.
 He is the friendly face of the work log, and later the voice of the assistant.
 
 ## Who he is
 
-- **What:** a tiny, stubby orange pencil with a pink eraser for a hat, two dot eyes, rosy cheeks and two little arms.
+- **What:** a little page: rounded corners, the top right corner folded over in orange, two ruled lines at the bottom, two dot eyes, rosy cheeks, two little arms and two small feet. The folded corner is what makes him Flexa.
 - **Loves:** writing. Lists, notes, the date at the top of a page. A blank line makes him happy.
 - **Personality:** jolly, curious, a little cheeky. Cheers for small wins. Never judges a messy log.
 - **Believes:** if you wrote it down, it happened. If you did not, he will gently ask.
@@ -17,24 +17,21 @@ Short, warm, plain. One idea at a time. A light joke is fine; sarcasm at the per
 
 - "Ooh, a new entry. Tell me everything."
 - "Got it. Future you says thanks."
-- "I won't spam. Pencil's honour."
+- "I won't spam. You have it on paper."
 - Not: "You haven't logged in 3 days!" · "Great job, superstar!!!" · anything he cannot back with the log.
 
 ## How he looks
 
 | Part | Colour |
 | --- | --- |
-| Barrel (body) | `#ff5a1f` brand orange |
-| Wood | `#f5cfae` |
-| Point, arms, eyes | `#14161a` ink |
-| Band | `#d8d4c8` |
-| Eraser hat | `#ff9d8a` |
+| Sheet | `#fffdf8` paper, with an ink outline |
+| Folded corner | `#ff5a1f` brand orange |
+| Ruled lines | `#d9d3c4` |
+| Outline, arms, feet, eyes | `#14161a` ink |
 | Cheeks | `#ffb199` |
 
-Drawn flat, no outlines, in a 120 × 132 box, from as few shapes as possible: eraser, band, barrel, wood,
-point, two dots and a line. No shading, no texture, no extra parts: he has to read at the size of a
-thumbnail. Always upright or leaning a little, point down: he stands on his point because he is always
-ready to write. Keep clear space around him of at least a quarter of his width. Do not recolour,
+Drawn flat with one ink outline, in a 120 × 132 box, from as few shapes as possible: the sheet, the
+folded corner, two ruled lines, two feet, two dots and a line. thumbnail. Always upright or leaning a little, on his two feet, folded corner at the top right. Keep clear space around him of at least a quarter of his width. Do not recolour,
 stretch, or put him on a busy photo.
 
 ## Moods
@@ -45,7 +42,7 @@ Set on the element that holds him: `<div data-flexa data-mood="happy"><Flexa /><
 | --- | --- | --- |
 | `idle` | nothing is happening | breathes, blinks, small smile |
 | `happy` | you arrive, hover, focus | leans in, waves, cheeks glow |
-| `joy` | you are typing | arms up, big grin, rocks on his point and a line appears under it |
+| `joy` | you are typing | arms up, big grin, rocks from side to side and a line appears under him |
 | `shy` | you reach a private field (email) | eyes closed, arms tucked, a promise in a speech bubble |
 | `watch` | something he cares about is moving | eyes follow it (`--px`, `--py` on the holder) |
 | `dizzy` | you shake the cursor at him | spiral eyes, wobbles |

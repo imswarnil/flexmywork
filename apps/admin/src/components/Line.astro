@@ -1,0 +1,36 @@
+---
+// A line chart for one or two series over days. 2px lines, a soft wash under the first series,
+// hairline grid, and a crosshair with a tooltip on hover. A table of the same numbers sits below.
+interface Props { title: string; note?: string; labels: string[]; series: { name: string; values: number[] }[]; unit?: string }
+const { title, note, labels, series, unit = '' } = Astro.props;
+const W = 640, H = 220, L = 40, R = 12, T = 12, B = 26;
+const max = Math.max(...series.flatMap((s) => s.values));
+const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((s) => max / s <= 4) ?? 10000;
+const top = Math.ceil(max / step) * step;
+const x = (i: number) => L + (i * (W - L - R)) / (labels.length - 1);
+const y = (v: number) => T + (1 - v / top) * (H - T - B);
+const path = (v: number[]) => v.map((n, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(n).toFixed(1)}`).join('');
+const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+const every = Math.ceil(labels.length / 6);
+const band = (W - L - R) / (labels.length - 1);
+---
+<figure class="card chart">
+  <figcaption><b>{title}</b>{note && <span>{note}</span>}
+    {series.length > 1 && <span class="legend">{series.map((s, i) => <i><svg width="14" height="8"><path d="M0 4h14" stroke={`var(--s${i + 1})`} stroke-width="2.5" stroke-linecap="round"/></svg>{s.name}</i>)}</span>}
+  </figcaption>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+    {ticks.map((t) => <><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} class="grid"/><text x={L - 8} y={y(t) + 4} text-anchor="end" class="tick">{unit}{t.toLocaleString('en-US')}</text></>)}
+    {labels.map((l, i) => i % every === 0 && <text x={x(i)} y={H - 6} text-anchor="middle" class="tick">{l}</text>)}
+    <path d={`${path(series[0].values)}L${x(labels.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`} fill="var(--s1)" opacity=".1"/>
+    {series.map((s, i) => <path d={path(s.values)} fill="none" stroke={`var(--s${i + 1})`} stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>)}
+    {series.map((s, i) => <circle cx={x(labels.length - 1)} cy={y(s.values.at(-1)!)} r="4" fill={`var(--s${i + 1})`} stroke="var(--surface)" stroke-width="2"/>)}
+    {labels.map((l, i) => (
+      <g class="col" data-tip={`${l}|${series.map((s) => `${s.name}: ${unit}${s.values[i].toLocaleString('en-US')}`).join('|')}`}>
+        <rect x={x(i) - band / 2} y={T} width={band} height={H - T - B} fill="transparent"/>
+        <line x1={x(i)} x2={x(i)} y1={T} y2={H - B} class="cross"/>
+        {series.map((s, k) => <circle cx={x(i)} cy={y(s.values[i])} r="4" fill={`var(--s${k + 1})`} stroke="var(--surface)" stroke-width="2" class="dot"/>)}
+      </g>
+    ))}
+  </svg>
+  <details><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th>{series.map((s) => <th>{s.name}</th>)}</tr></thead><tbody>{labels.map((l, i) => <tr><td>{l}</td>{series.map((s) => <td>{unit}{s.values[i].toLocaleString('en-US')}</td>)}</tr>)}</tbody></table></div></details>
+</figure>

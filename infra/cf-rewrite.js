@@ -1,12 +1,12 @@
 // CloudFront Function (viewer request) for the static site.
-// 1. One address for the site: flexmywork.com -> www.flexmywork.com (permanent).
+// 1. One address for the site: www.flexmywork.com -> flexmywork.com (permanent).
 // 2. S3 behind CloudFront does not resolve folders, so /unsubscribe or /unsubscribe/ would be a 404.
 function handler(event) {
   var request = event.request;
   var uri = request.uri;
   var host = request.headers.host ? request.headers.host.value : '';
 
-  if (host === 'flexmywork.com') {
+  if (host === 'www.flexmywork.com') {
     var qs = [];
     for (var k in request.querystring) {
       var v = request.querystring[k];
@@ -15,7 +15,7 @@ function handler(event) {
     return {
       statusCode: 301,
       statusDescription: 'Moved Permanently',
-      headers: { location: { value: 'https://www.flexmywork.com' + uri + (qs.length ? '?' + qs.join('&') : '') } },
+      headers: { location: { value: 'https://flexmywork.com' + uri + (qs.length ? '?' + qs.join('&') : '') } },
     };
   }
 

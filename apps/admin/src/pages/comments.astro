@@ -1,0 +1,30 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Icon from '../components/Icon.astro';
+import { comments, blogPosts, sum } from '../data';
+import { STATE, MARK } from '../lib/state';
+const posts = blogPosts.filter((p) => p.status === 'Published');
+const count = (s: string) => String(comments.filter((c) => c.state === s).length);
+const liked = (l: number, d: number) => (l + d ? `${Math.round((l / (l + d)) * 100)}%` : '-');
+---
+<Panel title="Comments" about="What readers wrote under blog posts, and how they reacted. Nothing shows on the site until it is approved.">
+  <Kpis items={[{ label: 'Waiting for you', value: count('Waiting') }, { label: 'Approved', value: count('Approved') }, { label: 'Marked as spam', value: count('Spam') }, { label: 'Likes on posts', value: String(sum(posts.map((p) => p.likes))) }, { label: 'Dislikes on posts', value: String(sum(posts.map((p) => p.dislikes))) }]} />
+  <section class="card">
+    <header class="bar"><div><b>Reactions by post</b><span>one like or dislike per reader</span></div></header>
+    <div class="scroll"><table>
+      <thead><tr><th>Post</th><th class="num">Comments</th><th class="num">Likes</th><th class="num">Dislikes</th><th>Share who liked it</th><th></th></tr></thead>
+      <tbody>{posts.map((p) => <tr><td>{p.title}</td><td class="num">{p.comments}</td><td class="num"><span class="react"><Icon name="up" size={14} />{p.likes}</span></td><td class="num"><span class="react"><Icon name="down" size={14} />{p.dislikes}</span></td><td><span class="cbar"><i style={`width:${liked(p.likes, p.dislikes)}`}></i></span>{liked(p.likes, p.dislikes)}</td><td class="num"><a class="chip" href={`/blog-editor?post=${blogPosts.indexOf(p)}`}>Edit post</a></td></tr>)}</tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <header class="bar"><div><b>Latest comments</b></div><div class="tools"><input type="search" placeholder="Search comments" aria-label="Search comments" /><button type="button" class="chip">Status ▾</button><button type="button" class="chip">Post ▾</button></div></header>
+    <div class="scroll"><table>
+      <thead><tr><th>From</th><th>On</th><th>Comment</th><th>Likes and dislikes</th><th>Status</th><th>When</th><th></th></tr></thead>
+      <tbody>{comments.map((c) => <tr><td>{c.who}</td><td>{c.post}</td><td class="wrap" style="min-width:200px">{c.text}</td>
+        <td><span class="react" title="Likes" aria-label={`${c.likes} likes`}><Icon name="up" size={14} /><span>{c.likes}</span></span><span class="react" title="Dislikes" aria-label={`${c.dislikes} dislikes`}><Icon name="down" size={14} /><span>{c.dislikes}</span></span></td>
+        <td><span class={`pill ${STATE[c.state]}`}><i aria-hidden="true">{MARK[STATE[c.state]]}</i>{c.state}</span></td><td>{c.when}</td>
+        <td class="num"><span class="row" style="justify-content:flex-end;flex-wrap:nowrap">{c.state !== 'Approved' && <button type="button" class="chip">Approve</button>}<button type="button" class="chip">Reply</button><button type="button" class="danger">Remove</button></span></td></tr>)}</tbody>
+    </table></div>
+  </section>
+</Panel>

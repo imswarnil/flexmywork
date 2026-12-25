@@ -6,7 +6,7 @@ CloudFront. There are two environments.
 | | Staging | Production |
 |---|---|---|
 | Branch | `staging` | `main` |
-| Address | https://d5iuajm8yhbwa.cloudfront.net | https://www.flexmywork.com |
+| Address | https://d5iuajm8yhbwa.cloudfront.net | https://flexmywork.com |
 | Bucket | `flexmywork-web-staging-424052746059` | `flexmywork-web-424052746059` |
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
@@ -53,10 +53,18 @@ If the repository is ever deleted and recreated, its ID changes: redeploy the st
 
 ## The domain
 
-`www.flexmywork.com` is the one public address. DNS is at Hostinger: `www` is a CNAME and the root an
+`flexmywork.com` is the one public address. DNS is at Hostinger: `www` is a CNAME and the root an
 ALIAS, both to `d3qanum1ftbksl.cloudfront.net`. The certificate is in ACM (us-east-1) and renews itself as
 long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `flexmywork-rewrite`
-(`infra/cf-rewrite.js`) sends `flexmywork.com` to `www`. The MX records carry the mailbox: leave them alone.
+(`infra/cf-rewrite.js`) sends `www.flexmywork.com` to `flexmywork.com`. The MX records carry the mailbox: leave them alone.
+
+## The app and the admin addresses
+
+`app.flexmywork.com` and `admin.flexmywork.com` each have their own private bucket
+(`flexmywork-app-…`, `flexmywork-admin-…`) and their own CloudFront distribution, created once by hand
+with `infra/create-site.sh app|admin`. Each has its own certificate in ACM (us-east-1) and a CNAME at
+Hostinger. Today both serve only a placeholder page (`infra/skeleton/`), marked not to be indexed.
+Nothing from `apps/app` or `apps/admin` is deployed there, and it must not be until sign-in exists.
 
 ## The API (newsletter list, wall, welcome email)
 
@@ -69,6 +77,10 @@ pnpm --filter @flexmywork/api test
 scripts/deploy-api.sh
 ```
 
+- Table `flexmywork-contact`: one row per message from the contact page (`id`, `createdAt`, `status`,
+  `name`, `email`, `topic`, `message`, `newsletter`, `source`). Same protections as the list. Each message
+  is also emailed to `admin@flexmywork.com` with the sender as reply-to, at most 200 a day
+  (`CONTACT_DAILY_CAP`). The sender joins the list only if they ticked the box.
 - Table `flexmywork-newsletter`: one row per email. Encrypted, point-in-time recovery, delete protection.
 
   | Field | What it holds |

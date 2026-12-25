@@ -1,0 +1,13 @@
+// The leaderboard before bidding opens. These are EXAMPLES so the page can be seen as it will work:
+// they are not real projects or real money, and the page says so. Real rows will come from the API.
+export const EXAMPLE = true;
+export type Project = { name: string; idea: string; about: string; kind: string; tech: string[]; maker: string; bid: number; bids: number; hue: string; mark: string };
+export const projects: Project[] = [
+  { name: 'Inkpot', idea: 'Notes that turn into a weekly report.', about: 'Write short notes through the week. On Friday it drafts the report your manager asks for.', kind: 'Side project', tech: ['TypeScript', 'SQLite'], maker: 'A maker', bid: 120, bids: 7, hue: '#ff5a1f', mark: 'M6 4h9l3 3v13H6zM9 10h6M9 14h6' },
+  { name: 'Trailhead', idea: 'A map of every hike you logged.', about: 'Log a walk in one line. It pins it on a map and adds up the distance for the year.', kind: 'Side project', tech: ['React Native', 'Maps'], maker: 'A maker', bid: 85, bids: 5, hue: '#f2b705', mark: 'M3 19l6 -10l4 6l2 -3l6 7z' },
+  { name: 'Ledgerly', idea: 'Invoices for people who hate invoices.', about: 'Type who, what and how much. It makes the invoice, sends it and reminds them.', kind: 'Client work', tech: ['Python', 'Postgres'], maker: 'A maker', bid: 60, bids: 4, hue: '#1fa59c', mark: 'M5 4h14v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2zM9 9h6M9 13h4' },
+  { name: 'Quietly', idea: 'A timer that hides your notifications.', about: 'Start a session and everything goes silent until it ends. It keeps a log of what you finished.', kind: 'Side project', tech: ['Swift'], maker: 'A maker', bid: 40, bids: 3, hue: '#7a6ff0', mark: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0 -16zM12 8v4l3 2' },
+  { name: 'Shelfie', idea: 'Scan a bookshelf, get your reading list.', about: 'Point the camera at a shelf. It reads the spines and makes a list you can share.', kind: 'Side project', tech: ['Kotlin', 'Vision'], maker: 'A maker', bid: 25, bids: 2, hue: '#e2557a', mark: 'M5 4h4v16H5zM10 4h4v16h-4zM15.5 6l3.5 -1l3 14l-3.5 1z' },
+  { name: 'Standup', idea: 'Your daily update, written from your commits.', about: 'It reads what you pushed yesterday and writes the three lines for the morning meeting.', kind: 'Company project', tech: ['Go', 'GitHub'], maker: 'A maker', bid: 15, bids: 2, hue: '#3b8fe0', mark: 'M4 6h16v10H9l-5 4z' },
+  { name: 'Potluck', idea: 'Who brings what, without the group chat.', about: 'One link. Everyone picks a dish. Nobody brings a fourth salad.', kind: 'Side project', tech: ['Svelte'], maker: 'A maker', bid: 8, bids: 1, hue: '#2aa866', mark: 'M4 11h16a8 8 0 0 1 -16 0zM9 7c0 -2 2 -2 2 -4M14 7c0 -2 2 -2 2 -4' },
+];

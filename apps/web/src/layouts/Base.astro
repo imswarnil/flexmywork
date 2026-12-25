@@ -10,12 +10,12 @@ interface Props {
   path?: string;
 }
 const {
-  title = 'Flexmywork: a work log that builds your résumé from real work',
-  description = 'Log what you did at work in a minute a day. Flexmywork builds your résumé from the real record, matched to each job. The AI never invents. Opens 1 January 2027.',
+  title = 'Flexmywork: a work log that builds your resume from real work',
+  description = 'Log what you did at work in a minute a day. Flexmywork builds your resume from the real record, matched to each job. The AI never invents. Opens 1 January 2027.',
   path = '',
 } = Astro.props;
 
-const site = Astro.site ?? new URL('https://www.flexmywork.com');
+const site = Astro.site ?? new URL('https://flexmywork.com');
 const origin = site.origin;
 const canonical = new URL(path, site).href;
 const ogImage = new URL('/og.png', site).href;
@@ -32,7 +32,7 @@ const jsonLd = {
       '@type': 'Organization', '@id': `${origin}/#org`, name: 'Flexmywork', url: `${origin}/`, email: 'admin@flexmywork.com',
       logo: { '@type': 'ImageObject', '@id': `${origin}/#logo`, url: `${origin}/icon-512.png`, width: 512, height: 512, caption: 'Flexmywork' },
       image: { '@id': `${origin}/#logo` },
-      description: 'Flexmywork is a work log that AI reads as its memory of you. From what you really did, it builds résumés and learning plans and finds your documents.',
+      description: 'Flexmywork is a work log that AI reads as its memory of you. From what you really did, it builds resumes and learning plans and finds your documents.',
       foundingDate: '2026', slogan: 'Log what you did. AI remembers the rest.',
       sameAs: ['https://github.com/imswarnil/flexmywork'],
       contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'admin@flexmywork.com', availableLanguage: 'en' },
@@ -50,11 +50,11 @@ const jsonLd = {
     },
     {
       '@type': 'SoftwareApplication', '@id': `${origin}/#app`, name: 'Flexmywork', url: `${origin}/`,
-      applicationCategory: 'BusinessApplication', applicationSubCategory: 'Career and résumé tools', operatingSystem: 'Web',
+      applicationCategory: 'BusinessApplication', applicationSubCategory: 'Career and resume tools', operatingSystem: 'Web',
       description, image: ogImage, publisher: { '@id': `${origin}/#org` }, isAccessibleForFree: true,
       featureList: [
         'Daily work log in about a minute',
-        'Résumé built from logged entries and matched to a job description',
+        'Resume built from logged entries and matched to a job description',
         'AI that retrieves from your own log and never invents achievements',
         'Suggestions for what to learn for a target role',
         'A place for offer letters, certificates and appraisals',
@@ -100,6 +100,7 @@ const jsonLd = {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Flexmywork blog" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
     <link rel="alternate" type="text/markdown" href="/llms-full.txt" title="Full text for AI assistants" />
 
@@ -108,6 +109,16 @@ const jsonLd = {
   </head>
   <body>
     <slot />
+    <script>
+      // tell our own counter that a page is open: once per visit, then once a minute while it is on screen.
+      // Only a count is kept. Nothing about the visitor is sent or stored.
+      import { postJson } from '../lib/api';
+      const ping = (first: boolean) => postJson('/api/hit', { first }).catch(() => {});
+      let seen = false;
+      try { seen = sessionStorage.getItem('fmw-visit') === '1'; sessionStorage.setItem('fmw-visit', '1'); } catch { /* counts as a new visit */ }
+      ping(!seen);
+      setInterval(() => { if (document.visibilityState === 'visible') ping(false); }, 60000);
+    </script>
     <script is:inline>
       (function () {
         var els = document.querySelectorAll('.rv');

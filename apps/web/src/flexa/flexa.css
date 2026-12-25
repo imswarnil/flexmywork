@@ -3,9 +3,11 @@
 [data-flexa] .flexa { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
 
 /* which face is showing */
-[data-flexa] .f-cheeks { opacity: 0.7; transition: opacity 0.3s ease; }
 [data-flexa] :is(.f-m, .f-shut) { opacity: 0; transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1); }
 [data-flexa] .f-pupils { transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform 0.18s ease-out; }
+/* his mouth leans the same way as his eyes, a little less, so looking down they meet */
+[data-flexa] .f-mouth { transform: translate(calc(var(--px, 0px) * 0.7), calc(var(--py, 0px) * 0.7)); transition: transform 0.22s ease-out; }
+[data-flexa][data-mood="watch"] .f-mouth { transition: none; }
 [data-flexa] .f-open { transform-box: fill-box; transform-origin: center; transition: opacity 0.25s, transform 0.3s ease; }
 [data-flexa] :is(.f-smile, .f-grin) { transform-box: fill-box; transform-origin: 50% 0; }
 [data-flexa] .f-smile { transform: translateY(3px) scaleY(0.02); }
@@ -17,8 +19,6 @@
 [data-flexa]:is([data-mood="happy"], [data-mood="shy"], [data-mood="watch"]) .f-smile { opacity: 1; transform: none; }
 [data-flexa]:is([data-mood="joy"], [data-mood="dance"]) :is(.f-smile, .f-grin) { transform: none; }
 [data-flexa]:is([data-mood="joy"], [data-mood="dance"]) .f-grin { opacity: 1; }
-[data-flexa]:is([data-mood="joy"], [data-mood="dance"], [data-mood="shy"]) .f-cheeks { opacity: 1; }
-[data-flexa]:is([data-mood="happy"], [data-mood="watch"]) .f-cheeks { opacity: 1; }
 [data-flexa][data-mood="watch"] .f-pupils { transition: none; }
 [data-flexa][data-mood="shy"] .f-shut { opacity: 1; }
 [data-flexa][data-mood="shy"] .f-open { opacity: 0; transform: scaleY(0.1); }
@@ -45,7 +45,7 @@
   [data-flexa][data-mood="idle"] .fx-body { animation: fx-breathe 3.2s ease-in-out infinite alternate; }
   [data-flexa][data-mood="idle"] .f-open { animation: fx-blink 5.5s infinite; }
   [data-flexa][data-mood="happy"] .fx-arm-r { animation: fx-wave 0.5s ease-in-out infinite alternate; }
-  /* joy: he is writing. He rocks on his point and a line appears under it. */
+  /* joy: he is writing. He rocks from side to side and a line of ink appears under him. */
   [data-flexa][data-mood="joy"] .fx-body { animation: fx-write 0.42s ease-in-out infinite alternate; }
   [data-flexa][data-mood="joy"] .fx-line { animation: fx-scribble 1.6s linear infinite; }
   [data-flexa][data-mood="joy"] .fx-eraser { animation: fx-wiggle 0.42s ease-in-out infinite alternate; }

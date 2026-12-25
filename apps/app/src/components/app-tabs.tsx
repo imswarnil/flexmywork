@@ -16,7 +16,7 @@ export default function AppTabs() {
       backgroundColor={colors.background}
       indicatorColor={colors.backgroundSelected}
       labelStyle={{ selected: { color: colors.text } }}>
-      {TABS.map((tab, i) => (
+      {TABS.filter((tab) => tab.phone).map((tab, i) => (
         <NativeTabs.Trigger key={tab.name} name={tab.name}>
           <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={ICONS[i === 0 ? 0 : 1]} renderingMode="template" />

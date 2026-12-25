@@ -1,0 +1,116 @@
+---
+// The Board: one table for everything people send (ideas, feedback, suggestions, bugs, issues) and
+// everything we plan (fixes, plans). The page keeps its own state; nothing is saved.
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Bars from '../components/Bars.astro';
+import { board, BOARD_TYPES, BOARD_STATES, BOARD_RELEASES, sum, fmt } from '../data';
+const open = board.filter((r) => !['Shipped', 'Declined', 'Merged'].includes(r.state));
+const top = [...open].sort((a, b) => b.votes - a.votes).slice(0, 6).map((r) => [r.title, r.votes] as [string, number]);
+---
+<Panel title="Board" about="Everything people send and everything we plan, in one table. Merge rows that ask for the same thing, group them into a release, and ship.">
+  <Kpis items={[{ label: 'Rows', value: String(board.length) }, { label: 'Votes', value: fmt(sum(board.map((r) => r.votes))), delta: 31 }, { label: 'New, not looked at', value: String(board.filter((r) => r.state === 'New').length) }, { label: 'In progress', value: String(board.filter((r) => r.state === 'In progress').length) }, { label: 'Shipped', value: String(board.filter((r) => r.state === 'Shipped').length), note: 'each links to the changelog' }]} />
+  <section class="card" id="board">
+    <header class="bar">
+      <div class="tabs" role="tablist" aria-label="View">
+        <button type="button" role="tab" aria-selected="true" data-view="table">One table</button>
+        <button type="button" role="tab" aria-selected="false" data-view="release">By release</button>
+      </div>
+      <div class="tools">
+        <input type="search" id="q" placeholder="Search titles" aria-label="Search titles" />
+        <select id="f-type" aria-label="Type"><option value="">Every type</option>{BOARD_TYPES.map((t) => <option value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}</select>
+        <select id="f-state" aria-label="State"><option value="">Every state</option>{BOARD_STATES.map((t) => <option>{t}</option>)}</select>
+        <select id="sort" aria-label="Sort"><option value="votes">Most votes first</option><option value="priority">Highest priority first</option></select>
+        <button type="button" class="primary" id="merge" disabled>Merge into one</button>
+      </div>
+    </header>
+    <p class="say" id="say" role="status">Tick two or more rows to merge them. The first one you tick is kept.</p>
+    <div class="scroll" id="view"></div>
+  </section>
+  <Bars title="Most wanted, still open" note="votes" rows={top} />
+  <dialog id="confirm"><form method="dialog"><h2>Merge into one</h2><p id="confirm-text"></p><div class="row" style="justify-content:flex-end"><button class="chip" value="no">Cancel</button><button class="primary" value="yes">Merge</button></div></form></dialog>
+  <script type="application/json" id="board-data" set:html={JSON.stringify({ rows: board, releases: BOARD_RELEASES })}></script>
+</Panel>
+<script>
+  import { pill, typePill, esc } from '../lib/state';
+  type Row = { id: string; title: string; type: string; votes: number; state: string; priority: string; release: string; source: string; log?: string; into?: string };
+  const { rows, releases } = JSON.parse(document.getElementById('board-data')!.textContent!) as { rows: Row[]; releases: string[] };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const view = $('view'), say = $('say'), mergeBtn = $<HTMLButtonElement>('merge'), dialog = $<HTMLDialogElement>('confirm');
+  const ui = { view: 'table', type: '', state: '', sort: 'votes', q: '', hit: location.hash.slice(1) };
+  let picked: string[] = []; // in the order they were ticked
+
+  const shown = () => rows
+    .filter((r) => (!ui.type || r.type === ui.type) && (!ui.state || r.state === ui.state) && r.title.toLowerCase().includes(ui.q))
+    .sort((a, b) => (ui.sort === 'priority' ? a.priority.localeCompare(b.priority) || b.votes - a.votes : b.votes - a.votes));
+  const stateCell = (r: Row) => pill(r.state)
+    + (r.state === 'Shipped' && r.log ? ` <a class="link sub" href="/releases#${r.log}">See the changelog entry</a>` : '')
+    + (r.into ? ` <span class="sub">into ${r.into}</span>` : '');
+  const titleCell = (r: Row) => `<td class="wrap"><b>${esc(r.title)}</b><span class="sub">${r.id}</span></td>`;
+
+  function table(list: Row[]) {
+    return `<table><thead><tr><th><span class="sub">Tick</span></th><th>Title</th><th>Type</th><th class="num">Votes</th><th>State</th><th>Priority</th><th>Release</th><th>Source</th></tr></thead><tbody>${
+      list.map((r) => `<tr id="${r.id}" class="${r.id === ui.hit ? 'hit ' : ''}${r.state === 'Merged' ? 'merged' : ''}">
+        <td><input type="checkbox" data-pick="${r.id}" aria-label="Tick ${esc(r.title)}" ${picked.includes(r.id) ? 'checked' : ''} ${r.state === 'Merged' ? 'disabled' : ''} /></td>
+        ${titleCell(r)}<td>${typePill(r.type)}</td><td class="num">${r.votes}</td><td>${stateCell(r)}</td><td>${r.priority}</td><td>${r.state === 'Merged' ? '-' : esc(r.release)}</td><td>${esc(r.source)}</td></tr>`).join('')
+    }</tbody></table>${list.length ? '' : '<p class="pad muted">No rows match these filters.</p>'}`;
+  }
+  function byRelease(list: Row[]) {
+    const live = list.filter((r) => r.state !== 'Merged');
+    return `<table><thead><tr><th>Title</th><th>Type</th><th class="num">Votes</th><th>State</th><th>Priority</th><th>Move to</th></tr></thead><tbody>${
+      releases.map((name) => {
+        const group = live.filter((r) => r.release === name), done = group.filter((r) => r.state === 'Shipped').length;
+        return `<tr class="group"><th colspan="6">${esc(name)}<span>${group.length} ${group.length === 1 ? 'row' : 'rows'} · ${group.reduce((n, r) => n + r.votes, 0)} votes · ${done} shipped</span></th></tr>`
+          + (group.length ? '' : '<tr><td colspan="6" class="muted">Nothing here yet.</td></tr>')
+          + group.map((r) => `<tr id="${r.id}" class="${r.id === ui.hit ? 'hit' : ''}">${titleCell(r)}<td>${typePill(r.type)}</td><td class="num">${r.votes}</td><td>${stateCell(r)}</td><td>${r.priority}</td>
+            <td><select data-move="${r.id}" aria-label="Move ${esc(r.title)} to another release">${releases.map((o) => `<option${o === name ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></td></tr>`).join('');
+      }).join('')
+    }</tbody></table>`;
+  }
+  function draw() {
+    view.innerHTML = ui.view === 'table' ? table(shown()) : byRelease(shown());
+    mergeBtn.hidden = ui.view !== 'table';
+    mergeBtn.disabled = picked.length < 2;
+    mergeBtn.textContent = picked.length >= 2 ? `Merge ${picked.length} into one` : 'Merge into one';
+  }
+
+  view.addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement & HTMLSelectElement;
+    if (el.dataset.pick) {
+      picked = el.checked ? [...picked, el.dataset.pick] : picked.filter((id) => id !== el.dataset.pick);
+      const first = rows.find((r) => r.id === picked[0]);
+      say.textContent = first ? `${picked.length} ticked. "${first.title}" is kept.` : 'Tick two or more rows to merge them. The first one you tick is kept.';
+    } else if (el.dataset.move) {
+      const r = rows.find((x) => x.id === el.dataset.move)!;
+      r.release = el.value;
+      say.textContent = `Moved "${r.title}" to ${r.release}. On this page only: nothing is saved.`;
+    }
+    draw();
+  });
+  mergeBtn.addEventListener('click', () => {
+    const [keep, ...rest] = picked.map((id) => rows.find((r) => r.id === id)!);
+    const total = keep.votes + rest.reduce((n, r) => n + r.votes, 0);
+    $('confirm-text').textContent = `"${keep.title}" is kept and goes from ${keep.votes} to ${total} votes. The other ${rest.length === 1 ? 'row is' : `${rest.length} rows are`} marked Merged and point to it.`;
+    dialog.returnValue = 'no';
+    dialog.showModal();
+  });
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue !== 'yes') return;
+    const [keep, ...rest] = picked.map((id) => rows.find((r) => r.id === id)!);
+    rest.forEach((r) => { keep.votes += r.votes; r.state = 'Merged'; r.into = keep.id; });
+    say.textContent = `Merged ${rest.length + 1} rows into "${keep.title}", now ${keep.votes} votes. On this page only: nothing is saved.`;
+    ui.hit = keep.id; picked = [];
+    draw();
+  });
+  document.querySelectorAll<HTMLButtonElement>('#board [data-view]').forEach((tab) => tab.addEventListener('click', () => {
+    ui.view = tab.dataset.view!;
+    document.querySelectorAll('#board [data-view]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+    draw();
+  }));
+  $<HTMLInputElement>('q').addEventListener('input', (e) => { ui.q = (e.target as HTMLInputElement).value.trim().toLowerCase(); draw(); });
+  $('f-type').addEventListener('change', (e) => { ui.type = (e.target as HTMLSelectElement).value; draw(); });
+  $('f-state').addEventListener('change', (e) => { ui.state = (e.target as HTMLSelectElement).value; draw(); });
+  $('sort').addEventListener('change', (e) => { ui.sort = (e.target as HTMLSelectElement).value; draw(); });
+  draw();
+  if (ui.hit) document.getElementById(ui.hit)?.scrollIntoView({ block: 'center' });
+</script>

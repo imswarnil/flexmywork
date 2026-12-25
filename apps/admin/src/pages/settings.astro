@@ -1,0 +1,19 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Table from '../components/Table.astro';
+import { team, roles } from '../data';
+---
+<Panel title="Team and settings" about="Who can open this panel and what each role may do. Everyone signs in with a code sent to their email, every time.">
+  <div class="grid3">
+    <Table title="Team" columns={['Email', 'Role', 'Second step', 'Last sign-in']} rows={team} />
+    <section class="card pad stack">
+      <b>Invite a teammate</b>
+      <input type="email" placeholder="name@flexmywork.com" aria-label="Email" style="border-radius:10px" />
+      <select aria-label="Role" style="border-radius:10px"><option>Admin</option><option>Moderator</option><option>Support</option><option>Viewer</option></select>
+      <button type="button" class="primary">Send invitation</button>
+      <p class="muted">Only the owner can invite admins.</p>
+    </section>
+  </div>
+  <Table title="Roles" columns={['Role', 'Can do', 'Who gives it']} rows={roles} />
+  <Table title="Connected services" note="none of these is connected yet" columns={['Service', 'What it adds', 'State']} rows={[['Our own database', 'accounts, entries, payments, cases: the numbers that matter', 'Off'], ['Google Search Console', 'which searches bring people to the site', 'Off'], ['PostHog', 'how people move through the app: funnels, drop-off, session replays', 'Off'], ['Payments provider', 'revenue and failed payments', 'Off']]} />
+</Panel>

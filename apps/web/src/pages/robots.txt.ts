@@ -32,7 +32,7 @@ Disallow: /brand/
 Disallow: /unsubscribe
 Disallow: /api/
 
-Sitemap: https://www.flexmywork.com/sitemap-index.xml
+Sitemap: https://flexmywork.com/sitemap-index.xml
 `;
 
 const staging = `# Staging: not for indexing.

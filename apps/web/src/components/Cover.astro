@@ -1,0 +1,32 @@
+---
+// The picture on a blog post, drawn here so no image file is needed. One simple shape on a soft
+// colour, no words: a brain with a spark for posts about AI and memory, a sheet of paper otherwise.
+interface Props { seed?: string; icon?: string; class?: string }
+const { icon = 'blog', class: cls } = Astro.props;
+const TONE: Record<string, [string, string]> = { ai: ['#d9f1ee', '#1fa59c'], idea: ['#fdf0c4', '#f2b705'], check: ['#d9f1ee', '#1fa59c'], blog: ['#ffe3d3', '#ff5a1f'] };
+const [bg, hot] = TONE[icon] ?? TONE.blog;
+// one half of the brain as overlapping circles; the other half is its mirror image
+const half = [[286, 142, 50], [240, 176, 50], [222, 232, 48], [256, 280, 48], [296, 288, 42], [290, 214, 60]];
+const lobes = [...half, ...half.map(([x, y, r]) => [640 - x, y, r])];
+const folds = ['M302 176q-36 -8 -54 20', 'M304 244q-32 10 -56 -10', 'M268 128q12 20 -4 38'];
+---
+<svg viewBox="0 0 640 400" class={cls} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect width="640" height="400" fill={bg} />
+  <circle cx="320" cy="205" r="170" fill="#fffdf8" opacity=".55" />
+  {icon === 'ai' ? (
+    <g>
+      {lobes.map(([x, y, r]) => <circle cx={x} cy={y} r={r} fill="#14161a" />)}
+      {lobes.map(([x, y, r]) => <circle cx={x} cy={y} r={r - 7} fill="#fffdf8" />)}
+      <path d="M320 98v226" fill="none" stroke="#14161a" stroke-width="7" stroke-linecap="round" />
+      {[0, 1].map((m) => <g transform={m ? 'translate(640 0) scale(-1 1)' : undefined}>{folds.map((d) => <path d={d} fill="none" stroke="#14161a" stroke-width="7" stroke-linecap="round" />)}</g>)}
+      <path d="M500 52l12 34l34 12l-34 12l-12 34l-12 -34l-34 -12l34 -12z" fill={hot} stroke="#14161a" stroke-width="6" stroke-linejoin="round" />
+      <path d="M150 262l7 19l19 7l-19 7l-7 19l-7 -19l-19 -7l19 -7z" fill={hot} />
+    </g>
+  ) : (
+    <g transform="translate(222 82) rotate(-4)">
+      <path d="M0 14a14 14 0 0 1 14 -14h126l56 56v166a14 14 0 0 1 -14 14H14a14 14 0 0 1 -14 -14z" fill="#fffdf8" stroke="#14161a" stroke-width="7" stroke-linejoin="round" />
+      <path d="M140 0v42a14 14 0 0 0 14 14h42z" fill={hot} stroke="#14161a" stroke-width="7" stroke-linejoin="round" />
+      <path d="M30 100h110M30 136h136M30 172h84" stroke="#14161a" stroke-width="9" stroke-linecap="round" opacity=".2" />
+    </g>
+  )}
+</svg>

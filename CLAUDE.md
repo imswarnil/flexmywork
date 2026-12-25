@@ -5,23 +5,24 @@ A fresh start (Dec 2026): the career-workspace product, rebuilt to run cheaply o
 self-host, paid hosted version.
 
 ## Current state
-- `apps/web/` is the public site: **Astro 5 (static) + Tailwind v4 + GSAP**, one page built from
+- `apps/web/` is the public site: **Astro (static) + Tailwind v4 + GSAP**. Homepage built from
   `src/components/*.astro` (Hero, Film, Idea, Founder, Game, Wall, Faq, Share with Scene). Build with
   `cd apps/web && pnpm exec astro build`; preview with `pnpm exec astro preview --port 4399`.
-- `apps/app/` is the product app, a skeleton: **Expo** (one codebase for web, iOS and Android), four
-  placeholder sections. `apps/admin/` is the team's admin panel, a skeleton with sample numbers, **not
+- `apps/app/` is the product app: **Expo** (one codebase for web, iOS and Android). Designed
+  screens on SAMPLE DATA (`src/data/sample.ts`), no sign-in and nothing saved yet; screens are built from
+  `src/components/ui.tsx`. `apps/admin/` is the team's admin panel, ten designed pages with charts on SAMPLE DATA (`src/data.ts`), **not
   deployed and not to be until it has sign-in**. `packages/shared` holds the data shapes. How it all
   fits, and how changes ship: `docs/product.md`. Follow `apps/app/AGENTS.md` for Expo work.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
-- **Flexa** is the product's character, a small round pencil who loves writing: drawing, moods and character
+- **Flexa** is the product's character, a small sheet of paper with a folded orange corner, who loves writing: drawing, moods and character
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).
 - The idea in one line: a work log of what you really did, which AI reads as its memory of you
-  (retrieval over your own entries) to build résumés, learning plans and find documents. It never invents.
+  (retrieval over your own entries) to build resumes, learning plans and find documents. It never invents.
 - For search and AI assistants: generated `robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
   JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in
   `Faq.astro`). When the copy changes, change the visible text, the JSON-LD and the two llms files together.
 - `services/api/` is the newsletter API, one Lambda (`flexmywork-subscribe`) behind CloudFront `/api/*`:
-  subscribe, unsubscribe, preferences, wall, scores. One DynamoDB table, `flexmywork-newsletter`, one row
+  subscribe, unsubscribe, preferences, wall, scores, contact (its own table, `flexmywork-contact`), and `hit` / `stats` (counts of visits, sign-ups and pages open now; numbers only, nothing about the visitor). One DynamoDB table, `flexmywork-newsletter`, one row
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
@@ -31,10 +32,15 @@ self-host, paid hosted version.
 - Email: SES from `admin@flexmywork.com`. Templates in `services/api/src/emails/` share `layout.mjs`.
   The welcome email is sent by the API at signup. Product updates are sent by hand with
   `scripts/newsletter.mjs`. `scripts/wall.mjs` lists and removes wall notes.
+- The site's one address is `https://flexmywork.com` (no www); `www` redirects to it in `infra/cf-rewrite.js`.
+- `app.flexmywork.com` and `admin.flexmywork.com` exist as placeholders only (own bucket and distribution each,
+  `infra/create-site.sh`). Do not deploy the app or the admin panel to them before sign-in exists.
 - Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). The site
   deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or
   `services/api/`. Film sources live in `video/`, which is not tracked.
+- How accounts, per-person private storage, encryption, retrieval over the log and the Claude connector
+  are meant to work (decided, not built): `docs/architecture.md`. Read it before building any of them.
 - Later: a Claude connector (MCP server) so a person can log work and query their log from Claude.
   Not started; keep data shapes simple (dated entries with text, tags and links) so it stays easy.
 

@@ -1,0 +1,105 @@
+---
+// The roadmap as a board: Later, Next, Building now, Shipped. "Send an idea" opens a small form here.
+import Page from '../layouts/Page.astro';
+import { items, shipped } from '../data/board';
+const KIND = { plan: 'Plan', idea: 'Idea', fix: 'Fix' };
+const cols = [
+  { id: 'later', title: 'Later', cards: items.filter((i) => i.state === 'later') },
+  { id: 'planned', title: 'Next', cards: items.filter((i) => i.state === 'planned') },
+  { id: 'building', title: 'Building now', cards: items.filter((i) => i.state === 'building') },
+];
+---
+<Page bare title="Roadmap · Flexmywork" description="The Flexmywork roadmap as a board: what is planned for later, what is next, what is being built now and what has shipped." path="/roadmap" heading="Roadmap" wide>
+  <div class="mx-auto max-w-6xl">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div><p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-[#d9450f]">Roadmap</p><p class="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em]">What we are building.</p></div>
+      <button type="button" class="rounded-full bg-ink px-5 py-2.5 font-semibold text-white hover:bg-accent" data-idea-open>+ Send an idea</button>
+    </div>
+    <div class="board">
+      {cols.map((c) => (
+        <section class={`col ${c.id}`} aria-label={c.title}>
+          <h2><span class="dot"></span>{c.title}<em>{c.cards.length}</em></h2>
+          <ul>
+            {c.cards.map((i) => (
+              <li><small>{KIND[i.kind]} · {i.release}</small><h3>{i.title}</h3><p>{i.note}</p></li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <section class="col shipped" aria-label="Shipped">
+        <h2><span class="dot"></span>Shipped<em>{shipped.length}</em></h2>
+        <ul>
+          {shipped.map((s) => <li><small>{s.date}</small><h3>{s.title}</h3><p>{s.points[0]}</p><a href={`/changelog#${s.id}`}>In the changelog →</a></li>)}
+        </ul>
+      </section>
+    </div>
+    <p class="mt-6 text-center text-sm text-soft">Voting on cards opens after launch.</p>
+  </div>
+
+  <dialog class="idea" data-idea>
+    <form data-idea-form novalidate>
+      <button type="button" class="x" data-idea-close aria-label="Close">×</button>
+      <h2>Send an idea</h2>
+      <p class="lede">What should Flexmywork do? One idea is enough.</p>
+      <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+      <label>Your idea<textarea name="message" rows="4" required maxlength="2000" placeholder="I wish it could..."></textarea></label>
+      <div class="two"><label>Your name<input type="text" name="name" required maxlength="80" autocomplete="name" /></label><label>Email<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@email.com" /></label></div>
+      <p class="msg" data-idea-msg role="status"></p>
+      <button type="submit" class="send">Send idea</button>
+    </form>
+  </dialog>
+</Page>
+
+<style>
+  .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13rem, 1fr); gap: 0.8rem; overflow-x: auto; padding-bottom: 0.5rem; align-items: start; }
+  .col { border-radius: 1.25rem; background: rgb(20 22 26 / 0.045); padding: 0.75rem; }
+  .col h2 { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0.3rem 0.7rem; font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; letter-spacing: -0.02em; }
+  .col h2 em { margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+  .dot { width: 0.6rem; height: 0.6rem; border-radius: 99px; background: #c9c3b4; }
+  .planned .dot { background: #f2b705; } .building .dot { background: #ff5a1f; } .shipped .dot { background: #1fa59c; }
+  .col ul { display: grid; gap: 0.55rem; }
+  .col li { border: 1px solid var(--line); border-radius: 0.95rem; background: #fffdf8; padding: 0.8rem 0.85rem; box-shadow: 0 6px 14px -12px rgb(20 22 26 / 0.5); }
+  .col small { font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .col h3 { margin-top: 0.25rem; font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; line-height: 1.15; letter-spacing: -0.02em; }
+  .col p { margin-top: 0.25rem; font-size: 0.86rem; line-height: 1.35; color: var(--soft); }
+  .col a { display: inline-block; margin-top: 0.4rem; font-size: 0.82rem; font-weight: 600; text-decoration: underline; }
+  .idea { width: min(32rem, calc(100vw - 2rem)); margin: auto; border: 0; border-radius: 1.5rem; padding: 0; background: #fffdf8; color: var(--ink); box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.6); }
+  .idea::backdrop { background: rgb(20 22 26 / 0.55); }
+  .idea form { position: relative; display: grid; gap: 0.9rem; padding: 1.6rem; }
+  .idea h2 { font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; letter-spacing: -0.03em; }
+  .idea .lede { margin-top: -0.6rem; color: var(--soft); }
+  .idea label { display: grid; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; }
+  .idea :is(input, textarea) { border: 1px solid var(--line); border-radius: 0.8rem; background: #fff; padding: 0.65rem 0.8rem; font: inherit; font-weight: 400; }
+  .idea :is(input, textarea):focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .idea .two { display: grid; gap: 0.8rem; } @media (min-width: 520px) { .idea .two { grid-template-columns: 1fr 1fr; } }
+  .idea .send { border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; padding: 0.8rem; cursor: pointer; } .idea .send:hover { background: var(--accent); color: #14161a; } .idea .send:disabled { opacity: 0.5; }
+  .idea .x { position: absolute; right: 1rem; top: 0.9rem; width: 2rem; height: 2rem; border-radius: 99px; font-size: 1.3rem; line-height: 1; cursor: pointer; } .idea .x:hover { background: rgb(20 22 26 / 0.08); }
+  .idea .msg { min-height: 1.2rem; font-size: 0.88rem; color: #b3300a; } .idea .msg.ok { color: #12756e; }
+</style>
+
+<script>
+  import { postJson } from '../lib/api';
+  const box = document.querySelector<HTMLDialogElement>('[data-idea]')!;
+  const form = box.querySelector<HTMLFormElement>('[data-idea-form]')!;
+  const msg = box.querySelector<HTMLElement>('[data-idea-msg]')!;
+  const send = form.querySelector<HTMLButtonElement>('.send')!;
+  const val = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value.trim();
+  document.querySelector('[data-idea-open]')!.addEventListener('click', () => box.showModal());
+  box.querySelector('[data-idea-close]')!.addEventListener('click', () => box.close());
+  box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    msg.className = 'msg';
+    if (val('message').length < 10) { msg.textContent = 'Please write a little more.'; return; }
+    if (val('name').length < 2) { msg.textContent = 'Please tell us your name.'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('email'))) { msg.textContent = 'Please enter a valid email.'; return; }
+    send.disabled = true; msg.textContent = 'Sending...';
+    try {
+      const res = await postJson('/api/contact', { name: val('name'), email: val('email'), topic: 'idea', message: val('message'), newsletter: false, website: val('website'), source: 'roadmap' });
+      const data = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
+      if (res.ok && data?.ok) { form.reset(); msg.className = 'msg ok'; msg.textContent = 'Thank you. Your idea is in.'; }
+      else msg.textContent = data?.error || 'Could not send it. Please email admin@flexmywork.com.';
+    } catch { msg.textContent = 'Could not send it. Please email admin@flexmywork.com.'; }
+    send.disabled = false;
+  });
+</script>

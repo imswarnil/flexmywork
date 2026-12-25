@@ -7,6 +7,7 @@
 //   POST /wall         { email, message, gif? }            pin a note (one per person, a new one replaces it)
 //   GET  /scores                                           the three best typing scores
 //   POST /scores       { email, name?, score, wpm }        keep a score if it beats the person's best
+//   POST /contact      { name, email, topic, message, newsletter? }   a message from the contact page
 //
 // Storage: ONE DynamoDB table, the newsletter list. One row per email address:
 //   status     active | unsubscribed
@@ -17,6 +18,9 @@
 //   (kept free for accounts, later: userId, name, role, plan)
 // The row also carries that person's wall note and best score. Rows whose key starts with "#" are
 // counters, not people, and delete themselves (expiresAt). Email addresses never leave this function.
+//
+// Contact messages live in a second table (flexmywork-contact), one row per message, so the list
+// stays a list of people. A message never adds anyone to the list unless they ticked the box.
 //
 // Status codes: CloudFront replaces any 403 or 404 with the site's "not found" page, so this API
 // never answers with those. "Not allowed" is 422 and an unknown route is 400.
@@ -30,13 +34,18 @@ import { TOPICS, ALL_TOPICS, cleanTopics } from "./topics.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const FROM_EMAIL = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
-const SITE_URL = process.env.SITE_URL || "https://www.flexmywork.com";
+const SITE_URL = process.env.SITE_URL || "https://flexmywork.com";
 const SEND_WELCOME = process.env.SEND_WELCOME !== "false";
 const WALL_OPEN = process.env.WALL_OPEN !== "false"; // set to "false" to stop new notes without a deploy
 // Anyone can type any address into the form. This ceiling stops the form being used to flood
 // strangers with our welcome email. Past it, people still join; they get the welcome email later
 // (scripts/newsletter.mjs send welcome --missing).
 const WELCOME_DAILY_CAP = Number(process.env.WELCOME_DAILY_CAP || 300);
+const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
+const CONTACT_TO = process.env.CONTACT_TO || "admin@flexmywork.com";
+// A ceiling on messages a day, so the form cannot fill the table or the inbox.
+const CONTACT_DAILY_CAP = Number(process.env.CONTACT_DAILY_CAP || 200);
+const CONTACT_TOPICS = { question: "A question", bug: "Something is broken", idea: "An idea or request", privacy: "My data or privacy", press: "Press or partnership", other: "Something else" };
 const MAX_NOTES = 30;
 const MAX_BODY = 4096;
 
@@ -118,6 +127,7 @@ async function subscribe(body) {
       },
       ConditionExpression: "attribute_not_exists(email)",
     }));
+    await bump("signups");
     await sendWelcome(email, token);
     return json(200, { ok: true, already: false });
   } catch (err) {
@@ -265,7 +275,91 @@ async function scoresWrite(body) {
   }
 }
 
+// A message from the contact page. It is stored, the owner is told by email, and the sender joins the
+// list only if they ticked the box. The row keeps what is needed to answer and nothing else.
+async function contact(body) {
+  if (body.website) return json(200, { ok: true }); // the hidden field; only bots fill it
+  const email = String(body.email || "").trim().toLowerCase();
+  const name = clean(body.name, 80);
+  const topic = Object.hasOwn(CONTACT_TOPICS, body.topic) ? body.topic : "other";
+  const message = String(body.message ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, 2000);
+  if (name.length < 2) return json(400, { ok: false, error: "Please tell us your name." });
+  if (!validEmail(email)) return json(400, { ok: false, error: "Please enter a valid email." });
+  if (message.length < 10) return json(400, { ok: false, error: "Please write a little more, so we can help." });
+  const now = new Date().toISOString();
+  const wantsNews = body.newsletter === true;
+  try {
+    await db.send(new UpdateCommand({
+      TableName: CONTACT_TABLE, Key: { id: `#day#${now.slice(0, 10)}` },
+      UpdateExpression: "ADD n :one SET expiresAt = :x",
+      ConditionExpression: "attribute_not_exists(n) OR n < :max",
+      ExpressionAttributeValues: { ":one": 1, ":max": CONTACT_DAILY_CAP, ":x": Math.floor(Date.now() / 1000) + 2 * 86400 },
+    }));
+  } catch (err) {
+    if (err?.name === "ConditionalCheckFailedException") return json(429, { ok: false, error: "We have had a lot of messages today. Please email us instead." });
+    console.error("contact cap error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not send your message. Please email us instead." });
+  }
+  const id = `${now}#${randomUUID().slice(0, 8)}`;
+  try {
+    await db.send(new PutCommand({
+      TableName: CONTACT_TABLE,
+      Item: { id, createdAt: now, status: "new", name, email, topic, message, newsletter: wantsNews, source: clean(body.source || "contact", 40) },
+    }));
+  } catch (err) {
+    console.error("contact error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not send your message. Please email us instead." });
+  }
+  try {
+    await ses.send(new SendEmailCommand({
+      FromEmailAddress: FROM_EMAIL, Destination: { ToAddresses: [CONTACT_TO] }, ReplyToAddresses: [email],
+      Content: { Simple: {
+        Subject: { Data: `Contact form: ${CONTACT_TOPICS[topic]}`, Charset: "UTF-8" },
+        Body: { Text: { Data: `From: ${name} <${email}>\nAbout: ${CONTACT_TOPICS[topic]}\nWants the newsletter: ${wantsNews ? "yes" : "no"}\n\n${message}\n\nReply to this email to answer.`, Charset: "UTF-8" } },
+      } },
+    }));
+  } catch (err) { console.error("contact notify error", err?.name || "error"); } // the message is saved either way
+  if (wantsNews) await subscribe({ email, source: "contact" });
+  return json(200, { ok: true });
+}
+
 // The two public lists are the same for everyone, so the CDN may keep them for half a minute.
+// ---- Numbers shown on the site: visits, sign-ups and who is here now ----
+// Counters only. No address, no device, nothing about the visitor is stored.
+// `#stats` holds the running totals; `#live#<minute>` rows count visits in one minute and delete themselves.
+const minuteKey = (ms) => `#live#${new Date(ms).toISOString().slice(0, 16)}`;
+async function bump(field) {
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: "#stats" },
+      UpdateExpression: "ADD #f :inc", ExpressionAttributeNames: { "#f": field }, ExpressionAttributeValues: { ":inc": 1 },
+    }));
+  } catch (err) { console.error("stats error", err?.name || "error"); }
+}
+// A page tells us it is open: `first` once per visit (counts a visit), then once a minute while it is on screen.
+async function hit(body) {
+  if (body.website) return json(200, { ok: true });
+  if (body.first === true) await bump("visits");
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: minuteKey(Date.now()) },
+      UpdateExpression: "ADD #f :inc SET expiresAt = :x", ExpressionAttributeNames: { "#f": "n" },
+      ExpressionAttributeValues: { ":inc": 1, ":x": Math.floor(Date.now() / 1000) + 600 },
+    }));
+  } catch (err) { console.error("live error", err?.name || "error"); }
+  return json(200, { ok: true });
+}
+async function statsRead() {
+  try {
+    const get = (email) => db.send(new GetCommand({ TableName: TABLE, Key: { email } })).then((r) => r.Item || {});
+    const [total, now, before] = await Promise.all([get("#stats"), get(minuteKey(Date.now())), get(minuteKey(Date.now() - 60000))]);
+    return json(200, { ok: true, visits: total.visits || 0, signups: total.signups || 0, live: Math.max(now.n || 0, before.n || 0) });
+  } catch (err) {
+    console.error("stats read error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not load the numbers." });
+  }
+}
+
 // A busy page then costs one function call per 30 seconds per edge, not two per visitor.
 // Browsers are told not to keep them (max-age=0), so a person always asks the CDN.
 const shared = (res) => res.statusCode === 200
@@ -281,6 +375,7 @@ export const handler = async (event) => {
   if (method === "GET") {
     if (route === "wall") return shared(await wallRead());
     if (route === "scores") return shared(await scoresRead());
+    if (route === "stats") return shared(await statsRead());
     return json(400, { ok: false, error: "Unknown route." });
   }
   if (method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
@@ -293,5 +388,7 @@ export const handler = async (event) => {
   if (route === "preferences") return preferences(body);
   if (route === "wall") return wallWrite(body);
   if (route === "scores") return scoresWrite(body);
+  if (route === "contact") return contact(body);
+  if (route === "hit") return hit(body);
   return json(400, { ok: false, error: "Unknown route." });
 };

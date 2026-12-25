@@ -1,0 +1,32 @@
+---
+import Panel from '../layouts/Panel.astro';
+import { templates } from '../data';
+const t = templates[2];
+---
+<Panel title="Templates" about="The emails themselves. Each one shares the same header, footer and unsubscribe link, so only the words change.">
+  <div class="grid3">
+    <div class="stack" style="gap:16px">
+      <div class="row" style="justify-content:space-between"><h2 class="t">All templates</h2><button type="button" class="primary">New template</button></div>
+      <div class="tpl">
+        {templates.map((x) => (
+          <section class={`card ${x.id === t.id ? 'sel' : ''}`}>
+            <div class="mini"><div class="mailview"><header><b>{x.subject}</b></header><div class="body"><h3>{x.h}</h3><p>{x.p}</p><span class="cta">{x.cta}</span></div></div></div>
+            <div><b>{x.name}</b><br /><span class="muted" style="font-size:12.5px">Used in: {x.used}</span></div>
+          </section>
+        ))}
+      </div>
+      <section class="card pad stack">
+        <b>Words you can drop in</b>
+        <div class="rule"><code>{'{{name}}'}</code><code>{'{{entries}}'}</code><code>{'{{days_in_a_row}}'}</code><code>{'{{top_skill}}'}</code><code>{'{{plan}}'}</code></div>
+        <p class="muted">Each is filled from the person's own account when the email is sent. A missing value leaves the sentence out.</p>
+      </section>
+    </div>
+    <section class="card pad stack">
+      <div class="row" style="justify-content:space-between"><b>{t.name}</b><button type="button" class="chip">Edit</button></div>
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="false">Computer</button><button role="tab" aria-selected="true">Phone</button><button role="tab" aria-selected="false">Dark</button><button role="tab" aria-selected="false">Plain text</button></div>
+      <div class="mailview phone"><header><b>{t.subject}</b><span>Flexmywork</span></header><div class="body"><h3>{t.h.replace('{{entries}}', '12')}</h3><p>{t.p}</p><span class="cta">{t.cta}</span></div><p class="foot">Choose which emails you get, or unsubscribe</p></div>
+      <p class="muted" style="font-size:12.5px">Shown with sample values: entries = 12.</p>
+      <div class="row"><button type="button" class="primary">Send me a test</button><button type="button" class="chip">Copy</button></div>
+    </section>
+  </div>
+</Panel>

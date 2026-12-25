@@ -1,0 +1,52 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Line from '../components/Line.astro';
+import Bars from '../components/Bars.astro';
+import Table from '../components/Table.astro';
+import { DAYS, visitors, joined, accounts, active, mrr, funnel, sources, cohorts, pages, feed, sum, fmt } from '../data';
+const shade = (p: number) => ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'][Math.min(6, Math.floor(p / 15))];
+---
+<Panel title="Dashboard" about="Whether Flexmywork is alive and growing: who came, who stayed, who pays." range>
+  <Kpis items={[
+    { label: 'Visitors', value: fmt(sum(visitors)), delta: 38, trend: visitors },
+    { label: 'Joined the list', value: fmt(sum(joined)), delta: 24, trend: joined },
+    { label: 'New accounts', value: fmt(sum(accounts)), delta: 41, trend: accounts },
+    { label: 'Active this week', value: fmt(active.at(-1)!), delta: 12, trend: active },
+    { label: 'Paying', value: '22', delta: 10, note: '6.9% of accounts' },
+    { label: 'Monthly revenue', value: `$${mrr.at(-1)}`, delta: 18, trend: mrr },
+  ]} />
+  <div class="grid3">
+    <Line title="New people per day" note="last 30 days" labels={DAYS} series={[{ name: 'Joined the list', values: joined }, { name: 'New accounts', values: accounts }]} />
+    <figure class="card chart">
+      <figcaption><b>From visitor to paying</b><span>last 30 days</span></figcaption>
+      <div class="bars">
+        {funnel.map((f, i) => (
+          <div class="bar-row" data-tip={`${f.stage}|${fmt(f.n)} people${i ? `|${((f.n / funnel[i - 1].n) * 100).toFixed(0)}% of the step before` : ''}`} style="grid-template-columns: 170px minmax(0,1fr) 92px">
+            <span class="bar-name">{f.stage}</span>
+            <span class="bar-track"><span class="bar-fill" style={`width:${Math.max((f.n / funnel[0].n) * 100, 1.5)}%`}></span></span>
+            <span class="bar-value">{fmt(f.n)} {i > 0 && <small>{((f.n / funnel[i - 1].n) * 100).toFixed(0)}%</small>}</span>
+          </div>
+        ))}
+      </div>
+    </figure>
+  </div>
+  <div class="grid2">
+    <Line title="Active people per day" note="wrote at least one entry" labels={DAYS} series={[{ name: 'Active people', values: active }]} />
+    <Bars title="Where visitors came from" note="last 30 days" rows={sources} />
+  </div>
+  <div class="grid3">
+    <section class="card">
+      <header class="bar"><div><b>Who keeps writing</b><span>of the accounts made in a week, the share still writing each week after</span></div></header>
+      <div class="scroll"><table class="heat">
+        <thead><tr><th>Joined week of</th><th>Accounts</th>{[0, 1, 2, 3, 4].map((w) => <th style="text-align:center">Week {w}</th>)}</tr></thead>
+        <tbody>{cohorts.map((c) => <tr><td>{c.week}</td><td>{c.size}</td>{[0, 1, 2, 3, 4].map((w) => c.kept[w] === undefined ? <td></td> : <td class={`c ${c.kept[w] < 45 ? 'light' : ''}`} style={`background:${shade(c.kept[w])}`} data-tip={`Joined ${c.week}|Week ${w}: ${c.kept[w]}% still writing`}>{c.kept[w]}%</td>)}</tr>)}</tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <header class="bar"><div><b>Just now</b></div></header>
+      <ul class="feed">{feed.map(([when, kind, what]) => <li><time>{when}</time><div><b>{kind}</b><span>{what}</span></div></li>)}</ul>
+    </section>
+  </div>
+  <Table title="Most read pages" note="last 30 days" columns={['Page', 'Views', 'Time on page', 'Joined the list']} rows={pages} />
+</Panel>

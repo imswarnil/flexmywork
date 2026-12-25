@@ -1,0 +1,16 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Bars from '../components/Bars.astro';
+import Table from '../components/Table.astro';
+import { queries, bots, aiAnswers, readiness } from '../data';
+---
+<Panel title="Search and AI" about="How people find the site through search engines, and how AI assistants read and quote it." range>
+  <Kpis items={[{ label: 'Search clicks', value: '746', delta: 22 }, { label: 'Times shown in search', value: '6,820', delta: 31 }, { label: 'Average position', value: '7.1' }, { label: 'AI crawler visits', value: '1,573', delta: 44 }, { label: 'Visits from AI answers', value: '566', delta: 61 }]} />
+  <Table title="Is the site ready to be read?" note="checked on every deploy" columns={['Check', 'State']} rows={readiness} />
+  <div class="grid2">
+    <Table title="Searches that showed the site" note="from Google Search Console, once connected" columns={['Search', 'Shown', 'Clicks', 'Clicked', 'Position']} rows={queries} />
+    <Bars title="AI crawlers reading the site" note="visits, last 30 days" rows={bots} />
+  </div>
+  <Table title="Visits from AI answers" note="people who clicked through from an assistant" columns={['Assistant', 'Visits', 'A question it answered with us']} rows={aiAnswers} />
+</Panel>

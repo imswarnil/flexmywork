@@ -1,0 +1,62 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Icon from '../components/Icon.astro';
+import { journeys, templates } from '../data';
+const t = templates[1];
+---
+<Panel title="Journeys" about="Emails that go out by themselves when something happens. Build the flow: what starts it, how long to wait, which way to go, what to send.">
+  <div class="builder">
+    <section class="card pad stack">
+      <div class="row" style="justify-content:space-between"><b>Journeys</b><button type="button" class="primary">New</button></div>
+      {journeys.map((j) => (
+        <div class="msg" style={j.name === 'First week' ? 'border-color:var(--ink)' : ''}>
+          <div class="row" style="justify-content:space-between"><b>{j.name}</b><span class="pill"><i aria-hidden="true" style={`color:var(--${j.state === 'Live' ? 'good' : j.state === 'Draft' ? 'warn' : 'muted'})`}>●</i>{j.state}</span></div>
+          <small>when someone {j.when}</small>
+        </div>
+      ))}
+      <p class="muted" style="font-size:12.5px">A person is in one step at a time and leaves the moment they unsubscribe.</p>
+    </section>
+
+    <section class="stack">
+      <div class="row" style="justify-content:space-between"><b style="font-size:16px">First week</b><div class="row"><span class="pill warn"><i aria-hidden="true">▲</i>Draft</span><button type="button" class="chip">Test on me</button><button type="button" class="primary">Turn on</button></div></div>
+      <div class="canvas">
+        <div class="node trigger"><span class="ni"><Icon name="zap" /></span><b>Starts when</b><small>someone creates an account</small></div>
+        <span class="wire"></span>
+        <div class="node send sel"><span class="ni"><Icon name="mail" /></span><b>Send "Your first entry"</b><small>at once</small></div>
+        <span class="wire"></span>
+        <div class="node"><span class="ni"><Icon name="clock" /></span><b>Wait 2 days</b><small>send at 9 am, their time</small></div>
+        <span class="wire"></span>
+        <div class="node cond"><span class="ni"><Icon name="split" /></span><b>Has written an entry?</b><small>entries ≥ 1</small></div>
+        <div class="fork">
+          <div><span class="tag">Yes</span>
+            <div class="node send"><span class="ni"><Icon name="mail" /></span><b>Send "Tags and links"</b><small>day 2</small></div>
+            <span class="wire"></span>
+            <div class="node"><span class="ni"><Icon name="clock" /></span><b>Wait 4 days</b><small></small></div>
+            <span class="wire"></span>
+            <div class="node send"><span class="ni"><Icon name="mail" /></span><b>Send "Your week"</b><small>day 6</small></div>
+          </div>
+          <div><span class="tag">No</span>
+            <div class="node send"><span class="ni"><Icon name="mail" /></span><b>Send "One line is enough"</b><small>day 2</small></div>
+            <span class="wire"></span>
+            <div class="node"><span class="ni"><Icon name="users" /></span><b>Add tag "new-and-stuck"</b><small>shows up in Signals</small></div>
+            <span class="wire"></span>
+            <button type="button" class="add" aria-label="Add a step">+</button>
+          </div>
+        </div>
+        <span class="wire"></span>
+        <div class="node"><span class="ni"><Icon name="flag" /></span><b>End</b><small>goal: wrote on 3 different days</small></div>
+      </div>
+    </section>
+
+    <section class="card pad stack">
+      <b>Step: send an email</b>
+      <label class="field">Template<select>{templates.map((x) => <option selected={x.id === t.id}>{x.name}</option>)}</select></label>
+      <label class="field">Subject<input type="text" value={t.subject} /></label>
+      <label class="field">Only if<select><option>Always</option><option>Plan is Free</option><option>Has a tag…</option><option>Country is…</option></select></label>
+      <label class="field">Counts as the topic<select><option>Tips and stories</option><option>Product updates</option><option>Launch and early access</option></select></label>
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Preview</button><button role="tab" aria-selected="false">Phone</button><button role="tab" aria-selected="false">Plain text</button></div>
+      <div class="mailview"><header><b>{t.subject}</b><span>Flexmywork · to sample-person</span></header><div class="body"><h3>{t.h}</h3><p>{t.p}</p><span class="cta">{t.cta}</span></div><p class="foot">Choose which emails you get, or unsubscribe</p></div>
+      <div class="row"><button type="button" class="chip">Edit template</button><button type="button" class="chip">Send me a test</button></div>
+    </section>
+  </div>
+</Panel>

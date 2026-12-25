@@ -1,0 +1,19 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Table from '../components/Table.astro';
+import { cases, thread } from '../data';
+---
+<Panel title="Cases" about="Every question, bug report or request from a person, from first message to closed. The contact form on the site opens a case.">
+  <Kpis items={[{ label: 'Waiting on us', value: '3' }, { label: 'Waiting on them', value: '1' }, { label: 'Closed this month', value: '14' }, { label: 'Median first reply', value: '3 h' }, { label: 'From the contact form', value: '9', note: 'this month' }]} />
+  <div class="grid3">
+    <Table title="Open and recent" search="Search cases" filters={['Status', 'Kind']} columns={['Case', 'Person', 'Subject', 'Kind', 'Status', 'Priority', 'Open for']} rows={cases} />
+    <section class="card pad stack">
+      <div class="row" style="justify-content:space-between"><b>#1042 · Cannot download my resume as PDF</b></div>
+      <div class="row"><span class="pill bad"><i aria-hidden="true">◆</i>Waiting on us</span><span class="pill muted"><i aria-hidden="true">○</i>Bug</span></div>
+      {thread.map(([who, when, text], i) => <div class={`msg ${i ? 'ours' : ''}`}><small>{who} · {when}</small>{text}</div>)}
+      <textarea rows="3" placeholder="Write a reply…" aria-label="Reply"></textarea>
+      <div class="row"><button type="button" class="primary">Send reply</button><button type="button" class="chip">Close case</button></div>
+    </section>
+  </div>
+</Panel>

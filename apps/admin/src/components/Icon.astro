@@ -1,0 +1,38 @@
+---
+// Line icons, drawn here so the panel loads nothing from outside. 24 box, 1.8 stroke.
+interface Props { name: string; size?: number }
+const { name, size = 17 } = Astro.props;
+const D: Record<string, string> = {
+  dashboard: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z',
+  chart: 'M3 20h18M6 20v-7M11 20V5M16 20v-10M21 20v-4',
+  zap: 'M13 2 4 14h7l-1 8 9-12h-7z',
+  users: 'M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M21 20v-1a4 4 0 0 0-3-3.9M15.5 4.2a3.5 3.5 0 0 1 0 6.6',
+  inbox: 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5',
+  pen: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  comment: 'M4 5h16v11H10l-5 4v-4H4z',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4',
+  board: 'M4 4h16v12H4zM8 20h8M12 16v4M8 8h5M8 11h8',
+  mail: 'M3 6h18v12H3zM3 7l9 7 9-7',
+  flow: 'M5 3h5v5H5zM14 16h5v5h-5zM7.500 8v3a4 4 0 0 0 4 4H14',
+  template: 'M4 4h16v16H4zM4 9h16M9 9v11',
+  vote: 'M12 5l7 8H5zM5 18h14',
+  release: 'M12 19V5M5 12l7-7 7 7',
+  money: 'M12 3v18M16.5 7.500C15.700 6.300 14.100 5.500 12 5.500 9.500 5.500 7.500 6.700 7.500 8.700c0 4.300 9.500 2 9.500 6.300 0 2-2.200 3.300-5 3.300-2.300 0-4.200-.9-5-2.300',
+  settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2',
+  split: 'M12 3v6M12 9l-6 5v7M12 9l6 5v7',
+  flag: 'M5 21V4h12l-2 4 2 4H5',
+  edit: 'M12 20h8M4 20l1-4L16 5l3 3L8 19z',
+  list: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01',
+  quote: 'M5 17c2-1 3-3 3-5H5V7h5v5c0 3-2 5-5 5M14 17c2-1 3-3 3-5h-3V7h5v5c0 3-2 5-5 5',
+  link: 'M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9.500h.01',
+  merge: 'M6 4v6a6 6 0 0 0 6 6h6M6 4 3.500 6.500M6 4l2.500 2.500M18 16l-2.500-2.500M18 16l-2.500 2.500M6 14v6',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.500 2.500 3.500 5.500 3.500 9s-1 6.500-3.500 9c-2.500-2.500-3.500-5.500-3.500-9s1-6.500 3.500-9',
+  up: 'M7 11v9H4v-9zM7 11l4-8c1.500 0 2.500 1 2.500 2.500V9h5a2 2 0 0 1 2 2.300l-1 7a2 2 0 0 1-2 1.700H7',
+  down: 'M7 13V4H4v9zM7 13l4 8c1.500 0 2.500-1 2.500-2.500V15h5a2 2 0 0 0 2-2.300l-1-7A2 2 0 0 0 17.500 4H7',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
+};
+---
+<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d={D[name] ?? D.dashboard} /></svg>

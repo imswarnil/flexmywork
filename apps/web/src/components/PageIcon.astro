@@ -1,0 +1,19 @@
+---
+// Line icons for page headers and blog tags, drawn on a 24 grid. `forTag` picks one from a post's tag.
+interface Props { name: string; size?: number }
+const { name, size = 24 } = Astro.props;
+export const ICONS: Record<string, string> = {
+  blog: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  contact: 'M3 6h18v12H3zM3 7l9 7 9-7',
+  legal: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+  idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z',
+  ai: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z',
+  note: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
+  doc: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
+  check: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
+  chat: 'M4 5h16v11H10l-5 4v-4H4z',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+};
+export const forTag = (tag: string) => /ai/i.test(tag) ? 'ai' : /idea/i.test(tag) ? 'idea' : /ship|release|build/i.test(tag) ? 'check' : 'blog';
+---
+<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONS[name] ?? ICONS.blog} /></svg>

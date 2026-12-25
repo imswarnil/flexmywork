@@ -7,11 +7,62 @@ with placeholders: the shape is decided, the features are not built.
 
 | Piece | Where | What it is | State |
 | --- | --- | --- | --- |
-| Website | `apps/web` | the public site, www.flexmywork.com | live |
+| Website | `apps/web` | the public site, flexmywork.com | live |
 | App | `apps/app` | **one** codebase (Expo) that becomes the web app, the iOS app and the Android app | skeleton, four placeholder sections |
 | Admin panel | `apps/admin` | for the team only: users, newsletter, email journeys, cases, roadmap votes, money, releases | skeleton, sample numbers, not deployed |
 | API | `services/api` | one function: newsletter, wall, scores today; accounts and the log later | live (newsletter part) |
 | Data shapes | `packages/shared` | one description of the data that the app, admin and API all use | written, not stored yet |
+
+## Where each piece lives
+
+| Piece | Address | Hosting |
+| --- | --- | --- |
+| Website, blog, legal pages | `flexmywork.com` | S3 + CloudFront (as today) |
+| Web app | `app.flexmywork.com` | its own S3 bucket + CloudFront distribution |
+| Admin panel | `admin.flexmywork.com` | its own S3 bucket + CloudFront distribution |
+| API | `/api/*` on each of the three | the same Lambda functions behind each distribution |
+
+Subdomains, not `/app` and `/admin` paths, on purpose. A browser treats each subdomain as a separate
+site, so a script injected into a blog post or the marketing site cannot read an app or admin
+session; the admin panel can be locked down harder (never cached, never indexed, strict security
+headers); and each can be deployed or rolled back alone. It costs nothing extra: a CloudFront
+distribution and a bucket have no standing charge.
+
+All three are static files plus the API, in this one repository. A second web app later is one more
+folder in `apps/` and one more bucket and distribution.
+
+## The blog and the legal pages
+
+- Blog: one Markdown file per post in `apps/web/src/content/blog/`. `draft: true` keeps a post off
+  production but shows it on staging. Merge to `main` to publish.
+- `/privacy`, `/terms`, `/contact` are plain pages in `apps/web/src/pages/`. The legal texts are
+  drafts for the waitlist stage and need the owner's review before the product opens.
+
+## Who can open the admin panel
+
+- The owner is `admin@flexmywork.com`. Only the owner can add or remove admins.
+- Sign-in is email and password **plus a code sent by email, every time** (Cognito with email as the
+  second step). No "remember this device".
+- Roles are Cognito groups: `owner`, `admin`, `moderator`, `support`, `viewer`. The owner invites a
+  person by email and picks the role. The API checks the role on every admin request; the panel
+  only hides what a role cannot use.
+- Admin accounts live in their own user pool, separate from customers, so a customer account can
+  never become an admin by mistake.
+
+## Where the numbers come from
+
+The admin dashboard needs three kinds of numbers. Each has one source, added in this order:
+
+| Numbers | Source | Cost | When |
+| --- | --- | --- | --- |
+| Accounts, entries, who keeps writing, paying, cases, votes | our own database, through the admin API | nothing extra | with sign-in |
+| Which searches bring people to the site | Google Search Console (no script on the site, no cookies) | free | now: the owner verifies the domain |
+| How people move through the app: funnels, drop-off | PostHog, in the app only, cookieless, EU hosting | free up to a large monthly allowance | once people use the app |
+| Revenue, failed payments | the payments provider | its fees | with the paid plan |
+
+Not Google Analytics: it sets cookies, needs a consent banner, and the privacy page promises no
+tracking on the website. Visitor counts for the website can come from CloudFront's own reports.
+When any of these is switched on, the privacy page changes first.
 
 ## One database for web, iOS and Android
 
@@ -60,6 +111,6 @@ version tag is pushed. It needs the accounts below and one secret (an Expo token
 
 1. Sign-in and the app table: a person can write and read their own log (web first).
 2. Wire the admin overview and users to real numbers; give the panel sign-in; deploy it.
-3. Résumé from the log (the AI part).
+3. Resume from the log (the AI part).
 4. Phone builds to TestFlight and Play internal testing.
 5. Cases, roadmap votes, email journeys, payments: in the order people ask for them.

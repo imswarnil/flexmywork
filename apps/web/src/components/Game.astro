@@ -6,7 +6,7 @@
 <section class="mx-auto w-full max-w-5xl px-6 pb-24" aria-labelledby="game-title" data-game>
   <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">Why is there a game on a résumé site?</p>
+      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-muted">Why is there a game on a resume site?</p>
       <h2 id="game-title" class="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold leading-none tracking-[-0.035em]">How fast can you log?</h2>
       <p class="mt-3 max-w-[46ch] text-[0.98rem] leading-snug text-soft">Because a log is only as good as what you type into it. Also, you were going to procrastinate anyway. The top 3, with an email on the list, get 1 month free at launch.</p>
       <button type="button" data-play-full class="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[0.95rem] font-semibold text-bg transition hover:bg-accent">
@@ -69,7 +69,6 @@
 
 <script>
   import { postJson } from '../lib/api';
-  import { unlock, key, ding } from '../lib/typesound';
 
   type Word = { text: string; x: number; y: number; w: number; typo: boolean };
   type Pop = { x: number; y: number; t: number; text: string };
@@ -218,15 +217,15 @@
       // the lowest matching word is the most urgent one
       const match = words.filter((w) => w.text.startsWith(next)).sort((a, b) => b.y - a.y)[0];
       if (!match) {
-        misses += 1; shake = 0.12; key(true);
+        misses += 1; shake = 0.12;
         const cur = words.find((w) => buf && w.text.startsWith(buf));
         if (cur) cur.typo = true;
         return;
       }
-      hits += 1; buf = next; key();
+      hits += 1; buf = next;
       if (match.text === next) {
         const gain = next.length * 10 + (match.typo ? 0 : next.length * 5);
-        score += gain; logged += 1; buf = ''; ding();
+        score += gain; logged += 1; buf = '';
         words = words.filter((w) => w !== match);
         pops.push({ x: match.x + match.w / 2, y: match.y, t: 0, text: `logged +${gain}` });
       }
@@ -241,7 +240,6 @@
     };
 
     const start = () => {
-      unlock();
       words = []; landed = []; pops = []; buf = '';
       score = 0; hits = 0; misses = 0; logged = 0; elapsed = 0; spawnIn = 0.4;
       overlay.style.display = 'none';

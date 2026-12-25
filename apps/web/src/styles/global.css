@@ -82,3 +82,9 @@ body {
   .js .rv { opacity: 1; transform: none; transition: none; }
   .typed .ch.rest, .js .typed .ch.on { animation: none; }
 }
+
+/* menu links with an icon; the label hides on a narrow phone */
+.nav-link { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 99px; padding: 0.4rem 0.7rem; transition: color 0.15s, background 0.15s; }
+.nav-link:hover { color: var(--ink); background: rgb(20 22 26 / 0.05); }
+.nav-link.icon-only { padding: 0.45rem; }
+@media (max-width: 560px) { .nav-link span { display: none; } .nav-link { padding: 0.5rem; } }

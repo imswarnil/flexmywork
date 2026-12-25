@@ -1,0 +1,14 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Table from '../components/Table.astro';
+import { blogPosts } from '../data';
+const count = (s: string) => String(blogPosts.filter((p) => p.status === s).length);
+---
+<Panel title="Blog" about="Posts for the website. A post goes live on the site, the RSS feed and the files AI assistants read.">
+  <Kpis items={[{ label: 'Published', value: count('Published') }, { label: 'Drafts', value: count('Draft') }, { label: 'Scheduled', value: count('Scheduled') }, { label: 'Views, 30 days', value: '1,120' }, { label: 'Joined the list from a post', value: '68' }]} />
+  <Table title="Posts" search="Search posts" filters={['Status', 'Tag']} action="New post" actionHref="/blog-editor?new=1"
+    columns={['Title', 'Status', 'Tag', 'Views', 'Comments', 'Likes', 'Dislikes', 'Date', '']}
+    rows={blogPosts.map((p, i) => [p.title, p.status, p.tag, p.views, p.comments, p.likes, p.dislikes, p.date, { label: 'Edit', href: `/blog-editor?post=${i}`, chip: true }])} />
+  <p class="muted">Comments and reactions are on the <a class="link" href="/comments">Comments</a> page.</p>
+</Panel>

@@ -4,7 +4,7 @@ import { renderEmail } from "./layout.mjs";
 // Who gets it: only people who chose this topic (see ../topics.mjs).
 export const topic = "product";
 
-export function renderUpdateEmail({ siteUrl = "https://www.flexmywork.com", unsubscribeUrl = "" } = {}) {
+export function renderUpdateEmail({ siteUrl = "https://flexmywork.com", unsubscribeUrl = "" } = {}) {
   return renderEmail({
     subject: "Flexmywork is open",
     preheader: "The first version is live. Here is what you can do today.",

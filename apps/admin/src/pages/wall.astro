@@ -1,0 +1,13 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import { wall } from '../data';
+---
+<Panel title="Wall" about="The notes people pinned on the website. Take one down if it should not be there.">
+  <Kpis items={[{ label: 'Notes on the wall', value: '47' }, { label: 'With a GIF', value: '18' }, { label: 'Taken down', value: '2' }, { label: 'Wall', value: 'Open', note: 'people can pin new notes' }]} />
+  <section class="card">
+    <header class="bar"><div><b>Latest notes</b><span>email addresses are never shown, here or on the site</span></div><div class="tools"><button type="button" class="chip">Close the wall</button></div></header>
+    <div class="scroll"><table><thead><tr><th>Note</th><th>GIF</th><th>Pinned</th><th></th></tr></thead>
+      <tbody>{wall.map(([text, when, gif]) => <tr><td style="white-space:normal">{text}</td><td>{gif ? 'yes' : '-'}</td><td>{when}</td><td style="text-align:right"><button type="button" class="danger">Take down</button></td></tr>)}</tbody></table></div>
+  </section>
+</Panel>

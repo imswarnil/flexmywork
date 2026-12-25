@@ -1,0 +1,15 @@
+---
+// Small icons for the menu. Line icons are drawn here; the GitHub mark comes from simple-icons.
+import { siGithub } from 'simple-icons';
+interface Props { name: string }
+const { name } = Astro.props;
+const D: Record<string, string> = {
+  blog: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  contact: 'M3 6h18v12H3zM3 7l9 7 9-7',
+  note: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
+  board: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8',
+};
+---
+{name === 'github'
+  ? <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={siGithub.path} /></svg>
+  : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={D[name]} /></svg>}
