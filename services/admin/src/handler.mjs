@@ -14,10 +14,14 @@
 //   POST /wall-remove   { id }                                          take one note down
 //   GET  /people, POST /person, /person-remove                          the list as a table: edit, unsubscribe, delete
 //   GET  /campaigns, POST /campaign, -preview, -test, -send, -remove    write a newsletter, pick who gets it, send it
-//   POST /message-reply { id, text }                                    answer a message from admin@flexmywork.com
+//   POST /message-reply { id, text, done? }, /message-preview           answer a message from admin@flexmywork.com; `done` closes it
+//   GET  /signin-email, POST /signin-email, -test                       the email that carries the sign-in code (signin.mjs)
 //   GET  /content, POST /content                                        the roadmap and changelog shown on the site
 //   GET  /media, POST /upload                                           pictures, kept at flexmywork.com/media/
 //   GET  /posts, POST /post-read, /post, /post-preview, /post-remove   blog posts written here (blog.mjs)
+//   POST /post-import { slug }                                          move a post that is a file in the repository into the console
+//   GET  /templates, POST /template, -preview, -test                    the emails we send by ourselves: words, preview, a test to you
+//   GET  /support, POST /support-thread, -reply, -close                 what people write from inside the app, and our answers (support.mjs)
 //   POST /site-rebuild                                                  ask for the site to be built now
 //   GET  /usage         how much of each service was used in the last 30 days
 //   GET  /app-usage     sign-ins, people active and feature use in the app, per day. Numbers only (appusage.mjs)
@@ -43,6 +47,8 @@ import * as blog from "./blog.mjs";
 import * as accounts from "./accounts.mjs";
 import { appUsage } from "./appusage.mjs";
 import { makeSearch } from "./search.mjs";
+import * as support from "./support.mjs";
+import * as signin from "./signin.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
@@ -116,9 +122,9 @@ async function people() {
 
 async function overview() {
   const minute = (ms) => `#live#${new Date(ms).toISOString().slice(0, 16)}`;
-  const [stats, now, before, votes, list, messages, settings, src, content] = await Promise.all([
+  const [stats, now, before, votes, list, messages, settings, src, content, threads] = await Promise.all([
     row("#stats"), row(minute(Date.now())), row(minute(Date.now() - 60000)), row("#votes"),
-    soft("people", people), soft("messages", readMessages), row("#settings"), row(`#src#${day(Date.now()).slice(0, 7)}`), row("#content"),
+    soft("people", people), soft("messages", readMessages), row("#settings"), row(`#src#${day(Date.now()).slice(0, 7)}`), row("#content"), soft("support", support.threadRows),
   ]);
   // visits and sign-ups per day, from the counters the public API keeps
   const dates = Array.from({ length: 30 }, (_, i) => day(Date.now() - (29 - i) * 86400000));
@@ -133,6 +139,8 @@ async function overview() {
     trend, notes, wallCount: list ? list.notes : null,
     latestMessages: messages ? messages.slice(0, 4).map((m) => ({ name: m.name, topic: m.topic, status: m.status, createdAt: m.createdAt, message: String(m.message || "").slice(0, 140) })) : null,
     newMessages: messages ? messages.filter((m) => m.status === "new").length : null,
+    // the support inbox as numbers: how many wait to be opened, and how many wait for an answer
+    supportUnread: threads ? threads.filter((t) => t.unread).length : null, supportOpen: threads ? threads.filter((t) => t.status === "open").length : null,
     sources: Object.entries(sources).map(([name, visits]) => ({ name, visits })).sort((a, b) => b.visits - a.visits),
     votes: cards.map((id) => ({ id, votes: Math.max(0, votes[id] || 0) })).sort((a, b) => b.votes - a.votes),
     emailStopped: settings.emailsOff === true,
@@ -179,7 +187,7 @@ async function readMessages() {
     .map((m) => ({ id: m.id, createdAt: m.createdAt, status: m.status || "new", name: m.name, email: m.email, topic: m.topic, message: m.message, source: m.source, replies: m.replies || [] }));
 }
 async function messageWrite(body) {
-  if (typeof body.id !== "string" || body.id.length > 80 || !["new", "done"].includes(body.status)) return json(400, { ok: false, error: "Unknown message." });
+  if (typeof body.id !== "string" || body.id.length > 80 || !["new", "answered", "done"].includes(body.status)) return json(400, { ok: false, error: "Unknown message." });
   try {
     await db.send(new UpdateCommand({
       TableName: CONTACT_TABLE, Key: { id: body.id },
@@ -293,6 +301,8 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "templates") return await manage.templateRead();
       if (route === "posts") return await blog.postList({ site: true });
       if (route === "accounts") return await accounts.accountList(who);
+      if (route === "support") return await support.supportList();
+      if (route === "signin-email") return await signin.signinRead();
       if (route === "app-usage") return await appUsage();
       if (route === "costs") return await costs();
       return json(400, { ok: false, error: "Unknown route." });
@@ -300,11 +310,12 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
     let body;
     try {
       const text = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
-      if (text.length > (route === "upload" ? MAX_UPLOAD : route === "post" || route === "post-preview" ? MAX_POST : MAX_BODY)) throw new Error("too large");
+      if (text.length > (route === "upload" ? MAX_UPLOAD : route === "post" || route === "post-preview" || route === "content" || route === "signin-email" || route === "signin-email-test" ? MAX_POST : MAX_BODY)) throw new Error("too large");
       body = JSON.parse(text);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
     } catch { return json(400, { ok: false, error: "Invalid request." }); }
     if (route === "search") return await search(body);
+    if (route === "message-preview" || route === "template-preview" || route === "post-preview" || route === "campaign-preview") return await { "message-preview": manage.messagePreview, "template-preview": manage.templatePreview, "post-preview": blog.postPreview, "campaign-preview": manage.campaignPreview }[route](body);   // a look changes nothing: not logged, and the search keeps what it read
     console.log("admin change", route);   // what was changed, never by whom or with what
     search.forget();
     if (route === "email") return await emailWrite(body);
@@ -312,8 +323,9 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
     if (route === "wall-remove") return await wallRemove(body);
     const change = { person: manage.personWrite, "person-remove": manage.personRemove, campaign: manage.campaignWrite, "campaign-preview": manage.campaignPreview,
       "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,
-      "message-reply": manage.messageReply, content: manage.contentWrite, upload: manage.mediaUpload,
-      template: manage.templateWrite, "template-preview": manage.templatePreview,
+      "message-reply": manage.messageReply, "message-preview": manage.messagePreview, "signin-email": signin.signinWrite, "signin-email-test": signin.signinTest, content: manage.contentWrite, upload: manage.mediaUpload,
+      template: manage.templateWrite, "template-preview": manage.templatePreview, "template-test": manage.templateTest,
+      "post-import": blog.postImport, "support-thread": support.supportThread, "support-reply": support.supportReply, "support-close": support.supportClose,
       "post-read": blog.postRead, post: blog.postWrite, "post-preview": blog.postPreview, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild,
       "account-invite": accounts.accountInvite, "account-disable": accounts.accountDisable, "account-enable": accounts.accountEnable, "account-remove": accounts.accountRemove }[route];
     if (change) return await change(body, who);

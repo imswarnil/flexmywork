@@ -92,6 +92,7 @@ const cols = [
 
 <script>
   import { postJson } from '../lib/api';
+  import { watchCaptcha, captchaToken, resetCaptcha } from '../lib/captcha';
   // Votes. The counts come from the API; which cards are yours is kept in this browser and corrected
   // by the API's answer, since the API is what counts one vote per visitor.
   const board = document.querySelector<HTMLElement>('.board')!;
@@ -157,6 +158,7 @@ const cols = [
   document.querySelector('[data-idea-open]')!.addEventListener('click', () => box.showModal());
   box.querySelector('[data-idea-close]')!.addEventListener('click', () => box.close());
   box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+  watchCaptcha(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     msg.className = 'msg';
@@ -165,10 +167,10 @@ const cols = [
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('email'))) { msg.textContent = 'Please enter a valid email.'; return; }
     send.disabled = true; msg.textContent = 'Sending...';
     try {
-      const res = await postJson('/api/contact', { name: val('name'), email: val('email'), topic: 'idea', message: val('message'), newsletter: false, website: val('website'), source: 'roadmap' });
+      const res = await postJson('/api/contact', { name: val('name'), email: val('email'), topic: 'idea', message: val('message'), newsletter: false, website: val('website'), source: 'roadmap', captcha: await captchaToken(form) });
       const data = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
       if (res.ok && data?.ok) { form.reset(); msg.className = 'msg ok'; msg.textContent = 'Thank you. Your idea is in.'; }
-      else msg.textContent = data?.error || 'Could not send it. Please email admin@flexmywork.com.';
+      else { if (data?.captcha) resetCaptcha(form); msg.textContent = data?.error || 'Could not send it. Please email admin@flexmywork.com.'; }
     } catch { msg.textContent = 'Could not send it. Please email admin@flexmywork.com.'; }
     send.disabled = false;
   });

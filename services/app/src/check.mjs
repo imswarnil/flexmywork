@@ -3,6 +3,7 @@
 import { LIMITS } from "./limits.mjs";
 import { cleanGif } from "../../api/src/gif.mjs";
 import { ID } from "./store.mjs";
+import { HANDLE } from "./scope.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
 export class Refused extends Error {
@@ -99,7 +100,9 @@ function id(v, gone) {
 }
 /** Refuses when any text in `out` holds a real key. Run by every check below, on everything it lets through. */
 function guard(out) {
-  const texts = Object.values(out).flat().filter((v) => typeof v === "string");
+  const texts = [];
+  const walk = (v) => { if (typeof v === "string") texts.push(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); };   // lists, and lists of objects
+  walk(out);
   if (looksSecret(texts.join("\n"))) throw new Refused(SECRET_LINE);
   return out;
 }
@@ -134,6 +137,17 @@ export function entryFields(body, { create }) {
   return guard(out);
 }
 
+/** Where the person studied: each a school or a degree, and when. */
+function education(v) {
+  if (!Array.isArray(v) || v.length > LIMITS.education) throw new Refused(`Education: a list of up to ${LIMITS.education}.`);
+  return v.map((e) => {
+    if (!e || typeof e !== "object" || Array.isArray(e)) throw new Refused(`Education: a list of up to ${LIMITS.education}.`);
+    const out = { school: oneLine(e.school ?? "", LIMITS.school, "The school"), degree: oneLine(e.degree ?? "", LIMITS.degree, "The degree"), start: month(e.start ?? "", "The start"), end: month(e.end ?? "", "The end") };
+    if (!out.school && !out.degree) throw new Refused("Each line of education needs a school or a degree.");
+    return out;
+  });
+}
+
 /** The parts of a profile that were sent, checked. */
 export function profileFields(body) {
   const out = {};
@@ -143,6 +157,7 @@ export function profileFields(body) {
   if (body.targetRole !== undefined) out.targetRole = oneLine(body.targetRole, LIMITS.targetRole, "The role you want");
   if (body.about !== undefined) out.about = block(body.about, LIMITS.about, "The about text");
   if (body.links !== undefined) out.links = links(body.links, LIMITS.profileLinks);
+  if (body.education !== undefined) out.education = education(body.education);
   return guard(some(out));
 }
 
@@ -177,6 +192,7 @@ export function projectFields(body, { create }) {
 }
 
 export const LEVELS = ["beginner", "intermediate", "advanced", "expert"];
+const ICON = new RegExp(`^[a-z0-9-]{1,${LIMITS.icon}}$`);
 export function skillFields(body) {
   const out = { name: oneLine(body.name ?? "", LIMITS.skillName, "The skill") };
   if (!out.name) throw new Refused("A skill needs a name.");
@@ -185,6 +201,10 @@ export function skillFields(body) {
     out.level = body.level;
   }
   if (body.wantToLearn !== undefined) out.wantToLearn = yesNo(body.wantToLearn, "Want to learn");
+  if (body.icon !== undefined) {
+    if (typeof body.icon !== "string" || (body.icon !== "" && !ICON.test(body.icon))) throw new Refused("An icon is a short lower-case name.");
+    out.icon = body.icon;   // "" takes the person's choice off
+  }
   return guard(out);
 }
 
@@ -242,4 +262,124 @@ export function gifQuery(body) {
   const q = oneLine(body.q ?? "", LIMITS.gifQuery, "The search");
   if (!q) throw new Refused("Type something to search for.");
   return guard({ q }).q;
+}
+
+// ---- Documents: names, notes and links. No file is stored. ----
+const webLink = (v, what) => {
+  const out = oneLine(v, LIMITS.linkLength, what);
+  if (out && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(out)) throw new Refused("The link must be a web address.");
+  return out;
+};
+export function folderFields(body, { create }) {
+  const out = {};
+  if (body.name !== undefined || create) {
+    out.name = oneLine(body.name ?? "", LIMITS.folderName, "The folder name");
+    if (!out.name) throw new Refused("A folder needs a name.");
+  }
+  if (body.parentId !== undefined) out.parentId = id(body.parentId, "That folder is no longer here.");   // "" moves it to the top
+  return guard(create ? out : some(out));
+}
+export const DOC_KINDS = ["offer", "payslip", "certificate", "letter", "review", "id", "resume", "contract", "other"];
+export function docFields(body, { create }) {
+  const out = {};
+  if (body.name !== undefined || create) {
+    out.name = oneLine(body.name ?? "", LIMITS.docName, "The document name");
+    if (!out.name) throw new Refused("A document needs a name.");
+  }
+  if (body.folderId !== undefined) out.folderId = id(body.folderId, "That folder is no longer here.");
+  if (body.kind !== undefined) {
+    if (!DOC_KINDS.includes(body.kind)) throw new Refused("Unknown kind of document.");
+    out.kind = body.kind;
+  }
+  if (body.note !== undefined) out.note = block(body.note, LIMITS.docNote, "The note");
+  if (body.link !== undefined) out.link = webLink(body.link, "The link");
+  if (body.tags !== undefined) out.tags = tags(body.tags);
+  if (body.companyId !== undefined) out.companyId = id(body.companyId, "That company is no longer here.");
+  if (body.date !== undefined) {
+    if (body.date !== "" && (!realDay(body.date) || body.date < "1950-01-01")) throw new Refused("That date is not one we can use.");
+    out.date = body.date;
+  }
+  return guard(create ? out : some(out));
+}
+
+// ---- The website: a handle, a theme, and what is shown ----
+export const THEMES = ["paper", "ink", "mono", "serif", "bold", "grid"];
+/** Words that can never be a handle: our own pages and names, and words a stranger could pass off as us. */
+export const RESERVED = new Set(["about", "account", "accounts", "admin", "administrator", "api", "app", "apps", "assets", "auth", "billing", "blog", "board", "careers", "changelog",
+  "claude", "contact", "dashboard", "docs", "download", "email", "faq", "feedback", "flexa", "flexmywork", "guide", "guides", "help", "home", "index", "info", "jobs", "legal",
+  "llms", "login", "logout", "mail", "me", "media", "news", "newsletter", "null", "official", "owner", "password", "payment", "payments", "pricing", "privacy", "profile", "public",
+  "register", "resume", "roadmap", "robots", "root", "search", "security", "settings", "signin", "signout", "signup", "site", "sitemap", "staff", "static", "status", "support",
+  "team", "terms", "test", "undefined", "user", "users", "wall", "website", "www"]);
+const NOT_FREE = "That handle is not available.";
+const SKILL_ID = /^[0-9a-f]{16}$/;
+function section(v, what, { ids, all = true, max = LIMITS.siteItems } = {}) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Refused(`${what}: shown or not, and what.`);
+  const out = { show: v.show === undefined ? true : yesNo(v.show, what) };
+  if (!ids) return out;
+  const items = v.items ?? (all ? "all" : []);
+  if (items === "all" && all) return { ...out, items };
+  if (!Array.isArray(items) || !items.every((x) => typeof x === "string" && ids.test(x))) throw new Refused(`${what}: a list of what to show.`);
+  out.items = [...new Set(items)];
+  if (out.items.length > max) throw new Refused(`${what}: up to ${max}.`);
+  return out;
+}
+export function siteFields(body) {
+  const out = {};
+  if (body.handle !== undefined) {
+    const handle = typeof body.handle === "string" ? body.handle.trim().toLowerCase() : null;
+    if (handle === null || (handle !== "" && !HANDLE.test(handle))) throw new Refused("A handle is 3 to 30 letters, numbers and dashes.");
+    if (RESERVED.has(handle)) throw new Refused(NOT_FREE);
+    out.handle = handle;   // "" gives it up
+  }
+  if (body.theme !== undefined) {
+    if (!THEMES.includes(body.theme)) throw new Refused("Unknown theme.");
+    out.theme = body.theme;
+  }
+  if (body.sections !== undefined) {
+    const s = body.sections;
+    if (!s || typeof s !== "object" || Array.isArray(s)) throw new Refused("Sections: what is shown.");
+    out.sections = {};
+    if (s.about !== undefined) out.sections.about = section(s.about, "About");
+    if (s.links !== undefined) out.sections.links = section(s.links, "Links");
+    if (s.experience !== undefined) out.sections.experience = section(s.experience, "Experience", { ids: ID });
+    if (s.projects !== undefined) out.sections.projects = section(s.projects, "Projects", { ids: ID });
+    if (s.skills !== undefined) out.sections.skills = section(s.skills, "Skills", { ids: SKILL_ID });
+    if (s.log !== undefined) out.sections.log = section(s.log, "Entries", { ids: ID, all: false, max: LIMITS.siteEntries });
+    if (!Object.keys(out.sections).length) delete out.sections;
+  }
+  return some(out);
+}
+export { NOT_FREE };
+
+// ---- A watch: a company, the titles wanted there, and its careers page ----
+export function watchFields(body, { create }) {
+  const out = {};
+  if (body.company !== undefined || create) {
+    out.company = oneLine(body.company ?? "", LIMITS.watchCompany, "The company");
+    if (!out.company) throw new Refused("A watch needs a company.");
+  }
+  if (body.url !== undefined) out.url = oneLine(body.url, LIMITS.linkLength, "The link");   // checked as a public https address by watch.mjs
+  if (body.titles !== undefined) out.titles = list(body.titles, LIMITS.watchTitles, LIMITS.watchTitle, "Titles");
+  if (body.keywords !== undefined) out.keywords = list(body.keywords, LIMITS.watchKeywords, LIMITS.watchKeyword, "Keywords");
+  return guard(create ? out : some(out));
+}
+
+// ---- Interview preparation: the person's own notes ----
+export const CHECKS = ["gaps", "stories", "company", "questions", "link", "notes"];
+const THEME = /^(?:general|skill:[0-9a-f]{16}|duty:[0-9a-f]{12})$/;
+export function prepFields(body) {
+  if (typeof body.jobId !== "string" || !ID.test(body.jobId)) throw new Refused("That job is no longer here.", 400);
+  if (body.check !== undefined) {
+    if (!CHECKS.includes(body.check)) throw new Refused("Unknown line of the checklist.");
+    return { jobId: body.jobId, check: body.check, done: yesNo(body.done, "Done") };
+  }
+  if (typeof body.themeId !== "string" || !THEME.test(body.themeId)) throw new Refused("That question is no longer here.", 400);
+  return guard({ jobId: body.jobId, themeId: body.themeId, note: block(body.note ?? "", LIMITS.prepNote, "The note") });
+}
+
+// ---- Support chat ----
+export function supportFields(body) {
+  const text = block(body.text ?? "", LIMITS.supportText, "The message");
+  if (!text) throw new Refused("Write something first.");
+  return guard({ text });
 }

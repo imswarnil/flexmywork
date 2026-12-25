@@ -123,5 +123,43 @@ test("a resume we cannot make sense of gives empty parts, not an error", () => {
     const out = parseResume(text);
     assert.ok(Array.isArray(out.experience) && Array.isArray(out.skills) && out.skills.length <= 100, text.slice(0, 20));
   }
-  assert.deepEqual(parseResume("call 2020-2021-555 now"), { name: "", summary: "", experience: [], education: [], skills: [], other: [] });
+  assert.deepEqual(parseResume("call 2020-2021-555 now"), { name: "", headline: "", place: "", links: [], summary: "", experience: [], education: [], skills: [], projects: [], other: [] });
+});
+
+test("a resume gives a headline, a place, links and projects, and reads more ways of writing a date", () => {
+  const out = parseResume(`Lee Wong
+Staff Engineer
+Berlin, Germany · lee@example.com · +49 30 0000000 · linkedin.com/in/lee-example · https://lee.example.com
+
+Experience
+Engineer, Acme Inc.   2019-04 - 2021/06
+- Did things.
+Developer | Beta GmbH | Mar '17 – Feb '19
+- More.
+Intern | Gamma Co | 06-2015 to 12-2015
+- Learned.
+
+Personal Projects
+Bird cam | github.com/lee-example/birdcam
+A camera that counts birds at the feeder.
+Tech: Python, OpenCV, Raspberry Pi
+
+Trail maps (2020 - 2021)
+- Offline maps for hikers.
+- Built with: Swift, MapKit
+
+Certifications
+AWS Certified Developer
+`);
+  assert.deepEqual([out.name, out.headline, out.place, out.links], ["Lee Wong", "Staff Engineer", "Berlin, Germany", ["linkedin.com/in/lee-example", "https://lee.example.com"]]);
+  assert.ok(!JSON.stringify([out.headline, out.place, out.links]).includes("@") && !JSON.stringify(out).includes("+49"), "no address and no phone number is kept");
+  assert.deepEqual(out.experience.map((e) => [e.title, e.company, e.start, e.end]), [["Engineer", "Acme Inc.", "2019-04", "2021-06"], ["Developer", "Beta GmbH", "2017-03", "2019-02"], ["Intern", "Gamma Co", "2015-06", "2015-12"]]);
+  assert.deepEqual(out.projects, [
+    { name: "Bird cam", about: "A camera that counts birds at the feeder.", tech: ["Python", "OpenCV", "Raspberry Pi"], links: ["github.com/lee-example/birdcam"] },
+    { name: "Trail maps", about: "Offline maps for hikers.", tech: ["Swift", "MapKit"], links: [] },
+  ]);
+  assert.deepEqual(out.other, [{ heading: "Certifications", lines: ["AWS Certified Developer"] }], "projects are no longer among the rest");
+  const maya = parseResume(MAYA), tomas = parseResume(TOMAS);
+  assert.deepEqual([maya.headline, maya.place, maya.links, maya.projects], ["", "Pune, India", [], []], "an email address or a phone number is never taken as a link");
+  assert.deepEqual([tomas.headline, tomas.place], ["Product Designer", ""]);
 });

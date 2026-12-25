@@ -22,10 +22,21 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB'
     const list = d?.board?.changelog;
     if (!list?.length) return;
     const el = (tag: string, text?: string) => { const n = document.createElement(tag); if (text) n.textContent = text; return n; };
+    const TAGS: Record<string, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
     document.querySelector('[data-log]')!.replaceChildren(...list.map((s: any) => {
       const li = el('li'), time = el('time', new Date(s.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })) as HTMLTimeElement, ul = el('ul');
       li.id = s.id; time.dateTime = s.date; ul.append(...(s.points || []).map((p: string) => el('li', p)));
-      li.append(time, el('h2', s.title), ul); return li;
+      const head = el('div'); head.className = 'log-head'; head.append(time);
+      for (const t of Array.isArray(s.tags) ? s.tags : []) if (TAGS[t]) { const b = el('span', TAGS[t]); b.className = 'log-tag'; head.append(b); }
+      li.append(head, el('h2', s.title), ul);
+      // pictures, screenshots and GIFs from our own library only; anything else is left out
+      const pics = (Array.isArray(s.pictures) ? s.pictures : []).filter((p: any) => typeof p?.url === 'string' && /^https:\/\/flexmywork\.com\/media\/[A-Za-z0-9/_.-]+$/.test(p.url) && !p.url.includes('..'));
+      if (pics.length) {
+        const box = el('div'); box.className = 'log-pics';
+        box.append(...pics.map((p: any) => { const img = el('img') as HTMLImageElement; img.src = p.url; img.alt = typeof p.alt === 'string' ? p.alt : ''; img.loading = 'lazy'; img.decoding = 'async'; return img; }));
+        li.append(box);
+      }
+      return li;
     }));
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }).catch(() => {});
@@ -37,4 +48,8 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB'
   .log > li::before { content: ''; position: absolute; left: -0.45rem; top: 0.35rem; width: 0.75rem; height: 0.75rem; border-radius: 99px; background: #ff5a1f; }
   .log time { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
   .log h2 { margin: 0.2rem 0 0.5rem; }
+  .log-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .log-tag { border: 1px solid var(--line); border-radius: 99px; padding: 0.05rem 0.55rem; font-size: 0.72rem; font-weight: 600; }
+  .log-pics { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-top: 1rem; }
+  .log-pics img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.75rem; }
 </style>

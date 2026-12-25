@@ -45,3 +45,15 @@ test("a function that has just started does not count the same person twice", as
   const lines = await measured(() => active(fakeTable(ADA), ADA));
   assert.deepEqual(lines, []);
 });
+
+test("the newer routes are counted the same way, by route and nothing else", async () => {
+  const lines = await measured(async () => {
+    assert.equal((await call("POST", "/api/folder", { name: "Private folder name" })).status, 200);
+    assert.equal((await call("GET", "/api/plan")).status, 200);
+    assert.equal((await call("GET", "/api/notifications")).status, 200);
+    assert.equal((await call("POST", "/api/watch", { company: "Secret Dream Co", titles: ["Staff Engineer"] })).status, 200);
+    assert.equal((await call("POST", "/api/watch-check", { id: "nope" })).status, 400);
+  });
+  assert.deepEqual(lines.map((l) => l.Route), ["POST folder", "GET plan", "GET notifications", "POST watch"], "a call that fails is not counted");
+  assert.ok(!JSON.stringify(lines).includes("Private") && !JSON.stringify(lines).includes("Secret") && !JSON.stringify(lines).includes(ADA));
+});

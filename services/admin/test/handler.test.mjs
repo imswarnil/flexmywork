@@ -137,3 +137,11 @@ test("usage and cost: totals, the biggest service first, and the bill is read on
   assert.equal((await call("GET", "/api/unknown")).status, 400);
   assert.equal((await call("DELETE", "/api/wall")).status, 405);
 });
+
+test("the newer routes are closed without a token too", async () => {
+  for (const [method, path] of [["GET", "/api/support"], ["POST", "/api/support-thread"], ["POST", "/api/support-reply"], ["POST", "/api/support-close"], ["POST", "/api/post-import"], ["POST", "/api/template-test"],
+    ["GET", "/api/signin-email"], ["POST", "/api/signin-email"], ["POST", "/api/signin-email-test"], ["POST", "/api/message-reply"], ["POST", "/api/message-preview"]]) {
+    assert.equal((await call(method, path, { id: "x" }, null)).status, 401, path);
+    assert.equal((await call(method, path, { id: "x" }, token({ "cognito:groups": ["user"] }))).status, 401, path + ", wrong group");
+  }
+});

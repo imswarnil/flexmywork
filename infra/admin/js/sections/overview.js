@@ -9,6 +9,7 @@ const more = (title, id) => [h('span', null, title), h('button', { class: 'link'
 export default { id: 'overview', title: 'Overview', icon: 'overview', lede: 'The site and the list, right now.', load: async () => {
   const d = await api('overview');
   badge('messages', d.newMessages);
+  badge('support', d.supportUnread);
   const trend = ranged((n) => {
     const t = last(d.trend, n), sum = (k) => t.reduce((a, x) => a + (x[k] || 0), 0), rate = sum('visits') ? (sum('signups') / sum('visits') * 100).toFixed(1) : '0';
     const big = card('Visits and sign-ups, day by day',
@@ -20,12 +21,13 @@ export default { id: 'overview', title: 'Overview', icon: 'overview', lede: 'The
   });
   return [
     d.emailStopped && h('p', { class: 'alert' }, 'All email is stopped. Start it again under Email settings.'),
-    h('div', { class: 'grid' }, tile(num(d.visits), 'Visits', 'eye'), tile(num(d.live), 'Pages open now', 'globe'), tile(num(d.signups), 'Sign-ups counted', 'check'), tile(d.list ? num(d.list.active) : '-', 'On the list', 'users'), tile(d.newMessages == null ? '-' : num(d.newMessages), 'New messages', 'messages')),
+    h('div', { class: 'grid' }, tile(num(d.visits), 'Visits', 'eye'), tile(num(d.live), 'Pages open now', 'globe'), tile(num(d.signups), 'Sign-ups counted', 'check'), tile(d.list ? num(d.list.active) : '-', 'On the list', 'users'), tile(d.newMessages == null ? '-' : num(d.newMessages), 'New messages', 'messages'), tile(d.supportOpen == null ? '-' : num(d.supportOpen), 'Support waiting', 'support')),
     section('Day by day', 'Choose how far back the charts look.', trend.toggle),
     trend.box,
     section('Latest', 'What came in, and where it came from.'),
     h('div', { class: 'bento' },
       card(more('Latest messages', 'messages'), d.latestMessages?.length ? h('div', { class: 'mini' }, d.latestMessages.map((m) => h('div', null, h('div', { class: 'top' }, h('b', null, m.name), pill(m.status, STATUS[m.status] || m.status)), h('small', null, `${m.topic || 'other'} · ${when(m.createdAt)}`), m.message))) : h('p', { class: 'muted' }, 'No messages yet.')),
+      card(more('Support', 'support'), d.supportOpen == null ? h('p', { class: 'muted' }, 'The support inbox could not be read. It appears once the app has its support table.') : [h('p', null, pill(d.supportOpen ? 'new' : 'done', d.supportOpen ? `${num(d.supportOpen)} waiting for us` : 'Nothing waiting')), h('p', { class: 'muted mt' }, d.supportUnread ? `${num(d.supportUnread)} not opened yet. ` : '', 'People write from inside the app and see your answer there.')]),
       card(more('Guestbook', 'guestbook'), d.notes?.length ? h('div', { class: 'mini' }, d.notes.map((n) => h('div', null, n.message, h('small', null, when(n.createdAt))))) : h('p', { class: 'muted' }, 'No notes yet.')),
       card('Where visits came from, this month', bars((d.sources || []).slice(0, 8).map((x) => [x.name, x.visits]))),
       card(more('Votes on the roadmap', 'roadmap'), bars(d.votes.filter((v) => v.votes > 0).map((v) => [v.id.replace(/-/g, ' '), v.votes]))),

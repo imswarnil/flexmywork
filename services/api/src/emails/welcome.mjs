@@ -1,8 +1,10 @@
 // Sent once, automatically, the first time an address joins the guestlist.
 import { renderEmail } from "./layout.mjs";
+import { mdBody } from "./md.mjs";
 
-// `edit` holds the words changed in the admin console (subject, preheader, heading, paragraphs,
-// noteParagraphs). Anything left empty there keeps the words written below.
+// `edit` holds the words changed in the admin console (subject, preheader, heading, body, noteParagraphs).
+// `body` is Markdown from the console's writer (md.mjs reads it); a row saved before the writer has
+// `paragraphs`, a list of plain ones. Anything left empty there keeps the words written below.
 export function welcomeParts({ siteUrl = "https://flexmywork.com", unsubscribeUrl = "" } = {}) {
   const art = (name) => `${siteUrl}/email/${name}.png`;
   return {
@@ -54,7 +56,7 @@ export function renderWelcomeEmail({ siteUrl = "https://flexmywork.com", unsubsc
   const base = welcomeParts({ siteUrl, unsubscribeUrl }), e = edit || {};
   return renderEmail({
     ...base, subject: e.subject || base.subject, preheader: e.preheader || base.preheader, heading: e.heading || base.heading,
-    paragraphs: lines(e.paragraphs).length ? lines(e.paragraphs) : base.paragraphs,
+    ...(typeof e.body === "string" && e.body.trim() ? { paragraphs: [], body: mdBody(e.body) } : { paragraphs: lines(e.paragraphs).length ? lines(e.paragraphs) : base.paragraphs }),
     note: { ...base.note, paragraphs: lines(e.noteParagraphs).length ? lines(e.noteParagraphs) : base.note.paragraphs },
   });
 }

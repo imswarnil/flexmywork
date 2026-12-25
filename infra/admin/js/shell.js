@@ -2,7 +2,7 @@
 // A section is { id, title, lede, icon, load, commands }. load({ item }) returns the nodes of the page;
 // `item` is the one thing to open the page on, when it was reached from a search result or a link
 // like #messages/<id>. commands: [[words, label of the header button it presses]], offered in the search box.
-import { h, icon, kbd, pageHead, button } from './ui.js';
+import { h, icon, kbd, pageHead, button, flexa } from './ui.js';
 import { palette, paletteKeys } from './palette.js';
 import { signOut } from './api.js';
 
@@ -30,7 +30,7 @@ export async function open(id, item = '', press = '') {
   document.title = s.title + ' · Flexmywork admin';
   const v = $('view'); v.textContent = '';
   v.append(pageHead(s.title, s.lede, h('div', { class: 'own' }), button('Refresh', 'quiet', () => { open(id); }, 'refresh')),
-    h('div', { class: 'load', role: 'status' }, h('i'), h('i'), h('i'), h('span', null, 'Loading ' + s.title.toLowerCase())));
+    h('div', { class: 'load', role: 'status' }, flexa('happy', 72), h('span', null, 'Fetching ' + s.title.toLowerCase())));
   try {
     const nodes = await s.load({ item });
     if (current !== id) return;

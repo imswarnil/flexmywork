@@ -6,10 +6,15 @@
 #   AWS_PROFILE=<administrator profile> infra/create-app-api.sh
 #
 # Two roles, on purpose (docs/architecture.md, "One private space per person"):
-#   flexmywork-app-api-role    what the function runs as. It cannot touch the table. It can only take on
-#                              the second role.
-#   flexmywork-app-data-role   can read and write rows of the table. The function takes it on for one
-#                              person at a time, narrowed to that person's rows (services/app/src/scope.mjs).
+#   flexmywork-app-api-role    what the function runs as. It cannot touch any person's rows. It can take on
+#                              the second role, and read one published page by its exact handle (GetItem
+#                              on rows whose key starts with HANDLE#), which is what a stranger may see.
+#   flexmywork-app-data-role   can read and write rows of the table, and of the support chat's table
+#                              (flexmywork-support, infra/create-support-table.sh). The function takes it
+#                              on for one person at a time, narrowed to that person's rows in both
+#                              (services/app/src/scope.mjs). It may also put and delete, never read, the
+#                              row that holds a handle (services/app/src/site.mjs says why that is safe).
+# Run this script again after changing either policy file in infra/: the "Roles" step writes them afresh.
 # The function's own role may also call one Bedrock model, to make an embedding of an entry (the log as
 # memory). That model must be switched on for the account in the Bedrock console (Model access), which
 # only the owner can do; until then entries are saved without one and search goes by words.
@@ -17,6 +22,7 @@
 # Settings the function reads (none is needed for it to start). The secret ones are never written here:
 #   GIPHY_KEY          GIF search for entries          scripts/set-app-key.sh GIPHY_KEY
 #   CONNECTOR_CLIENT   the Claude connector's client   infra/create-connector.sh sets it
+#   SUPPORT_TABLE      default flexmywork-support. Another name also needs both policy files changed.
 #   EMBED_MODEL, EMBED_REGION   default amazon.titan-embed-text-v2:0 in this region. Another region or
 #                      model also needs the Resource in infra/app-api-role-policy.json changed.
 set -euo pipefail

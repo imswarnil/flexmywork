@@ -1,0 +1,94 @@
+// Getting ready for an interview for one saved job. The themes are the job's own words (the skills it
+// names and its requirement lines); under each are the person's own log entries that answer it, found by
+// shared words; a theme with none is a gap. The questions are fixed forms around the job's words, and the
+// checklist is a fixed list. No model is asked and nothing is made up.
+import { createHash } from "node:crypto";
+import { LIMITS } from "./limits.mjs";
+import { Refused, prepFields } from "./check.mjs";
+import { ID, get, patch, bump } from "./store.mjs";
+import { wire as entryWire } from "./log.mjs";
+import { gather, jobWords } from "./plan.mjs";
+
+const GONE = "That job is no longer here.";
+const hash = (text, n) => createHash("sha256").update(text).digest("hex").slice(0, n);
+
+// words that say nothing about what the work is
+const FILLER = new Set(("a an and the of for in at to with or on as by from into our your you we us is are be will have has had can able that this these those their it its not no " +
+  "experience experienced years year strong good great excellent ability abilities knowledge understanding skills skill proven track record working work works plus must should " +
+  "including such etc other others using use used well within across role team teams minimum least preferred required requirement requirements familiarity familiar proficiency " +
+  "proficient solid deep hands demonstrated highly related relevant new all any more than who what when which while").split(" "));
+const stem = (w) => { const s = w.replace(/(?:ing|ed|es|s)$/, ""); return s.length >= 4 ? s : w; };
+const mainWords = (text) => [...new Set((String(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*/gu) || []).map((w) => w.replace(/[.-]+$/, "")).filter((w) => w.length > 2 && !FILLER.has(w)).map(stem))];
+
+/** The lines of a job that say what the work is: its requirements, else the list items of its text. */
+function duties(job) {
+  const lines = (job.requirements || []).length ? job.requirements : String(job.text || "").split("\n").map((l) => l.match(/^\s*(?:-|\d+\.)\s+(.{12,})$/)?.[1]).filter(Boolean);
+  const out = [];
+  for (const raw of lines) {
+    const line = raw.replace(/\s+/g, " ").trim().slice(0, LIMITS.requirementLength);
+    if (mainWords(line).length >= 2 && !out.includes(line)) out.push(line);
+    if (out.length >= LIMITS.prepareDuties) break;
+  }
+  return out;
+}
+
+function make(job, prep, { entries, finder }) {
+  const notes = prep?.notes || {}, checks = prep?.checks || {};
+  const newest = (a, b) => b.score - a.score || (a.entry.id < b.entry.id ? 1 : -1);
+  const top = (list) => list.sort(newest).slice(0, LIMITS.prepareEvidence).map(({ entry, score }) => ({ entry: entryWire(entry), score }));
+  const shows = entries.map((e) => ({ e, seen: finder.seen(e), words: new Set(mainWords([e.text, (e.tags || []).join(" "), e.project, (e.skills || []).join(" ")].filter(Boolean).join("\n"))) }));
+  const themes = [];
+  for (const [key, name] of [...finder.find(jobWords(job))].slice(0, LIMITS.prepareSkills)) {
+    const named = (e) => (e.skills || []).some((s) => finder.keyOf(s) === key);
+    themes.push({ id: `skill:${hash(key, 16)}`, kind: "skill", title: name, question: `Tell me about a time you used ${name}.`,
+      evidence: top(shows.filter((x) => x.seen.has(key)).map((x) => ({ entry: x.e, score: named(x.e) ? 1 : 0.8 }))) });
+  }
+  for (const line of duties(job)) {
+    const asked = mainWords(line), found = [];
+    for (const x of shows) {
+      const hit = asked.filter((w) => x.words.has(w)).length;
+      if (hit >= Math.min(2, asked.length) && hit / asked.length >= 0.34) found.push({ entry: x.e, score: Math.round((hit / asked.length) * 100) / 100 });
+    }
+    themes.push({ id: `duty:${hash(line.toLowerCase(), 12)}`, kind: "duty", title: line, question: `Tell me about your experience with this: "${line}"`, evidence: top(found) });
+  }
+  for (const t of themes) t.note = typeof notes[t.id] === "string" ? notes[t.id] : "";
+  const gaps = themes.filter((t) => !t.evidence.length).map((t) => t.id), covered = themes.length - gaps.length;
+  const list = [
+    gaps.length ? ["gaps", `Think of an answer for each of the ${gaps.length === 1 ? "one theme" : `${gaps.length} themes`} your log does not cover.`] : null,
+    covered ? ["stories", `Pick one entry to tell as a story for each of the ${covered === 1 ? "one theme" : `${covered} themes`} your log covers.`] : null,
+    job.company ? ["company", `Read about ${job.company}: what it makes and who uses it.`] : null,
+    ["questions", "Write three questions to ask them."],
+    job.url ? ["link", "Open the posting again and check that nothing changed."] : null,
+    ["notes", "Read your notes once more before the call."],
+  ].filter(Boolean);
+  return { job: { id: job.id, title: job.title, company: job.company || "", status: job.status || "saved", hasText: !!job.text }, themes, gaps,
+    checklist: list.map(([id, text]) => ({ id, text, done: checks[id] === true })), note: typeof notes.general === "string" ? notes.general : "" };
+}
+
+const jobOf = async ({ db, sub }, jobId) => {
+  const job = typeof jobId === "string" && ID.test(jobId) ? await get(db, sub, `JOB#${jobId}`) : null;
+  if (!job) throw new Refused(GONE, 400);
+  return job;
+};
+
+export async function prepareRead(ctx, { jobId } = {}) {
+  const job = await jobOf(ctx, jobId);
+  if (!(await bump(ctx.db, ctx.sub, "searches", LIMITS.searchesPerDay))) throw new Refused(`That is ${LIMITS.searchesPerDay} searches today, which is the limit. Search again tomorrow.`, 429);
+  const [data, prep] = await Promise.all([gather(ctx), get(ctx.db, ctx.sub, `PREP#${job.id}`)]);
+  return { prepare: make(job, prep, data) };
+}
+
+/** Keeps the person's own answer for one theme, or a tick on the checklist. */
+export async function prepareNote(ctx, body) {
+  const { db, sub } = ctx, f = prepFields(body);
+  const job = await jobOf(ctx, f.jobId);
+  const prep = (await get(db, sub, `PREP#${job.id}`)) || {};
+  const notes = { ...(prep.notes || {}) }, checks = { ...(prep.checks || {}) };
+  if (f.check) { if (f.done) checks[f.check] = true; else delete checks[f.check]; }
+  else if (f.note) {
+    if (!Object.hasOwn(notes, f.themeId) && Object.keys(notes).length >= LIMITS.prepNotes) throw new Refused(`You can keep up to ${LIMITS.prepNotes} notes for one job.`);
+    notes[f.themeId] = f.note;
+  } else delete notes[f.themeId];
+  const saved = await patch(db, sub, `PREP#${job.id}`, { notes, checks });
+  return { prepare: make(job, saved, await gather(ctx)) };
+}

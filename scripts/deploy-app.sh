@@ -9,7 +9,7 @@ BUCKET="flexmywork-app-$(aws sts get-caller-identity --query Account --output te
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 
 echo "==> Building"
-(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-live}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
+(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-live}" EXPO_PUBLIC_CONNECTOR_CLIENT="${EXPO_PUBLIC_CONNECTOR_CLIENT-14s6vs65tjro5ojne3gvmve73u}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
 cd "$OUT/site"
 # the host serves a folder's index.html for /log, so each page also becomes log/index.html
 for f in *.html; do n="${f%.html}"; case "$n" in index|+not-found|_sitemap) ;; *) mkdir -p "$n" && cp "$f" "$n/index.html" ;; esac; done

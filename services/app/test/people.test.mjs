@@ -57,6 +57,45 @@ test("a resume's text is saved, parsed, read back, and its parts can be applied"
   assert.equal(rowsOf(BOB, "COMPANY#").length + rowsOf(BOB, "SKILL#").length, 0);
 });
 
+test("education is part of the profile", async () => {
+  const saved = await call("POST", "/api/me", { education: [{ school: " Riverbend  Institute of Technology ", degree: "B.Tech in Computer Science", start: "2014", end: "2018", grade: "9.1" }, { degree: "Diploma in Design" }] });
+  assert.deepEqual([saved.status, saved.education], [200, [{ school: "Riverbend Institute of Technology", degree: "B.Tech in Computer Science", start: "2014", end: "2018" }, { school: "", degree: "Diploma in Design", start: "", end: "" }]]);
+  assert.deepEqual([(await call("GET", "/api/me")).education.length, (await call("GET", "/api/me")).name, (await call("GET", "/api/me", null, bob)).education], [2, "Ada L.", []]);
+  for (const bad of [{ education: "MIT" }, { education: [{}] }, { education: [null] }, { education: [{ school: "A", start: "March" }] }, { education: [{ school: `A ${AWS_KEY}` }] }, { education: Array.from({ length: LIMITS.education + 1 }, () => ({ school: "A" })) }]) {
+    assert.equal((await call("POST", "/api/me", bad)).status, 422, JSON.stringify(bad).slice(0, 40));
+  }
+  assert.deepEqual((await call("POST", "/api/me", { education: [] })).education, []);
+});
+
+test("a resume can fill the profile and make projects, only from what the person ticked", async () => {
+  const before = rowsOf(ADA, "COMPANY#").length;
+  const out = await call("POST", "/api/resume-apply", {
+    profile: { name: "Maya Okafor", headline: "Backend engineer", place: "Pune, India", about: "Backend engineer with six years of building payment systems.", links: ["linkedin.com/in/maya-example"],
+      education: [{ school: "Riverbend Institute of Technology", degree: "B.Tech in Computer Science", start: "2014", end: "2018" }], email: "maya@example.com", plan: "paid" },
+    companies: [{ name: "Harbor Health", role: "Engineer", start: "2016" }, { name: "Harbor Health", role: "Lead", start: "2020-03" }],
+    projects: [{ name: "Booking flow", about: "The redesign.", tech: ["Go", "Postgres"], links: ["https://example.com/booking"], company: "harbor health", bullets: ["ignored"] },
+      { name: "Trail maps", company: "Nobody Inc" }, { name: "Bird cam" }, { name: "booking FLOW" }],
+    skills: ["Figma"],
+  });
+  assert.equal(out.status, 200);
+  assert.deepEqual([out.profile.name, out.profile.headline, out.profile.place, out.profile.links, out.profile.education.length, out.profile.targetRole], ["Maya Okafor", "Backend engineer", "Pune, India", ["linkedin.com/in/maya-example"], 1, "Staff Engineer"], "what was not sent is left alone");
+  assert.ok(!("email" in rows.get(`USER#${ADA}|PROFILE`)) && !("plan" in rows.get(`USER#${ADA}|PROFILE`)));
+  const lead = out.companies.find((c) => c.role === "Lead");
+  assert.deepEqual(out.projects.map((p) => [p.name, p.companyId, p.tech]), [["Booking flow", lead.id, ["Go", "Postgres"]], ["Trail maps", undefined, []], ["Bird cam", undefined, []]], "tied to the company of that name that started last; no match is a side project");
+  assert.deepEqual([out.companies.length, out.skills.map((s) => [s.name, s.icon]), out.skipped, rowsOf(ADA, "COMPANY#").length], [2, [["Figma", "figma"]], 1, before + 2]);
+  assert.ok(!("bullets" in rows.get(`USER#${ADA}|PROJECT#${out.projects[0].id}`)) && !("company" in rows.get(`USER#${ADA}|PROJECT#${out.projects[0].id}`)));
+  const again = await call("POST", "/api/resume-apply", { projects: [{ name: "Bird cam" }], profile: { place: "" } });
+  assert.deepEqual([again.projects, again.skipped, again.profile.place, again.profile.name], [[], 1, "", "Maya Okafor"]);
+  assert.equal((await call("POST", "/api/resume-apply", {})).status, 400, "nothing to do");
+  for (const bad of [{ profile: "Maya" }, { profile: [] }, { profile: { name: 5 } }, { profile: { about: `k ${AWS_KEY}` } }, { projects: [{}] }, { projects: [{ name: "X", company: 5 }] }, { projects: [{ name: "X", about: `k ${AWS_KEY}` }] },
+    { projects: Array.from({ length: LIMITS.applyProjects + 1 }, (_, n) => ({ name: `p${n}` })) }]) {
+    assert.equal((await call("POST", "/api/resume-apply", bad)).status, 422, JSON.stringify(bad).slice(0, 40));
+  }
+  assert.equal((await call("POST", "/api/resume-apply", { profile: {} })).status, 400);
+  assert.equal(rowsOf(BOB, "PROJECT#").length, 0);
+  await call("POST", "/api/me", { name: "Ada L." });
+});
+
 test("the export is everything of that person, without vectors or keys", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   for (let n = 0; n < 45; n++) { t.mock.timers.tick(1000); assert.equal((await call("POST", "/api/entry", { text: `Entry ${n} about invoices` })).status, 200); }
@@ -65,7 +104,8 @@ test("the export is everything of that person, without vectors or keys", async (
   assert.ok(rowsOf(ADA, "ENTRY#").every((r) => typeof r.vec === "string"), "the entries do have vectors at rest");
   const out = await call("GET", "/api/export");
   assert.equal(out.status, 200);
-  assert.deepEqual([out.profile.name, out.entries.length, out.companies.length, out.skills.length, out.jobs[0].text, out.resume.name, out.next], ["Ada L.", 45, 42, 3, "The whole posting.", "second.docx", null]);
+  assert.deepEqual([out.profile.name, out.entries.length, out.companies.length, out.skills.length, out.jobs[0].text, out.resume.name, out.next], ["Ada L.", 45, 44, 4, "The whole posting.", "second.docx", null]);
+  assert.deepEqual([out.folders, out.docs, out.watches, out.planDone, out.prepare, out.support, out.site.handle, out.projects.length, out.profile.education.length], [[], [], [], {}, [], [], "", 3, 1]);
   assert.equal(out.entries[0].text, "Entry 44 about invoices", "newest first, read over more than one page");
   for (const leak of ["vec", "embed", "USER#", ADA, "Bob's own", '"pk"', '"sk"']) assert.ok(!out.text.includes(leak), leak);
   assert.equal((await call("GET", "/api/export", null, bob)).entries.length, 1);

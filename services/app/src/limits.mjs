@@ -44,4 +44,37 @@ export const LIMITS = {
   exportChars: 4_000_000,   // bytes in one export answer (a function's answer may be 6 MB)
   exportPage: 200,          // entries read at a time for it
   removeMs: 12000,          // one call to account-remove
+
+  education: 10, school: 120, degree: 160,
+  applyProjects: 20,
+  icon: 32,
+
+  folders: 50, docs: 500, folderName: 80, docName: 120, docNote: 1000,
+
+  siteEntries: 30,          // log entries a person may put on their public page
+  siteItems: 200,           // ids in one section's list
+  publicPerMinute: 120,     // reads of public pages by one warm function
+  publicCacheSeconds: 300,
+
+  watches: 20, watchCompany: 120, watchTitles: 10, watchTitle: 80, watchKeywords: 20, watchKeyword: 40,
+  watchFindings: 100,       // openings kept on one watch
+  watchChecksPerDay: 10,    // career pages read per person per day
+  watchMatch: 50,           // a score from here up is a match
+
+  planSteps: 12,
+  planStaleMonths: 12,      // a skill last used longer ago than this is one to use again
+  planThin: 3,              // fewer entries than this is thin proof
+  planQuietDays: 14,        // no entry for this long: a step to write one
+  planTicks: 100,
+
+  prepareSkills: 12, prepareDuties: 8, prepareEvidence: 3,
+  prepNote: 2000, prepNotes: 60,
+
+  notes: 100,               // notifications kept
+  notesPage: 50,
+  noteDays: 90,             // then one deletes itself
+
+  supportText: 4000,
+  supportPerDay: 20,
+  supportPage: 200,         // the newest messages given back
 };

@@ -26,6 +26,7 @@
 
 <script>
   import { postJson } from '../lib/api';
+  import { watchCaptcha, captchaToken, resetCaptcha } from '../lib/captcha';
   const RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   document.querySelectorAll<HTMLFormElement>('form[data-waitlist]').forEach((form) => {
     const input = form.querySelector<HTMLInputElement>('input[type=email]')!;
@@ -35,6 +36,7 @@
       msg.textContent = t;
       msg.style.color = kind === 'err' ? 'var(--err)' : kind === 'ok' ? 'var(--ok)' : 'var(--muted)';
     };
+    watchCaptcha(form);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = input.value.trim();
@@ -43,10 +45,10 @@
       show('Adding you…');
       try {
         const website = form.querySelector<HTMLInputElement>('input[name=website]')?.value || '';
-        const res = await postJson('/api/subscribe', { email, source: 'landing', website });
+        const res = await postJson('/api/subscribe', { email, source: 'landing', website, captcha: await captchaToken(form) });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok !== false && (res.headers.get('content-type') || '').includes('json')) { form.reset(); show(data.already ? 'You are already on the list.' : 'You are on the list. See you on 1 January.', 'ok'); }
-        else show(data.error || 'Something went wrong. Please try again.', 'err');
+        else { if (data.captcha) resetCaptcha(form); show(data.error || 'Something went wrong. Please try again.', 'err'); }
       } catch {
         show('Could not reach the server. Please try again.', 'err');
       } finally {

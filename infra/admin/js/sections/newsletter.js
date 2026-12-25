@@ -28,9 +28,10 @@ function compose(lists, c) {
   const f = { subject: input({ value: c.subject || '', maxlength: 150, placeholder: 'What the email is about' }), preheader: input({ value: c.preheader || '', maxlength: 200, placeholder: 'One line that makes them open it' }), heading: input({ value: c.heading || '', maxlength: 120, placeholder: 'Same as the subject when left empty' }),
     topic: pick(lists.topics.map((t) => [t, 'People who get: ' + t]), c.topic || 'product'), segment: pick([['', 'Any label'], ...lists.segments.map((g) => [g, 'Only label: ' + g])], c.segment || '') };
   const who = h('span', { class: 'muted grow' });
-  const values = (md = w.value()) => ({ ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), body: md, buttonLabel: w.button().label, buttonUrl: w.button().url });
+  const values = (md = w.value()) => ({ ...Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), body: md, buttonLabel: '', buttonUrl: '' });
   const look = async (md) => { const p = await api('campaign-preview', values(md)); who.textContent = `${num(p.audience)} people would get this.`; send.setLabel(`Send to ${num(p.audience)} people`); return p.html; };
-  const w = writer({ kind: 'email', value: c.body || '', button: { label: c.buttonLabel, url: c.buttonUrl }, preview: look, onChange: () => touch() });
+  // a newsletter saved before buttons were blocks kept its one button beside the words: it becomes a block at the end
+  const w = writer({ kind: 'email', value: (c.body || '') + (c.buttonLabel && c.buttonUrl ? `\n\n[**${String(c.buttonLabel).replace(/[\[\]*]/g, '')}**](${c.buttonUrl})` : ''), preview: look, onChange: () => touch() });
   const check = () => { const p = w.problems(); if (p.length) throw new Error(p[0]); if (f.subject.value.trim().length < 3) { f.subject.focus(); throw new Error('Give the email a subject.'); } };
   const saveDraft = async () => { clearTimeout(auto); check(); const r = await api('campaign', { ...values(), id }); id = r.id; w.setState('saved', 'Saved as a draft.'); remove.hidden = false; return r; };
   const autosave = async () => {

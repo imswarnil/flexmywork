@@ -131,7 +131,7 @@ test("unsubscribing needs the token from the email and takes the note down", asy
 test("unknown routes and oversized bodies are refused", async () => {
   assert.equal((await call("POST", "/api/nope", { a: 1 })).status, 400);
   assert.equal((await call("DELETE", "/api/wall")).status, 405);
-  const big = await handler({ requestContext: { http: { method: "POST" } }, rawPath: "/api/subscribe", body: JSON.stringify({ email: "a@b.co", pad: "x".repeat(5000) }) });
+  const big = await handler({ requestContext: { http: { method: "POST" } }, rawPath: "/api/subscribe", body: JSON.stringify({ email: "a@b.co", pad: "x".repeat(9000) }) });
   assert.equal(big.statusCode, 400);
 });
 

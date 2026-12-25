@@ -14,9 +14,9 @@ const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:17p
  * @param {string} o.subject     the subject line
  * @param {string} o.preheader   the grey preview text shown next to the subject in the inbox
  * @param {string} [o.tag]       a small label above the heading, like "LOG ENTRY 001"
- * @param {string} o.heading     the big line at the top
+ * @param {string} o.heading     the big line at the top. Empty leaves it out (a reply to one person).
  * @param {string[]} o.paragraphs  body paragraphs. Plain text: each one is escaped.
- * @param {{html: string, text: string}} [o.body]  a ready-made body after the paragraphs (from md.mjs, already escaped)
+ * @param {{html: string, text: string, parts?: {html: string, wide?: boolean}[]}} [o.body]  a ready-made body after the paragraphs (from md.mjs, already escaped)
  * @param {{src: string, alt: string}} [o.hero]   a picture across the top (a PNG on the site, 1280 x 571)
  * @param {{icon: string, title: string, text: string}[]} [o.steps]  three illustrated steps, side by side
  * @param {string} [o.stepsTitle]
@@ -67,6 +67,12 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs 
     featureRows.push(`<tr>${cell(features.items[i], i, false)}${cell(features.items[i + 1], i + 1, true)}</tr>`);
   }
 
+  // The body goes in the text column. A piece marked wide (a wide picture) gets a row of its own, out to the rim of the card.
+  const column = (html) => (html ? `<tr><td class="px" style="padding:2px 44px 0;">${html}</td></tr>` : "");
+  const pieces = body?.parts || (body ? [{ html: body.html }] : []);
+  const bodyRows = column(paragraphs.map((t) => p(esc(t))).join("") + (pieces[0] && !pieces[0].wide ? pieces[0].html : ""))
+    + pieces.slice(pieces[0] && !pieces[0].wide ? 1 : 0).map((x) => (x.wide ? `<tr><td style="padding:0 10px;">${x.html}</td></tr>` : column(x.html))).join("");
+
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -100,9 +106,9 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs 
           ${hero ? `<tr><td style="padding:10px 10px 0;line-height:0;font-size:0;"><img src="${esc(hero.src)}" width="640" alt="${esc(hero.alt)}" style="display:block;border:0;width:100%;max-width:640px;height:auto;border-radius:20px;" /></td></tr>` : ""}
           <tr><td class="px" style="padding:36px 44px 0;">
             ${tag ? `<div style="font-family:${MONO};font-size:11px;font-weight:bold;letter-spacing:0.16em;text-transform:uppercase;color:${C.accent};padding-bottom:12px;">${esc(tag)}</div>` : ""}
-            <h1 class="h1" style="margin:0;font-family:${FONT};font-size:42px;line-height:1.05;font-weight:800;letter-spacing:-0.035em;color:${C.ink};">${esc(heading)}</h1>
+            ${heading ? `<h1 class="h1" style="margin:0;font-family:${FONT};font-size:42px;line-height:1.05;font-weight:800;letter-spacing:-0.035em;color:${C.ink};">${esc(heading)}</h1>` : ""}
           </td></tr>
-          <tr><td class="px" style="padding:2px 44px 0;">${paragraphs.map((t) => p(esc(t))).join("")}${body ? body.html : ""}</td></tr>
+          ${bodyRows}
           ${steps.length ? `${rule}<tr><td class="px" style="padding:30px 44px 0;">
             ${stepsTitle ? label(stepsTitle) : ""}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;"><tr>${stepCols}</tr></table>

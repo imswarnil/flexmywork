@@ -29,6 +29,10 @@ self-host, paid hosted version.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
 - GIF search for the guestbook (`POST /gifs`): the API asks GIPHY with a key kept only in the function's settings
   (`scripts/set-giphy-key.sh`), capped per day; without a key the form falls back to a pasted link.
+- Captcha on the public forms (join, contact, guestbook note, score; not votes or page counts): Cloudflare Turnstile.
+  The page gets the site key at build time (`PUBLIC_TURNSTILE_SITE_KEY`, `apps/web/src/lib/captcha.ts`, loaded when a form is first
+  focused); the API checks the token (`services/api/src/captcha.mjs`) with `TURNSTILE_SECRET` from the function's settings
+  (`scripts/set-turnstile-keys.sh`). With either one missing the check is skipped.
 - Visits and sign-ups are also counted per day (`#day#<date>` rows) for the trend in the admin console.
 - Roadmap votes (`GET /votes`, `POST /vote`): one vote per visitor, counted by a scrambled network address,
   three for a signed-in person (token in the body). The visitor's address reaches the API only in `x-fmw-ip`, written by a
@@ -42,6 +46,16 @@ self-host, paid hosted version.
   (`services/api/src/token.mjs`). Created once with `infra/create-admin-api.sh`, published with
   `scripts/deploy-admin-api.sh`. The console page that reads it is one file, `infra/admin/index.html`
   (`PAGE_ONLY=1 infra/create-site.sh admin`). `apps/admin` stays the design reference on sample data.
+- More in the admin API: the support inbox (`src/support.mjs`, table `flexmywork-support`, which belongs to the app API; row shapes in
+  `services/app/API-next.md`), the email that carries the sign-in code (`src/signin.mjs`: it lives in the user pool's sign-in settings, is
+  read whole and written back whole, and must keep `{####}`), moving a file post into the console with its pictures (`postImport` in
+  `src/blog.mjs`; the file wins on the site until it is deleted from the repository), and changelog drafts (kept beside `board` in the
+  `#content` row, never handed to the public API).
+- One writer for the blog, newsletters, email templates, answers to messages and changelog entries: `infra/admin/js/editor.js`. It keeps
+  Markdown (`js/markdown.js`). An email only gets blocks that `services/api/src/emails/md.mjs` can build from tables. A new block needs
+  all three: the writer, `md.mjs` (email) and `mdPage` in `services/admin/src/blog.mjs` (site), with tests.
+- Console pieces live in `infra/admin/js/ui.js`: use `datePick` for every date (no native date inputs), `choice` for an icon dropdown,
+  and `flexa()` (`js/flexa.js`, a copy of the drawing in `apps/web/src/flexa/`) for the loader, empty states and the signed-out screen.
 - `services/app/` is the app API, its own Lambda (`flexmywork-app-api`), behind `app.flexmywork.com/api/*`:
   a signed-in person's profile (`GET`/`POST /me`) and work log (`GET /entries`, `POST /entry`, `POST /entry-remove`).
   Table `flexmywork-app`: `pk` is `USER#<sub>`, `sk` is `PROFILE`, `ENTRY#<id>` or `COUNT#<day>`. The person is only

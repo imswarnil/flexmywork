@@ -66,7 +66,7 @@ const MAIL = `Hello.
 1. First
 2. Second
 
-> not a quote in an email
+> a quote in an email
 ---
 \`not code in an email\`
 
@@ -82,8 +82,9 @@ test("Markdown in, the same Markdown out, when nothing was changed", () => {
 });
 
 test("each kind of writing has the blocks its reader on the server knows", () => {
-  assert.equal(types(POST, "blog"), "h p h p ul ul ul ul ol ol ol ol quote p pic pic hr code hr p p h p");
-  assert.equal(types(MAIL, "email"), "p h p ul ul ol ol p pic");
+  assert.equal(types(POST, "blog"), "h p h p ul ul ul ul ol ol ol ol quote p pic pic hr code hr table p h p");
+  assert.equal(types(MAIL, "email"), "p h p ul ul ol ol quote hr p pic", "an email has quotes and dividers, and no code or table");
+  assert.equal(types("| a | b |\n| --- | --- |\n| c | d |\n\n```\nx\n```", "email"), "p p");
   const [, , , , ul, , , deep, ol, , , , quote, , pic, alone, , code] = parse(POST, "blog");
   assert.deepEqual([ul.text, ul.mark, deep.indent, ol.mark, quote.text], ["It takes a minute", "-", "  ", "3.", "A quote\non two lines"]);
   assert.deepEqual([pic.alt, pic.url, pic.caption, alone.caption], ["The work log on a phone", "https://flexmywork.com/media/2027/01/log-ab12cd.png", "Caption under the picture", ""]);
@@ -131,4 +132,49 @@ test("words, minutes, and unwrapping a post that was wrapped at a line width", (
   const wrapped = "Think about yesterday. You probably worked\non five or six different things.\n\n- a list\n- stays\n\nA hard  \nbreak stays.\n\n| a | b |\n| c | d |\n";
   assert.equal(unwrap(wrapped), "Think about yesterday. You probably worked on five or six different things.\n\n- a list\n- stays\n\nA hard  \nbreak stays.\n\n| a | b |\n| c | d |\n");
   assert.equal(mdPage(unwrap(wrapped)), mdPage(wrapped));
+});
+
+const M = "https://flexmywork.com/media/2027/01/";
+const NEW = `![Wide one](${M}wide.png#wide)
+*Across the page*
+
+![One](${M}one.png)
+![Two](${M}two.png)
+![Three](${M}three.png)
+*Three side by side*
+
+> **Tip:** Write the line **before** you close the laptop.
+
+> **Important:** It never invents.
+
+[The roadmap](https://flexmywork.com/roadmap)
+*What we build next*
+
+[**Join the list**](https://flexmywork.com/#join)
+`;
+test("the newer blocks: wide picture, gallery, callout, link card and button, in a post and in an email", () => {
+  for (const kind of ["blog", "email"]) {
+    assert.equal(types(NEW, kind), "pic gallery callout callout card button", kind);
+    assert.equal(serialize(parse(NEW, kind)), NEW, "untouched, it is written back as it was");
+    const once = serialize(loose(parse(NEW, kind)));
+    assert.equal(once, NEW, "and written fresh it is the same Markdown");
+  }
+  const [pic, gallery, tip, , card, button] = parse(NEW, "blog");
+  assert.deepEqual([pic.wide, pic.url, pic.caption], [true, M + "wide.png", "Across the page"]);
+  assert.deepEqual([gallery.pics.map((p) => p.alt), gallery.caption], [["One", "Two", "Three"], "Three side by side"]);
+  assert.deepEqual([tip.tone, tip.text], ["tip", "Write the line **before** you close the laptop."]);
+  assert.deepEqual([card.title, card.url, card.about, button.label, button.url], ["The roadmap", "https://flexmywork.com/roadmap", "What we build next", "Join the list", "https://flexmywork.com/#join"]);
+  assert.equal(types("[**Go**](/#join)", "blog"), "button", "a post may point a button at its own site");
+  assert.equal(types("[**Go**](/#join)", "email"), "p", "an email needs the whole address");
+  assert.equal(types("[**Go**](javascript:alert(1))", "blog"), "p");
+  assert.equal(types("![a](" + M + "a.png)\n![b](" + M + "b.png)\n![c](" + M + "c.png)\n![d](" + M + "d.png)", "blog"), "p", "four pictures are not a gallery");
+});
+
+test("the newer blocks look the same to the servers, and nothing typed becomes markup", () => {
+  const page = mdPage(NEW), mail = mdEmail(NEW);
+  for (const out of [page, mail]) for (const part of ["wide.png", "three.png", "Write the line", "The roadmap", "Join the list"]) assert.ok(out.includes(part), part);
+  assert.ok(!page.includes("#wide") && !mail.includes("#wide"), "the mark for a wide picture is not part of its address");
+  assert.ok(/<table[^>]*role="presentation"/.test(mail) && !/<(figure|aside|section)\b/.test(mail), "an email is built from tables");
+  const bad = '> **Note:** <img src=x onerror=1>\n\n[**<b>x</b>**](https://flexmywork.com/"onmouseover="x)\n\n[<i>t</i>](https://flexmywork.com/a)\n*<u>n</u>*\n\n| <s>a</s> | b |\n| --- | --- |\n| <p> | d |';
+  for (const out of [mdPage(bad), mdEmail(bad)]) assert.ok(!/<img src=x|<b>x|<i>t|<u>n|<s>a|<p> \||"onmouseover="x/.test(out), "typed tags stay text");
 });

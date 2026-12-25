@@ -6,35 +6,58 @@
 // written fresh. So Markdown in gives the same Markdown out, also for things the editor has no block for.
 //
 // Two kinds of writing, each matching what its reader on the server accepts:
-//   blog   services/admin/src/blog.mjs (mdPage): headings, lists, quotes, pictures, dividers, code, `code`
-//   email  services/api/src/emails/md.mjs: headings, lists, pictures. Emails stay simple.
+//   blog   services/admin/src/blog.mjs (mdPage) and the site's own reader: everything below
+//   email  services/api/src/emails/md.mjs: everything below but code, `code` and tables
+//
+// Blocks that plain Markdown has no word for are written as plain Markdown that still reads well anywhere:
+//   a wide picture    ![what it shows](address#wide)
+//   a gallery         two or three picture lines in one paragraph
+//   a callout         > **Note:** words      (also Tip and Important)
+//   a button          [**Words**](address)   alone in its paragraph
+//   a link as a card  [Title](address)       alone in its paragraph, *a line under it* says more
+//   a table           | a | b | lines, the second one dashes
 const FENCE = /^\s*```(.*)$/, QUOTE = /^>\s?(.*)$/, HR = /^(-{3,}|\*{3,})$/;
 const PIC = /^!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)$/, CAPTION = /^\*([^*]+)\*$/;
+const CALLOUT = /^\*\*(Note|Tip|Important):\*\*[ \t]*/;
+const BUTTON = { blog: /^\[\*\*([^\]*]+)\*\*\]\(((?:https:\/\/|\/(?!\/))[^)\s]*)\)$/, email: /^\[\*\*([^\]*]+)\*\*\]\((https:\/\/[^)\s]+)\)$/ };
+const CARD = /^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/;
+const TROW = /^\|.*\|$/, TSEP = /^\|(\s*:?-{1,}:?\s*\|)+$/;
 const RULES = {
-  blog: { heading: /^(#{1,4})\s+(.*)$/, list: /^(\s*)(\d+\.|[-*])\s+(.*)$/, quote: true, divider: true, code: true },
-  email: { heading: /^(#{1,3})\s+(.*)$/, list: /^()(\d+\.|[-*])\s+(.*)$/, quote: false, divider: false, code: false },
+  blog: { heading: /^(#{1,4})\s+(.*)$/, list: /^(\s*)(\d+\.|[-*])\s+(.*)$/, code: true, table: true },
+  email: { heading: /^(#{1,3})\s+(.*)$/, list: /^()(\d+\.|[-*])\s+(.*)$/, code: false, table: false },
 };
-export const TEXT_TYPES = ['p', 'h', 'ul', 'ol', 'quote'];
+export const TEXT_TYPES = ['p', 'h', 'ul', 'ol', 'quote', 'callout'];
+export const TONES = { note: 'Note', tip: 'Tip', important: 'Important' };
+const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 
 /** Markdown to blocks. The list has `tail`: the empty lines after the last block. */
 export function parse(md, kind = 'blog') {
   const R = RULES[kind] || RULES.blog, lines = String(md ?? '').replace(/\r\n?/g, '\n').split('\n'), out = [];
   let gap = 0, i = 0;
   const push = (b, to) => { out.push({ ...b, raw: lines.slice(i, to), gap }); gap = 0; i = to; };
-  const opens = (l) => !l.trim() || R.heading.test(l) || R.list.test(l) || (R.code && FENCE.test(l)) || (R.quote && QUOTE.test(l)) || (R.divider && HR.test(l.trim()));
+  const opens = (l) => !l.trim() || R.heading.test(l) || R.list.test(l) || (R.code && FENCE.test(l)) || QUOTE.test(l) || HR.test(l.trim());
   while (i < lines.length) {
     const line = lines[i].trimEnd();
     let m, j = i + 1;
     if (!line.trim()) { gap++; i++; }
     else if (R.code && (m = line.match(FENCE))) { while (j < lines.length && !/^\s*```/.test(lines[j])) j++; push({ type: 'code', lang: m[1].trim(), text: lines.slice(i + 1, j).join('\n') }, Math.min(j + 1, lines.length)); }
     else if ((m = line.match(R.heading))) push({ type: 'h', level: m[1].length, text: m[2] }, j);
-    else if (R.divider && HR.test(line.trim())) push({ type: 'hr' }, j);
-    else if (R.quote && QUOTE.test(line)) { while (j < lines.length && QUOTE.test(lines[j].trimEnd())) j++; push({ type: 'quote', text: lines.slice(i, j).map((l) => l.trimEnd().match(QUOTE)[1]).join('\n') }, j); }
+    else if (HR.test(line.trim())) push({ type: 'hr' }, j);
+    else if (QUOTE.test(line)) {
+      while (j < lines.length && QUOTE.test(lines[j].trimEnd())) j++;
+      const text = lines.slice(i, j).map((l) => l.trimEnd().match(QUOTE)[1]).join('\n'), tone = text.match(CALLOUT);
+      push(tone ? { type: 'callout', tone: tone[1].toLowerCase(), text: text.slice(tone[0].length) } : { type: 'quote', text }, j);
+    }
     else if ((m = line.match(R.list))) push({ type: /\d/.test(m[2]) ? 'ol' : 'ul', indent: m[1], mark: m[2], text: m[3] }, j);
     else {
       while (j < lines.length && !opens(lines[j].trimEnd())) j++;
-      const text = lines.slice(i, j).map((l) => l.trim()), pic = text.length < 3 && text[0].match(PIC), cap = text.length === 2 ? text[1].match(CAPTION) : null;
-      if (pic && (text.length === 1 || cap)) push({ type: 'pic', alt: pic[1], url: pic[2], caption: cap ? cap[1] : '' }, j);
+      const text = lines.slice(i, j).map((l) => l.trim()), last = text[text.length - 1];
+      const cap = text.length > 1 && !PIC.test(last) ? last.match(CAPTION) : null, main = cap ? text.slice(0, -1) : text, pics = main.map((l) => l.match(PIC));
+      if (pics.every(Boolean) && pics.length === 1) push({ type: 'pic', alt: pics[0][1], url: pics[0][2].replace(/#wide$/, ''), wide: /#wide$/.test(pics[0][2]), caption: cap ? cap[1] : '' }, j);
+      else if (pics.every(Boolean) && pics.length <= 3) push({ type: 'gallery', pics: pics.map((p) => ({ alt: p[1], url: p[2].replace(/#wide$/, '') })), caption: cap ? cap[1] : '' }, j);
+      else if (text.length === 1 && (m = text[0].match(BUTTON[kind] || BUTTON.blog))) push({ type: 'button', label: m[1], url: m[2] }, j);
+      else if (main.length === 1 && (m = main[0].match(CARD))) push({ type: 'card', title: m[1], url: m[2], about: cap ? cap[1] : '' }, j);
+      else if (R.table && text.length >= 2 && text.every((l) => TROW.test(l)) && TSEP.test(text[1]) && cells(text[0]).length <= 6) { const n = cells(text[0]).length; push({ type: 'table', rows: [text[0], ...text.slice(2)].map((l) => { const c = cells(l).slice(0, n); while (c.length < n) c.push(''); return c; }) }, j); }
       else push({ type: 'p', text: lines.slice(i, j).map((l) => l.trimEnd()).join('\n') }, j);
     }
   }
@@ -54,7 +77,13 @@ function fresh(b, i, all) {
     return [`${b.indent || ''}${b._n} ${oneLine(b.text)}`];
   }
   if (b.type === 'quote') return String(b.text ?? '').split('\n').map((l) => (l ? '> ' + l : '>'));
-  if (b.type === 'pic') return [`![${String(b.alt ?? '').replace(/[\[\]\n]/g, ' ').trim()}](${b.url})`, ...(String(b.caption ?? '').trim() ? [`*${b.caption.replace(/[*\n]/g, ' ').trim()}*`] : [])];
+  if (b.type === 'callout') return (`**${TONES[b.tone] || TONES.note}:** ` + String(b.text ?? '')).split('\n').map((l) => (l ? '> ' + l : '>'));
+  const words = (t) => String(t ?? '').replace(/[\[\]\n]/g, ' ').trim(), under = (t) => (String(t ?? '').trim() ? [`*${String(t).replace(/[*\n]/g, ' ').trim()}*`] : []);
+  if (b.type === 'pic') return [`![${words(b.alt)}](${b.url}${b.wide ? '#wide' : ''})`, ...under(b.caption)];
+  if (b.type === 'gallery') return [...(b.pics || []).map((p) => `![${words(p.alt)}](${p.url})`), ...under(b.caption)];
+  if (b.type === 'button') return [`[**${words(b.label).replace(/\*/g, '') || 'Open'}**](${String(b.url ?? '').trim()})`];
+  if (b.type === 'card') return [`[${words(b.title) || String(b.url ?? '').trim()}](${String(b.url ?? '').trim()})`, ...under(b.about)];
+  if (b.type === 'table') { const row = (r) => '| ' + r.map((c) => String(c ?? '').replace(/\n/g, ' ').replace(/\|/g, '\\|').trim() || ' ').join(' | ') + ' |', rows = b.rows || [['']]; return [row(rows[0]), '| ' + rows[0].map(() => '---').join(' | ') + ' |', ...rows.slice(1).map(row)]; }
   if (b.type === 'hr') return ['---'];
   if (b.type === 'code') return ['```' + String(b.lang ?? '').replace(/[`\s]/g, ''), ...String(b.text ?? '').split('\n'), '```'];
   return String(b.text ?? '').split('\n');
@@ -112,7 +141,7 @@ function emit(list, order) {
 export const inline = (list) => emit(list.filter((r) => r.text), ['href', 'i', 'b', 'code']);
 
 // ---- about the whole text ----
-const bare = (md) => String(md ?? '').replace(/^\s*```.*$/gm, ' ').replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[#>*`_~|-]+/g, ' ');
+const bare = (md) => String(md ?? '').replace(/^\s*```.*$/gm, ' ').replace(/#wide\)/g, ')').replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[#>*`_~|-]+/g, ' ');
 export const words = (md) => (bare(md).match(/\S+/g) || []).length;
 /** Minutes to read, at 220 words a minute, as the site counts it. */
 export const minutes = (md) => Math.max(1, Math.round(words(md) / 220));

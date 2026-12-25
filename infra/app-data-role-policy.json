@@ -11,10 +11,27 @@
         "dynamodb:DeleteItem",
         "dynamodb:Query"
       ],
-      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-app",
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-app",
+        "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-support"
+      ],
       "Condition": {
         "ForAllValues:StringLike": {
           "dynamodb:LeadingKeys": "USER#*"
+        }
+      }
+    },
+    {
+      "Sid": "HandlesPutAndDeleteNeverRead",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:DeleteItem"
+      ],
+      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-app",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": "HANDLE#*"
         }
       }
     },

@@ -14,6 +14,9 @@
 //   GET  /votes                                            how many votes each roadmap card has
 //   POST /vote         { item?, on?, token? }              vote for a card, or take the vote back
 //
+// subscribe, contact, wall (POST) and scores (POST) also take `captcha`: the token from the Turnstile
+// widget on the page. It is checked in captcha.mjs when TURNSTILE_SECRET is in the settings, and skipped when not.
+//
 // Storage: ONE DynamoDB table, the newsletter list. One row per email address:
 //   status     active | unsubscribed
 //   topics     the kinds of email the person chose to get (a set; see topics.mjs)
@@ -39,6 +42,7 @@ import { searchGiphy } from "./giphy.mjs";
 import { TOPICS, ALL_TOPICS, cleanTopics } from "./topics.mjs";
 import { VOTE_IDS, VOTES_ANYONE, VOTES_SIGNED_IN } from "./board.mjs";
 import { checkToken, APP_CLIENT, ADMIN_CLIENT } from "./token.mjs";
+import { verifyCaptcha } from "./captcha.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const FROM_EMAIL = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
@@ -55,7 +59,8 @@ const CONTACT_TO = process.env.CONTACT_TO || "admin@flexmywork.com";
 const CONTACT_DAILY_CAP = Number(process.env.CONTACT_DAILY_CAP || 200);
 const CONTACT_TOPICS = { question: "A question", bug: "Something is broken", idea: "An idea or request", privacy: "My data or privacy", press: "Press or partnership", other: "Something else" };
 const MAX_NOTES = 30;
-const MAX_BODY = 4096;
+const MAX_BODY = 8192;   // a contact message is 2,000 characters and a captcha token up to 2,048
+const CAPTCHA_ROUTES = ["subscribe", "contact", "wall", "scores"];   // the forms; not votes or page counts
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const ses = new SESv2Client({});
@@ -569,6 +574,9 @@ export const handler = async (event) => {
 
   let body;
   try { body = readBody(event); } catch { return json(400, { ok: false, error: "Invalid request." }); }
+
+  // checked here, once per request, so a form that calls another part (contact, then subscribe) needs one token
+  if (CAPTCHA_ROUTES.includes(route) && !(await verifyCaptcha(body.captcha))) return json(400, { ok: false, captcha: true, error: "Please confirm you are not a robot, then try again." });
 
   if (route === "subscribe") return subscribe(body);
   if (route === "unsubscribe") return unsubscribe(body);

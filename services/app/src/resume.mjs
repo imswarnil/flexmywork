@@ -7,7 +7,8 @@ const SECTIONS = [
   ["experience", /^((work|professional|relevant|industry) )?(experience|employment|work history|employment history|career history)$/],
   ["education", /^(education|academics?|academic (background|qualifications?)|education (and|&) (training|certifications?))$/],
   ["skills", /^((technical|core|key|professional) )?(skills|competencies|technologies|tech stack|tools)( (and|&) (tools|technologies|competencies|abilities|interests))?$/],
-  ["other", /^((personal|side|selected|key) )?(projects|certifications?|licenses?( (and|&) certifications?)?|awards|achievements|honou?rs( (and|&) awards)?|publications|languages|interests|hobbies|volunteering|volunteer experience|references|courses|training|open source|talks)$/],
+  ["projects", /^((personal|side|selected|key|notable|academic|open source) )?projects?$/],
+  ["other", /^((personal|side|selected|key) )?(certifications?|licenses?( (and|&) certifications?)?|awards|achievements|honou?rs( (and|&) awards)?|publications|languages|interests|hobbies|volunteering|volunteer experience|references|courses|training|open source|talks)$/],
 ];
 function heading(line) {
   const plain = line.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").replace(/\s+/g, " ").toLowerCase();
@@ -17,16 +18,18 @@ function heading(line) {
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const YEAR = "(?<!\\d)(?:19|20)\\d{2}(?!\\d)";
-const POINT = `(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?,?\\s+${YEAR}|(?<!\\d)\\d{1,2}[/.]${YEAR}|${YEAR})`;
+// "March 2021", "Mar '21", "03/2021", "03-2021", "2021-03", "2021/03", "2021"
+const POINT = `(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?,?\\s+(?:${YEAR}|['’]\\d{2}(?!\\d))|(?<!\\d)\\d{1,2}[/.-]${YEAR}|${YEAR}[/-](?:0?[1-9]|1[0-2])(?!\\d)|${YEAR})`;
 const RANGE = new RegExp(`\\(?(${POINT})\\s*(?:-|–|—|to|until|till)\\s*(${POINT}|present|current|now|today|till date|to date|ongoing)\\)?`, "i");
 const SINGLE = new RegExp(`\\(?(${POINT})\\)?\\s*$`, "i");
 /** "March 2021", "03/2021" or "2021" as 2021-03 or 2021. Anything else (Present) as "". */
 function when(text) {
   const t = text.toLowerCase();
-  const year = t.match(/(?:19|20)\d{2}/)?.[0];
+  const short = t.match(/['’](\d{2})$/)?.[1];   // '21: this century unless that would be the future
+  const year = t.match(/(?:19|20)\d{2}/)?.[0] || (short ? `${Number(short) <= (new Date().getUTCFullYear() % 100) + 1 ? 20 : 19}${short}` : "");
   if (!year) return "";
   const named = MONTHS.findIndex((m) => t.startsWith(m));
-  const number = t.match(/^(\d{1,2})[/.]/)?.[1];
+  const number = t.match(/^(\d{1,2})[/.-]/)?.[1] || t.match(/^\d{4}[/-](\d{1,2})$/)?.[1];
   const month = named >= 0 ? named + 1 : number ? Number(number) : 0;
   return month >= 1 && month <= 12 ? `${year}-${String(month).padStart(2, "0")}` : year;
 }
@@ -129,8 +132,53 @@ function skillsOf(lines) {
   return out.slice(0, 100);
 }
 
+const LINK = /(?:https?:\/\/|www\.)[^\s|,;<>()]+|(?<![@\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s|,;<>()]+/gi;
+const PHONE = /^[+()\d\s.-]{7,}$/;
+const linksIn = (text) => [...new Set((String(text).match(LINK) || []).map((l) => l.replace(/[.)\]]+$/, "")).filter((l) => !l.includes("@")))];
+
+/** Lines of a projects section as items: a new one starts after a blank line, or at a short line after bullets. */
+function projectItems(lines) {
+  const out = [];
+  let cur = null, blank = true;
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (!l) { blank = true; continue; }
+    if (BULLET.test(l) && cur) cur.bullets.push(l.replace(BULLET, ""));
+    else if (!cur || blank || (cur.bullets.length && l.length < 80 && !sentence(l))) { cur = { head: [l.replace(BULLET, "")], bullets: [] }; out.push(cur); }
+    else cur.head.push(l);
+    blank = false;
+  }
+  return out;
+}
+
+/** A project: its name, what it was, the tech when a line says so ("Tech: Go, Postgres"), and any links. */
+function build(item) {
+  const all = [...item.head, ...item.bullets], tech = [], about = [];
+  const name = tidy((item.head[0] || "").replace(LINK, " ").replace(RANGE, " ").split(SPLIT)[0] || "");
+  for (const l of [...item.head.slice(1), ...item.bullets]) {
+    const t = l.match(/^(?:tech(?:nolog(?:y|ies))?(?: stack)?|stack|tools|built with|technologies used)\s*[:–-]\s*(.+)$/i);
+    if (t) tech.push(...t[1].split(/[,;|•·]/).map((x) => x.replace(/[.\s]+$/, "").trim()).filter((x) => x.length > 1 && x.length <= 40));
+    else if (l.replace(LINK, "").replace(/[\s|:,-]/g, "").length > 3) about.push(l);
+  }
+  return { name: name.slice(0, 100), about: about.join(" ").replace(LINK, "").replace(/\s+/g, " ").trim().slice(0, 500), tech: [...new Set(tech)].slice(0, 20), links: linksIn(all.join("\n")).slice(0, 5).map((l) => l.slice(0, 300)) };
+}
+
+/** What stands above the first heading: a headline, a place and web links. An email address or a phone number is never taken. */
+function contact(top, name) {
+  const lines = top.map((l) => l.trim()).filter(Boolean).slice(name ? 1 : 0, 8);
+  const out = { headline: "", place: "", links: linksIn(lines.join("\n")).slice(0, 5).map((l) => l.slice(0, 300)) };
+  lines.forEach((line, i) => {
+    const pieces = line.split(/\s+[|·•]\s+|\t+|\s{3,}/).map((p) => p.replace(/^[A-Za-z ]{2,12}:\s*/, "").trim()).filter(Boolean);
+    const isContact = (p) => p.includes("@") || PHONE.test(p) || linksIn(p).length > 0;
+    const words = pieces.filter((p) => !isContact(p));
+    if (i === 0 && words.length === pieces.length && line.length <= 100 && !/\d/.test(line) && (TITLE.test(line) || line.split(/\s+/).length <= 6)) { out.headline = line; return; }
+    if (!out.place && words.length < pieces.length) out.place = words.find((p) => p.length <= 40 && /^[\p{L}][\p{L} .,'-]+$/u.test(p) && !TITLE.test(p)) || "";
+  });
+  return out;
+}
+
 export function parseResume(text) {
-  const parts = { top: [], summary: [], experience: [], education: [], skills: [] }, other = [];
+  const parts = { top: [], summary: [], experience: [], education: [], skills: [], projects: [] }, other = [];
   let into = parts.top;
   for (const raw of String(text).split(/\r?\n/)) {
     const kind = heading(raw);
@@ -141,11 +189,12 @@ export function parseResume(text) {
   const first = parts.top.map((l) => l.trim()).find(Boolean) || "";
   const name = first.length <= 60 && !/[@\d|]/.test(first) && first.split(/\s+/).length <= 5 ? first : "";
   return {
-    name,
+    name, ...contact(parts.top, name),
     summary: parts.summary.map((l) => l.trim()).filter(Boolean).join(" ").slice(0, 1500),
     experience: items(parts.experience).map(job).filter((j) => j.title || j.company).slice(0, 30),
     education: items(parts.education).map(study).filter((s) => s.school || s.degree).slice(0, 10),
     skills: skillsOf(parts.skills),
+    projects: projectItems(parts.projects).map(build).filter((p) => p.name).slice(0, 20),
     other: other.map((o) => ({ heading: o.heading, lines: o.lines.map((l) => l.replace(BULLET, "").trim()).filter(Boolean).slice(0, 30).map((l) => l.slice(0, 300)) })).filter((o) => o.lines.length).slice(0, 10),
   };
 }

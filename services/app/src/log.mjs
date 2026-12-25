@@ -1,7 +1,7 @@
 // The work log: entries, the GIF search for them, and the log as memory (search and reindex).
 import { LIMITS } from "./limits.mjs";
 import { Refused, entryFields, searchFields, gifQuery } from "./check.mjs";
-import { ID, newId, get, put, patch, del, page, all, bump } from "./store.mjs";
+import { ID, newId, skillId, put, patch, del, page, all, bump } from "./store.mjs";
 import { pack, unpack, cosine, wordScore } from "./embed.mjs";
 
 const GONE = "That entry is no longer here.";
@@ -32,7 +32,7 @@ export function work(ctx) {
   })();
 }
 /** May this entry's text be sent to a model? Not if it is private, and not if its company is confidential. */
-const mayLeave = (row, w) => row.private !== true && !(row.projectId && w.secret.has(row.projectId));
+export const mayLeave = (row, w) => row.private !== true && !(row.projectId && w.secret.has(row.projectId));
 const forModel = (row, w) => w.hide([row.text, (row.tags || []).join(" "), row.project].filter(Boolean).join("\n"));
 
 /**
@@ -55,6 +55,24 @@ async function index(ctx, row) {
   }
 }
 
+/**
+ * The skills named on an entry, tied to the person's skills list: a name already there is written as the
+ * list has it, and a new one is added to the list (while there is room; past that it stays on the entry).
+ */
+async function linkSkills({ db, sub }, names) {
+  const have = new Map((await all(db, sub, "SKILL#")).map((s) => [s.id, s.name]));
+  const now = new Date().toISOString(), out = [];
+  for (const name of names) {
+    const id = skillId(name);
+    if (!have.has(id) && have.size < LIMITS.skills) {
+      await put(db, sub, `SKILL#${id}`, { id, name, wantToLearn: false, createdAt: now, updatedAt: now });
+      have.set(id, name);
+    }
+    out.push(have.get(id) || name);
+  }
+  return out;
+}
+
 export async function entriesRead(ctx, { before, limit = LIMITS.page } = {}) {
   if (before !== undefined && (typeof before !== "string" || !ID.test(before))) throw new Refused("Invalid request.", 400);
   const { items, more } = await page(ctx.db, ctx.sub, "ENTRY#", { limit, before: before ? `ENTRY#${before}` : undefined });   // the key is this person's, whatever id was sent
@@ -72,6 +90,7 @@ export async function entryWrite(ctx, body, source = "app") {
   if (create) {
     // New entries per person per day, counted in a row that deletes itself.
     if (!(await bump(db, sub, "n", LIMITS.entriesPerDay))) throw new Refused(`That is ${LIMITS.entriesPerDay} entries today, which is the limit. Write the next one tomorrow.`);
+    if (f.skills?.length) f.skills = await linkSkills(ctx, f.skills);
     const id = newId(now);
     row = { id, date: f.date || now.slice(0, 10), text: f.text, kind: f.kind || "shipped", tags: f.tags || [], links: f.links || [], project: f.project || undefined,
       projectId: f.projectId || undefined, skills: f.skills || [], gif: f.gif || undefined, private: f.private === true, source, createdAt: now, updatedAt: now,
@@ -79,6 +98,7 @@ export async function entryWrite(ctx, body, source = "app") {
     await put(db, sub, `ENTRY#${id}`, row, { fresh: true });
   } else {
     // what the embedding is made from changed: the old one goes, and a new one is made below
+    if (f.skills?.length) f.skills = await linkSkills(ctx, f.skills);
     const stale = ["text", "tags", "project", "projectId", "private"].some((k) => f[k] !== undefined);
     row = await patch(db, sub, `ENTRY#${body.id}`, stale ? { ...f, vec: "", embed: "todo" } : f, { mustExist: true });
     if (!row) throw new Refused(GONE, 400);
