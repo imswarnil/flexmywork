@@ -11,7 +11,7 @@ const [first, ...rest] = all;
   {!first && <p class="text-soft">The first note is being written.</p>}
   {first && (
     <a href={`/blog/${first.id}`} class="post-card group grid overflow-hidden md:grid-cols-[1fr_1.05fr]">
-      <div class="relative min-h-60 md:order-2"><Cover seed={first.data.title} class="absolute inset-0 h-full w-full" /></div>
+      <div class="relative min-h-60 md:order-2"><Cover seed={first.data.title} icon={forTag(first.data.tag)} class="absolute inset-0 h-full w-full" /></div>
       <div class="flex flex-col justify-center gap-3 p-7 sm:p-10">
         <p class="post-meta"><span class="tag"><PageIcon name={forTag(first.data.tag)} size={12} />{first.data.tag}</span>{day(first.data.date)} · {minutes(first.body ?? '')} min read</p>
         <h2 class="font-display text-[clamp(1.6rem,3vw,2.2rem)] font-extrabold leading-[1.08] tracking-[-0.03em]">{first.data.title}</h2>
@@ -24,7 +24,7 @@ const [first, ...rest] = all;
     <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {rest.map((p) => (
         <a href={`/blog/${p.id}`} class="post-card group flex flex-col overflow-hidden">
-          <Cover seed={p.data.title} class="h-40 w-full" />
+          <Cover seed={p.data.title} icon={forTag(p.data.tag)} class="h-40 w-full" />
           <div class="flex flex-1 flex-col gap-2 p-5">
             <p class="post-meta"><span class="tag"><PageIcon name={forTag(p.data.tag)} size={12} />{p.data.tag}</span>{day(p.data.date)}</p>
             <h2 class="font-display text-xl font-bold leading-tight tracking-[-0.02em]">{p.data.title}</h2>

@@ -1,21 +1,33 @@
 ---
-// The picture on a blog post: a page of log entries drawn from the post's title, so every post gets
-// its own without anyone making an image. It fills whatever box it is given. Decorative.
-interface Props { seed: string; class?: string }
-const { seed, class: cls } = Astro.props;
+// The picture on a blog post, drawn from the post itself so every post gets one without an image file:
+// a large drawing of the post's icon (the same one shown beside its tag) on a tile, next to a page of
+// log lines whose lengths come from the title. It fills whatever box it is given. Decorative.
+import { ICONS } from './PageIcon.astro';
+interface Props { seed: string; icon?: string; class?: string }
+const { seed, icon = 'blog', class: cls } = Astro.props;
 let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 9973;
 const rnd = () => (h = (h * 137 + 71) % 9973) / 9973;
 const tones = ['#ff5a1f', '#1fa59c', '#f2b705'];
-const rows = Array.from({ length: 9 }, (_, i) => ({ y: 58 + i * 40, w: 130 + Math.round(rnd() * 230), tone: tones[Math.floor(rnd() * 3)], tag: 46 + Math.round(rnd() * 44) }));
+const rows = Array.from({ length: 5 }, (_, i) => ({ y: 118 + i * 40, w: 90 + Math.round(rnd() * 120), tone: tones[Math.floor(rnd() * 3)] }));
+const TILE: Record<string, string> = { ai: '#1fa59c', idea: '#f2b705', check: '#1fa59c', blog: '#ff5a1f' };
+const tile = TILE[icon] ?? '#ff5a1f';
 ---
-<svg viewBox="0 0 640 400" class={cls} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+<svg viewBox="0 0 640 400" class={cls} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <rect width="640" height="400" fill="#14161a" />
   <g opacity=".07" stroke="#fff">{Array.from({ length: 16 }, (_, i) => <line x1={i * 44} x2={i * 44} y1="0" y2="400" />)}</g>
-  <circle cx="560" cy="60" r="120" fill="#ff5a1f" opacity=".16" />
-  <rect x="64" y="28" width="512" height="420" rx="20" fill="#fffdf8" />
-  {rows.map((r) => (<>
-    <circle cx="98" cy={r.y + 10} r="7" fill={r.tone} />
-    <rect x="118" y={r.y} width={r.w} height="20" rx="10" fill="#14161a" opacity=".86" />
-    <rect x={130 + r.w} y={r.y + 3} width={r.tag} height="14" rx="7" fill={r.tone} opacity=".35" />
-  </>))}
+  <circle cx="560" cy="40" r="130" fill={tile} opacity=".18" />
+  <g transform="translate(330 70) rotate(3)">
+    <rect x="8" y="10" width="250" height="270" rx="22" fill="#000" opacity=".35" />
+    <rect width="250" height="270" rx="22" fill="#fffdf8" />
+    <rect x="28" y="30" width="110" height="18" rx="9" fill="#14161a" />
+    {rows.map((r) => (<>
+      <circle cx="38" cy={r.y - 40} r="7" fill={r.tone} />
+      <rect x="56" y={r.y - 49} width={r.w} height="18" rx="9" fill="#14161a" opacity=".22" />
+    </>))}
+  </g>
+  <g transform="translate(70 96) rotate(-6)">
+    <rect x="10" y="12" width="216" height="216" rx="50" fill="#000" opacity=".35" />
+    <rect width="216" height="216" rx="50" fill={tile} />
+    <path d={ICONS[icon] ?? ICONS.blog} transform="translate(42 42) scale(5.5)" fill="none" stroke="#14161a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
 </svg>

@@ -20,7 +20,7 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
 ---
 <Page icon={forTag(post.data.tag)} title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide crumbs={[['Home', '/'], ['Blog', '/blog'], [post.data.title, `/blog/${post.id}`]]}>
   <p slot="meta" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"><span class="font-semibold text-ink">The maker of Flexmywork</span><span>·</span><time datetime={post.data.date.toISOString()}>{day(post.data.date)}</time><span>·</span><span>{minutes(post.body ?? '')} min read</span></p>
-  <div slot="art" class="thumb"><Cover seed={post.data.title} class="h-full w-full" /><span><PageIcon name={forTag(post.data.tag)} size={26} /></span></div>
+  <div slot="art" class="thumb"><Cover seed={post.data.title} icon={forTag(post.data.tag)} class="h-full w-full" /><span><PageIcon name={forTag(post.data.tag)} size={26} /></span></div>
   <div class="read-bar" aria-hidden="true"><i data-read-bar></i></div>
   <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
     <article class="min-w-0" data-article>
@@ -107,7 +107,7 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
   .index .no { flex: none; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 99px; border: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.66rem; color: var(--muted); translate: 0 -1px; }
   .index ol a:hover { color: var(--ink); background: rgb(20 22 26 / 0.04); }
   .index ol a[aria-current] { color: var(--ink); font-weight: 700; background: rgb(255 90 31 / 0.09); }
-  .index ol a[aria-current] .no { background: var(--accent); border-color: var(--accent); color: #14161a; }
+  .index ol a[aria-current] .no { border-color: currentColor; color: inherit; }
   .author { margin-top: 1.25rem; max-width: 42rem; display: flex; gap: 1.1rem; align-items: flex-start; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); padding: 1.3rem 1.4rem; }
   .author > :first-child { flex: none; }
   .author span { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
