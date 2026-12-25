@@ -14,6 +14,7 @@ const EVENTS: Record<string, (d: any) => [string, Record<string, string | number
   '/api/subscribe': (d) => ['waitlist_signup', { source: String(d.source || 'landing') }],
   '/api/wall': (d) => ['wall_note', { with_gif: !!d.gif }],
   '/api/scores': (d) => ['game_score', { score: Number(d.score) || 0, wpm: Number(d.wpm) || 0 }],
+  '/api/vote': (d) => (d.item ? ['roadmap_vote', { card: String(d.item), on: d.on !== false }] : null),
   '/api/contact': (d) => [d.topic === 'idea' && d.source === 'roadmap' ? 'idea_sent' : 'contact_sent', { topic: String(d.topic || 'other') }],
 };
 export async function report(url: string, data: unknown, res: Response) {

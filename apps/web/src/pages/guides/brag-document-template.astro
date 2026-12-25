@@ -1,0 +1,117 @@
+---
+import Guide from '../../layouts/Guide.astro';
+import Steps, { type Step } from '../../components/guide/Steps.astro';
+import Template from '../../components/guide/Template.astro';
+
+const steps: Step[] = [
+  { name: 'Set the period.', text: 'Pick the dates the document covers: a quarter, a half year, or the time since your last review.' },
+  { name: 'Gather the record.', text: 'Open your work log if you keep one. If you do not, go through your calendar, sent email, tickets, commits and shared documents for the period, and list what you find.' },
+  { name: 'Sort it into the sections.', text: 'Put each item under a goal, a project, helping others, or work that is easy to miss. Leave out what does not matter to a reader.' },
+  { name: 'Write each item as what you did and what changed.', text: 'One or two lines. Say your own part plainly, even when the work was a team effort.' },
+  { name: 'Add proof.', text: 'A link, a number you can show, or the name of someone who can confirm it.' },
+  { name: 'Update it on a schedule.', text: 'Put a short slot in your calendar once a month. Updating takes minutes when the work is recent.' },
+];
+const template = `
+BRAG DOCUMENT
+Name:
+Role and team:
+Period covered:
+
+1. GOALS FOR THIS PERIOD
+- Goal:
+  How it went:
+
+2. PROJECTS AND RESULTS
+- Project:
+  What I did (my own part):
+  What changed because of it:
+  Proof (link, number, person who can confirm):
+
+3. HELPING OTHERS
+(mentoring, reviews, onboarding, interviews, answering questions)
+-
+
+4. WORK THAT IS EASY TO MISS
+(maintenance, documentation, incidents, process fixes, unblocking others)
+-
+
+5. WHAT I LEARNED
+-
+
+6. WHAT I WANT NEXT
+(skills, projects, role)
+-
+`;
+const example = `
+BRAG DOCUMENT
+Role and team: Support specialist, billing queue
+Period covered: July to December
+
+1. GOALS FOR THIS PERIOD
+- Goal: Cut the number of refund tickets that get reopened.
+  How it went: Rewrote the four refund replies. Reopened refund tickets went from about one in five to about one in ten, by my own count of the queue.
+
+2. PROJECTS AND RESULTS
+- Project: Help page for failed card payments
+  What I did: Wrote the page and the screenshots, tested it with two new teammates.
+  What changed: We now link the page in the first reply and rarely need a second one.
+  Proof: The page, and the saved reply that links to it.
+
+3. HELPING OTHERS
+- Trained two new teammates on the billing tools in their first week.
+
+4. WORK THAT IS EASY TO MISS
+- Covered the weekend queue three times when it was short.
+
+5. WHAT I LEARNED
+- How to read the payment provider's decline codes.
+
+6. WHAT I WANT NEXT
+- To own the help centre pages for billing.
+`;
+---
+<Guide slug="brag-document-template" steps={steps} stepsName="How to fill in a brag document" lede="A brag document is a running list of what you got done at work, written so someone else can read it. Here is a plain template, a filled-in example, and how to keep it true.">
+  <h2>What a brag document is</h2>
+  <p>A brag document is a list of your accomplishments at work, grouped by theme and kept up to date. You bring it to a performance review, a promotion case or a salary talk, and you send it to your manager so they do not have to remember your year for you.</p>
+  <p>The name was made popular by Julia Evans in her post <a href="https://jvns.ca/blog/brag-documents/" rel="noopener">Get your work recognized: write a brag document</a>. Some teams call the same thing a hype doc, a wins list or an accomplishments log.</p>
+  <p>Despite the name, it is not boasting. It is a record. The point is that work nobody wrote down tends to be forgotten, by you as much as by anyone.</p>
+
+  <h2>Brag document or work log?</h2>
+  <p>They are two halves of one habit.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Work log</th><th>Brag document</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Written</strong></td><td>Every day, a line or two</td><td>Every month or quarter</td></tr>
+        <tr><td><strong>Ordered by</strong></td><td>Date</td><td>Theme: goals, projects, help</td></tr>
+        <tr><td><strong>Reader</strong></td><td>You</td><td>Your manager, a review panel</td></tr>
+        <tr><td><strong>Holds</strong></td><td>Everything, small days too</td><td>The parts that matter to a reader</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The easy way to write a brag document is to keep a <a href="/guides/work-log">work log</a> and build the document from it. The hard way is to write it from memory the night before your review.</p>
+
+  <h2>The brag document template</h2>
+  <p>Copy it, delete the sections you do not need, and keep the order.</p>
+  <Template title="Brag document template" text={template} />
+
+  <h2>A filled-in example</h2>
+  <p>This example is made up to show the shape. Note that every item says what the person did themselves, and the one number says where it came from.</p>
+  <Template title="Example, made up" text={example} />
+
+  <h2>How to fill it in</h2>
+  <Steps steps={steps} />
+
+  <h2>Keep it true</h2>
+  <ul>
+    <li><strong>Only what you did.</strong> If the team shipped it, say what your part was. "I wrote the migration and ran it" is stronger than "we launched the new system", and it is true.</li>
+    <li><strong>Numbers only when you can show them.</strong> A number you cannot explain will be the first thing someone asks about. No number is better than a guessed one.</li>
+    <li><strong>Include the quiet work.</strong> Reviews, onboarding, fixing the flaky test, writing the page everyone links to. This is the work most likely to go unseen.</li>
+    <li><strong>Keep your own copy.</strong> Leave out confidential details so you can keep the document when you change jobs.</li>
+  </ul>
+  <p>When review season comes, the document does most of the work. See <a href="/guides/performance-review-prep">how to prepare for a performance review</a>. When you look for a new job, it becomes the source for your resume: see <a href="/guides/resume-from-real-work">how to write a resume from what you really did</a>.</p>
+
+  <h2>How Flexmywork will help</h2>
+  <p>Flexmywork is the work log half of this habit. It opens on 1 January 2027 with the log: a line a day, yours alone. Building documents from the log, starting with resumes, is planned for after launch, and it will use only what you wrote. We never invent an achievement.</p>
+  <p>It is open source and free to host yourself, with a paid hosted version planned. Until then, the template on this page works in any notes app.</p>
+</Guide>

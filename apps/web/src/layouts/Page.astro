@@ -7,23 +7,23 @@ import NavIcon from '../components/NavIcon.astro';
 import PageIcon, { ICONS } from '../components/PageIcon.astro';
 import Logo from '../components/Logo.astro';
 import Footer from '../components/Footer.astro';
-interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][]; icon?: string; bare?: boolean }
-const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs, icon, bare = false } = Astro.props;
+interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][]; icon?: string; bare?: boolean; ogType?: 'website' | 'article'; ld?: Record<string, unknown>[]; published?: string; modified?: string; image?: string; imageAlt?: string }
+const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs, icon, bare = false, ogType, ld = [], published, modified, image, imageAlt } = Astro.props;
 const hasArt = Astro.slots.has('art');
 // the header's background: the things the product is made of, drawn small and repeated
 const tile = [['blog', 8, 10], ['contact', 70, 22], ['doc', 132, 6], ['check', 38, 70], ['chat', 102, 80], ['folder', 160, 64], ['note', 6, 128], ['idea', 72, 138], ['ai', 136, 124]];
-const crumbLd = crumbs && { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://flexmywork.com${href === '/' ? '' : href}` })) };
-const menu = [['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
+const crumbLd = crumbs && { '@type': 'BreadcrumbList', '@id': `https://flexmywork.com${path}#crumbs`, itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://flexmywork.com${href === '/' ? '' : href}` })) };
+const menu = [['Guides', '/guides', 'guide'], ['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
 ---
-<Base title={title} description={description} path={path}>
+<Base title={title} description={description} path={path} ogType={ogType} ld={crumbLd ? [crumbLd, ...ld] : ld} published={published} modified={modified} image={image} imageAlt={imageAlt}>
   <div class="flex min-h-screen flex-col">
     <header class="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur">
       <div class="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-3.5">
         <a href="/" aria-label="Flexmywork home"><Logo size={28} /></a>
         <nav class="flex items-center gap-1 text-sm font-medium text-soft sm:gap-2">
           {menu.map(([label, href, icon]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined} class="nav-link aria-[current]:bg-card aria-[current]:text-ink"><NavIcon name={icon} /><span>{label}</span></a>)}
-          <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="nav-link icon-only" aria-label="Flexmywork on GitHub" title="GitHub"><NavIcon name="github" /></a>
-          <a href="/" class="ml-1 rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-accent">Join the list</a>
+          <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="nav-link icon-only hide-narrow" aria-label="Flexmywork on GitHub" title="GitHub"><NavIcon name="github" /></a>
+          <a href="/" class="ml-1 whitespace-nowrap rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-accent">Join<span class="max-[480px]:hidden"> the list</span></a>
         </nav>
       </div>
     </header>
@@ -57,12 +57,11 @@ const menu = [['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'
       {wide ? <slot /> : (
         <div class:list={['grid gap-10', toc && 'lg:grid-cols-[13rem_minmax(0,42rem)]']}>
           {toc && <aside class="toc hidden lg:block" aria-label="On this page"><p>On this page</p><ol data-toc data-spy></ol></aside>}
-          <div class="prose max-w-2xl" data-prose><slot /></div>
+          <div class="prose min-w-0 max-w-2xl" data-prose><slot /></div>
         </div>
       )}
     </main>
     <slot name="after" />
-    {crumbLd && <script type="application/ld+json" set:html={JSON.stringify(crumbLd)} />}
     <Footer />
   </div>
 </Base>

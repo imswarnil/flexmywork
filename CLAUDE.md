@@ -18,14 +18,44 @@ self-host, paid hosted version.
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).
 - The idea in one line: a work log of what you really did, which we read as our memory of you (site copy says "we", not "AI")
   (retrieval over your own entries) to build resumes, learning plans and find documents. It never invents.
-- For search and AI assistants: generated `robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
-  JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in
-  `Faq.astro`). When the copy changes, change the visible text, the JSON-LD and the two llms files together.
+- For search and AI assistants: generated `robots.txt`, `/llms.txt` and `/llms-full.txt` (`src/pages/llms*.txt.ts`), sitemap, JSON-LD
+  (Organization, WebSite, WebPage on every page and SoftwareApplication on the homepage, in `layouts/Base.astro`; FAQPage in `Faq.astro`).
+  The plain facts and the homepage questions live once in `src/data/faq.ts`: change them there and the page, the JSON-LD and both
+  llms files follow. Guides (`src/pages/guides/`, listed in `src/data/guides.ts`, layout `layouts/Guide.astro`) carry Article and
+  HowTo data; bump a guide's `updated` when its text changes. `scripts/check-site.mjs` checks every built page.
 - `services/api/` is the newsletter API, one Lambda (`flexmywork-subscribe`) behind CloudFront `/api/*`:
   subscribe, unsubscribe, preferences, wall, scores, contact (its own table, `flexmywork-contact`), and `hit` / `stats` (counts of visits, sign-ups and pages open now; numbers only, nothing about the visitor). One DynamoDB table, `flexmywork-newsletter`, one row
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
+- GIF search for the guestbook (`POST /gifs`): the API asks GIPHY with a key kept only in the function's settings
+  (`scripts/set-giphy-key.sh`), capped per day; without a key the form falls back to a pasted link.
+- Visits and sign-ups are also counted per day (`#day#<date>` rows) for the trend in the admin console.
+- Roadmap votes (`GET /votes`, `POST /vote`): one vote per visitor, counted by a scrambled network address,
+  three for a signed-in person (token in the body). The visitor's address reaches the API only in `x-fmw-ip`, written by a
+  CloudFront Function on `/api/*` (`infra/cf-api-viewer.js`); never trust `x-forwarded-for` there. The cards that can be voted on are listed in
+  `services/api/src/board.mjs` and must match `apps/web/src/data/board.ts` (a test checks it).
+- `services/admin/` is the admin API, its own Lambda (`flexmywork-admin-api`) and role, behind
+  `admin.flexmywork.com/api/*`: the people table, newsletters written and sent from the console (`#campaign#` rows),
+  contact messages and replies, guestbook notes, the email switches (a `#settings` row the public API obeys), the
+  roadmap and changelog (a `#content` row, served by `GET /board`), pictures (`media/` in the site bucket, which
+  site deploys never delete), the welcome email's words (`#email#welcome`, which the public API reads), usage and cost. Changing parts are in `src/manage.mjs`. Owner and admin group only, checked on every call
+  (`services/api/src/token.mjs`). Created once with `infra/create-admin-api.sh`, published with
+  `scripts/deploy-admin-api.sh`. The console page that reads it is one file, `infra/admin/index.html`
+  (`PAGE_ONLY=1 infra/create-site.sh admin`). `apps/admin` stays the design reference on sample data.
+- `services/app/` is the app API, its own Lambda (`flexmywork-app-api`), behind `app.flexmywork.com/api/*`:
+  a signed-in person's profile (`GET`/`POST /me`) and work log (`GET /entries`, `POST /entry`, `POST /entry-remove`).
+  Table `flexmywork-app`: `pk` is `USER#<sub>`, `sk` is `PROFILE`, `ENTRY#<id>` or `COUNT#<day>`. The person is only
+  the token's `sub`. Every key is made in `keyOf` and the table is reached only through `tableFor` (`src/scope.mjs`),
+  which takes on `flexmywork-app-data-role` narrowed to that one person. Limits: `src/limits.mjs`. Checks and the
+  secret check: `src/check.mjs`. Never log entry text, names or ids. Tests: `pnpm --filter @flexmywork/app-api test`.
+  Created once with `infra/create-app-api.sh`, published with `scripts/deploy-app-api.sh`.
+- `scripts/deploy-app.sh` publishes the app's web build to `app.flexmywork.com` in `live` mode (sign-in, then the saved log; `EXPO_PUBLIC_MODE=preview` gives sign-in, then
+  sample data). Those files are public, so everyone in `src/data/sample.ts` is made up; keep it that way.
+- The app's base layer: `apps/app/src/lib/` (`config`, `session`, `api`) and `src/data/repo.ts` (sample or live,
+  chosen by `EXPO_PUBLIC_MODE`). Screens read through `useStore()`. In `live` the profile and the work log are saved
+  through the app API; a page with no backend yet is wrapped in `soonInLive` (`src/components/ui.tsx`) and shows
+  "Coming soon", never the sample person.
 - Analytics on the public site, production only (`src/lib/analytics.ts`): PostHog without cookies until the visitor
   allows them; Google Analytics only after Allow. Events are named in one place, `report()` in `src/lib/api.ts`.
   Never send an email address, name or message to it. If what is collected changes, change `privacy.astro` too.

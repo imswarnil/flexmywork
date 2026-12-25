@@ -8,12 +8,13 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 
 import { EXTRA, TABS, type Tab } from '@/constants/tabs';
 import { Brand, Spacing } from '@/constants/theme';
-import { PERSON } from '@/data/sample';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
+import { config } from '@/lib/config';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
+import { initials } from './ui';
 
 export default function AppTabs() {
   const wide = useWindowDimensions().width >= 820;
@@ -55,19 +56,23 @@ function Mark() {
 
 function Menu({ wide, children, ...props }: TabListProps & { wide: boolean }) {
   const theme = useTheme();
+  const router = useRouter();
+  const { profile } = useStore();
   if (!wide) return <View {...props} style={[styles.bottom, { borderColor: theme.line, backgroundColor: theme.backgroundElement }]}>{children}</View>;
   return (
     <View {...props} style={[styles.side, { borderColor: theme.line }]}>
       <View style={styles.brand}><Mark /><ThemedText style={styles.brandText}>flexmywork</ThemedText></View>
       {children}
       <View style={styles.grow} />
-      <ThemedView type="backgroundElement" style={[styles.account, { borderColor: theme.line }]}>
-        <View style={styles.avatar}><ThemedText type="smallBold" style={styles.avatarText}>{PERSON.initials}</ThemedText></View>
-        <View style={styles.accountText}>
-          <ThemedText type="smallBold">{PERSON.name}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">Sample data · free plan</ThemedText>
-        </View>
-      </ThemedView>
+      <Pressable accessibilityRole="link" accessibilityLabel="Your account" onPress={() => router.navigate({ pathname: '/you', params: { view: 'account' } })}>
+        <ThemedView type="backgroundElement" style={[styles.account, { borderColor: theme.line }]}>
+          <View style={styles.avatar}><ThemedText type="smallBold" style={styles.avatarText}>{initials(profile.name)}</ThemedText></View>
+          <View style={styles.accountText}>
+            <ThemedText type="smallBold">{profile.name || 'Your account'}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">{config.mode !== 'live' ? 'Sample data · free plan' : 'Free plan'}</ThemedText>
+          </View>
+        </ThemedView>
+      </Pressable>
     </View>
   );
 }

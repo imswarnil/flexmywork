@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Check, Divider, Field, Label, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
+import { Button, Card, Check, Divider, Field, Label, Pill, Row, Screen, Segmented, Split, T , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { FILES, FOLDERS, PACK, shortDay, size } from '@/data/sample';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,7 +12,7 @@ const SORTS = ['Newest', 'Name', 'Size', 'Type'] as const;
 const VIEWS = ['Grid', 'List'] as const;
 const TONE: Record<string, string> = { PDF: Brand.orange, Image: Brand.teal, Word: '#2456c9' };
 
-export default function Documents() {
+function Documents() {
   const theme = useTheme();
   const [folders, setFolders] = useState(FOLDERS);
   const [docs, setDocs] = useState(FILES);
@@ -134,3 +134,6 @@ const styles = StyleSheet.create({
   nowrap: { flexWrap: 'nowrap' },
   move: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Documents, 'Documents');

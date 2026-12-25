@@ -3,7 +3,7 @@
 // Mail apps do not show SVG, so emails link to these PNGs on the site. Run after changing the art:
 //   node scripts/email-art.mjs
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INK, OR, TEAL, SUN, PAPER, HERO, stand, robot, sheet } from '../apps/web/src/lib/people.ts';
@@ -57,6 +57,8 @@ const icons = {
 // Flexa, waving: beside the founder's note
 const flexa = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -6 140 140" width="420" height="420">${flexaSvg('happy')}</svg>`;
 await sharp(Buffer.from(flexa)).png({ compressionLevel: 9 }).toFile(join(OUT, 'flexa.png'));
+// the same drawing for the sign-in pages (infra/style-signin.py puts it on the screen that asks for the code)
+writeFileSync(join(ROOT, 'infra/signin-flexa.svg'), flexa.replace(/ vector-effect="[^"]*"/g, ''));   // the sign-in service refuses that attribute
 await sharp(Buffer.from(hero)).png({ compressionLevel: 9, palette: true, colours: 128 }).toFile(join(OUT, 'welcome.png'));
 for (const [name, svg] of Object.entries(icons)) await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true }).toFile(join(OUT, `${name}.png`));
 console.log('Wrote welcome.png, flexa.png and', Object.keys(icons).length, 'icons to apps/web/public/email/');

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ResumeBuilder, useBuilder } from '@/components/resume-builder';
-import { Button, Card, Check, Label, Pill, Row, Screen, Segmented, Split, T, useView } from '@/components/ui';
+import { Button, Card, Check, Label, Pill, Row, Screen, Segmented, Split, T, useView , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { KIND, VERSIONS, companyOf, shortDay } from '@/data/sample';
 import { useStore } from '@/data/store';
@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 const VIEWS = ['Resume builder', 'All resumes', 'Tailor for a job'] as const;
 const FROM = ['Job role', 'Job description', 'Link to the job'] as const;
 
-export default function Resume() {
+function Resume() {
   const theme = useTheme();
   const { entries } = useStore();
   const [view, setView] = useView(VIEWS);
@@ -94,3 +94,6 @@ const styles = StyleSheet.create({
   new: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 18, alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: 4, minHeight: 240 },
   centerText: { textAlign: 'center' },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Resume, 'Resumes');

@@ -1,30 +1,52 @@
 ---
-import '@fontsource-variable/bricolage-grotesque';
-import '@fontsource-variable/hanken-grotesk';
-import '@fontsource/special-elite';
 import '../styles/global.css';
+// the two fonts every first screen needs, fetched early (the others load when a page uses them)
+import displayFont from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2?url';
+import textFont from '@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2?url';
+import { ABOUT } from '../data/faq';
 
 interface Props {
   title?: string;
   description?: string;
   path?: string;
+  /** keep the page out of search results (the 404 page) */
+  noindex?: boolean;
+  /** 'article' for guides and posts */
+  ogType?: 'website' | 'article';
+  /** more structured data for this page, added to the one graph (an Article, a HowTo) */
+  ld?: Record<string, unknown>[];
+  /** ISO dates, when the page has real ones */
+  published?: string;
+  modified?: string;
+  /** the page's own picture for link previews (a blog post's cover), with words that describe it */
+  image?: string;
+  imageAlt?: string;
 }
 const {
   title = 'Flexmywork: a work log that builds your resume from real work',
   description = 'Log what you did at work in a minute a day. Flexmywork builds your resume from the real record, matched to each job. We never invent. Opens 1 January 2027.',
   path = '',
+  noindex = false,
+  ogType = 'website',
+  ld = [],
+  published,
+  modified,
+  image,
+  imageAlt,
 } = Astro.props;
+const home = path === '' || path === '/';
 
 const site = Astro.site ?? new URL('https://flexmywork.com');
 const origin = site.origin;
 const canonical = new URL(path, site).href;
-const ogImage = new URL('/og.png', site).href;
+const ogImage = new URL(image || '/og.png', site).href;
+const ogAlt = (image && imageAlt) || 'Flexmywork: log what you did, we remember the rest';
 // Anything that is not production (staging, previews) must never be indexed.
 const live = (import.meta.env.PUBLIC_SITE_ENV ?? 'production') === 'production';
-const robots = live ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,nofollow';
-const modified = new Date().toISOString().slice(0, 10);
+const robots = live && !noindex ? 'index,follow,max-image-preview:large,max-snippet:-1' : live ? 'noindex,follow' : 'noindex,nofollow';
 
-// One connected graph. Faq.astro adds its own node and points back at #webpage.
+// One connected graph. Every page carries who we are, the site and the page itself; the homepage also
+// describes the product, and Faq.astro adds its own node there and points back at #webpage.
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -32,26 +54,27 @@ const jsonLd = {
       '@type': 'Organization', '@id': `${origin}/#org`, name: 'Flexmywork', url: `${origin}/`, email: 'admin@flexmywork.com',
       logo: { '@type': 'ImageObject', '@id': `${origin}/#logo`, url: `${origin}/icon-512.png`, width: 512, height: 512, caption: 'Flexmywork' },
       image: { '@id': `${origin}/#logo` },
-      description: 'Flexmywork is a work log that we read as our memory of you. From what you really did, it builds resumes and learning plans and finds your documents.',
+      description: ABOUT,
       foundingDate: '2026', slogan: 'Log what you did. We remember the rest.',
       sameAs: ['https://github.com/imswarnil/flexmywork'],
       contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'admin@flexmywork.com', availableLanguage: 'en' },
     },
     {
       '@type': 'WebSite', '@id': `${origin}/#site`, url: `${origin}/`, name: 'Flexmywork', alternateName: 'Flex my work',
-      description, inLanguage: 'en', publisher: { '@id': `${origin}/#org` },
+      description: ABOUT, inLanguage: 'en', publisher: { '@id': `${origin}/#org` },
     },
     {
       '@type': 'WebPage', '@id': `${canonical}#webpage`, url: canonical, name: title, description, inLanguage: 'en',
-      isPartOf: { '@id': `${origin}/#site` }, about: { '@id': `${origin}/#app` },
-      primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
-      datePublished: '2026-12-23', dateModified: modified,
-      speakable: { '@type': 'SpeakableSpecification', cssSelector: ['h1', '#hero-lede', '#faq details:first-of-type p'] },
+      isPartOf: { '@id': `${origin}/#site` }, publisher: { '@id': `${origin}/#org` },
+      primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, ...(!image && { width: 1200, height: 630 }) },
+      ...(published && { datePublished: published }), ...(modified && { dateModified: modified }),
+      ...(home && { about: { '@id': `${origin}/#app` }, speakable: { '@type': 'SpeakableSpecification', cssSelector: ['h1', '#hero-lede', '#faq details:first-of-type p'] } }),
     },
-    {
+    ...(home ? [{
       '@type': 'SoftwareApplication', '@id': `${origin}/#app`, name: 'Flexmywork', url: `${origin}/`,
       applicationCategory: 'BusinessApplication', applicationSubCategory: 'Career and resume tools', operatingSystem: 'Web',
-      description, image: ogImage, publisher: { '@id': `${origin}/#org` }, isAccessibleForFree: true,
+      description: ABOUT, image: ogImage, publisher: { '@id': `${origin}/#org` },
+      license: 'https://github.com/imswarnil/flexmywork/blob/main/LICENSE', releaseNotes: `${origin}/changelog`,
       featureList: [
         'Daily work log in about a minute',
         'Resume built from logged entries and matched to a job description',
@@ -60,8 +83,8 @@ const jsonLd = {
         'A place for offer letters, certificates and appraisals',
         'Open source and self-hostable',
       ],
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/PreOrder', availabilityStarts: '2027-01-01', url: `${origin}/` },
-    },
+    }] : []),
+    ...ld,
   ],
 };
 ---
@@ -72,7 +95,7 @@ const jsonLd = {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
     <meta name="robots" content={robots} />
     <meta name="application-name" content="Flexmywork" />
     <meta name="apple-mobile-web-app-title" content="Flexmywork" />
@@ -82,19 +105,21 @@ const jsonLd = {
     <meta property="og:site_name" content="Flexmywork" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Flexmywork: log what you did, we remember the rest" />
+    {!image && <meta property="og:image:width" content="1200" />}
+    {!image && <meta property="og:image:height" content="630" />}
+    <meta property="og:image:alt" content={ogAlt} />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
-    <meta name="twitter:image:alt" content="Flexmywork: log what you did, we remember the rest" />
+    <meta name="twitter:image:alt" content={ogAlt} />
 
+    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -133,7 +158,9 @@ const jsonLd = {
       // tell our own counter that a page is open: once per visit, then once a minute while it is on screen.
       // Only a count is kept. Nothing about the visitor is sent or stored.
       import { postJson } from '../lib/api';
-      const ping = (first: boolean) => postJson('/api/hit', { first }).catch(() => {});
+      // `from`: the site the visitor came from (its name only), or the `utm_source` of the link they followed
+      const from = new URLSearchParams(location.search).get('utm_source') || (document.referrer ? new URL(document.referrer).hostname : '');
+      const ping = (first: boolean) => postJson('/api/hit', first ? { first, from } : { first }).catch(() => {});
       let seen = false;
       try { seen = sessionStorage.getItem('fmw-visit') === '1'; sessionStorage.setItem('fmw-visit', '1'); } catch { /* counts as a new visit */ }
       ping(!seen);

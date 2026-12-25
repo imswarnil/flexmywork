@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Drop, MenuItem } from '@/components/popover';
-import { Button, Card, Check, Field, Label, Pill, Progress, Row, Screen, Segmented, Split, Stat, T, useView } from '@/components/ui';
+import { Button, Card, Check, Field, Label, Pill, Progress, Row, Screen, Segmented, Split, Stat, T, useView , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { GOALS, GOAL_KINDS, KIND, shortDay, type Goal, type GoalKind } from '@/data/sample';
 import { useStore } from '@/data/store';
@@ -51,7 +51,7 @@ function DueSelect({ due, onChange }: { due: string; onChange: (due: string) => 
   );
 }
 
-export default function Goals() {
+function Goals() {
   const theme = useTheme();
   const router = useRouter();
   const { entries, askCompose } = useStore();
@@ -234,3 +234,6 @@ const styles = StyleSheet.create({
   gap: { width: 8, height: 8, borderRadius: 4, backgroundColor: Brand.orange },
   add: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 18, padding: Spacing.three, alignItems: 'center' },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Goals, 'Goals');

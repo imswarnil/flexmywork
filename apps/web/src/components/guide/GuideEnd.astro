@@ -1,0 +1,25 @@
+---
+// The end of every guide, before the footer: join the list, then the other guides.
+import WaitlistForm from '../WaitlistForm.astro';
+import PageIcon from '../PageIcon.astro';
+import { guides } from '../../data/guides';
+interface Props { current?: string }
+const { current } = Astro.props;
+const others = guides.filter((g) => g.slug !== current);
+---
+<section class="guide-end" aria-labelledby="guide-end-title">
+  <div class="ge-join">
+    <p class="ge-kicker">Opens 1 January 2027</p>
+    <h2 id="guide-end-title">Keep your work log in Flexmywork</h2>
+    <p>Join the list and we will email you the day it opens. No spam.</p>
+    <div class="ge-form"><WaitlistForm /></div>
+  </div>
+  <nav class="ge-more" aria-label="More guides">
+    <h2>{current ? 'More guides' : 'Start here'}</h2>
+    <ul>
+      {others.map((g) => (
+        <li><a href={`/guides/${g.slug}`}><span class="ic"><PageIcon name={g.icon} size={18} /></span><b>{g.heading}</b></a></li>
+      ))}
+    </ul>
+  </nav>
+</section>

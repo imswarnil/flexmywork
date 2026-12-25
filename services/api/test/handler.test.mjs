@@ -26,6 +26,14 @@ mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
     const v = i.ExpressionAttributeValues || {};
     if (i.ConditionExpression?.includes("#s = :active") && row?.status !== "active") throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
     if (i.ConditionExpression?.includes("score < :s") && row.score >= v[":s"]) throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
+    if (v[":one"] instanceof Set) {   // a vote: a set of card ids on the voter's row
+      const have = new Set(row?.items || []), id = v[":id"], del = i.UpdateExpression.startsWith("DELETE");
+      const fine = del ? have.has(id) : (!row?.items || (have.size < v[":most"] && !have.has(id)));
+      if (!fine) throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
+      del ? have.delete(id) : have.add(id);
+      rows.set(i.Key.email, { ...(row || {}), items: have, expiresAt: v[":x"] }); return {};
+    }
+    if (v[":n"] !== undefined) { const f = i.ExpressionAttributeNames["#v"]; const r0 = row || {}; r0[f] = (r0[f] || 0) + v[":n"]; rows.set(i.Key.email, r0); return {}; }
     if (!row) { rows.set(i.Key.email, {}); }
     const r = rows.get(i.Key.email);
     if (v[":inc"]) { const f = i.ExpressionAttributeNames["#f"]; r[f] = (r[f] || 0) + v[":inc"]; }
@@ -42,9 +50,11 @@ mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
   throw new Error("unexpected " + name);
 });
 
+process.env.VOTE_SALT = "test-salt";
+process.env.SETTINGS_TTL_MS = "0";
 const { handler } = await import("../src/handler.mjs");
-const call = async (method, path, body) => {
-  const res = await handler({ requestContext: { http: { method } }, rawPath: path, body: body ? JSON.stringify(body) : undefined });
+const call = async (method, path, body, headers) => {
+  const res = await handler({ requestContext: { http: { method, sourceIp: "130.176.0.1" } }, headers, rawPath: path, body: body ? JSON.stringify(body) : undefined });
   return { status: res.statusCode, ...JSON.parse(res.body) };
 };
 
@@ -172,4 +182,71 @@ test("visits, sign-ups and people here now are counted, with nothing about the v
   assert.equal(after.signups, before.signups + 1);
   assert.ok(after.live >= 2);
   assert.deepEqual(Object.keys(rows.get("#stats")).sort(), ["signups", "visits"]);
+});
+
+test("a visitor has one vote, can move it, and cannot fake another address", async () => {
+  const me = { "x-fmw-ip": "203.0.113.7" };
+  const first = await call("POST", "/api/vote", { item: "resume-from-log" }, me);
+  assert.deepEqual([first.status, first.mine, first.max], [200, ["resume-from-log"], 1]);
+  const second = await call("POST", "/api/vote", { item: "work-log" }, me);
+  assert.equal(second.status, 422, "one vote only");
+  assert.deepEqual(second.mine, ["resume-from-log"]);
+  // a made-up forwarded address changes nothing: only the header CloudFront writes is read
+  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { ...me, "x-forwarded-for": "9.9.9.9" })).status, 422);
+  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-forwarded-for": "9.9.9.9" })).status, 422, "no address from CloudFront, no vote");
+  assert.equal((await call("POST", "/api/vote", { item: "not-a-card" }, me)).status, 400);
+  assert.equal((await call("GET", "/api/votes")).votes["resume-from-log"], 1);
+  // take it back, then use it somewhere else
+  assert.deepEqual((await call("POST", "/api/vote", { item: "resume-from-log", on: false }, me)).mine, []);
+  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, me)).status, 200);
+  const counts = (await call("GET", "/api/votes")).votes;
+  assert.deepEqual([counts["resume-from-log"], counts["work-log"]], [0, 1]);
+  // someone else, on another network, has their own vote; one IPv6 home counts as one
+  assert.equal((await call("POST", "/api/vote", { item: "work-log" }, { "x-fmw-ip": "2001:db8:1:2:aaaa::1" })).status, 200);
+  assert.equal((await call("POST", "/api/vote", { item: "resume-from-log" }, { "x-fmw-ip": "2001:db8:1:2:bbbb::9" })).status, 422);
+  assert.ok(![...rows.keys()].some((k) => k.includes("203.0.113.7")), "the address itself is never stored");
+  assert.equal((await call("POST", "/api/vote", { item: "resume-from-log", token: "not.a.token" }, me)).status, 422, "a bad sign-in token gets no votes");
+});
+
+test("the admin switch stops the welcome email, not the signup", async () => {
+  rows.set("#settings", { welcomeOff: true });
+  const before = sent.length;
+  assert.equal((await call("POST", "/api/subscribe", { email: "switch@example.com" })).status, 200);
+  assert.equal(sent.length, before, "no welcome email while it is switched off");
+  rows.set("#settings", { emailsOff: true });
+  await call("POST", "/api/contact", { name: "Ada", email: "ada2@example.com", topic: "question", message: "A question about the product." });
+  assert.equal(sent.length, before, "no notice either when all email is stopped");
+  rows.delete("#settings");
+});
+
+test("a visit's source becomes one of a fixed set of names", async () => {
+  const { sourceName } = await import("../src/handler.mjs");
+  assert.deepEqual(["https://www.google.co.in/search?q=x", "instagram", "l.instagram.com", "t.co", "", "https://flexmywork.com/blog", "evil.example/<script>", "news.ycombinator.com"].map(sourceName),
+    ["google", "instagram", "instagram", "x", "direct", "direct", "other", "hackernews"]);
+  await call("POST", "/api/hit", { first: true, from: "https://www.google.com/" });
+  assert.equal(rows.get(`#src#${new Date().toISOString().slice(0, 7)}`).google, 1);
+});
+
+test("an edited roadmap replaces the built-in cards for reading and voting", async () => {
+  assert.equal((await call("GET", "/api/board")).board, null);
+  rows.set("#content", { board: JSON.stringify({ roadmap: [{ id: "new-card", title: "New", note: "", state: "planned" }], changelog: [] }) });
+  assert.equal((await call("GET", "/api/board")).board.roadmap[0].id, "new-card");
+  assert.deepEqual(Object.keys((await call("GET", "/api/votes")).votes), ["new-card"]);
+  assert.equal((await call("POST", "/api/vote", { item: "documents" }, { "x-fmw-ip": "198.51.100.9" })).status, 400);
+  assert.equal((await call("POST", "/api/vote", { item: "new-card" }, { "x-fmw-ip": "198.51.100.9" })).status, 200);
+  rows.delete("#content");
+});
+
+test("published posts are given with their words; drafts never are", async () => {
+  const none = await call("GET", "/api/posts");
+  assert.deepEqual([none.status, none.version, none.posts], [200, "0", []]);
+  const post = (status) => ({ title: "A note", description: "About the note.", tag: "Notes", date: "2027-01-05", updatedAt: "2027-01-05T10:00:00.000Z", status, body: "## Hello" });
+  rows.set("#post#out", { email: "#post#out", ...post("published"), cover: "https://flexmywork.com/media/2027/01/a.png", coverAlt: "A desk" });
+  rows.set("#post#kept", { email: "#post#kept", ...post("draft") });
+  rows.set("#posts", { version: "v2", slugs: ["out", "kept", "gone"] });
+  const res = await handler({ requestContext: { http: { method: "GET" } }, rawPath: "/api/posts" });
+  assert.equal(res.headers["cache-control"], "public, max-age=0, s-maxage=30");
+  const out = JSON.parse(res.body);
+  assert.deepEqual([out.version, out.posts.length, out.posts[0].slug, out.posts[0].body, out.posts[0].coverAlt, out.posts[0].status], ["v2", 1, "out", "## Hello", "A desk", undefined]);
+  for (const k of ["#post#out", "#post#kept", "#posts"]) rows.delete(k);
 });

@@ -1,0 +1,32 @@
+---
+// The frame for a guide (src/pages/guides/*): the Page layout with a list of sections beside the text,
+// the Article data, HowTo data when the guide has numbered steps, and the same ending on every guide.
+// Everything about the guide that is not its text comes from data/guides.ts, by `slug`.
+import Page from './Page.astro';
+import GuideEnd from '../components/guide/GuideEnd.astro';
+import { guide } from '../data/guides';
+import type { Step } from '../components/guide/Steps.astro';
+import '../styles/guide.css';
+interface Props { slug: string; lede: string; steps?: Step[]; stepsName?: string }
+const { slug, lede, steps, stepsName } = Astro.props;
+const g = guide(slug);
+const path = `/guides/${slug}`;
+const url = `https://flexmywork.com${path}`;
+const org = { '@id': 'https://flexmywork.com/#org' };
+const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const ld: Record<string, unknown>[] = [
+  {
+    '@type': 'Article', '@id': `${url}#article`, headline: g.heading, description: g.description, inLanguage: 'en',
+    datePublished: g.published, dateModified: g.updated, author: org, publisher: org,
+    image: 'https://flexmywork.com/og.png', mainEntityOfPage: { '@id': `${url}#webpage` }, isPartOf: { '@id': 'https://flexmywork.com/#site' },
+  },
+];
+if (steps) ld.push({
+  '@type': 'HowTo', '@id': `${url}#howto`, name: stepsName ?? g.heading, inLanguage: 'en',
+  step: steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, name: s.name, text: s.text })),
+});
+---
+<Page icon={g.icon} title={g.title} description={g.description} path={path} heading={g.heading} lede={lede} updated={day(g.updated)} toc ogType="article" ld={ld} published={g.published} modified={g.updated} crumbs={[['Home', '/'], ['Guides', '/guides'], [g.name, path]]}>
+  <article class="guide"><slot /></article>
+  <GuideEnd slot="after" current={slug} />
+</Page>

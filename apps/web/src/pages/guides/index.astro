@@ -1,0 +1,37 @@
+---
+// The guides hub: one card per guide, from data/guides.ts.
+import Page from '../../layouts/Page.astro';
+import PageIcon from '../../components/PageIcon.astro';
+import WaitlistForm from '../../components/WaitlistForm.astro';
+import { guides } from '../../data/guides';
+import '../../styles/guide.css';
+const title = 'Work log guides: templates, examples and how-tos';
+const description = 'Plain guides to keeping a work log and using it: a brag document template, resume bullets from real work, performance review prep, and sample entries.';
+const ld = [{
+  '@type': 'ItemList', '@id': 'https://flexmywork.com/guides#list', name: 'Flexmywork guides', numberOfItems: guides.length,
+  itemListElement: guides.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: g.heading, url: `https://flexmywork.com/guides/${g.slug}` })),
+}];
+---
+<Page icon="note" title={title} description={description} path="/guides" heading="Guides to keeping a work log" lede="How to write down what you really did at work, and how to turn that record into a resume, a review and a brag document. Free to read, no sign-up." wide ld={ld} crumbs={[['Home', '/'], ['Guides', '/guides']]}>
+  <ul class="guide-cards">
+    {guides.map((g) => (
+      <li>
+        <a href={`/guides/${g.slug}`}>
+          <span class="ic"><PageIcon name={g.icon} size={22} /></span>
+          <h2>{g.heading}</h2>
+          <p>{g.description}</p>
+          <span class="go">Read the guide →</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <p class="mt-10 max-w-2xl text-soft">These guides work with any tool, including a text file. Flexmywork is the work log we are building for the same habit. It is open source and opens on 1 January 2027. Shorter notes are on the <a class="font-semibold text-ink underline decoration-accent underline-offset-4" href="/blog">blog</a>.</p>
+  <section slot="after" class="guide-end">
+    <div class="ge-join">
+      <p class="ge-kicker">Opens 1 January 2027</p>
+      <h2>Keep your work log in Flexmywork</h2>
+      <p>Join the list and we will email you the day it opens. No spam.</p>
+      <div class="ge-form"><WaitlistForm /></div>
+    </div>
+  </section>
+</Page>

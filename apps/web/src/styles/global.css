@@ -1,3 +1,7 @@
+/* the fonts ride in this one stylesheet, so a page asks for one file and not four */
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource/special-elite";
 @import "tailwindcss";
 
 :root {
@@ -88,6 +92,8 @@ body {
 .nav-link:hover { color: var(--ink); background: rgb(20 22 26 / 0.05); }
 .nav-link.icon-only { padding: 0.45rem; }
 @media (max-width: 560px) { .nav-link span { display: none; } .nav-link { padding: 0.5rem; } }
+/* on a phone the page header keeps the pages and the Join button; the GitHub mark is in the footer */
+@media (max-width: 480px) { .nav-link.hide-narrow { display: none; } }
 
 /* the one question about analytics cookies: a small card in the corner, never a wall */
 .consent { position: fixed; left: 1rem; bottom: 1rem; z-index: 60; width: min(24rem, calc(100vw - 2rem)); border: 1px solid var(--line); border-radius: 1.25rem; background: #fffdf8; padding: 1rem; box-shadow: 0 24px 50px -24px rgb(20 22 26 / 0.55); font-size: 0.9rem; color: var(--soft); }

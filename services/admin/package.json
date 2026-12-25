@@ -1,0 +1,20 @@
+{
+  "name": "@flexmywork/admin-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The admin API behind admin.flexmywork.com: numbers, messages, wall notes, email switches, usage and cost. Owner and admin only.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@aws-sdk/client-budgets": "^3.1196.0",
+    "@aws-sdk/client-cloudwatch": "^3.1196.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1196.0",
+    "@aws-sdk/client-cost-explorer": "^3.1196.0",
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/client-sesv2": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0"
+  }
+}

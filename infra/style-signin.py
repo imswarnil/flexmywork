@@ -8,7 +8,7 @@ import base64, json, os, subprocess, sys
 POOL = "ap-south-1_UdlcFcDxy"
 CLIENTS = ["7anptoo7senphlgv70ihs3a2a8", "4qllilp2co4vql63natav7vftp"]  # app, admin
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LOGO = os.path.join(ROOT, "apps/web/public/logo/lockup.png")
+LOGO = os.path.join(ROOT, "infra/signin-logo.png")  # the lockup with its empty margins cut, so it shows large on the form
 BACK = os.path.join(ROOT, "infra/signin-background.svg")  # dots, three circles and a sheet of paper
 ENV = dict(os.environ, AWS_PROFILE=os.environ.get("AWS_PROFILE", "flexmywork"), AWS_REGION="ap-south-1", AWS_PAGER="")
 INK, CREAM, CARD, LINE, HOT, HOT_DARK, MUTED = "14161aff", "f6f4eeff", "fffdf8ff", "e4dfd2ff", "ff5a1fff", "d9450fff", "5d6068ff"
@@ -47,8 +47,16 @@ def style(s):
 
 logo = base64.b64encode(open(LOGO, "rb").read()).decode()
 back = base64.b64encode(open(BACK, "rb").read()).decode()
+b64 = lambda path: base64.b64encode(open(os.path.join(ROOT, path), "rb").read()).decode()
+flexa = b64("infra/signin-flexa.svg")  # written by scripts/email-art.mjs
 assets = [{"Category": "FORM_LOGO", "ColorMode": "LIGHT", "Extension": "PNG", "Bytes": logo},
-          {"Category": "PAGE_BACKGROUND", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": back}]
+          {"Category": "PAGE_BACKGROUND", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": back},
+          # the pictures on the "enter your password" and "enter the code" screens: Flexa, not the stock ones
+          {"Category": "EMAIL_GRAPHIC", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": flexa},
+          {"Category": "PASSWORD_GRAPHIC", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": flexa},
+          # the icon in the browser tab
+          {"Category": "FAVICON_ICO", "ColorMode": "LIGHT", "Extension": "ICO", "Bytes": b64("apps/web/public/favicon.ico")},
+          {"Category": "FAVICON_SVG", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": b64("apps/web/public/favicon.svg")}]
 for client in CLIENTS:
     now = aws("describe-managed-login-branding-by-client", "--user-pool-id", POOL, "--client-id", client, "--return-merged-resources")["ManagedLoginBranding"]
     aws("update-managed-login-branding", "--user-pool-id", POOL, "--managed-login-branding-id", now["ManagedLoginBrandingId"],

@@ -1,11 +1,12 @@
 // The app's building blocks: page frame, card, text, pill, button, progress bar. Every screen is made
 // from these so they look like one product on web, iOS and Android.
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
 
 import { Brand, BottomTabInset, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { config } from '@/lib/config';
 
 type Tone = 'text' | 'soft';
 type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
@@ -18,6 +19,8 @@ export function T({ size = 'md', tone = 'text', bold, mono, style, ...rest }: Te
 }
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+/** The letters in a person's round badge: "Ada Lovelace" gives "AL". */
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 
 /** Which view of a screen is open, kept in the address (?view=) so the side menu can link to it. */
 export function useView<V extends string>(options: readonly V[]): [V, (v: V) => void] {
@@ -42,6 +45,20 @@ export function Screen({ title, lede, action, children }: { title: string; lede:
       </View>
     </ScrollView>
   );
+}
+
+/** What a page with no backend yet shows to a signed-in person. */
+export function Soon({ title }: { title: string }) {
+  return (
+    <Screen title={title} lede="Not here yet.">
+      <Card><T size="lg" bold>Coming soon.</T><T tone="soft">Your log is saved; this page is next.</T></Card>
+    </Screen>
+  );
+}
+/** The designed page on sample data, or in live mode the "Coming soon" page in its place. */
+export function soonInLive(Sample: ComponentType, title: string): ComponentType {
+  if (config.mode !== 'live') return Sample;
+  return function ComingSoon() { return <Soon title={title} />; };
 }
 
 export function Card({ children, style, pad = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: boolean }) {

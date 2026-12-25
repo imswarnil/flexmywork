@@ -4,12 +4,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Check, Label, Pill, Row, Screen, Split, T, Toggle } from '@/components/ui';
+import { Button, Card, Check, Label, Pill, Row, Screen, Split, T, Toggle , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { INDUSTRIES, WORK } from '@/data/sample';
 import { useStore } from '@/data/store';
 
-export default function Companies() {
+function Companies() {
   const { entries } = useStore();
   const router = useRouter();
   const [hidden, setHidden] = useState<Record<string, boolean>>(Object.fromEntries(WORK.map((w) => [w.name, w.confidential])));
@@ -65,3 +65,6 @@ const styles = StyleSheet.create({
   project: { borderWidth: 1, borderColor: '#dedad0', borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 2, minWidth: 150 },
   add: { borderStyle: 'dashed', justifyContent: 'center' },
 });
+
+// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
+export default soonInLive(Companies, 'Companies');

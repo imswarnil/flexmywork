@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- filled in by infra/create-site.sh when the page is published -->
+<meta name="fmw-client" content="__CLIENT__">
+<meta name="fmw-auth" content="__AUTH__">
+<meta name="fmw-groups" content="__GROUPS__">
+<title>Flexmywork admin</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<div class="door" id="door" hidden>
+  <main>
+    <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1>Flexmywork admin</h1>
+    <p class="tag">Log what you did.<br><span>We remember the rest.</span></p>
+    <p id="door-note">For the team only.</p>
+    <button class="go" id="signin" type="button">Sign in</button>
+    <small>Password, then a code sent to your email.</small>
+  </main>
+</div>
+<div class="shell" id="shell" hidden>
+  <aside class="side">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div>Flexmywork<small>Admin console</small></div>
+      <button class="btn sm" id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    </div>
+    <nav id="nav" aria-label="Sections"></nav>
+    <div class="who"><span id="who"></span><button class="link" id="signout" type="button">Sign out</button></div>
+  </aside>
+  <div class="main"><div id="view" aria-live="polite"></div></div>
+</div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

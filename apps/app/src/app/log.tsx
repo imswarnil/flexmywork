@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
-import { Card, Label, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
+import { Button, Card, Label, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { KIND, WORK, dayLabel, shortDay, type Kind } from '@/data/sample';
 import { useStore } from '@/data/store';
+import { config } from '@/lib/config';
 
-const VIEWS = ['List', 'By company', 'Cards'] as const;
+const live = config.mode === 'live';
+// "By company" needs companies, which are not saved yet: a person's own log has the other two views.
+const VIEWS = live ? (['List', 'Cards'] as const) : (['List', 'By company', 'Cards'] as const);
 
 export default function Log() {
-  const { entries, query, compose } = useStore();
+  const { entries, query, compose, loading, more, loadMore } = useStore();
   const [view, setView] = useState<(typeof VIEWS)[number]>('List');
   const [kind, setKind] = useState<Kind | null>(null);
   const [tag, setTag] = useState<string | null>(null);
@@ -30,7 +33,7 @@ export default function Log() {
             <Row>{tags.map(([t, n]) => <Pill key={t} selected={tag === t} onPress={() => setTag(tag === t ? null : t)}>#{t} {n}</Pill>)}</Row>
           </Card>
           <Card>
-            <Label>This month</Label>
+            <Label>{live ? 'By kind' : 'This month'}</Label>
             {(Object.keys(KIND) as Kind[]).map((k) => (
               <Row key={k} style={styles.between}><Row><View style={[styles.dot, { backgroundColor: KIND[k].color }]} /><T size="sm">{KIND[k].label}</T></Row><T size="sm" bold>{entries.filter((e) => e.kind === k).length}</T></Row>
             ))}
@@ -42,7 +45,7 @@ export default function Log() {
           {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(kind === k ? null : k)}>{KIND[k].label}</Pill>)}
           <T size="xs" tone="soft" style={styles.count}>{shown.length} {shown.length === 1 ? 'entry' : 'entries'}{q ? ` for "${query.trim()}"` : ''}</T>
         </Row>
-        {shown.length === 0 && <Card><T tone="soft">Nothing in your log matches that.</T></Card>}
+        {shown.length === 0 && <Card><T tone="soft">{loading ? 'Loading your log.' : live && entries.length === 0 ? 'Your log is empty. Write the first entry above: it is saved to your account.' : 'Nothing in your log matches that.'}</T></Card>}
         {view === 'List' && days.map((d) => (
           <Card key={d} style={styles.group}>
             <T bold>{dayLabel(d)}</T>
@@ -70,6 +73,7 @@ export default function Log() {
           </Card>
         ))}
         {view === 'Cards' && <View style={styles.cards}>{shown.map((e) => <EntryCard key={e.id} entry={e} />)}</View>}
+        {more && <Row><Button quiet onPress={loadMore}>Show older entries</Button></Row>}
       </Split>
     </Screen>
   );

@@ -62,7 +62,15 @@ if (cmd === 'label' || cmd === 'unlabel') {
 }
 
 const mod = await import(pathToFileURL(join(ROOT, 'services/api/src/emails', `${name}.mjs`)).href);
-const render = Object.values(mod).find((f) => typeof f === 'function');
+const render = Object.values(mod).find((f) => typeof f === 'function' && /^render/.test(f.name));
+// words changed in the admin console for this email (row `#email#<name>`), if any
+let saved;
+const savedWords = () => {
+  if (saved !== undefined) return saved;
+  const it = aws(['dynamodb', 'get-item', '--table-name', TABLE, '--key', JSON.stringify({ email: { S: `#email#${name}` } })]).Item;
+  const s = (k) => it?.[k]?.S || '', l = (k) => (it?.[k]?.L || []).map((x) => x.S).filter(Boolean);
+  return (saved = it ? { subject: s('subject'), preheader: s('preheader'), heading: s('heading'), buttonLabel: s('buttonLabel'), paragraphs: l('paragraphs'), noteParagraphs: l('noteParagraphs') } : null);
+};
 const flag = (n) => (rest.includes(n) ? rest[rest.indexOf(n) + 1] : undefined);
 const topic = flag('--topic') ?? (name === 'welcome' ? undefined : mod.topic ?? 'product'), segment = flag('--segment');
 if ((topic && !ALL_TOPICS.includes(topic)) || (segment && !ALL_SEGMENTS.includes(segment))) { console.error(`unknown topic or segment. Topics: ${ALL_TOPICS.join(', ')}. Segments: ${ALL_SEGMENTS.join(', ')}.`); process.exit(2); }
@@ -70,7 +78,7 @@ const unsubLink = (email, token) => `${SITE}/unsubscribe?e=${encodeURIComponent(
 
 const sendOne = (email, token) => {
   const unsubscribeUrl = unsubLink(email, token);
-  const { subject, html, text } = render({ siteUrl: SITE, unsubscribeUrl });
+  const { subject, html, text } = render({ siteUrl: SITE, unsubscribeUrl, edit: savedWords() });
   const content = { Simple: {
     Subject: { Data: subject, Charset: 'UTF-8' },
     Body: { Html: { Data: html, Charset: 'UTF-8' }, Text: { Data: text, Charset: 'UTF-8' } },
@@ -80,7 +88,7 @@ const sendOne = (email, token) => {
 };
 
 if (cmd === 'preview') {
-  const { subject, html } = render({ siteUrl: SITE, unsubscribeUrl: unsubLink('you@example.com', 'preview') });
+  const { subject, html } = render({ siteUrl: SITE, unsubscribeUrl: unsubLink('you@example.com', 'preview'), edit: savedWords() });
   const file = join(tmpdir(), `flexmywork-${name}.html`);
   writeFileSync(file, html);
   console.log(`Subject: ${subject}\nPreview written to ${file}`);
@@ -106,6 +114,9 @@ if (cmd === 'preview') {
   const room = Math.floor((quota.Max24HourSend ?? 0) - (quota.SentLast24Hours ?? 0));
   console.log(`${guests.length} active guests${topic ? `, topic ${topic}` : ''}${segment ? `, segment ${segment}` : ''}. SES allows ${room} more emails in the next 24 hours.`);
   if (!rest.includes('--yes')) { console.log('Dry run. Add --yes to send.'); process.exit(0); }
+  // the admin console can stop all email (the `#settings` row); a send by hand obeys it too
+  const stopped = aws(['dynamodb', 'get-item', '--table-name', TABLE, '--key', '{"email":{"S":"#settings"}}']).Item?.emailsOff?.BOOL === true;
+  if (stopped) { console.error('Email is stopped in the admin console. Start it there first. Not sending.'); process.exit(1); }
   if (guests.length > room) { console.error('That is more than SES allows today. Not sending.'); process.exit(1); }
   let ok = 0, failed = 0;
   for (const g of guests) {

@@ -1,37 +1,38 @@
 ---
 import Page from '../layouts/Page.astro';
 ---
-<Page icon="legal" title="Privacy · Flexmywork" description="What Flexmywork collects while it is a waitlist, where it is kept, who it is shared with, and how to have it removed." path="/privacy" kicker="Legal" heading="Privacy" lede="What this site collects, where it is kept and how to have it removed. In plain words." updated="25 December 2026" toc>
+<Page icon="legal" title="Privacy at Flexmywork: what we collect and how to remove it" description="What Flexmywork collects while it is a waitlist, what we use it for, where it is kept, who it is shared with, and how to have your details removed." path="/privacy" crumbs={[['Home', '/'], ['Privacy', '/privacy']]} kicker="Legal" heading="Privacy" lede="What this site collects, where it is kept and how to have it removed. In plain words." updated="25 December 2026" toc>
   <p>Flexmywork is not open yet. Today this site is a waitlist, so it collects very little. This page says exactly what, in plain words. It will be rewritten before the product opens, and people on the list will be told.</p>
 
   <h2>What we collect</h2>
   <ul>
-    <li><strong>A count of visits</strong>: how many times the site was opened and how many pages are open now. It is only a number. Nothing about you or your device is kept with it.</li>
+    <li><strong>A count of visits</strong>: how many times the site was opened and how many pages are open now. It is only a number. Nothing about you or your device is kept with it. With it we count where a visit came from, as a name only, such as "google" or "instagram"; the address of the page you came from is not kept.</li>
     <li><strong>How the site is used</strong>: which pages are opened, which buttons are pressed, the country you visit from and the kind of device. This goes to PostHog, a product analytics service, hosted in the United States. Until you say yes, it sets no cookies and stores nothing in your browser. Your email address, name and messages are never sent to it.</li>
     <li><strong>A cookie, only if you press Allow</strong>: it lets PostHog recognise your browser when you come back, so one person counts once, and lets us replay a visit to find problems, with everything you type hidden. Google Analytics is loaded too, sets its own cookies, and shows us where visitors come from. If you press No thanks, no cookie is set and Google Analytics is never loaded. <button type="button" data-consent-open style="text-decoration:underline;font-weight:600">Change my choice</button></li>
     <li><strong>Your email address</strong>, when you join the list, and the date you joined.</li>
     <li><strong>Your email choices</strong>: which kinds of email you asked for, and whether you unsubscribed.</li>
-    <li><strong>A note on the wall</strong>, if you pin one: the text and, if you add one, a link to a GIF. The note is public. Your email address is never shown with it.</li>
+    <li><strong>A note in the guestbook</strong>, if you pin one: the text and, if you add one, a link to a GIF. The note is public. Your email address is never shown with it.</li>
     <li><strong>A typing score</strong>, if you save one from the game, with the name you typed.</li>
+    <li><strong>A vote on the roadmap</strong>, if you press one: which card you voted for, kept with a scrambled form of your network address so that one visitor has one vote. The address itself is not stored and cannot be read back from it. That record deletes itself after six months.</li>
     <li><strong>A message</strong>, if you use the contact form: your name, your email address, what it is about and what you wrote. You join the list only if you tick the box.</li>
   </ul>
-  <p>That is all. There is no analytics script, no advertising and no tracking cookie on this site.</p>
+  <p>That is all. There is no advertising on this site.</p>
 
   <h2>What we use it for</h2>
   <ul>
     <li>To send you the emails you asked for: a welcome email, and updates about the product.</li>
-    <li>To show the wall and the top scores on the homepage.</li>
+    <li>To show the guestbook and the top scores on the homepage.</li>
     <li>To answer the message you sent.</li>
   </ul>
   <p>We do not sell your details, and we do not give them to advertisers.</p>
 
   <h2>Where it is kept</h2>
-  <p>On Amazon Web Services, in its Mumbai region, in an encrypted database. Emails are sent through Amazon's email service. GIFs on the wall are loaded from GIPHY or Tenor, so those services see that your browser asked for the picture.</p>
+  <p>On Amazon Web Services, in its Mumbai region, in an encrypted database. Emails are sent through Amazon's email service. GIFs in the guestbook are loaded from GIPHY or Tenor, so those services see that your browser asked for the picture. If you search for a GIF, our server sends the word you typed to GIPHY, and nothing else about you.</p>
 
   <h2>Your choices</h2>
   <ul>
     <li>Every email has a link to choose which emails you get, or to unsubscribe from all of them.</li>
-    <li>Unsubscribing also takes your note off the wall and your score off the board.</li>
+    <li>Unsubscribing also takes your note out of the guestbook and your score off the board.</li>
     <li>To have everything about you deleted, or to get a copy of it, write to <a href="mailto:admin@flexmywork.com">admin@flexmywork.com</a> from the address you signed up with.</li>
   </ul>
 

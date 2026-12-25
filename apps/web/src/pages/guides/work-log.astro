@@ -1,0 +1,84 @@
+---
+import Guide from '../../layouts/Guide.astro';
+import Steps, { type Step } from '../../components/guide/Steps.astro';
+import Template from '../../components/guide/Template.astro';
+import LogSample, { type Entry } from '../../components/guide/LogSample.astro';
+
+const entries: Entry[] = [
+  { date: 'Mon 4 Jan', text: 'Fixed the export that dropped rows with empty dates. Finance can close the month without checking by hand.', tag: 'Shipped' },
+  { date: 'Tue 5 Jan', text: 'Sat with Priya on her first on-call shift. Wrote down the three alerts that confused her and updated the runbook.', tag: 'Helped' },
+  { date: 'Wed 6 Jan', text: 'Read how our queue retries failed jobs. Now I know why some emails arrive twice.', tag: 'Learned' },
+  { date: 'Thu 7 Jan', text: 'Presented the pricing page test to the team. We agreed to keep the shorter version.', tag: 'Shipped' },
+];
+const steps: Step[] = [
+  { name: 'Pick one place.', text: 'A text file, a notes app, a paper notebook or a spreadsheet. One place only, and one you can open in a few seconds.' },
+  { name: 'Pick one moment.', text: 'Tie it to something you already do every working day: closing your laptop, the end of lunch, the train home.' },
+  { name: 'Write the date and one line.', text: 'Start with a verb: fixed, shipped, wrote, reviewed, taught, learned. Say what you did, not what you plan to do.' },
+  { name: 'Add the proof while it is fresh.', text: 'A link, a number, a name, a file. It takes ten seconds today and an hour to find in six months.' },
+  { name: 'Give it a tag.', text: 'Three are enough to start: shipped, learned, helped. Tags make the log easy to sort later.' },
+  { name: 'Read it back.', text: 'Once a week, read the week. Once a quarter, read the quarter. This is when the log starts to pay you back.' },
+];
+const template = `
+WORK LOG
+
+Date:
+What I did (start with a verb):
+Result, or who it helped:
+Proof (link, number, file, name):
+What I learned:
+Tag: shipped / learned / helped
+`;
+---
+<Guide slug="work-log" steps={steps} stepsName="How to keep a work log by hand" lede="A work log is a dated list of what you did at work, in your own words, a line or two a day. This guide covers what to write, how to keep the habit, and a template you can copy.">
+  <h2>What a work log is</h2>
+  <p>A work log is a running, dated record of the work you actually did. One short entry a day: what you finished, fixed, learned or helped someone with. You write it for yourself, in plain words.</p>
+  <p>People also call it a work journal, a work diary or a done list. It is not the same as three things it gets confused with:</p>
+  <ul>
+    <li><strong>A to-do list</strong> holds what you plan to do. A work log holds what happened.</li>
+    <li><strong>A timesheet</strong> counts hours. A work log says what the hours produced.</li>
+    <li><strong>A diary</strong> is about how you felt. A work log is about what you did, though a line on how it went does no harm.</li>
+  </ul>
+  <p>A <a href="/guides/brag-document-template">brag document</a> is a close relative. It is the summary you write for someone else. The work log is the raw record you write it from.</p>
+
+  <h2>Why keep one</h2>
+  <p>You forget most of your own work. Not the big launch, but the week you spent untangling a problem, the person you trained, the thing you learned that made the next project easier. Then one day someone asks what you did this year, and you have an hour to answer.</p>
+  <p>A work log is useful at the moments that decide a career:</p>
+  <ul>
+    <li><strong>A resume.</strong> You write bullets from dated entries, not from a blank page. See <a href="/guides/resume-from-real-work">how to write a resume from what you really did</a>.</li>
+    <li><strong>A performance review.</strong> The whole year is in front of you, not just the last month. See <a href="/guides/performance-review-prep">how to prepare for a review from a work log</a>.</li>
+    <li><strong>An interview.</strong> "Tell me about a time when" is easy when you can read about the time.</li>
+    <li><strong>An ordinary Tuesday.</strong> When did we change that setting, and why? It is in the log.</li>
+  </ul>
+
+  <h2>What to write in an entry</h2>
+  <p>An entry is one or two lines. A good one answers as many of these as apply:</p>
+  <ul>
+    <li>What did you do? Start with a verb.</li>
+    <li>What changed because of it, or who did it help?</li>
+    <li>Is there a number, a link or a name that proves it?</li>
+    <li>What did you learn?</li>
+  </ul>
+  <LogSample title="One week of a work log" entries={entries} />
+  <p>None of these took more than a minute to write. For more, see <a href="/guides/work-log-examples">work log examples for six kinds of job</a>.</p>
+
+  <h2>How to keep a work log by hand</h2>
+  <p>You do not need a special tool. You need one place, one moment in the day, and a very low bar.</p>
+  <Steps steps={steps} />
+
+  <h2>A work log template</h2>
+  <p>Copy this into any notes app. Fill in the first two lines every day and the rest when they apply.</p>
+  <Template title="Work log entry" text={template} />
+
+  <h2>Mistakes that end the habit</h2>
+  <ul>
+    <li><strong>Writing too much.</strong> If an entry takes ten minutes, you will stop within a month. One line beats none.</li>
+    <li><strong>Waiting for something impressive.</strong> Small days are the point. "Answered questions from the new hire all afternoon" is real work, and nobody else is writing it down.</li>
+    <li><strong>Logging plans.</strong> Write what happened. Plans belong on a to-do list.</li>
+    <li><strong>Skipping a day, then stopping.</strong> Missing a day is fine. Write today's line and move on. Do not try to fill in the gap perfectly.</li>
+    <li><strong>Keeping it only where your employer can switch it off.</strong> Keep your own copy, and leave out anything confidential. Write "a large customer", not the name.</li>
+  </ul>
+
+  <h2>How Flexmywork will help</h2>
+  <p>Flexmywork is a work log. It opens on 1 January 2027 with the log itself: a place to write a line a day that is yours alone. After launch, we plan to build resumes from the log, using only what you wrote. We never invent an entry or an achievement.</p>
+  <p>It is open source and free to host yourself. A paid hosted version is planned. Until it opens, the template above and a text file will do the job. The habit is the part that matters, and you can start it tonight.</p>
+</Guide>

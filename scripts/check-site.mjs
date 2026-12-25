@@ -1,6 +1,6 @@
 // Checks the built site before it is published: the things that silently break SEO.
 //   node scripts/check-site.mjs apps/web/dist production
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [dir = 'dist', env = 'production'] = process.argv.slice(2);
@@ -35,5 +35,56 @@ const robotsTxt = existsSync(join(dir, 'robots.txt')) ? readFileSync(join(dir, '
 need(live ? /Sitemap: https:\/\/flexmywork\.com\/sitemap-index\.xml/.test(robotsTxt) : /Disallow: \/\s*$/m.test(robotsTxt), `robots.txt is wrong for ${env}`);
 need(!/<img(?![^>]*\balt=)[^>]*>/.test(html), 'an <img> has no alt text');
 
+// Every page, not only the homepage. A page meant for search has one h1, a title and a description of a
+// sane length, a canonical link to its own address (no slash at the end), a place in the sitemap, and
+// structured data that parses. Pages kept out of search (404, unsubscribe, /brand/) must say noindex.
+const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.html') ? [p] : []; });
+const sitemap = existsSync(join(dir, 'sitemap-0.xml')) ? [...readFileSync(join(dir, 'sitemap-0.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]) : [];
+const text = (h) => h.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ');
+const pages = [];
+for (const file of walk(dir)) {
+  const page = readFileSync(file, 'utf8');
+  const at = (re) => (page.match(re) || [])[1] || '';
+  const path = file.slice(dir.length).replace(/\\/g, '/').replace(/\/?index\.html$/, '').replace(/\.html$/, '');
+  const url = 'https://flexmywork.com' + (path || '/');
+  const hidden = /^\/(404|unsubscribe|brand)(\/|$)/.test(path);
+  const meta = at(/<meta name="robots" content="([^"]*)"/);
+  if (hidden) {
+    need(meta.startsWith('noindex'), `${path}: must be noindex`);
+    need(!sitemap.includes(url), `${path}: must not be in the sitemap`);
+    continue;
+  }
+  pages.push(url);
+  const t = at(/<title>([^<]*)<\/title>/), d = at(/<meta name="description" content="([^"]*)"/);
+  need(t.length >= 20 && t.length <= 70, `${path || '/'}: title should be 20 to 70 characters, is ${t.length}`);
+  need(d.length >= 80 && d.length <= 165, `${path || '/'}: description should be 80 to 165 characters, is ${d.length}`);
+  need(at(/<link rel="canonical" href="([^"]*)"/) === url, `${path || '/'}: canonical must be ${url}`);
+  need((page.match(/<h1[\s>]/g) || []).length === 1, `${path || '/'}: needs exactly one h1`);
+  need(/<html lang="en"/.test(page), `${path || '/'}: <html lang> missing`);
+  need(/property="og:image" content="https:\/\/flexmywork\.com\//.test(page) && /name="twitter:card"/.test(page), `${path || '/'}: link preview tags missing`);
+  need(!/<img(?![^>]*\balt=)[^>]*>/.test(page), `${path || '/'}: an <img> has no alt text`);
+  need(!/<style[\s>]/.test(page.slice(0, page.indexOf('</head>'))), `${path || '/'}: CSS written into the page head (it belongs in a stylesheet)`);
+  if (live) need(sitemap.includes(url), `${path || '/'}: not in the sitemap`);
+  const seen = text(page);
+  for (const m of page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    let nodes;
+    try { const d2 = JSON.parse(m[1]); nodes = d2['@graph'] || [d2]; } catch { problems.push(`${path || '/'}: a JSON-LD block does not parse`); continue; }
+    for (const n of nodes) {
+      need(!n.aggregateRating && !n.review, `${path || '/'}: no ratings or reviews in structured data`);
+      // what search engines are told must be on the page, word for word
+      const said = n['@type'] === 'FAQPage' ? n.mainEntity.flatMap((q) => [q.name, q.acceptedAnswer.text])
+        : n['@type'] === 'HowTo' ? n.step.flatMap((st) => [st.name, st.text]) : [];
+      for (const line of said) need(seen.includes(line.replace(/\s+/g, ' ')), `${path || '/'}: ${n['@type']} text is not on the page: "${line.slice(0, 50)}"`);
+    }
+  }
+}
+if (live) for (const u of sitemap) need(pages.includes(u), `sitemap lists ${u}, which is not a page`);
+
+// The two files for AI assistants name every guide and every post.
+const llms = ['llms.txt', 'llms-full.txt'].map((f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : ''));
+for (const u of pages.filter((p) => /\/(guides|blog)\/./.test(p))) need(llms.every((l) => l.includes(u)), `llms.txt and llms-full.txt must both list ${u}`);
+if (live) for (const bot of ['Googlebot', 'Bingbot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot'])
+  need(new RegExp(`User-agent: ${bot}\\s`).test(robotsTxt), `robots.txt does not name ${bot}`);
+
 if (problems.length) { console.error(`Site check failed (${env}):\n- ` + problems.join('\n- ')); process.exit(1); }
-console.log(`Site check passed (${env}): ${types.length} structured data nodes, title ${title.length} chars, description ${desc.length} chars.`);
+console.log(`Site check passed (${env}): ${pages.length} pages for search, ${sitemap.length} in the sitemap; homepage has ${types.length} structured data nodes, title ${title.length} chars, description ${desc.length} chars.`);

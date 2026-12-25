@@ -15,15 +15,26 @@ const { post, next, others } = Astro.props;
 const { Content, headings } = await render(post);
 const toc = headings.filter((h) => h.depth === 2);
 const url = `https://flexmywork.com/blog/${post.id}`;
-const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Flexmywork', url: 'https://flexmywork.com' }, publisher: { '@type': 'Organization', name: 'Flexmywork' } };
+const site = 'https://flexmywork.com';
+const { cover, coverAlt } = post.data;
+const image = cover ? new URL(cover, site).href : undefined;
+const published = post.data.date.toISOString(), modified = (post.data.updated ?? post.data.date).toISOString();
+const org = { '@type': 'Organization', '@id': `${site}/#org`, name: 'Flexmywork', url: `${site}/` };
+const ld = [{
+  '@type': 'BlogPosting', '@id': `${url}#post`, headline: post.data.title, description: post.data.description, url, inLanguage: 'en',
+  datePublished: published, dateModified: modified, articleSection: post.data.tag, wordCount: (post.body ?? '').trim().split(/\s+/).length,
+  image: image ?? `${site}/og.png`, mainEntityOfPage: { '@id': `${url}#webpage` }, isPartOf: { '@id': `${site}/blog#blog` },
+  author: org, publisher: { ...org, logo: { '@type': 'ImageObject', url: `${site}/icon-512.png`, width: 512, height: 512 } },
+}];
 const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`], ['X', `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`], ['Email', `mailto:?subject=${encodeURIComponent(post.data.title)}&body=${encodeURIComponent(url)}`]];
 ---
-<Page icon={forTag(post.data.tag)} title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide crumbs={[['Home', '/'], ['Blog', '/blog'], [post.data.title, `/blog/${post.id}`]]}>
+<Page icon={forTag(post.data.tag)} title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide crumbs={[['Home', '/'], ['Blog', '/blog'], [post.data.title, `/blog/${post.id}`]]} ogType="article" published={published} modified={modified} ld={ld} image={image} imageAlt={coverAlt}>
   <p slot="meta" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"><span class="font-semibold text-ink">The maker of Flexmywork</span><span>·</span><time datetime={post.data.date.toISOString()}>{day(post.data.date)}</time><span>·</span><span>{minutes(post.body ?? '')} min read</span></p>
   <div slot="art" class="thumb"><Cover seed={post.data.title} icon={forTag(post.data.tag)} class="h-full w-full" /><span><PageIcon name={forTag(post.data.tag)} size={26} /></span></div>
   <div class="read-bar" aria-hidden="true"><i data-read-bar></i></div>
   <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
     <article class="min-w-0" data-article>
+      {cover && <img class="post-cover max-w-2xl" src={cover} alt={coverAlt} width="1200" height="675" decoding="async" fetchpriority="high" />}
       <div class="prose max-w-2xl"><Content /></div>
       <div class="author">
         <Logo size={44} wordmark={false} />
@@ -74,7 +85,6 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
     </aside>
   </div>
   <div slot="after" id="after-note"><BlogEnd /></div>
-  <script type="application/ld+json" set:html={JSON.stringify(ld)} />
   <script is:inline>
     // how far through the note the reader is: the bar at the top and the figure on the index
     (function () {
@@ -127,6 +137,8 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
   .widget.sub input[type="email"]:focus { border-color: var(--ink); }
   .widget.sub button { border-radius: 0.8rem; background: var(--ink); color: #fff; font-weight: 700; padding: 0.65rem; } .widget.sub button:hover { background: var(--accent); color: #14161a; }
   .prose h2 { scroll-margin-top: 5.5rem; }
+  .post-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 1.25rem; border: 1px solid var(--line); margin-bottom: 2rem; }
+  .prose img { max-width: 100%; height: auto; border-radius: 1rem; }
   .thumb { position: relative; width: 19rem; aspect-ratio: 16 / 11; rotate: 2deg; }
   .thumb svg:first-child { border-radius: 1.25rem; box-shadow: 0 24px 40px -24px rgb(20 22 26 / 0.6); }
   .thumb span { position: absolute; left: -1rem; bottom: -1rem; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 1.1rem; background: var(--accent); color: #14161a; rotate: -8deg; box-shadow: 0 8px 16px -8px rgb(20 22 26 / 0.5); }
