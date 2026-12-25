@@ -1,9 +1,11 @@
 // Sent once, automatically, the first time an address joins the guestlist.
 import { renderEmail } from "./layout.mjs";
 
-export function renderWelcomeEmail({ siteUrl = "https://flexmywork.com", unsubscribeUrl = "" } = {}) {
+// `edit` holds the words changed in the admin console (subject, preheader, heading, paragraphs,
+// noteParagraphs). Anything left empty there keeps the words written below.
+export function welcomeParts({ siteUrl = "https://flexmywork.com", unsubscribeUrl = "" } = {}) {
   const art = (name) => `${siteUrl}/email/${name}.png`;
-  return renderEmail({
+  return {
     subject: "You're in. Welcome to Flexmywork",
     preheader: "Your ticket is inside, with the idea, what is planned and a note from the founder.",
     hero: { src: art("welcome"), alt: "A newcomer and a small robot wave beside a ticket that says: Guestlist. You're in." },
@@ -44,5 +46,15 @@ export function renderWelcomeEmail({ siteUrl = "https://flexmywork.com", unsubsc
     reason: "You are getting this because you joined the list at flexmywork.com.",
     siteUrl,
     unsubscribeUrl,
+  };
+}
+
+const lines = (v) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : []);
+export function renderWelcomeEmail({ siteUrl = "https://flexmywork.com", unsubscribeUrl = "", edit } = {}) {
+  const base = welcomeParts({ siteUrl, unsubscribeUrl }), e = edit || {};
+  return renderEmail({
+    ...base, subject: e.subject || base.subject, preheader: e.preheader || base.preheader, heading: e.heading || base.heading,
+    paragraphs: lines(e.paragraphs).length ? lines(e.paragraphs) : base.paragraphs,
+    note: { ...base.note, paragraphs: lines(e.noteParagraphs).length ? lines(e.noteParagraphs) : base.note.paragraphs },
   });
 }

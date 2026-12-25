@@ -9,6 +9,7 @@
 //   POST /scores       { email, name?, score, wpm }        keep a score if it beats the person's best
 //   POST /contact      { name, email, topic, message, newsletter? }   a message from the contact page
 //   GET  /board                                            the roadmap and changelog as edited in the admin console
+//   POST /gifs         { q }                               search GIPHY for the guestbook (needs GIPHY_KEY in the settings)
 //   GET  /votes                                            how many votes each roadmap card has
 //   POST /vote         { item?, on?, token? }              vote for a card, or take the vote back
 //
@@ -113,7 +114,9 @@ async function sendWelcome(email, token) {
   if (!SEND_WELCOME || !(await emailOn("welcome")) || !(await underWelcomeCap())) return;
   try {
     const unsubscribeUrl = `${SITE_URL}/unsubscribe?e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}`;
-    const { subject, html, text } = renderWelcomeEmail({ siteUrl: SITE_URL, unsubscribeUrl });
+    // the words of the welcome email may have been changed in the admin console (one row, `#email#welcome`)
+    const edit = await db.send(new GetCommand({ TableName: TABLE, Key: { email: "#email#welcome" } })).then((r) => r.Item, () => undefined);
+    const { subject, html, text } = renderWelcomeEmail({ siteUrl: SITE_URL, unsubscribeUrl, edit });
     await ses.send(new SendEmailCommand({
       FromEmailAddress: FROM_EMAIL,
       Destination: { ToAddresses: [email] },
@@ -351,6 +354,11 @@ async function bump(field) {
       TableName: TABLE, Key: { email: "#stats" },
       UpdateExpression: "ADD #f :inc", ExpressionAttributeNames: { "#f": field }, ExpressionAttributeValues: { ":inc": 1 },
     }));
+    // the same count per day, for the trend in the admin console
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: `#day#${new Date().toISOString().slice(0, 10)}` },
+      UpdateExpression: "ADD #f :inc", ExpressionAttributeNames: { "#f": field }, ExpressionAttributeValues: { ":inc": 1 },
+    }));
   } catch (err) { console.error("stats error", err?.name || "error"); }
 }
 // Where a visit came from, as one of a fixed set of names (never the full address of the page before).
@@ -390,6 +398,31 @@ async function statsRead() {
   } catch (err) {
     console.error("stats read error", err?.name || "error");
     return json(500, { ok: false, error: "Could not load the numbers." });
+  }
+}
+
+// ---- GIF search for the guestbook ----
+// The key stays here; the page only ever gets picture addresses, and only ones cleanGif accepts.
+const GIPHY_KEY = process.env.GIPHY_KEY || "";
+const GIF_DAILY_CAP = Number(process.env.GIF_DAILY_CAP || 3000);
+async function gifs(body) {
+  const q = clean(body.q, 50);
+  if (!GIPHY_KEY) return json(422, { ok: false, error: "GIF search is not set up yet. Paste a GIPHY link." });
+  if (q.length < 2) return json(400, { ok: false, error: "Type a word to search." });
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: `#gifs#${new Date().toISOString().slice(0, 10)}` },
+      UpdateExpression: "ADD n :one SET expiresAt = :x", ConditionExpression: "attribute_not_exists(n) OR n < :max",
+      ExpressionAttributeValues: { ":one": 1, ":max": GIF_DAILY_CAP, ":x": Math.floor(Date.now() / 1000) + 2 * 86400 },
+    }));
+    const res = await fetch(`https://api.giphy.com/v1/gifs/search?${new URLSearchParams({ api_key: GIPHY_KEY, q, limit: "12", rating: "g", lang: "en" })}`, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error("giphy");
+    const found = ((await res.json()).data || []).map((g) => ({ gif: cleanGif(`https://media.giphy.com/media/${g.id}/giphy.gif`), small: cleanGif(`https://media.giphy.com/media/${g.id}/100w.gif`), title: clean(g.title, 80) })).filter((g) => g.gif && g.small);
+    return json(200, { ok: true, gifs: found });
+  } catch (err) {
+    if (err?.name === "ConditionalCheckFailedException") return json(429, { ok: false, error: "GIF search is resting for today. Paste a GIPHY link." });
+    console.error("gif search error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not search. Paste a GIPHY link." });
   }
 }
 
@@ -515,5 +548,6 @@ export const handler = async (event) => {
   if (route === "contact") return contact(body);
   if (route === "hit") return hit(body);
   if (route === "vote") return vote(event, body);
+  if (route === "gifs") return gifs(body);
   return json(400, { ok: false, error: "Unknown route." });
 };

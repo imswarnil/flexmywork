@@ -26,6 +26,9 @@ self-host, paid hosted version.
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
+- GIF search for the guestbook (`POST /gifs`): the API asks GIPHY with a key kept only in the function's settings
+  (`scripts/set-giphy-key.sh`), capped per day; without a key the form falls back to a pasted link.
+- Visits and sign-ups are also counted per day (`#day#<date>` rows) for the trend in the admin console.
 - Roadmap votes (`GET /votes`, `POST /vote`): one vote per visitor, counted by a scrambled network address,
   three for a signed-in person (token in the body). The visitor's address reaches the API only in `x-fmw-ip`, written by a
   CloudFront Function on `/api/*` (`infra/cf-api-viewer.js`); never trust `x-forwarded-for` there. The cards that can be voted on are listed in
@@ -34,12 +37,12 @@ self-host, paid hosted version.
   `admin.flexmywork.com/api/*`: the people table, newsletters written and sent from the console (`#campaign#` rows),
   contact messages and replies, guestbook notes, the email switches (a `#settings` row the public API obeys), the
   roadmap and changelog (a `#content` row, served by `GET /board`), pictures (`media/` in the site bucket, which
-  site deploys never delete), usage and cost. Changing parts are in `src/manage.mjs`. Owner and admin group only, checked on every call
+  site deploys never delete), the welcome email's words (`#email#welcome`, which the public API reads), usage and cost. Changing parts are in `src/manage.mjs`. Owner and admin group only, checked on every call
   (`services/api/src/token.mjs`). Created once with `infra/create-admin-api.sh`, published with
   `scripts/deploy-admin-api.sh`. The console page that reads it is one file, `infra/admin/index.html`
   (`PAGE_ONLY=1 infra/create-site.sh admin`). `apps/admin` stays the design reference on sample data.
 - `scripts/deploy-app.sh` publishes the app's web build to `app.flexmywork.com` in `preview` mode (sign-in, then
-  sample data). Not run yet: the sample person must be made up first, since those files are public.
+  sample data). Those files are public, so everyone in `src/data/sample.ts` is made up; keep it that way.
 - The app's base layer: `apps/app/src/lib/` (`config`, `session`, `api`) and `src/data/repo.ts` (sample or live,
   chosen by `EXPO_PUBLIC_MODE`; live has no backend yet). Screens read through `useStore()`.
 - Analytics on the public site, production only (`src/lib/analytics.ts`): PostHog without cookies until the visitor

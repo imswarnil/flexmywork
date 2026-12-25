@@ -29,6 +29,12 @@ import Flexa from '../flexa/Flexa.astro';
         <div class="wall-gif" data-gif>
           <button type="button" class="wall-gif-add" data-gif-toggle aria-expanded="false" aria-controls="wall-gif-box">+ Add a GIF</button>
           <div id="wall-gif-box" class="wall-gif-box" hidden>
+            <div data-gif-search>
+              <label for="wall-gif-q" class="sr-only">Search GIPHY</label>
+              <input id="wall-gif-q" type="search" maxlength="50" autocomplete="off" placeholder="Search GIPHY, then press Enter" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
+              <div class="wall-gif-found" data-gif-found hidden></div>
+              <p class="wall-gif-hint" data-gif-note>Powered by GIPHY. Or paste a link below.</p>
+            </div>
             <label for="wall-gif" class="sr-only">GIF link from GIPHY or Tenor</label>
             <input id="wall-gif" name="gif" type="url" inputmode="url" autocomplete="off" placeholder="Paste a GIPHY link" class="w-full rounded-full border border-line bg-bg px-4 py-2.5 text-[0.92rem] text-ink outline-none placeholder:text-muted focus:border-ink" />
             <p class="wall-gif-hint">Find one on <a href="https://giphy.com" target="_blank" rel="noopener noreferrer">giphy.com</a>, then paste its link here.</p>
@@ -76,7 +82,12 @@ import Flexa from '../flexa/Flexa.astro';
   .wall-gif-hint { margin-top: 0.35rem; font-size: 0.74rem; color: var(--muted); text-align: center; }
   .wall-gif-hint a { text-decoration: underline; }
   .wall-gif-preview { display: block; margin: 0.5rem auto 0; max-height: 7rem; border-radius: 0.7rem; }
-  .wall-gif-preview[hidden], .wall-gif-box[hidden] { display: none; }
+  .wall-gif-preview[hidden], .wall-gif-box[hidden], .wall-gif-found[hidden], [data-gif-search][hidden] { display: none; }
+  .wall-gif-found { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin-top: 0.45rem; max-height: 11rem; overflow-y: auto; }
+  .wall-gif-found :global(button) { padding: 0; border-radius: 0.5rem; overflow: hidden; cursor: pointer; aspect-ratio: 1; background: rgb(20 22 26 / 0.06); }
+  .wall-gif-found :global(button:hover), .wall-gif-found :global(button:focus-visible) { outline: 2px solid var(--accent); }
+  .wall-gif-found :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+  [data-gif-search] { margin-bottom: 0.45rem; }
   .wall-note .sample { border-radius: 99px; border: 1px dashed var(--line); padding: 0 0.35rem; }
 
   /* wide screens: form in the middle column, notes down each side */
@@ -369,6 +380,30 @@ import Flexa from '../flexa/Flexa.astro';
       if (open) gifInput.focus(); else { gifInput.value = ''; showGif(); }
     });
     gifInput.addEventListener('input', showGif);
+    // search: our API asks GIPHY, so the key never reaches the page. Without a key the box hides and pasting still works.
+    const gifSearch = form.querySelector<HTMLElement>('[data-gif-search]')!, gifQ = form.querySelector<HTMLInputElement>('#wall-gif-q')!;
+    const gifFound = form.querySelector<HTMLElement>('[data-gif-found]')!, gifNote = form.querySelector<HTMLElement>('[data-gif-note]')!;
+    gifQ.addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const q = gifQ.value.trim();
+      if (q.length < 2) return;
+      gifNote.textContent = 'Searching…';
+      try {
+        const res = await postJson('/api/gifs', { q });
+        const d = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
+        if (res.status === 422) { gifSearch.hidden = true; return; }
+        const found = (d?.gifs || []).filter((g: any) => cleanGif(g.gif) && cleanGif(g.small));
+        gifFound.replaceChildren(...found.map((g: any) => {
+          const b = document.createElement('button'), img = document.createElement('img');
+          b.type = 'button'; b.setAttribute('aria-label', g.title || 'GIF'); img.src = cleanGif(g.small)!; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+          b.append(img); b.addEventListener('click', () => { gifInput.value = cleanGif(g.gif)!; showGif(); gifFound.hidden = true; });
+          return b;
+        }));
+        gifFound.hidden = !found.length;
+        gifNote.textContent = d?.ok ? (found.length ? 'Pick one. Powered by GIPHY.' : 'Nothing found. Try another word.') : d?.error || 'Could not search. Paste a link below.';
+      } catch { gifNote.textContent = 'Could not search. Paste a link below.'; }
+    });
     gifPreview.addEventListener('error', () => { gifPreview.hidden = true; });
 
     form.addEventListener('submit', async (e) => {

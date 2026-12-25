@@ -69,7 +69,7 @@ function Menu({ wide, children, ...props }: TabListProps & { wide: boolean }) {
           <View style={styles.avatar}><ThemedText type="smallBold" style={styles.avatarText}>{initials(profile.name)}</ThemedText></View>
           <View style={styles.accountText}>
             <ThemedText type="smallBold">{profile.name || 'Your account'}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">{config.mode === 'sample' ? 'Sample data · free plan' : 'Free plan'}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">{config.mode !== 'live' ? 'Sample data · free plan' : 'Free plan'}</ThemedText>
           </View>
         </ThemedView>
       </Pressable>

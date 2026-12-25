@@ -21,8 +21,10 @@ aws lambda wait function-updated --function-name "$FN"
 # The secret that scrambles a voter's network address. Made once, kept in the function's settings, never printed.
 SALT=$(aws lambda get-function-configuration --function-name "$FN" --query "Environment.Variables.VOTE_SALT" --output text)
 if [ -z "$SALT" ] || [ "$SALT" = "None" ]; then SALT=$(openssl rand -hex 24); fi
+# The GIPHY key, if one was set with scripts/set-giphy-key.sh, is carried over.
+GIPHY=$(aws lambda get-function-configuration --function-name "$FN" --query "Environment.Variables.GIPHY_KEY" --output text); [ "$GIPHY" = "None" ] && GIPHY=""
 aws lambda update-function-configuration --function-name "$FN" --runtime nodejs24.x --handler index.handler --timeout 10 --memory-size 256 \
-  --environment "Variables={TABLE_NAME=flexmywork-newsletter,CONTACT_TABLE=flexmywork-contact,SITE_URL=https://flexmywork.com,FROM_EMAIL=Flexmywork <admin@flexmywork.com>,VOTE_SALT=$SALT}" \
+  --environment "Variables={TABLE_NAME=flexmywork-newsletter,CONTACT_TABLE=flexmywork-contact,SITE_URL=https://flexmywork.com,FROM_EMAIL=Flexmywork <admin@flexmywork.com>,VOTE_SALT=$SALT,GIPHY_KEY=$GIPHY}" \
   --query "[Runtime,Handler]" --output text
 aws lambda wait function-updated --function-name "$FN"
 # logs are for debugging, not for keeping: a month is enough

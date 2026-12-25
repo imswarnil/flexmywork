@@ -9,6 +9,7 @@ import { S3Client, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/clien
 import { randomUUID } from "node:crypto";
 import { renderEmail } from "../../api/src/emails/layout.mjs";
 import { mdEmail, mdText } from "../../api/src/emails/md.mjs";
+import { renderWelcomeEmail, welcomeParts } from "../../api/src/emails/welcome.mjs";
 import { ALL_TOPICS, ALL_SEGMENTS, cleanTopics } from "../../api/src/topics.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
@@ -204,7 +205,8 @@ const STATES = ["later", "planned", "building"];
 const slug = (s) => clean(s, 60).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 export async function contentRead() {
   const c = await row("#content");
-  return json(200, { ok: true, board: c?.board ? JSON.parse(c.board) : null, updatedAt: c?.updatedAt || null });
+  const votes = (await row("#votes")) || {};
+  return json(200, { ok: true, board: c?.board ? JSON.parse(c.board) : null, updatedAt: c?.updatedAt || null, votes: Object.fromEntries(Object.entries(votes).filter(([k, v]) => k !== "email" && typeof v === "number")) });
 }
 export async function contentWrite(body) {
   if (!Array.isArray(body.roadmap) || !Array.isArray(body.changelog) || body.roadmap.length > 40 || body.changelog.length > 100) return bad("That could not be saved.");
@@ -237,4 +239,26 @@ export async function mediaUpload(body) {
   const key = `media/${now.slice(0, 4)}/${now.slice(5, 7)}/${slug(String(body.name || "").replace(/\.[a-z0-9]+$/i, "")) || "picture"}-${randomUUID().slice(0, 6)}.${ext}`;
   await s3.send(new PutObjectCommand({ Bucket: MEDIA_BUCKET, Key: key, Body: data, ContentType: body.type, CacheControl: "public,max-age=31536000,immutable" }));
   return json(200, { ok: true, url: `${SITE}/${key}` });
+}
+
+// ---- The welcome email's words ----
+// The layout and pictures stay as designed; the subject, the lines at the top and the founder's note can
+// be changed. Kept in one row, `#email#welcome`, which the public API reads when someone joins.
+// Saving empty fields puts the original words back.
+const paras = (v) => String(v ?? "").split(/\n\s*\n/).map((x) => clean(x.replace(/\s+/g, " "), 900)).filter(Boolean).slice(0, 8);
+const welcomeEdit = (body) => ({ subject: clean(body.subject, 150), preheader: clean(body.preheader, 200), heading: clean(body.heading, 120), paragraphs: paras(body.paragraphs), noteParagraphs: paras(body.noteParagraphs) });
+export async function templateRead() {
+  const base = welcomeParts({ siteUrl: SITE }), saved = (await row("#email#welcome")) || {};
+  const now = { subject: saved.subject || base.subject, preheader: saved.preheader || base.preheader, heading: saved.heading || base.heading,
+    paragraphs: (saved.paragraphs?.length ? saved.paragraphs : base.paragraphs).join("\n\n"), noteParagraphs: (saved.noteParagraphs?.length ? saved.noteParagraphs : base.note.paragraphs).join("\n\n") };
+  return json(200, { ok: true, welcome: now, changed: !!saved.updatedAt, updatedAt: saved.updatedAt || null, html: renderWelcomeEmail({ siteUrl: SITE, unsubscribeUrl: `${SITE}/unsubscribe`, edit: saved }).html });
+}
+export async function templatePreview(body) {
+  return json(200, { ok: true, html: renderWelcomeEmail({ siteUrl: SITE, unsubscribeUrl: `${SITE}/unsubscribe`, edit: welcomeEdit(body) }).html });
+}
+export async function templateWrite(body) {
+  const e = body.reset === true ? { subject: "", preheader: "", heading: "", paragraphs: [], noteParagraphs: [] } : welcomeEdit(body);
+  await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#email#welcome" }, UpdateExpression: "SET subject = :s, preheader = :p, heading = :h, paragraphs = :b, noteParagraphs = :n, updatedAt = :t",
+    ExpressionAttributeValues: { ":s": e.subject, ":p": e.preheader, ":h": e.heading, ":b": e.paragraphs, ":n": e.noteParagraphs, ":t": body.reset === true ? "" : new Date().toISOString() } }));
+  return templateRead();
 }

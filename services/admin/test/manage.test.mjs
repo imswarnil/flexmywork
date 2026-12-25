@@ -120,3 +120,16 @@ test("pictures: only real picture types, named from your words, under media/", a
   assert.match(up.url, /^https:\/\/flexmywork\.com\/media\/\d{4}\/\d{2}\/resume-builder-shot-[a-f0-9]{6}\.png$/);
   assert.equal(stored.at(-1).ContentType, "image/png");
 });
+
+test("the welcome email's words can be changed, previewed and put back", async () => {
+  const first = await out(m.templateRead());
+  assert.equal(first.changed, false);
+  assert.match(first.welcome.subject, /Welcome to Flexmywork/);
+  const preview = await out(m.templatePreview({ heading: "Hello <b>you</b>" }));
+  assert.ok(preview.html.includes("Hello &lt;b&gt;you&lt;/b&gt;"));
+  const saved = await out(m.templateWrite({ subject: "Welcome aboard", paragraphs: "One.\n\nTwo." }));
+  assert.deepEqual([saved.changed, saved.welcome.subject, saved.welcome.paragraphs], [true, "Welcome aboard", "One.\n\nTwo."]);
+  assert.ok(saved.html.includes("One.") && saved.html.includes("on the list."), "what was left empty keeps the original words");
+  const back = await out(m.templateWrite({ reset: true }));
+  assert.deepEqual([back.changed, back.welcome.subject], [false, first.welcome.subject]);
+});

@@ -111,12 +111,18 @@ async function overview() {
     row("#stats"), row(minute(Date.now())), row(minute(Date.now() - 60000)), row("#votes"),
     soft("people", people), soft("messages", readMessages), row("#settings"), row(`#src#${day(Date.now()).slice(0, 7)}`), row("#content"),
   ]);
+  // visits and sign-ups per day, from the counters the public API keeps
+  const dates = Array.from({ length: 30 }, (_, i) => day(Date.now() - (29 - i) * 86400000));
+  const trend = (await Promise.all(dates.map((d) => row(`#day#${d}`)))).map((r, i) => ({ day: dates[i], visits: r.visits || 0, signups: r.signups || 0 }));
+  const notes = await soft("wall", async () => (await wallRows()).slice(0, 4).map((n) => ({ message: n.message, createdAt: n.noteAt })));
   const cards = content.board ? JSON.parse(content.board).roadmap.map((c) => c.id) : VOTE_IDS;
   const { email: _key, ...sources } = src;
   return json(200, {
     ok: true,
     visits: stats.visits || 0, signups: stats.signups || 0, live: Math.max(now.n || 0, before.n || 0),
     list: list && { active: list.active, unsubscribed: list.unsubscribed, days: list.days },
+    trend, notes, wallCount: list ? list.notes : null,
+    latestMessages: messages ? messages.slice(0, 4).map((m) => ({ name: m.name, topic: m.topic, status: m.status, createdAt: m.createdAt, message: String(m.message || "").slice(0, 140) })) : null,
     newMessages: messages ? messages.filter((m) => m.status === "new").length : null,
     sources: Object.entries(sources).map(([name, visits]) => ({ name, visits })).sort((a, b) => b.visits - a.visits),
     votes: cards.map((id) => ({ id, votes: Math.max(0, votes[id] || 0) })).sort((a, b) => b.votes - a.votes),
@@ -211,7 +217,8 @@ async function usage() {
     soft("users", async () => (await pool.send(new DescribeUserPoolCommand({ UserPoolId: POOL }))).UserPool?.EstimatedNumberOfUsers ?? 0),
     soft("ses", async () => { const a = await ses.send(new GetAccountCommand({})); return { sent: a.SendQuota?.SentLast24Hours ?? 0, max: a.SendQuota?.Max24HourSend ?? 0 }; }),
   ]);
-  return json(200, {
+  const gifs = await soft("gifs", async () => ((await row(`#gifs#${day(Date.now())}`)) || {}).n || 0);
+  return json(200, { gifs,
     ok: true, days: 30,
     functions: fn && FUNCTIONS.map((name, i) => ({ name, calls: total(fn[`calls${i}`]), errors: total(fn[`errors${i}`]), perDay: fn[`calls${i}`] || [] })),
     site: cdn && { requests: total(cdn.requests), bytes: total(cdn.bytes), perDay: cdn.requests || [] },
@@ -267,6 +274,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "campaigns") return await manage.campaignList();
       if (route === "content") return await manage.contentRead();
       if (route === "media") return await manage.mediaList();
+      if (route === "templates") return await manage.templateRead();
       if (route === "costs") return await costs();
       return json(400, { ok: false, error: "Unknown route." });
     }
@@ -283,7 +291,8 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
     if (route === "wall-remove") return await wallRemove(body);
     const change = { person: manage.personWrite, "person-remove": manage.personRemove, campaign: manage.campaignWrite, "campaign-preview": manage.campaignPreview,
       "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,
-      "message-reply": manage.messageReply, content: manage.contentWrite, upload: manage.mediaUpload }[route];
+      "message-reply": manage.messageReply, content: manage.contentWrite, upload: manage.mediaUpload,
+      template: manage.templateWrite, "template-preview": manage.templatePreview }[route];
     if (change) return await change(body, who);
     return json(400, { ok: false, error: "Unknown route." });
   } catch (err) {

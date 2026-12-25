@@ -20,7 +20,7 @@ aws iam put-role-policy --role-name "$ROLE" --policy-name admin-api --policy-doc
 
 echo "==> Function"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-(cd "$ROOT/services" && zip -q "$TMP/admin.zip" admin/index.mjs admin/src/*.mjs api/src/token.mjs api/src/topics.mjs api/src/board.mjs api/src/emails/layout.mjs api/src/emails/md.mjs)
+(cd "$ROOT/services" && zip -q "$TMP/admin.zip" admin/index.mjs admin/src/*.mjs api/src/token.mjs api/src/topics.mjs api/src/board.mjs api/src/emails/layout.mjs api/src/emails/md.mjs api/src/emails/welcome.mjs)
 if ! aws lambda get-function --function-name "$FN" >/dev/null 2>&1; then
   aws logs create-log-group --log-group-name "/aws/lambda/$FN" 2>/dev/null || true
   aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 30

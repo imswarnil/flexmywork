@@ -65,7 +65,7 @@
   .btn:hover { background: var(--ink); color: #fff; } .btn.stop { border-color: var(--bad); color: var(--bad); } .btn.stop:hover { background: var(--bad); color: #fff; } .btn:disabled { opacity: 0.5; }
   .muted { color: var(--soft); font-size: 0.86rem; } .mt { margin-top: 0.8rem; }
   .meter { height: 0.8rem; border-radius: 99px; background: rgb(20 22 26 / 0.08); overflow: hidden; margin: 0.6rem 0 0.4rem; } .meter i { display: block; height: 100%; background: var(--teal); } .meter i.high { background: var(--orange); }
-  .load { display: grid; gap: 5px; padding: 2.5rem 0; justify-items: start; } .load i { display: block; height: 9px; border-radius: 9px; background: var(--ink); animation: ld 0.9s ease-in-out infinite alternate; }
+  .load { display: grid; gap: 5px; min-height: 60vh; align-content: center; justify-content: center; justify-items: start; } .load i { display: block; height: 9px; border-radius: 9px; background: var(--ink); animation: ld 0.9s ease-in-out infinite alternate; }
   .load i:nth-child(1) { width: 44px; } .load i:nth-child(2) { width: 30px; animation-delay: 0.15s; } .load i:nth-child(3) { width: 9px; background: var(--orange); animation-delay: 0.3s; } .load span { margin-top: 0.6rem; color: var(--soft); font-size: 0.86rem; }
   @keyframes ld { from { transform: scaleX(0.35); opacity: 0.35; } to { transform: scaleX(1); opacity: 1; } } .load i { transform-origin: left; }
   @media (prefers-reduced-motion: reduce) { .load i { animation: none; } }
@@ -82,6 +82,11 @@
   .thread { margin-top: 0.5rem; border-left: 3px solid var(--teal); padding-left: 0.7rem; } .pill.answered { background: #d9f2ef; color: #0d5e58; }
   .pics { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); } .pics figure { margin: 0; border: 1px solid var(--line); border-radius: 0.9rem; background: #fff; padding: 0.5rem; } .pics img { width: 100%; height: 7rem; object-fit: cover; border-radius: 0.5rem; background: var(--cream); } .pics figcaption { font-size: 0.74rem; color: var(--soft); overflow-wrap: anywhere; margin: 0.3rem 0; }
   .ed { display: grid; gap: 0.5rem; border: 1px solid var(--line); border-radius: 0.9rem; background: #fff; padding: 0.7rem; } .ed .line { display: flex; flex-wrap: wrap; gap: 0.5rem; } .ed input[type=text] { flex: 1 1 12rem; }
+  .bento { display: grid; gap: 0.8rem; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: 0.8rem; } .bento > * { grid-column: span 4; } .bento > .wide { grid-column: span 8; } .bento > .full { grid-column: 1 / -1; }
+  @media (max-width: 1100px) { .bento > *, .bento > .wide { grid-column: span 6; } .bento > .wide { grid-column: 1 / -1; } } @media (max-width: 700px) { .bento > * { grid-column: 1 / -1; } }
+  .days.b i { background: var(--ink); } .key { display: flex; gap: 1rem; font-size: 0.8rem; color: var(--soft); margin: 0.2rem 0 0.4rem; } .key i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; background: var(--teal); margin-right: 0.3rem; vertical-align: -1px; } .key i.b { background: var(--ink); }
+  .mini { display: grid; gap: 0.4rem; } .mini div { border-bottom: 1px solid var(--line); padding-bottom: 0.4rem; font-size: 0.88rem; overflow-wrap: anywhere; } .mini div:last-child { border: 0; } .mini small { display: block; color: var(--soft); }
+  .card h2 button { float: right; margin-top: -0.2rem; }
   a.btn { display: inline-block; color: var(--ink); text-decoration: none; }
   a.tool { display: block; border: 1px solid var(--line); border-radius: 1rem; background: #fff; padding: 0.8rem 0.9rem; color: var(--ink); text-decoration: none; } a.tool:hover { border-color: var(--orange); } a.tool b { display: block; } a.tool small { color: var(--soft); }
   @media (max-width: 760px) {
@@ -143,7 +148,7 @@ const num = (n) => new Intl.NumberFormat('en').format(Math.round(n || 0));
 const money = (n, cur = 'USD') => n == null ? 'not known' : new Intl.NumberFormat('en', { style: 'currency', currency: cur }).format(n);
 const when = (t) => t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 const size = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
-const card = (title, ...kids) => h('section', { class: 'card' }, title && h('h2', null, title), ...kids);
+const card = (title, ...kids) => h('section', { class: 'card' }, title && h('h2', null, title), ...kids);   // title: text, or text with a small button
 const tile = (value, label) => h('div', { class: 'card tile' }, h('b', null, value), h('span', null, label));
 const bars = (items, fmt = num) => {   // items: [label, value]; the longest bar is the biggest value
   const max = Math.max(1, ...items.map((x) => x[1]));
@@ -186,13 +191,20 @@ const SECTIONS = {
   overview: ['Overview', 'The site and the list, right now.', async () => {
     const d = await api('overview');
     badge('messages', d.newMessages);
+    const sum = (k) => d.trend.reduce((a, x) => a + x[k], 0), rate = sum('visits') ? (sum('signups') / sum('visits') * 100).toFixed(1) : '0';
+    const more = (title, id) => { const b = h('button', { class: 'link', type: 'button' }, 'Open'); b.addEventListener('click', () => open(id)); const f = document.createDocumentFragment(); f.append(title, b); return f; };
     return [
       d.emailStopped && h('p', { class: 'alert' }, 'All email is stopped. Start it again under Email.'),
       h('div', { class: 'grid' }, tile(num(d.visits), 'Visits'), tile(num(d.live), 'Pages open now'), tile(num(d.signups), 'Sign-ups counted'), tile(d.list ? num(d.list.active) : '-', 'On the list'), tile(d.newMessages == null ? '-' : num(d.newMessages), 'New messages')),
-      h('div', { class: 'two' },
-        card('People joining, last 30 days', d.list ? days(d.list.days, 'joined', 'joined') : h('p', { class: 'muted' }, 'Could not read the list.')),
-        card('Where visits came from, this month', bars((d.sources || []).map((x) => [x.name, x.visits])), h('p', { class: 'muted mt' }, 'Counted by us, as a name only: google, instagram, direct and so on.')),
-        card('Votes on the roadmap', bars(d.votes.filter((v) => v.votes > 0).map((v) => [v.id.replace(/-/g, ' '), v.votes])))),
+      h('div', { class: 'bento' },
+        (() => { const c = card('Visits and sign-ups, day by day', h('p', { class: 'key' }, h('span', null, h('i'), 'Visits'), h('span', null, h('i', { class: 'b' }), 'Sign-ups'), h('span', null, `${rate}% of visits signed up in these 30 days`)), days(d.trend, 'visits', 'visits'), h('div', { style: 'height:0.8rem' }), (() => { const x = days(d.trend, 'signups', 'sign-ups'); x.firstChild.classList.add('b'); return x; })()); c.classList.add('wide'); return c; })(),
+        card('Where visits came from, this month', bars((d.sources || []).slice(0, 8).map((x) => [x.name, x.visits]))),
+        card(more('Latest messages', 'messages'), d.latestMessages?.length ? h('div', { class: 'mini' }, d.latestMessages.map((m) => h('div', null, h('b', null, m.name), ' ', h('span', { class: 'pill ' + m.status }, m.status), h('small', null, `${m.topic || 'other'} · ${when(m.createdAt)}`), m.message))) : h('p', { class: 'muted' }, 'No messages yet.')),
+        card(more('Guestbook', 'wall'), d.notes?.length ? h('div', { class: 'mini' }, d.notes.map((n) => h('div', null, n.message, h('small', null, when(n.createdAt))))) : h('p', { class: 'muted' }, 'No notes yet.')),
+        card(more('Votes on the roadmap', 'content'), bars(d.votes.filter((v) => v.votes > 0).map((v) => [v.id.replace(/-/g, ' '), v.votes]))),
+        card(more('The list, last 30 days', 'people'), d.list ? days(d.list.days, 'joined', 'joined') : h('p', { class: 'muted' }, 'Could not read the list.')),
+        card(more('Email', 'email'), h('p', null, h('span', { class: 'pill ' + (d.emailStopped ? 'off' : 'on') }, d.emailStopped ? 'Stopped' : 'Sending')), h('p', { class: 'muted mt' }, 'Welcome email, contact notice and newsletters. The words of the welcome email are under Templates.')),
+        card(more('Blog and pictures', 'media'), h('p', { class: 'muted' }, 'Posts are files in the project for now. Pictures for posts and emails are uploaded under Pictures.'))),
     ];
   }],
   people: ['People', 'Everyone on the list. Edit what they get, unsubscribe them, or delete them for good.', async () => drawPeople(await api('people'))],
@@ -210,6 +222,7 @@ const SECTIONS = {
     ];
   }],
   email: ['Email', 'What we send, what triggers it, and the switches.', async () => drawEmail(await api('email'))],
+  templates: ['Templates', 'The welcome email every new person gets. Change its words and see it before you save.', async () => drawTemplate(await api('templates'))],
   messages: ['Messages', 'From the contact form and the roadmap ideas.', async () => {
     const d = await api('messages');
     badge('messages', d.messages.filter((m) => m.status === 'new').length);
@@ -226,7 +239,7 @@ const SECTIONS = {
           h('div', { class: 'mt' }, text), h('div', { class: 'bar mt' }, send, mark)));
     }))];
   }],
-  wall: ['Wall', 'Every note on the public wall. Taking one down keeps the person on the list.', async () => {
+  wall: ['Guestbook', 'Every note in the public guestbook. Taking one down keeps the person on the list.', async () => {
     const d = await api('wall');
     if (!d.notes.length) return [card(null, h('p', { class: 'muted' }, 'The wall is empty.'))];
     return [h('div', { class: 'rows' }, d.notes.map((n) => {
@@ -243,7 +256,7 @@ const SECTIONS = {
     const d = await api('usage');
     return [
       h('div', { class: 'grid' }, tile(d.site ? num(d.site.requests) : '-', 'Requests to the site'), tile(d.site ? size(d.site.bytes) : '-', 'Sent to visitors'),
-        tile(d.functions ? num(d.functions.reduce((a, f) => a + f.calls, 0)) : '-', 'API calls'), tile(d.email ? num(d.email.sent) : '-', 'Emails, last 24 hours'), tile(d.accounts == null ? '-' : num(d.accounts), 'Accounts')),
+        tile(d.functions ? num(d.functions.reduce((a, f) => a + f.calls, 0)) : '-', 'API calls'), tile(d.email ? num(d.email.sent) : '-', 'Emails, last 24 hours'), tile(d.accounts == null ? '-' : num(d.accounts), 'Accounts'), tile(d.gifs == null ? '-' : num(d.gifs), 'GIF searches today')),
       h('div', { class: 'two' },
         card('Requests to the site, per day', d.site ? days(d.site.perDay, 'n', 'requests') : h('p', { class: 'muted' }, 'Not available.')),
         ...(d.functions || []).map((f) => card(`${f.name}: calls per day`, days(f.perDay, 'n', 'calls'), h('p', { class: 'muted mt' }, `${num(f.calls)} calls, ${num(f.errors)} failed.`))),
@@ -300,7 +313,7 @@ function drawPeople(d) {
       });
       const row = h('tr', null, h('td', null, p.email), h('td', null, h('span', { class: 'pill ' + (p.status === 'active' ? 'on' : 'off') }, p.status === 'active' ? 'Active' : 'Unsubscribed')),
         h('td', null, p.topics.map((t) => h('span', { class: 'chip' }, t))), h('td', null, p.segments.map((t) => h('span', { class: 'chip' }, t))),
-        h('td', null, (p.joined || '').slice(0, 10), h('br'), h('span', { class: 'muted' }, p.source)), h('td', null, num(p.sent), p.lastEmail ? h('span', { class: 'muted' }, ' · ' + p.lastEmail) : ''),
+        h('td', { style: 'white-space:nowrap' }, (p.joined || '').slice(0, 10), h('br'), h('span', { class: 'muted' }, p.source)), h('td', null, num(p.sent), p.lastEmail ? h('span', { class: 'muted' }, ' · ' + p.lastEmail) : ''),
         h('td', { class: 'acts' }, edit, button(p.status === 'active' ? 'Unsubscribe' : 'Subscribe again', '', () => save(p, { status: p.status === 'active' ? 'unsubscribed' : 'active' })), del));
       return row;
     }));
@@ -368,10 +381,12 @@ function drawContent(d) {
     changelog: [{ date: '2026-12-25', title: 'The site and the waitlist', points: ['Join the list for the launch on 1 January 2027.'] }] };
   const road = h('div', { class: 'rows' }), log = h('div', { class: 'rows' });
   const out = (label, run) => { const x = h('button', { class: 'btn', type: 'button' }, label); x.addEventListener('click', run); return x; };
+  const moves = (get) => [out('Up', () => { const el = get(); el.previousElementSibling?.before(el); }), out('Down', () => { const el = get(); el.nextElementSibling?.after(el); }), out('Remove', () => get().remove())];
   const cardRow = (c) => { const el = h('div', { class: 'ed', 'data-id': c.id || '' }, h('div', { class: 'line' }, input({ name: 'title', value: c.title || '', placeholder: 'Title', maxlength: 80 }), pick([['building', 'Building now'], ['planned', 'Next'], ['later', 'Later']], c.state || 'planned', { name: 'state' }), input({ name: 'release', value: c.release || '', placeholder: 'When, in words', maxlength: 40 })),
-    h('div', { class: 'line' }, input({ name: 'note', value: c.note || '', placeholder: 'One sentence about it', maxlength: 240 }), out('Remove', () => el.remove()))); return el; };
+    h('div', { class: 'line' }, input({ name: 'note', value: c.note || '', placeholder: 'One sentence about it', maxlength: 240 })),
+    h('div', { class: 'line' }, h('span', { class: 'pill' }, c.id ? `${num((d.votes || {})[c.id] || 0)} votes` : 'New card'), h('span', { style: 'flex:1' }), ...moves(() => el))); return el; };
   const logRow = (x) => { const t = h('textarea', { name: 'points', rows: 3, placeholder: 'What changed, one line each' }); t.value = (x.points || []).join('\n');
-    const el = h('div', { class: 'ed', 'data-id': x.id || '' }, h('div', { class: 'line' }, h('input', { type: 'date', name: 'date', value: x.date || new Date().toISOString().slice(0, 10) }), input({ name: 'title', value: x.title || '', placeholder: 'Title', maxlength: 100 }), out('Remove', () => el.remove())), t); return el; };
+    const el = h('div', { class: 'ed', 'data-id': x.id || '' }, h('div', { class: 'line' }, h('input', { type: 'date', name: 'date', value: x.date || new Date().toISOString().slice(0, 10) }), input({ name: 'title', value: x.title || '', placeholder: 'Title', maxlength: 100 })), t, h('div', { class: 'line' }, h('span', { class: 'muted', style: 'flex:1;font-size:0.8rem' }, 'One line for each thing that changed.'), ...moves(() => el))); return el; };
   road.append(...b.roadmap.map(cardRow)); log.append(...b.changelog.map(logRow));
   const read = (box, names) => [...box.children].map((el) => ({ id: el.dataset.id || undefined, ...Object.fromEntries(names.map((n) => [n, el.querySelector(`[name=${n}]`).value])) }));
   return [!d.board && h('p', { class: 'alert' }, 'Nothing has been saved from here yet, so the site shows the cards it was built with. Saving here replaces them.'),
@@ -382,6 +397,23 @@ function drawContent(d) {
       await api('content', { roadmap: read(road, ['title', 'state', 'release', 'note']), changelog: read(log, ['date', 'title', 'points']).map((x) => ({ ...x, points: x.points.split('\n') })) });
       say('Saved. The site shows it within a minute.'); open('content');
     }), d.updatedAt && h('span', { class: 'muted' }, 'Last saved ' + when(d.updatedAt)), h('a', { class: 'btn', href: 'https://flexmywork.com/roadmap', target: '_blank', rel: 'noopener' }, 'Open the roadmap'))];
+}
+function drawTemplate(d) {
+  const w = d.welcome, area = (v, rows) => { const t = h('textarea', { rows }); t.value = v; return t; };
+  const f = { subject: input({ value: w.subject, maxlength: 150 }), preheader: input({ value: w.preheader, maxlength: 200 }), heading: input({ value: w.heading, maxlength: 120 }), paragraphs: area(w.paragraphs, 8), noteParagraphs: area(w.noteParagraphs, 6) };
+  const values = () => Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value]));
+  const frame = h('iframe', { class: 'mail', title: 'Preview of the welcome email', sandbox: '' }); frame.srcdoc = d.html;
+  let timer;
+  Object.values(f).forEach((el) => el.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(async () => { try { frame.srcdoc = (await api('template-preview', values())).html; } catch { /* keeps the last preview */ } }, 500); }));
+  const reset = h('button', { class: 'btn', type: 'button', 'data-label': 'Put the original words back' }, 'Put the original words back');
+  sure(reset, 'Really put them back?', async () => { await api('template', { reset: true }); open('templates'); });
+  return [h('div', { class: 'compose' },
+    h('form', { class: 'card', onsubmit: (e) => e.preventDefault() }, h('h2', null, 'Welcome email'),
+      h('p', { class: 'muted' }, d.changed ? 'Your words, saved ' + when(d.updatedAt) + '.' : 'These are the original words.', ' The pictures, the three steps and the list of plans stay as designed.'),
+      field('Subject', f.subject), field('Preview line, shown beside the subject in the inbox', f.preheader), field('Big line at the top', f.heading),
+      field('Opening paragraphs (leave an empty line between them)', f.paragraphs), field('The note from the founder (leave an empty line between paragraphs)', f.noteParagraphs),
+      h('div', { class: 'bar' }, button('Save', '', async () => { await api('template', values()); say('Saved. New people get these words from now on.'); open('templates'); }), reset)),
+    h('div', null, frame))];
 }
 function drawEmail(d) {
   const flip = (key, on, btn) => async () => { btn.disabled = true; try { paint(drawEmail(await api('email', { key, on }))); } catch (e) { fail(e); } };
