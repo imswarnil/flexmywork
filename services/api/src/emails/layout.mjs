@@ -38,7 +38,7 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs,
     "",
     signoff, "",
     reason,
-    unsubscribeUrl ? `Unsubscribe: ${unsubscribeUrl}` : "",
+    unsubscribeUrl ? `Choose which emails you get, or unsubscribe: ${unsubscribeUrl}` : "",
     "Flexmywork · admin@flexmywork.com",
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
 
@@ -130,7 +130,7 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs,
       </td></tr>
       <tr><td align="center" style="padding:22px 24px 0;font-family:${FONT};font-size:12.5px;line-height:1.65;color:${C.muted};">
         ${esc(reason)}
-        ${unsubscribeUrl ? `<a href="${esc(unsubscribeUrl)}" style="color:${C.ink};text-decoration:underline;">Unsubscribe</a> any time.` : ""}
+        ${unsubscribeUrl ? `<a href="${esc(unsubscribeUrl)}" style="color:${C.ink};text-decoration:underline;">Choose which emails you get, or unsubscribe</a>, any time.` : ""}
         <br />Flexmywork &middot; admin@flexmywork.com
       </td></tr>
     </table>

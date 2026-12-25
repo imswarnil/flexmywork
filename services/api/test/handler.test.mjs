@@ -24,6 +24,9 @@ mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
     if (v[":m"]) { r.message = v[":m"]; r.gif = v[":g"]; r.wall = "1"; r.noteAt = v[":t"]; }
     if (v[":u"]) { r.status = "unsubscribed"; delete r.wall; }
     if (v[":a"]) r.status = "active";
+    if (v[":tp"]) r.topics = v[":tp"];
+    if (v[":max"]) { if ((r.n || 0) >= v[":max"]) throw Object.assign(new Error("cap"), { name: "ConditionalCheckFailedException" }); r.n = (r.n || 0) + 1; }
+    if (v[":seg"]) r.segments = new Set([...(r.segments || []), ...v[":seg"]]);
     if (v[":s"]) r.score = v[":s"];
     return {};
   }
@@ -65,6 +68,33 @@ test("the wall never returns an email address", async () => {
   assert.deepEqual(Object.keys(r.notes[0]).sort(), ["createdAt", "gif", "message"]);
   assert.ok(!JSON.stringify(r).includes("ada@"));
 });
+test("a new person gets every topic and the waitlist segment; pinning a note adds a segment", async () => {
+  const row = rows.get("ada@example.com");
+  assert.deepEqual([...row.topics].sort(), ["launch", "product", "tips"]);
+  assert.deepEqual([...row.segments].sort(), ["waitlist", "wall"]);
+  assert.ok(row.consentAt);
+});
+test("preferences need the token, can be read and changed, and never accept unknown topics", async () => {
+  const token = rows.get("ada@example.com").token;
+  assert.equal((await call("POST", "/api/preferences", { email: "ada@example.com", token: "guess" })).status, 400);
+  const now = await call("POST", "/api/preferences", { email: "ada@example.com", token });
+  assert.equal(now.subscribed, true);
+  assert.equal(now.topics.length, 3);
+  assert.equal(now.choices.length, 3);
+  const saved = await call("POST", "/api/preferences", { email: "ada@example.com", token, topics: ["tips", "everything", "tips"] });
+  assert.deepEqual(saved.topics, ["tips"]);
+  assert.deepEqual([...rows.get("ada@example.com").topics], ["tips"]);
+  assert.ok(!JSON.stringify(now).includes("ada@"));
+});
+test("the welcome email stops at the daily cap, but people still join", async () => {
+  const before = sent.length;
+  const key = [...rows.keys()].find((k) => k.startsWith("#welcome#"));
+  rows.get(key).n = 300;
+  const r = await call("POST", "/api/subscribe", { email: "late@example.com" });
+  assert.equal(r.status, 200);
+  assert.ok(rows.has("late@example.com"));
+  assert.equal(sent.length, before);
+});
 test("unsubscribing needs the token from the email and takes the note down", async () => {
   assert.equal((await call("POST", "/api/unsubscribe", { email: "ada@example.com", token: "guess" })).status, 400);
   assert.equal((await call("POST", "/api/unsubscribe", { email: "ada@example.com" })).status, 400);
@@ -72,6 +102,13 @@ test("unsubscribing needs the token from the email and takes the note down", asy
   assert.equal((await call("POST", "/api/unsubscribe", { email: "ada@example.com", token: rows.get("ada@example.com").token })).status, 200);
   assert.equal(rows.get("ada@example.com").status, "unsubscribed");
   assert.equal((await call("GET", "/api/wall")).notes.length, 0);
+  const token = rows.get("ada@example.com").token;
+  assert.equal((await call("POST", "/api/preferences", { email: "ada@example.com", token })).subscribed, false);
+  // choosing a topic again brings them back; choosing none takes them off
+  assert.equal((await call("POST", "/api/preferences", { email: "ada@example.com", token, topics: ["product"] })).subscribed, true);
+  assert.equal(rows.get("ada@example.com").status, "active");
+  await call("POST", "/api/preferences", { email: "ada@example.com", token, topics: [] });
+  assert.equal(rows.get("ada@example.com").status, "unsubscribed");
 });
 test("unknown routes and oversized bodies are refused", async () => {
   assert.equal((await call("POST", "/api/nope", { a: 1 })).status, 400);

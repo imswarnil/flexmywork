@@ -1,15 +1,20 @@
-// Flexmywork guestlist API. One Lambda behind a Function URL, reached only through CloudFront (/api/*).
+// Flexmywork newsletter API. One Lambda behind a Function URL, reached only through CloudFront (/api/*).
 //
 //   POST /subscribe    { email, source? }                  join the list (sends the welcome email once)
 //   POST /unsubscribe  { email, token }                    leave the list (token comes from the email link)
+//   POST /preferences  { email, token, topics? }           read, or with topics save, which emails a person gets
 //   GET  /wall                                             the latest notes
 //   POST /wall         { email, message, gif? }            pin a note (one per person, a new one replaces it)
 //   GET  /scores                                           the three best typing scores
 //   POST /scores       { email, name?, score, wpm }        keep a score if it beats the person's best
 //
-// Storage: ONE DynamoDB table, the guestlist. One row per email address. The row is the newsletter
-// subscription and also carries that person's wall note and best score. Email addresses never leave
-// this function: no response contains one.
+// Storage: ONE DynamoDB table, the newsletter list. One row per email address:
+//   status     active | unsubscribed
+//   topics     the kinds of email the person chose to get (a set; see topics.mjs)
+//   segments   labels we put on the person, to send to one group only (a set; see topics.mjs)
+//   token      the secret in their email links; source, consentAt, createdAt, updatedAt, welcomeSentAt
+// The row also carries that person's wall note and best score. Rows whose key starts with "#" are
+// counters, not people, and delete themselves (expiresAt). Email addresses never leave this function.
 //
 // Status codes: CloudFront replaces any 403 or 404 with the site's "not found" page, so this API
 // never answers with those. "Not allowed" is 422 and an unknown route is 400.
@@ -19,12 +24,17 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { renderWelcomeEmail } from "./emails/welcome.mjs";
 import { cleanGif } from "./gif.mjs";
+import { TOPICS, ALL_TOPICS, cleanTopics } from "./topics.mjs";
 
-const TABLE = process.env.TABLE_NAME || "flexmywork-guestlist";
+const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const FROM_EMAIL = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
 const SITE_URL = process.env.SITE_URL || "https://www.flexmywork.com";
 const SEND_WELCOME = process.env.SEND_WELCOME !== "false";
 const WALL_OPEN = process.env.WALL_OPEN !== "false"; // set to "false" to stop new notes without a deploy
+// Anyone can type any address into the form. This ceiling stops the form being used to flood
+// strangers with our welcome email. Past it, people still join; they get the welcome email later
+// (scripts/newsletter.mjs send welcome --missing).
+const WELCOME_DAILY_CAP = Number(process.env.WELCOME_DAILY_CAP || 300);
 const MAX_NOTES = 30;
 const MAX_BODY = 4096;
 
@@ -54,9 +64,25 @@ function readBody(event) {
   return body;
 }
 
+// Counts today's welcome emails in a row that deletes itself after two days. False once the cap is reached.
+async function underWelcomeCap() {
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: `#welcome#${new Date().toISOString().slice(0, 10)}` },
+      UpdateExpression: "ADD n :one SET expiresAt = :x",
+      ConditionExpression: "attribute_not_exists(n) OR n < :max",
+      ExpressionAttributeValues: { ":one": 1, ":max": WELCOME_DAILY_CAP, ":x": Math.floor(Date.now() / 1000) + 2 * 86400 },
+    }));
+    return true;
+  } catch (err) {
+    if (err?.name !== "ConditionalCheckFailedException") console.error("welcome cap error", err?.name || "error");
+    return false;
+  }
+}
+
 // Never let a mail failure fail the signup.
 async function sendWelcome(email, token) {
-  if (!SEND_WELCOME) return;
+  if (!SEND_WELCOME || !(await underWelcomeCap())) return;
   try {
     const unsubscribeUrl = `${SITE_URL}/unsubscribe?e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}`;
     const { subject, html, text } = renderWelcomeEmail({ siteUrl: SITE_URL, unsubscribeUrl });
@@ -84,7 +110,10 @@ async function subscribe(body) {
   try {
     await db.send(new PutCommand({
       TableName: TABLE,
-      Item: { email, status: "active", source: clean(body.source || "landing", 40), token, createdAt: now, updatedAt: now },
+      Item: {
+        email, status: "active", source: clean(body.source || "landing", 40), token,
+        topics: new Set(ALL_TOPICS), segments: new Set(["waitlist"]), consentAt: now, createdAt: now, updatedAt: now,
+      },
       ConditionExpression: "attribute_not_exists(email)",
     }));
     await sendWelcome(email, token);
@@ -98,8 +127,8 @@ async function subscribe(body) {
     try {
       await db.send(new UpdateCommand({
         TableName: TABLE, Key: { email },
-        UpdateExpression: "SET #s = :a, updatedAt = :t",
-        ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":a": "active", ":t": now },
+        UpdateExpression: "SET #s = :a, updatedAt = :t, consentAt = :t, topics = if_not_exists(topics, :all) REMOVE unsubscribedAt",
+        ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":a": "active", ":t": now, ":all": new Set(ALL_TOPICS) },
       }));
     } catch (e) { console.error("reactivate error", e?.name || "error"); }
     return json(200, { ok: true, already: true });
@@ -116,13 +145,42 @@ async function unsubscribe(body) {
     // Leaving the list also takes the note off the wall and the score off the board.
     await db.send(new UpdateCommand({
       TableName: TABLE, Key: { email },
-      UpdateExpression: "SET #s = :u, updatedAt = :t REMOVE wall, game",
+      UpdateExpression: "SET #s = :u, updatedAt = :t, unsubscribedAt = :t REMOVE wall, game",
       ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":u": "unsubscribed", ":t": new Date().toISOString() },
     }));
     return json(200, { ok: true });
   } catch (err) {
     console.error("unsubscribe error", err?.name || "error");
     return json(500, { ok: false, error: "Could not unsubscribe." });
+  }
+}
+
+// The page behind every email's link. Without `topics` it answers what the person gets now;
+// with `topics` it saves the choice. Choosing nothing is the same as unsubscribing.
+async function preferences(body) {
+  const email = String(body.email || "").trim().toLowerCase();
+  const fail = () => json(400, { ok: false, error: "This link is not valid." });
+  if (!validEmail(email) || !body.token) return fail();
+  try {
+    const row = await db.send(new GetCommand({ TableName: TABLE, Key: { email }, ProjectionExpression: "#t, #s, topics", ExpressionAttributeNames: { "#t": "token", "#s": "status" } }));
+    if (!row.Item || !sameToken(row.Item.token, body.token)) return fail();
+    const choices = ALL_TOPICS.map((id) => ({ id, ...TOPICS[id] }));
+    if (body.topics === undefined) {
+      const active = row.Item.status === "active";
+      return json(200, { ok: true, subscribed: active, topics: active ? cleanTopics([...(row.Item.topics || ALL_TOPICS)]) : [], choices });
+    }
+    const topics = cleanTopics(body.topics);
+    if (topics.length === 0) return unsubscribe(body);
+    const now = new Date().toISOString();
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email },
+      UpdateExpression: "SET #s = :a, topics = :tp, updatedAt = :t REMOVE unsubscribedAt",
+      ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":a": "active", ":tp": new Set(topics), ":t": now },
+    }));
+    return json(200, { ok: true, subscribed: true, topics, choices });
+  } catch (err) {
+    console.error("preferences error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not save your choice." });
   }
 }
 
@@ -154,10 +212,10 @@ async function wallWrite(body) {
     // Only someone on the list can pin a note. The page signs them up through /subscribe first.
     await db.send(new UpdateCommand({
       TableName: TABLE, Key: { email },
-      UpdateExpression: gif ? "SET message = :m, gif = :g, noteAt = :t, wall = :w" : "SET message = :m, noteAt = :t, wall = :w REMOVE gif",
+      UpdateExpression: (gif ? "SET message = :m, gif = :g, noteAt = :t, wall = :w" : "SET message = :m, noteAt = :t, wall = :w REMOVE gif") + " ADD #g :seg",
       ConditionExpression: "#s = :active",
-      ExpressionAttributeNames: { "#s": "status" },
-      ExpressionAttributeValues: { ":m": message, ":t": new Date().toISOString(), ":w": "1", ":active": "active", ...(gif ? { ":g": gif } : {}) },
+      ExpressionAttributeNames: { "#s": "status", "#g": "segments" },   // "segments" is a reserved word in DynamoDB
+      ExpressionAttributeValues: { ":m": message, ":t": new Date().toISOString(), ":w": "1", ":active": "active", ":seg": new Set(["wall"]), ...(gif ? { ":g": gif } : {}) },
     }));
     return json(200, { ok: true });
   } catch (err) {
@@ -192,10 +250,10 @@ async function scoresWrite(body) {
   try {
     await db.send(new UpdateCommand({
       TableName: TABLE, Key: { email },
-      UpdateExpression: "SET score = :s, wpm = :w, player = :n, game = :g, scoreAt = :t",
+      UpdateExpression: "SET score = :s, wpm = :w, player = :n, game = :g, scoreAt = :t ADD #g :seg",
       ConditionExpression: "#s = :active AND (attribute_not_exists(score) OR score < :s)",
-      ExpressionAttributeNames: { "#s": "status" },
-      ExpressionAttributeValues: { ":s": score, ":w": wpm, ":n": player || "Anonymous", ":g": "1", ":t": new Date().toISOString(), ":active": "active" },
+      ExpressionAttributeNames: { "#s": "status", "#g": "segments" },
+      ExpressionAttributeValues: { ":s": score, ":w": wpm, ":n": player || "Anonymous", ":g": "1", ":t": new Date().toISOString(), ":active": "active", ":seg": new Set(["player"]) },
     }));
     return json(200, { ok: true, best: true });
   } catch (err) {
@@ -230,6 +288,7 @@ export const handler = async (event) => {
 
   if (route === "subscribe") return subscribe(body);
   if (route === "unsubscribe") return unsubscribe(body);
+  if (route === "preferences") return preferences(body);
   if (route === "wall") return wallWrite(body);
   if (route === "scores") return scoresWrite(body);
   return json(400, { ok: false, error: "Unknown route." });
