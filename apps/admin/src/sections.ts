@@ -89,8 +89,15 @@ export const SECTIONS: Section[] = [
     slug: 'settings', label: 'Team and settings', group: 'Money and code',
     title: 'Team and settings', about: 'Who can open this panel, and switches that change how the product behaves.',
     source: 'Cognito group "admin"; feature switches in the app table',
-    stats: [{ label: 'Admins', value: '1' }, { label: 'Feature switches', value: '0' }],
-    next: ['Sign-in for this panel (nothing here is deployed until that exists)', 'Feature switches: turn a feature on for some people first'],
+    stats: [{ label: 'Owner', value: '1', note: 'admin@flexmywork.com' }, { label: 'Admins', value: '0' }, { label: 'Moderators', value: '0' }, { label: 'Feature switches', value: '0' }],
+    table: { title: 'Roles', columns: ['Role', 'Can do', 'Who gives it'], rows: [
+      ['Owner', 'everything, including adding and removing admins', 'fixed: admin@flexmywork.com'],
+      ['Admin', 'everything except changing the owner or other admins', 'owner'],
+      ['Moderator', 'wall, cases, roadmap suggestions; cannot see money or export people', 'owner or admin'],
+      ['Support', 'read users and reply to cases', 'owner or admin'],
+      ['Viewer', 'read-only numbers', 'owner or admin'],
+    ] },
+    next: ['Sign-in: email, password and a code sent by email every time (nothing here is deployed until that exists)', 'Invite a teammate by email and give them a role', 'Feature switches: turn a feature on for some people first'],
   },
 ];
 export const GROUPS = ['Run', 'People', 'Product', 'Money and code'] as const;

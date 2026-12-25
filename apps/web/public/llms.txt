@@ -18,6 +18,9 @@ Built by one person, for themselves first. Open core: free to self-host, paid ho
 ## Pages
 - [Home](https://www.flexmywork.com/): the idea, a short slide story, a note from the founder, the waitlist
 - [Full text](https://www.flexmywork.com/llms-full.txt): the same content as plain text, with questions and answers
+- [Blog](https://www.flexmywork.com/blog): notes from building it
+- [Contact](https://www.flexmywork.com/contact): how to reach the maker
+- [Privacy](https://www.flexmywork.com/privacy) and [Terms](https://www.flexmywork.com/terms)
 
 ## Contact
 - Email: admin@flexmywork.com

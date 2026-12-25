@@ -1,0 +1,29 @@
+---
+import Page from '../../layouts/Page.astro';
+import { posts, day } from '../../lib/blog';
+const all = await posts();
+---
+<Page title="Blog · Flexmywork" description="Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way." path="/blog" kicker="Blog" heading="Notes from the build.">
+  {all.length === 0 && <p>The first note is being written. Join the list on the <a href="/">homepage</a> and it will reach you.</p>}
+  <ul class="post-list">
+    {all.map((p) => (
+      <li>
+        <a href={`/blog/${p.id}`}>
+          <span class="when">{day(p.data.date)}</span>
+          <strong>{p.data.title}</strong>
+          <span class="what">{p.data.description}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</Page>
+
+<style is:global>
+  .prose .post-list { list-style: none; padding: 0; }
+  .prose .post-list li + li { margin-top: 1rem; }
+  .prose .post-list a { display: grid; gap: 0.2rem; text-decoration: none; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); padding: 1.1rem 1.25rem; }
+  .prose .post-list a:hover { border-color: var(--ink); }
+  .prose .post-list .when { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .prose .post-list strong { font-family: var(--font-display); font-size: 1.3rem; letter-spacing: -0.02em; }
+  .prose .post-list .what { color: var(--soft); font-size: 0.98rem; }
+</style>

@@ -13,6 +13,42 @@ with placeholders: the shape is decided, the features are not built.
 | API | `services/api` | one function: newsletter, wall, scores today; accounts and the log later | live (newsletter part) |
 | Data shapes | `packages/shared` | one description of the data that the app, admin and API all use | written, not stored yet |
 
+## Where each piece lives
+
+| Piece | Address | Hosting |
+| --- | --- | --- |
+| Website, blog, legal pages | `www.flexmywork.com` | S3 + CloudFront (as today) |
+| Web app | `app.flexmywork.com` | its own S3 bucket + CloudFront distribution |
+| Admin panel | `admin.flexmywork.com` | its own S3 bucket + CloudFront distribution |
+| API | `/api/*` on each of the three | the same Lambda functions behind each distribution |
+
+Subdomains, not `/app` and `/admin` paths, on purpose. A browser treats each subdomain as a separate
+site, so a script injected into a blog post or the marketing site cannot read an app or admin
+session; the admin panel can be locked down harder (never cached, never indexed, strict security
+headers); and each can be deployed or rolled back alone. It costs nothing extra: a CloudFront
+distribution and a bucket have no standing charge.
+
+All three are static files plus the API, in this one repository. A second web app later is one more
+folder in `apps/` and one more bucket and distribution.
+
+## The blog and the legal pages
+
+- Blog: one Markdown file per post in `apps/web/src/content/blog/`. `draft: true` keeps a post off
+  production but shows it on staging. Merge to `main` to publish.
+- `/privacy`, `/terms`, `/contact` are plain pages in `apps/web/src/pages/`. The legal texts are
+  drafts for the waitlist stage and need the owner's review before the product opens.
+
+## Who can open the admin panel
+
+- The owner is `admin@flexmywork.com`. Only the owner can add or remove admins.
+- Sign-in is email and password **plus a code sent by email, every time** (Cognito with email as the
+  second step). No "remember this device".
+- Roles are Cognito groups: `owner`, `admin`, `moderator`, `support`, `viewer`. The owner invites a
+  person by email and picks the role. The API checks the role on every admin request; the panel
+  only hides what a role cannot use.
+- Admin accounts live in their own user pool, separate from customers, so a customer account can
+  never become an admin by mistake.
+
 ## One database for web, iOS and Android
 
 The three apps never talk to a database. They all call the same API, and the API owns the data. So

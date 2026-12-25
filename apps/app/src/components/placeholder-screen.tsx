@@ -1,30 +1,56 @@
-// One screen layout for every section while the app is a skeleton: a title, one line, and what is coming.
-import { ScrollView, StyleSheet, View } from 'react-native';
+// One screen layout for every section while the app is a skeleton: a heading with its main action,
+// a row of numbers, and a table. All of it is sample data, and says so.
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import type { Tab } from '@/constants/tabs';
-import { BottomTabInset, Brand, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, Brand, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export function PlaceholderScreen({ tab }: { tab: Tab }) {
   const theme = useTheme();
+  const border = { borderColor: theme.line };
   return (
     <ThemedView style={styles.page}>
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.page} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="code" themeColor="textSecondary" style={styles.kicker}>
-            {tab.label} · not built yet
-          </ThemedText>
-          <ThemedText type="subtitle">{tab.title}</ThemedText>
-          <ThemedText themeColor="textSecondary">{tab.lede}</ThemedText>
-          <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.line }]}>
-            <ThemedText type="smallBold">Coming here</ThemedText>
-            {tab.soon.map((line) => (
-              <View key={line} style={styles.row}>
-                <View style={styles.dot} />
-                <ThemedText type="small" style={styles.rowText}>{line}</ThemedText>
+          <View style={styles.head}>
+            <View style={styles.headText}>
+              <ThemedText type="subtitle" style={styles.title}>{tab.title}</ThemedText>
+              <ThemedText themeColor="textSecondary">{tab.lede}</ThemedText>
+            </View>
+            <Pressable style={styles.action} accessibilityRole="button">
+              <ThemedText type="smallBold" style={styles.actionText}>{tab.action}</ThemedText>
+            </Pressable>
+          </View>
+
+          <View style={[styles.sample, { borderColor: Brand.orange }]}>
+            <ThemedText type="small">Sample data. Nothing here is saved yet.</ThemedText>
+          </View>
+
+          <View style={styles.stats}>
+            {tab.stats.map((s) => (
+              <ThemedView key={s.label} type="backgroundElement" style={[styles.stat, border]}>
+                <ThemedText type="small" themeColor="textSecondary">{s.label}</ThemedText>
+                <ThemedText style={styles.statValue}>{s.value}</ThemedText>
+              </ThemedView>
+            ))}
+          </View>
+
+          <ThemedText type="smallBold" style={styles.tableTitle}>{tab.table.title}</ThemedText>
+          <ThemedView type="backgroundElement" style={[styles.table, border]}>
+            <View style={[styles.row, border]}>
+              {tab.table.columns.map((c, i) => (
+                <ThemedText key={c} type="small" themeColor="textSecondary" style={i === 1 ? styles.wide : styles.cell}>{c}</ThemedText>
+              ))}
+            </View>
+            {tab.table.rows.map((r, n) => (
+              <View key={n} style={[styles.row, border, n === tab.table.rows.length - 1 && styles.last]}>
+                {r.map((c, i) => (
+                  <ThemedText key={i} type="small" style={i === 1 ? styles.wide : styles.cell}>{c}</ThemedText>
+                ))}
               </View>
             ))}
           </ThemedView>
@@ -35,12 +61,21 @@ export function PlaceholderScreen({ tab }: { tab: Tab }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
-  safe: { flex: 1, maxWidth: MaxContentWidth },
-  content: { paddingHorizontal: Spacing.four, paddingTop: Spacing.six + Spacing.five, paddingBottom: BottomTabInset + Spacing.six, gap: Spacing.three },
-  kicker: { textTransform: 'uppercase', letterSpacing: 1 },
-  card: { marginTop: Spacing.three, padding: Spacing.four, borderRadius: Spacing.four, borderWidth: 1, gap: Spacing.three },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  rowText: { flex: 1 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Brand.orange },
+  page: { flex: 1 },
+  content: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.six, gap: Spacing.three, maxWidth: 1040, width: '100%' },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
+  headText: { flexShrink: 1, gap: Spacing.half },
+  title: { fontSize: 28, lineHeight: 34 },
+  action: { backgroundColor: Brand.orange, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three + Spacing.one },
+  actionText: { color: '#14161a' },
+  sample: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: Spacing.two, paddingVertical: Spacing.one, paddingHorizontal: Spacing.two + Spacing.half, backgroundColor: 'rgba(255, 90, 31, 0.12)' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three - Spacing.one },
+  stat: { flexGrow: 1, flexBasis: 150, borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.half },
+  statValue: { fontSize: 26, lineHeight: 32, fontWeight: 700 },
+  tableTitle: { marginTop: Spacing.two },
+  table: { borderWidth: 1, borderRadius: Spacing.three, overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: Spacing.three, paddingVertical: Spacing.two + Spacing.half, paddingHorizontal: Spacing.three, borderBottomWidth: 1 },
+  last: { borderBottomWidth: 0 },
+  cell: { flex: 1 },
+  wide: { flex: 2.4 },
 });

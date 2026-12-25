@@ -38,3 +38,9 @@ A: One person, who forgot most of their own career and wanted this for themselve
 
 ## Contact
 admin@flexmywork.com · https://github.com/imswarnil/flexmywork
+
+## More pages
+- Blog: https://www.flexmywork.com/blog
+- Contact: https://www.flexmywork.com/contact
+- Privacy: https://www.flexmywork.com/privacy
+- Terms: https://www.flexmywork.com/terms
