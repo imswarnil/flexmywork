@@ -3,9 +3,11 @@ packages:
   - "services/*"
   - "packages/*"
 
+# core-js (pulled in by posthog-js) only prints a message at install: its script is not run
 allowBuilds:
   esbuild: true
   sharp: true
+  core-js: false
 
 onlyBuiltDependencies:
   - esbuild

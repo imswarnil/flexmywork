@@ -2,7 +2,7 @@
   <img src="apps/web/public/logo/lockup.png" alt="Flexmywork" width="300">
 </p>
 
-<h3 align="center">Log what you did. AI remembers the rest.</h3>
+<h3 align="center">Log what you did. We remember the rest.</h3>
 
 <p align="center">
   A work log of what you really did, learned and shipped.<br>
@@ -145,8 +145,7 @@ flexmywork/
 ├─ services/api/    the newsletter API: signup, preferences, wall notes, contact (one Lambda)
 ├─ infra/           environments, CloudFront function, GitHub deploy role template
 ├─ scripts/         deploys, the pre-deploy site check, newsletter and wall tools
-├─ docs/            deploying, product, architecture, brand
-└─ web/             the first plain HTML landing, kept for reference
+└─ docs/            deploying, product, architecture, brand
 ```
 
 ## Run it locally

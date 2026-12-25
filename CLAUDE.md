@@ -16,7 +16,7 @@ self-host, paid hosted version.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
 - **Flexa** is the product's character, a small sheet of paper with a folded orange corner, who loves writing: drawing, moods and character
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).
-- The idea in one line: a work log of what you really did, which AI reads as its memory of you
+- The idea in one line: a work log of what you really did, which we read as our memory of you (site copy says "we", not "AI")
   (retrieval over your own entries) to build resumes, learning plans and find documents. It never invents.
 - For search and AI assistants: generated `robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
   JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in
@@ -26,6 +26,9 @@ self-host, paid hosted version.
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
+- Analytics on the public site, production only (`src/lib/analytics.ts`): PostHog only, without cookies until the visitor
+  allows them (no Google Analytics). Events are named in one place, `report()` in `src/lib/api.ts`.
+  Never send an email address, name or message to it. If what is collected changes, change `privacy.astro` too.
 - The API never answers 403 or 404 (CloudFront replaces those with the 404 page): it uses 422 and 400.
 - API calls from the page go through `src/lib/api.ts` (`postJson`): a POST to a Lambda URL behind CloudFront
   must carry `x-amz-content-sha256`, or AWS rejects it.
@@ -33,8 +36,9 @@ self-host, paid hosted version.
   The welcome email is sent by the API at signup. Product updates are sent by hand with
   `scripts/newsletter.mjs`. `scripts/wall.mjs` lists and removes wall notes.
 - The site's one address is `https://flexmywork.com` (no www); `www` redirects to it in `infra/cf-rewrite.js`.
-- `app.flexmywork.com` and `admin.flexmywork.com` exist as placeholders only (own bucket and distribution each,
-  `infra/create-site.sh`). Do not deploy the app or the admin panel to them before sign-in exists.
+- `app.flexmywork.com` and `admin.flexmywork.com` exist with one sign-in page each (own bucket and distribution,
+  `infra/create-site.sh`). Sign-in is a Cognito user pool (`infra/create-signin.sh`): sign-up closed, password plus
+  emailed code. The app and admin panel are not deployed there yet; the admin API must check the group itself.
 - Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). The site
   deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or
@@ -47,7 +51,7 @@ self-host, paid hosted version.
 ## AWS
 - Region **ap-south-1 (Mumbai)**. CloudFront certificates live in us-east-1.
 - In use: S3, CloudFront, Lambda, DynamoDB, SES, IAM, CloudFormation (the GitHub deploy role).
-  Planned: Cognito for sign-in, Bedrock (Claude) for AI.
+  Cognito for sign-in (pool `flexmywork`). Planned: Bedrock (Claude) for AI.
 - Local access is a CLI profile named `flexmywork`:
   `aws <cmd> --profile flexmywork --region ap-south-1`. Its keys live outside the repository.
 

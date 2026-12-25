@@ -1,8 +1,8 @@
 # Flexmywork
 
 > Flexmywork is a work log. You write down what you did, learned and shipped, about
-> a minute a day, and keep your career documents beside it. AI then reads that log as
-> its memory of you: it builds a resume matched to a job from real entries, shows what
+> a minute a day, and keep your career documents beside it. We then read that log as
+> our memory of you: Flexmywork builds a resume matched to a job from real entries, shows what
 > to study for a target role, and finds your documents. It never invents achievements.
 
 ## Status
@@ -11,8 +11,8 @@ Built by one person, for themselves first. Open core: free to self-host, paid ho
 
 ## The idea
 - People forget most of their own work by the time they update a resume.
-- AI can tailor a resume, but it only knows what is in the file you upload.
-- A dated log of real work gives AI something true to retrieve from.
+- An AI assistant can tailor a resume, but it only knows what is in the file you upload.
+- A dated log of real work gives us something true to work from.
 - One log answers many questions: resume for a job, what to learn next, where a document is, notes for an appraisal.
 
 ## Pages

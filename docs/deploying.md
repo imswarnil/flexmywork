@@ -6,7 +6,7 @@ CloudFront. There are two environments.
 | | Staging | Production |
 |---|---|---|
 | Branch | `staging` | `main` |
-| Address | https://d5iuajm8yhbwa.cloudfront.net | https://flexmywork.com |
+| Address | https://staging.flexmywork.com (also https://d5iuajm8yhbwa.cloudfront.net) | https://flexmywork.com |
 | Bucket | `flexmywork-web-staging-424052746059` | `flexmywork-web-424052746059` |
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
@@ -18,6 +18,31 @@ CloudFront. There are two environments.
 2. Open a pull request into `staging`. CI builds the site both ways and runs `scripts/check-site.mjs`.
 3. Merge. The `Deploy site` workflow publishes to staging. Look at it there.
 4. Open a pull request from `staging` into `main`. Merge. The same workflow publishes to production.
+
+The admin page has no staging: it is worked on locally and published straight to
+`admin.flexmywork.com` (`PAGE_ONLY=1 infra/create-site.sh admin`).
+
+## Addresses
+
+| Address | What it is | Staging |
+|---|---|---|
+| `flexmywork.com` | The public site (`apps/web`) | `staging.flexmywork.com` |
+| `www.flexmywork.com` | Redirects to `flexmywork.com` | |
+| `app.flexmywork.com` | The product app (`apps/app`), behind sign-in | `staging-app.flexmywork.com`, to be made when the app is first deployed |
+| `admin.flexmywork.com` | The team's console, owner and admin only | none: local, then live |
+| `flexmywork.auth.ap-south-1.amazoncognito.com` | The sign-in page | the same one |
+
+Each address has its own private bucket and its own CloudFront distribution, so a mistake in one cannot
+change another. A new address is made with `infra/create-site.sh`. The app will get the same two-branch
+flow as the site: `staging` publishes to its staging address, `main` to the live one.
+
+## Names in AWS
+
+Names say what the thing is, in plain words, starting with `flexmywork-`: `flexmywork-newsletter`
+(table), `flexmywork-contact` (table), `flexmywork-subscribe` (function). New things follow the same
+pattern, for example `flexmywork-app-entries` or `flexmywork-admin-api`, and roles are named after
+what uses them, for example `flexmywork-admin-api-role`. Only bucket names end in the account number,
+because a bucket name has to be unique across all of AWS.
 
 A fix that cannot wait: branch from `main`, pull request into `main`, then merge `main` back into `staging`.
 
@@ -63,8 +88,21 @@ long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `f
 `app.flexmywork.com` and `admin.flexmywork.com` each have their own private bucket
 (`flexmywork-app-…`, `flexmywork-admin-…`) and their own CloudFront distribution, created once by hand
 with `infra/create-site.sh app|admin`. Each has its own certificate in ACM (us-east-1) and a CNAME at
-Hostinger. Today both serve only a placeholder page (`infra/skeleton/`), marked not to be indexed.
-Nothing from `apps/app` or `apps/admin` is deployed there, and it must not be until sign-in exists.
+Hostinger. Today both serve one page (`infra/skeleton/`): a Sign in button, marked not to be indexed.
+Nothing from `apps/app` or `apps/admin` is deployed there yet. To refresh that page:
+`PAGE_ONLY=1 infra/create-site.sh admin`, then clear that distribution's cache.
+
+## Sign-in
+
+One Cognito user pool, `flexmywork`, in Mumbai, created once with `infra/create-signin.sh`.
+- Nobody can sign up by themselves. Accounts are created by the owner (`admin-create-user`); Cognito
+  emails a temporary password and the person sets their own at first sign-in.
+- Every sign-in needs the password and a code sent by email (sent through SES from our domain).
+- Two clients without a secret, one per site, using the code flow with PKCE. A sign-in on the admin
+  site lasts 8 hours, on the app 30 days.
+- Groups `owner` and `admin`. The admin page only lets those through; the admin API must check the
+  group again on every request, because a page in a browser can always be changed by its visitor.
+- Forgotten password: reset by the owner (`admin-set-user-password` or `admin-reset-user-password`).
 
 ## The API (newsletter list, wall, welcome email)
 

@@ -32,7 +32,7 @@ export const cohorts = [
   { week: '28 Dec', size: 96, kept: [100] },
 ];
 
-export const pages = [['/', '3,410', '2m 10s', '14.3%'], ['/blog/why-a-work-log', '1,120', '3m 42s', '6.1%'], ['/contact', '310', '0m 51s', '2.0%'], ['/privacy', '180', '1m 05s', '0%'], ['/terms', '96', '0m 48s', '0%']];
+export const pages = [['/', '3,410', '2m 10s', '14.3%'], ['/blog/work-with-ai-keep-what-you-learned', '1,120', '3m 42s', '6.1%'], ['/contact', '310', '0m 51s', '2.0%'], ['/privacy', '180', '1m 05s', '0%'], ['/terms', '96', '0m 48s', '0%']];
 
 export const feed = [
   ['2 min ago', 'New account', 'sample-person-318 wrote a first entry'],
@@ -207,7 +207,7 @@ export const changelog: LogEntry[] = [
 
 // ---- Blog, comments and reactions (sample) ----
 export const blogPosts = [
-  { title: 'Why a work log', status: 'Published', tag: 'The idea', views: '1,120', comments: 3, likes: 86, dislikes: 4, date: '25 Dec', slug: 'why-a-work-log', summary: 'Most of what you do at work is gone from memory within a year. A minute a day of writing it down fixes that.' },
+  { title: 'How to remember the work you do with AI', status: 'Published', tag: 'The idea', views: '1,120', comments: 3, likes: 86, dislikes: 4, date: '25 Dec', slug: 'why-a-work-log', summary: 'Most of what you do at work is gone from memory within a year. A minute a day of writing it down fixes that.' },
   { title: 'How the AI reads your log (and why it cannot invent)', status: 'Draft', tag: 'How it works', views: '-', comments: 0, likes: 0, dislikes: 0, date: '24 Dec', slug: 'how-the-ai-reads-your-log', summary: '' },
   { title: 'What shipped in the first week', status: 'Scheduled', tag: 'Changelog', views: '-', comments: 0, likes: 0, dislikes: 0, date: '8 Jan', slug: 'what-shipped-in-the-first-week', summary: 'Seven days after opening: what went out, what broke and what is next.' },
   { title: 'A resume is a summary of a log you never kept', status: 'Draft', tag: 'The idea', views: '-', comments: 0, likes: 0, dislikes: 0, date: '20 Dec', slug: 'a-resume-is-a-summary', summary: '' },
@@ -231,10 +231,10 @@ Flexmywork starts with the smallest habit that works:
 
 Later you can [ask your log](/blog/how-the-ai-reads-your-log) anything.`;
 export const comments = [
-  { who: 'sample-person-104', post: 'Why a work log', text: 'This is exactly my appraisal problem every year. When can I try it?', state: 'Waiting', when: '1 h ago', likes: 12, dislikes: 0 },
-  { who: 'sample-person-221', post: 'Why a work log', text: 'Does it work if most of my work is meetings, not code?', state: 'Waiting', when: '3 h ago', likes: 7, dislikes: 1 },
-  { who: 'sample-person-087', post: 'Why a work log', text: 'I kept a text file for this for years. Glad someone is building it properly.', state: 'Approved', when: 'yesterday', likes: 23, dislikes: 0 },
-  { who: 'unknown', post: 'Why a work log', text: 'Great post! Visit my site for cheap followers', state: 'Spam', when: 'yesterday', likes: 0, dislikes: 9 },
+  { who: 'sample-person-104', post: 'How to remember the work you do with AI', text: 'This is exactly my appraisal problem every year. When can I try it?', state: 'Waiting', when: '1 h ago', likes: 12, dislikes: 0 },
+  { who: 'sample-person-221', post: 'How to remember the work you do with AI', text: 'Does it work if most of my work is meetings, not code?', state: 'Waiting', when: '3 h ago', likes: 7, dislikes: 1 },
+  { who: 'sample-person-087', post: 'How to remember the work you do with AI', text: 'I kept a text file for this for years. Glad someone is building it properly.', state: 'Approved', when: 'yesterday', likes: 23, dislikes: 0 },
+  { who: 'unknown', post: 'How to remember the work you do with AI', text: 'Great post! Visit my site for cheap followers', state: 'Spam', when: 'yesterday', likes: 0, dislikes: 9 },
 ];
 
 // ---- Newsletter sends (sample). Counts are people. ----
@@ -269,7 +269,7 @@ export const places = [
 ] as [string, string, number][];
 // [page, views, visitors, seconds on page, pages per visit from here, share who left]
 export const topPages = [
-  ['/', 3410, 2680, 130, 2.4, 38], ['/blog/why-a-work-log', 1120, 960, 222, 1.9, 44], ['/blog', 640, 510, 48, 2.8, 22], ['/leaderboard', 420, 330, 95, 2.1, 41],
+  ['/', 3410, 2680, 130, 2.4, 38], ['/blog/work-with-ai-keep-what-you-learned', 1120, 960, 222, 1.9, 44], ['/blog', 640, 510, 48, 2.8, 22], ['/leaderboard', 420, 330, 95, 2.1, 41],
   ['/contact', 310, 280, 51, 1.3, 63], ['/privacy', 180, 170, 65, 1.2, 71], ['/terms', 96, 90, 48, 1.1, 78],
 ] as [string, number, number, number, number, number][];
 export const stay = [['Under 10 seconds', 1420], ['10 to 30 seconds', 1180], ['30 seconds to 1 minute', 960], ['1 to 3 minutes', 1010], ['3 to 10 minutes', 470], ['Over 10 minutes', 113]] as [string, number][];

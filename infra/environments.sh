@@ -10,7 +10,7 @@ case "$1" in
   staging)
     BUCKET=flexmywork-web-staging-424052746059
     DISTRIBUTION=E6A7N09RR3B5J
-    URL=https://d5iuajm8yhbwa.cloudfront.net
+    URL=https://staging.flexmywork.com
     ;;
   *) echo "usage: $0 staging|production" >&2; exit 2 ;;
 esac

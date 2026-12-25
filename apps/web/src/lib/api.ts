@@ -4,5 +4,21 @@ export async function postJson(url: string, data: unknown): Promise<Response> {
   const body = JSON.stringify(data);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
   const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-amz-content-sha256': hash }, body });
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-amz-content-sha256': hash }, body });
+  report(url, data, res);
+  return res;
+}
+
+// What a successful call means, for analytics. Only a name and harmless details are sent on.
+const EVENTS: Record<string, (d: any) => [string, Record<string, string | number | boolean>] | null> = {
+  '/api/subscribe': (d) => ['waitlist_signup', { source: String(d.source || 'landing') }],
+  '/api/wall': (d) => ['wall_note', { with_gif: !!d.gif }],
+  '/api/scores': (d) => ['game_score', { score: Number(d.score) || 0, wpm: Number(d.wpm) || 0 }],
+  '/api/contact': (d) => [d.topic === 'idea' && d.source === 'roadmap' ? 'idea_sent' : 'contact_sent', { topic: String(d.topic || 'other') }],
+};
+export async function report(url: string, data: unknown, res: Response) {
+  const make = EVENTS[url];
+  if (!make || !res.ok || !(data as any) || (data as any).website) return;
+  try { const body = await res.clone().json(); if (!body?.ok || body.already) return; } catch { return; }
+  const ev = make(data); if (ev) (window as any).fmwTrack?.(ev[0], ev[1]);
 }

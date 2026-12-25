@@ -4,25 +4,120 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <title>Flexmywork __NAME__</title>
 <style>
   html, body { height: 100%; margin: 0; }
-  body { display: grid; place-items: center; background: #f6f4ee; color: #14161a; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { width: min(26rem, calc(100vw - 3rem)); border: 1px solid #e4dfd2; border-radius: 1.5rem; background: #fffdf8; padding: 2rem; text-align: center; }
+  body { display: grid; place-items: center; background: #f6f4ee url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3Cpattern id=%22d%22 width=%2236%22 height=%2236%22 patternUnits=%22userSpaceOnUse%22%3E%3Ccircle cx=%2218%22 cy=%2218%22 r=%221.6%22 fill=%22%2314161a%22 opacity=%220.14%22/%3E%3C/pattern%3E%3C/defs%3E%3Crect width=%221600%22 height=%221000%22 fill=%22%23f6f4ee%22/%3E%3Crect width=%221600%22 height=%221000%22 fill=%22url%28%23d%29%22/%3E%3Ccircle cx=%221500%22 cy=%22-40%22 r=%22260%22 fill=%22%231fa59c%22/%3E%3Ccircle cx=%221560%22 cy=%22980%22 r=%22300%22 fill=%22%23ff5a1f%22/%3E%3Ccircle cx=%2260%22 cy=%22940%22 r=%22190%22 fill=%22%23f2b705%22/%3E%3Cg transform=%22translate%28150 150%29 rotate%28-8%29%22%3E%3Crect width=%22150%22 height=%22190%22 rx=%2214%22 fill=%22%23fffdf8%22 stroke=%22%2314161a%22 stroke-width=%225%22/%3E%3Cpath d=%22M110 0 L150 40 L110 40 Z%22 fill=%22%23ff5a1f%22 stroke=%22%2314161a%22 stroke-width=%225%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 78h98M26 108h98M26 138h62%22 stroke=%22%2314161a%22 stroke-width=%227%22 stroke-linecap=%22round%22/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat fixed; color: #14161a; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { width: min(26rem, calc(100vw - 3rem)); transition: width 0.2s; border: 1px solid #e4dfd2; border-radius: 1.5rem; background: #fffdf8; padding: 2.4rem 2rem; text-align: center; box-shadow: 0 30px 60px -30px rgb(20 22 26 / 0.45); }
+  .tag { margin: 0.9rem 0 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: #14161a; }
+  .tag span { color: #ff5a1f; }
+  .safe { margin-top: 1rem; font-size: 0.8rem; }
+  #signin { width: 100%; }
   .mark { display: inline-grid; gap: 5px; margin-bottom: 1rem; }
   .mark i { display: block; height: 9px; border-radius: 9px; background: #14161a; }
   .mark i:nth-child(1) { width: 44px; } .mark i:nth-child(2) { width: 30px; } .mark i:nth-child(3) { width: 9px; background: #ff5a1f; }
   h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.03em; }
   p { margin: 0.5rem 0 0; color: #5d6068; }
-  small { display: inline-block; margin-top: 1.2rem; border-radius: 99px; background: #14161a; color: #fff; padding: 0.35rem 0.9rem; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  button { margin-top: 1.3rem; border: 0; border-radius: 99px; background: #14161a; color: #fff; padding: 0.8rem 1.6rem; font: inherit; font-weight: 700; cursor: pointer; }
+  button:hover { background: #ff5a1f; color: #14161a; }
+  button.quiet { background: none; color: #14161a; text-decoration: underline; padding: 0.4rem; font-weight: 600; }
+  .who { margin-top: 1rem; border-radius: 1rem; background: #f3efe6; padding: 0.8rem; color: #14161a; word-break: break-all; }
+  main.wide { width: min(46rem, calc(100vw - 2rem)); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 1.2rem; }
+  .tiles div { border: 1px solid #e4dfd2; border-radius: 1rem; padding: 0.9rem 0.5rem; }
+  .tiles b { display: block; font-size: 1.9rem; letter-spacing: -0.04em; line-height: 1; }
+  .tiles span { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: #5d6068; }
+  .links { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; margin-top: 0.8rem; text-align: left; }
+  .links a { display: block; border: 1px solid #e4dfd2; border-radius: 1rem; padding: 0.8rem 0.9rem; color: #14161a; text-decoration: none; }
+  .links a:hover { border-color: #ff5a1f; }
+  .links b { display: block; } .links small { color: #5d6068; }
+  h2 { margin: 1.4rem 0 0; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #5d6068; text-align: left; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
   <h1>Flexmywork __NAME__</h1>
-  <p>__LINE__</p>
-  <small>Sign-in is being set up</small>
+  <p class="tag" id="tag">Log what you did.<br><span>We remember the rest.</span></p>
+  <p id="line">__LINE__</p>
+  <div id="in" hidden>
+    <p class="who" id="who"></p><p id="note"></p>
+    <div id="console" hidden>
+      <h2>The site right now</h2>
+      <div class="tiles"><div><b id="n-visits">-</b><span>Visits</span></div><div><b id="n-signups">-</b><span>Signed up</span></div><div><b id="n-live">-</b><span>Here now</span></div></div>
+      <h2>Where to look</h2>
+      <div class="links">
+        <a href="https://us.posthog.com/project/645720" rel="noopener"><b>PostHog</b><small>Pages, buttons, funnels</small></a>
+        <a href="https://search.google.com/search-console?resource_id=sc-domain%3Aflexmywork.com" rel="noopener"><b>Search Console</b><small>How Google sees the site</small></a>
+        <a href="https://ap-south-1.console.aws.amazon.com/console/home?region=ap-south-1" rel="noopener"><b>AWS</b><small>Hosting, sign-in, email, cost</small></a>
+        <a href="https://github.com/imswarnil/flexmywork" rel="noopener"><b>GitHub</b><small>Code, pull requests, deploys</small></a>
+        <a href="https://flexmywork.com" rel="noopener"><b>Live site</b><small>flexmywork.com</small></a>
+        <a href="https://staging.flexmywork.com" rel="noopener"><b>Staging site</b><small>The next version</small></a>
+        <a href="https://flexmywork.com/roadmap" rel="noopener"><b>Roadmap</b><small>What is planned and shipped</small></a>
+      </div>
+    </div>
+    <button class="quiet" id="signout">Sign out</button>
+  </div>
+  <button id="signin" hidden>Sign in</button>
+  <p class="safe" id="safe">Password, then a code sent to your email.</p>
 </main>
+<script>
+// Sign-in with the Flexmywork user pool: the standard code flow with PKCE, no secret in the page.
+// This page holds nothing private. Real data will come from an API that checks the token again itself.
+const CLIENT = '__CLIENT__', AUTH = '__AUTH__', NEEDS = '__GROUPS__'.split(',').filter(Boolean);
+const HERE = location.origin + '/';
+const $ = (id) => document.getElementById(id);
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+const claims = (jwt) => { try { return JSON.parse(decodeURIComponent(escape(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } };
+
+async function signIn() {
+  const verifier = rand(), state = rand();
+  sessionStorage.setItem('pkce', JSON.stringify({ verifier, state }));
+  const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.assign(`${AUTH}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: HERE, scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256' }));
+}
+function signOut() {
+  sessionStorage.clear();
+  location.assign(`${AUTH}/logout?` + new URLSearchParams({ client_id: CLIENT, logout_uri: HERE }));
+}
+async function numbers() {
+  try {
+    const d = await (await fetch('https://flexmywork.com/api/stats')).json();
+    for (const k of ['visits', 'signups', 'live']) $('n-' + k).textContent = new Intl.NumberFormat('en').format(d[k] || 0);
+  } catch { /* the tiles keep their dashes */ }
+}
+function show() {
+  const c = claims(sessionStorage.getItem('id') || '');
+  const ok = c && c.exp * 1000 > Date.now() && c.aud === CLIENT;
+  $('signin').hidden = !!ok; $('in').hidden = !ok; $('tag').hidden = !!ok; $('safe').hidden = !!ok;
+  if (!ok) return;
+  const groups = c['cognito:groups'] || [];
+  const allowed = !NEEDS.length || NEEDS.some((g) => groups.includes(g));
+  $('who').textContent = 'Signed in as ' + c.email;
+  const board = NEEDS.length > 0 && allowed;   // only the admin address has a console
+  $('note').textContent = board ? '' : allowed ? 'You are in. The rest is being built.' : 'This account may not open this page.';
+  $('console').hidden = !board; document.querySelector('main').classList.toggle('wide', board); $('line').hidden = board; $('tag').hidden = true; $('safe').hidden = true;
+  if (board) numbers();
+}
+(async () => {
+  const q = new URLSearchParams(location.search), saved = JSON.parse(sessionStorage.getItem('pkce') || 'null');
+  if (q.has('code') || q.has('error')) history.replaceState(null, '', '/');
+  if (q.has('code') && saved && q.get('state') === saved.state) {
+    sessionStorage.removeItem('pkce');
+    try {
+      const res = await fetch(`${AUTH}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: CLIENT, code: q.get('code'), redirect_uri: HERE, code_verifier: saved.verifier }) });
+      const t = await res.json();
+      if (res.ok && t.id_token) sessionStorage.setItem('id', t.id_token);
+    } catch { /* stays signed out */ }
+  }
+  show();
+})();
+$('signin').addEventListener('click', signIn);
+$('signout').addEventListener('click', signOut);
+</script>
 </body>
 </html>

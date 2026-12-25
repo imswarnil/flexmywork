@@ -375,7 +375,11 @@ export const handler = async (event) => {
   if (method === "GET") {
     if (route === "wall") return shared(await wallRead());
     if (route === "scores") return shared(await scoresRead());
-    if (route === "stats") return shared(await statsRead());
+    if (route === "stats") {
+      // the numbers are public; the admin console on its own address may read them too
+      const res = shared(await statsRead());
+      return { ...res, headers: { ...res.headers, "access-control-allow-origin": "https://admin.flexmywork.com", vary: "origin" } };
+    }
     return json(400, { ok: false, error: "Unknown route." });
   }
   if (method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
