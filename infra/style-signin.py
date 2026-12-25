@@ -9,6 +9,7 @@ POOL = "ap-south-1_UdlcFcDxy"
 CLIENTS = ["7anptoo7senphlgv70ihs3a2a8", "4qllilp2co4vql63natav7vftp"]  # app, admin
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGO = os.path.join(ROOT, "apps/web/public/logo/lockup.png")
+BACK = os.path.join(ROOT, "infra/signin-background.svg")  # dots, three circles and a sheet of paper
 ENV = dict(os.environ, AWS_PROFILE=os.environ.get("AWS_PROFILE", "flexmywork"), AWS_REGION="ap-south-1", AWS_PAGER="")
 INK, CREAM, CARD, LINE, HOT, HOT_DARK, MUTED = "14161aff", "f6f4eeff", "fffdf8ff", "e4dfd2ff", "ff5a1fff", "d9450fff", "5d6068ff"
 
@@ -20,7 +21,7 @@ def aws(*args):
 def style(s):
     c, k = s["components"], s["componentClasses"]
     c["pageBackground"]["lightMode"]["color"] = CREAM
-    c["pageBackground"]["image"]["enabled"] = False
+    c["pageBackground"]["image"]["enabled"] = True
     c["form"]["lightMode"].update(backgroundColor=CARD, borderColor=LINE)
     c["form"]["borderRadius"] = 24.0
     c["form"]["logo"].update(enabled=True, location="CENTER", position="TOP", formInclusion="IN")
@@ -45,7 +46,9 @@ def style(s):
     return s
 
 logo = base64.b64encode(open(LOGO, "rb").read()).decode()
-assets = [{"Category": "FORM_LOGO", "ColorMode": "LIGHT", "Extension": "PNG", "Bytes": logo}]
+back = base64.b64encode(open(BACK, "rb").read()).decode()
+assets = [{"Category": "FORM_LOGO", "ColorMode": "LIGHT", "Extension": "PNG", "Bytes": logo},
+          {"Category": "PAGE_BACKGROUND", "ColorMode": "LIGHT", "Extension": "SVG", "Bytes": back}]
 for client in CLIENTS:
     now = aws("describe-managed-login-branding-by-client", "--user-pool-id", POOL, "--client-id", client, "--return-merged-resources")["ManagedLoginBranding"]
     aws("update-managed-login-branding", "--user-pool-id", POOL, "--managed-login-branding-id", now["ManagedLoginBrandingId"],
