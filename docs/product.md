@@ -111,6 +111,6 @@ version tag is pushed. It needs the accounts below and one secret (an Expo token
 
 1. Sign-in and the app table: a person can write and read their own log (web first).
 2. Wire the admin overview and users to real numbers; give the panel sign-in; deploy it.
-3. Résumé from the log (the AI part).
+3. Resume from the log (the AI part).
 4. Phone builds to TestFlight and Play internal testing.
 5. Cases, roadmap votes, email journeys, payments: in the order people ask for them.

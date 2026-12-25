@@ -23,7 +23,7 @@
 ## The problem
 
 You do good work all year, then forget half of it. When a job opens or an appraisal comes, you
-rebuild your résumé from memory, and an AI asked to help fills the gaps with things that sound
+rebuild your resume from memory, and an AI asked to help fills the gaps with things that sound
 right and never happened.
 
 ## The idea
@@ -35,7 +35,7 @@ flowchart LR
     A[You write a line a day] --> B[(Your work log)]
     G[GitHub pushes, later] -.-> B
     B --> C{AI reads only your log}
-    C --> D[Résumé matched to a job]
+    C --> D[Resume matched to a job]
     C --> E[Answers with the entry they came from]
     C --> F[Roadmap to the role you want]
     C --> H[Your documents, found]
@@ -43,7 +43,7 @@ flowchart LR
 
 Three rules the product is built on:
 
-1. **It never invents.** Every line of a résumé or an answer points back to a dated entry.
+1. **It never invents.** Every line of a resume or an answer points back to a dated entry.
 2. **Your log is yours.** Stored encrypted, in a space only you can open. Entries can be marked
    private, and a company can be marked confidential so it is never named outside your log.
 3. **Open core.** Free to host yourself; a paid hosted version pays for the work.

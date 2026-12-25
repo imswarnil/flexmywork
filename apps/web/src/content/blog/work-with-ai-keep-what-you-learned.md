@@ -56,9 +56,9 @@ A note like that is small on the day you write it. Its value shows up later:
    in your own words, instead of scrolling through old chats.
 2. **You can see what to study.** If the same kind of problem shows up five times in your log and
    you needed help every time, that is your next thing to learn properly.
-3. **You have proof.** An appraisal or a résumé needs dated, specific work. The log has it, so
+3. **You have proof.** An appraisal or a resume needs dated, specific work. The log has it, so
    nothing has to be reconstructed from memory.
-4. **AI gets a true memory of you.** Ask for a résumé for a job and it is written from your entries.
+4. **AI gets a true memory of you.** Ask for a resume for a job and it is written from your entries.
    It never invents an achievement, because it has real ones to use.
 
 ## Where Claude fits

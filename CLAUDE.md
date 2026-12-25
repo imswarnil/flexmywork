@@ -17,7 +17,7 @@ self-host, paid hosted version.
 - **Flexa** is the product's character, a small round pencil who loves writing: drawing, moods and character
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).
 - The idea in one line: a work log of what you really did, which AI reads as its memory of you
-  (retrieval over your own entries) to build résumés, learning plans and find documents. It never invents.
+  (retrieval over your own entries) to build resumes, learning plans and find documents. It never invents.
 - For search and AI assistants: generated `robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
   JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in
   `Faq.astro`). When the copy changes, change the visible text, the JSON-LD and the two llms files together.

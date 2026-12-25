@@ -17,14 +17,14 @@ export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", uns
     steps: [
       { icon: art("step-log"), title: "You log your work", text: "What you shipped, fixed or learned today. One minute." },
       { icon: art("step-ai"), title: "AI remembers it", text: "Your log is its memory of you. It finds things; it never makes them up." },
-      { icon: art("step-resume"), title: "It tailors what you need", text: "A résumé for that job, notes for your appraisal, a plan for what to learn." },
+      { icon: art("step-resume"), title: "It tailors what you need", text: "A resume for that job, notes for your appraisal, a plan for what to learn." },
     ],
     features: {
       title: "What is planned",
       items: [
         { title: "A daily work log", text: "Dated entries with tags and links. Fast enough to keep up." },
         { title: "Logging from GitHub", text: "Connect it once and every push becomes an entry." },
-        { title: "A résumé for each job", text: "Paste a job description. It pulls the entries that match." },
+        { title: "A resume for each job", text: "Paste a job description. It pulls the entries that match." },
         { title: "What to learn next", text: "It reads your history, spots the gaps and suggests the next skill." },
         { title: "A page to show your work", text: "Your projects, with the real work behind them." },
         { title: "A home for the paperwork", text: "Offer letters, certificates, appraisals. Upload once, find in seconds." },
@@ -33,7 +33,7 @@ export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", uns
     note: {
       title: "A note from the founder",
       paragraphs: [
-        "Eight years of work. Dashboards, automations, fixes at two in the morning. When I sat down to update my résumé, I could remember about three of them.",
+        "Eight years of work. Dashboards, automations, fixes at two in the morning. When I sat down to update my resume, I could remember about three of them.",
         "So I am building the tool I kept wishing for, for myself first. I have no idea if it will work. If it does, it is yours on 1 January.",
       ],
       sign: "The founder, Flexmywork",

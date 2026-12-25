@@ -1,6 +1,6 @@
 ---
 // The street at the bottom of the page tells the product's story, left to right, one thing per step:
-//   1 you log your work   2 your résumé is matched to a job from that log   3 you apply
+//   1 you log your work   2 your resume is matched to a job from that log   3 you apply
 //   4 the interview call comes   5 you download the documents you need   6 you walk in ready.
 // Keep the foreground sparse: one object per step, a number above it and no captions. The city behind stays as it is. It stands on the footer, which is the ground.
 import { INK, OR, TEAL, SUN, PAPER, HERO, upper, stand, entry } from '../lib/people';
@@ -45,7 +45,7 @@ const win = (x: number, y: number, cols: number, rows: number, c: string) =>
         <Fragment set:html={entry(176, -214, 'TODAY', OR, 5)} />
       </g>
 
-      <!-- 2: the job on the left, the résumé made for it on the right -->
+      <!-- 2: the job on the left, the resume made for it on the right -->
       <g transform="translate(362 -206) rotate(-4)">
         <rect x="4" y="5" width="88" height="112" rx="9" fill={INK} /><rect width="88" height="112" rx="9" fill={PAPER} stroke={INK} stroke-width="2.2" />
         <circle cx="44" cy="0" r="5.5" fill={OR} stroke={INK} stroke-width="2" />

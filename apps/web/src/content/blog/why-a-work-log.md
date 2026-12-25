@@ -8,12 +8,12 @@ tag: The idea
 Try to list what you did at work in March. Not the project names: the actual things. The bug you
 found before it shipped, the report you made six times faster, the new teammate you got up to speed.
 
-Most people cannot, and it costs them at the worst moments: the appraisal, the résumé, the interview
+Most people cannot, and it costs them at the worst moments: the appraisal, the resume, the interview
 question that starts with "tell me about a time".
 
 ## The file you upload is not your career
 
-AI can already rewrite a résumé for a job in seconds. But it only knows the file you give it. If the
+AI can already rewrite a resume for a job in seconds. But it only knows the file you give it. If the
 file is thin, the result is thin, or worse, it is padded with things that sound right and are not
 yours.
 
@@ -24,7 +24,7 @@ The missing piece is not better writing. It is a true record to write from.
 Flexmywork starts with the smallest habit that works: one short entry about what you did, with a tag
 and a link if there is one. Nobody reads it but you.
 
-Later, that log is what the AI reads. Ask for a résumé for a job and it finds the entries that match
+Later, that log is what the AI reads. Ask for a resume for a job and it finds the entries that match
 and writes from those. Ask what to learn next and it compares the job with what the log shows. It
 never invents an achievement, because it has no need to.
 
