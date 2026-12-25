@@ -167,25 +167,6 @@ export function LockToggle({ on, onChange }: { on: boolean; onChange: (on: boole
   );
 }
 
-/** Shown while the microphone is on: a beating dot, moving bars, the last words heard, and Stop. */
-function Listening({ heard, onStop }: { heard: string; onStop: () => void }) {
-  const theme = useTheme();
-  const last = heard.split(' ').slice(-14).join(' ');
-  return (
-    <View style={[styles.listening, { backgroundColor: theme.accentBg, borderColor: Brand.orange }]} accessibilityRole="alert" accessibilityLabel="Listening. Speak now.">
-      <View style={styles.pulseWrap} aria-hidden><View style={styles.pulse} {...data({ pulse: '1' })} /><View style={styles.pulseDot} /></View>
-      <View style={styles.bars} aria-hidden>{[1, 2, 3, 4, 5].map((n) => <View key={n} style={[styles.barLine, { height: [10, 16, 12, 18, 9][n - 1] }]} {...data({ bar: `${n}` })} />)}</View>
-      <View style={styles.listenText}>
-        <T size="sm" bold style={{ color: theme.accentText }}>Listening</T>
-        <T size="xs" numberOfLines={2} accessibilityLiveRegion="polite" style={{ color: theme.accentText }}>{last ? `"${last}"` : 'Speak now. Your words appear in the box as you say them.'}</T>
-      </View>
-      <Pressable onPress={onStop} accessibilityRole="button" accessibilityLabel="Stop listening" style={({ pressed }) => [styles.stopButton, pressed && styles.pressed]}>
-        <View style={styles.stop} /><T size="sm" bold style={styles.white}>Stop</T>
-      </Pressable>
-    </View>
-  );
-}
-
 export function Composer({ focusOn, day }: { focusOn?: number; /** Write it under this day (2027-01-01) and not today. */ day?: string }) {
   const theme = useTheme();
   const live = useLive();
@@ -199,15 +180,13 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
   const [text, setText] = useState('');
   // Speak to write: what was heard is put after what was already in the box when recording began.
   const before = useRef('');
-  const [heard, setHeard] = useState('');
   const [voiceNote, setVoiceNote] = useState(false);
-  const voice = useDictation((said) => { setHeard(said); setText([before.current, said].filter(Boolean).join(' ')); });
+  const voice = useDictation((said) => { setText([before.current, said].filter(Boolean).join(' ')); });
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const stopVoice = () => { voice.stop(); input.current?.focus(); };
   const mic = () => {
     if (voice.recording) return stopVoice();
     before.current = text.trim();
-    setHeard('');
     voice.start();
     track('voice_used');
     // The first time, say plainly where the speech may go.
@@ -278,7 +257,7 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
     if (entries.length === 0) setFirst(true);
     // A skill typed here for the first time is now in the skills list too: fetch it, with its icon.
     if (live && skillsOn.some((k) => !work.skills.some((x) => x.name.toLowerCase() === k.toLowerCase()))) work.reload();
-    setText(''); setHeard('');
+    setText('');
     setSensitive(false);
     setSkillsOn([]); setGif(null); setGifOpen(false);
   };
@@ -290,7 +269,6 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
         placeholderTextColor={theme.textSecondary} accessibilityLabel="New entry"
         style={[styles.input, { color: theme.text }]}
       />
-      {voice.recording && <Listening heard={heard} onStop={stopVoice} />}
       {voiceNote && <T size="xs" tone="soft">Your browser turns the speech into text, not us. In some browsers that happens on the browser maker&apos;s servers.</T>}
       {voice.problem && <Warn>{voice.problem}</Warn>}
       <Row accessibilityRole="radiogroup" accessibilityLabel="Kind of entry">
@@ -311,6 +289,16 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
             <Pressable onPress={mic} accessibilityRole="button" accessibilityLabel="Speak your entry" {...({ title: 'Speak your entry' } as object)}
               style={({ pressed }) => [styles.mic, { borderColor: theme.line, backgroundColor: theme.backgroundElement }, pressed && styles.pressed]}>
               <Icon name="mic" size={15} /><T size="sm" bold>Speak</T>
+            </Pressable>
+          )}
+          {voice.recording && (
+            // the same button, now the sign that the microphone is on: a beating dot, moving bars, press to stop
+            <Pressable onPress={stopVoice} accessibilityRole="button" accessibilityLabel="Listening. Press to stop." {...({ title: 'Listening. Press to stop.' } as object)}
+              style={({ pressed }) => [styles.mic, { borderColor: Brand.orange, backgroundColor: theme.accentBg }, pressed && styles.pressed]}>
+              <View style={styles.pulseWrap} aria-hidden><View style={styles.pulse} {...data({ pulse: '1' })} /><View style={styles.pulseDot} /></View>
+              <View style={styles.bars} aria-hidden>{[1, 2, 3, 4, 5].map((n) => <View key={n} style={[styles.barLine, { height: [8, 14, 10, 16, 8][n - 1] }]} {...data({ bar: `${n}` })} />)}</View>
+              <T size="sm" bold style={{ color: theme.accentText }} accessibilityLiveRegion="polite">Listening</T>
+              <View style={[styles.stop, { backgroundColor: DANGER }]} aria-hidden />
             </Pressable>
           )}
           <Button onPress={save} disabled={saving} icon="check">{saving && live ? 'Saving.' : day ? 'Save to this day' : 'Save entry'}</Button>
