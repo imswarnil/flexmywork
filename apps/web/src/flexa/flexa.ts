@@ -1,6 +1,6 @@
 // Flexa, a small sheet of paper with a folded corner, drawn as an SVG string so the page, the emails and anything later can use the same drawing.
 // Who he is and how he behaves: see README.md in this folder. His moods are styled in flexa.css.
-export const FLEXA = { paper: '#fffdf8', fold: '#ff5a1f', rule: '#d9d3c4', cheek: '#ffb199', ink: '#14161a' };
+export const FLEXA = { paper: '#fffdf8', fold: '#ff5a1f', rule: '#d9d3c4', ink: '#14161a' };
 export const FLEXA_VIEWBOX = '0 0 120 132';
 export type FlexaStill = 'happy' | 'joy' | 'shy';
 
@@ -25,12 +25,13 @@ export function flexaSvg(still?: FlexaStill): string {
     <path d="M32 20h46l20 20v58a10 10 0 0 1 -10 10h-56a10 10 0 0 1 -10 -10v-68a10 10 0 0 1 10 -10z" fill="${C.paper}" stroke="${C.ink}" stroke-width="3.2" stroke-linejoin="round"/>
     <path d="M36 86h30M36 95h44" stroke="${C.rule}" stroke-width="3.4" stroke-linecap="round"/>
     <path class="fx-eraser" d="M78 20v12a8 8 0 0 0 8 8h12z" fill="${C.fold}" stroke="${C.ink}" stroke-width="3.2" stroke-linejoin="round"/>
-    <g class="f-cheeks"><circle cx="33" cy="68" r="6" fill="${C.cheek}"/><circle cx="87" cy="68" r="6" fill="${C.cheek}"/></g>
     ${show('happy', 'joy') ? `<g class="f-open"><g class="f-pupils"><circle cx="44" cy="57" r="5.6" fill="${C.ink}"/><circle cx="76" cy="57" r="5.6" fill="${C.ink}"/><circle cx="45.8" cy="55" r="1.9" fill="#fff"/><circle cx="77.8" cy="55" r="1.9" fill="#fff"/></g></g>` : ''}
     ${show('shy') ? `<path class="f-shut" d="M38 58q6 5 12 0M70 58q6 5 12 0" fill="none" stroke="${C.ink}" stroke-width="3.6" stroke-linecap="round"/>` : ''}
+    <g class="f-mouth">
     ${show('happy', 'shy') ? `<path class="f-m f-smile" d="M53 67q7 6.5 14 0" fill="none" stroke="${C.ink}" stroke-width="3.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ''}
     ${!still ? `<g class="f-dizzy"><path d="M44 57m-6 0a6 6 0 1 1 6 6 4 4 0 1 1 4-4 2 2 0 1 1-2-2"/><path d="M76 57m-6 0a6 6 0 1 1 6 6 4 4 0 1 1 4-4 2 2 0 1 1-2-2"/></g>
     <path class="f-m f-wavy" d="M50 69q2.5-4 5 0t5 0 5 0 5 0" fill="none" stroke="${C.ink}" stroke-width="3.6" stroke-linecap="round"/>` : ''}
     ${show('joy') ? `<g class="f-m f-grin"><path d="M51 65h18a9 9 0 0 1-18 0z" fill="${C.ink}"/><path d="M55 71q5-3.5 10 0-5 4-10 0z" fill="#ff8a8a"/></g>` : ''}
+    </g>
   </g>`;
 }

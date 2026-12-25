@@ -1,0 +1,30 @@
+---
+import Page from '../layouts/Page.astro';
+import { items, RELEASES } from '../data/board';
+const LABEL = { building: 'Building now', planned: 'Planned', later: 'Later' };
+const KIND = { plan: 'Plan', idea: 'Idea', fix: 'Fix' };
+---
+<Page icon="check" title="Roadmap · Flexmywork" description="What Flexmywork is building now, what comes after launch and what comes later, grouped by release." path="/roadmap" kicker="Roadmap" heading="What we are building." lede="Grouped by release. What has shipped is in the changelog." wide crumbs={[['Home', '/'], ['Roadmap', '/roadmap']]}>
+  <div class="mx-auto max-w-4xl">
+    <p class="mb-8 flex flex-wrap items-center gap-3 rounded-[1.25rem] border border-dashed border-line p-4 text-sm text-soft"><span><strong class="text-ink">Voting opens after launch.</strong> Until then, tell us what you want.</span><a href="/contact" class="rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-accent">Send an idea</a><a href="/changelog" class="font-semibold text-ink underline">See what shipped →</a></p>
+    {RELEASES.map((r) => (
+      <section class="mb-10">
+        <h2 class="font-display text-2xl font-extrabold tracking-[-0.03em]">{r}</h2>
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+          {items.filter((i) => i.release === r).map((i) => (
+            <li class="rounded-[1.25rem] border border-line bg-card p-5">
+              <p class="flex items-center gap-2 font-mono text-[0.66rem] uppercase tracking-[0.1em] text-muted"><span class={`dot ${i.state}`}></span>{LABEL[i.state]} · {KIND[i.kind]}</p>
+              <h3 class="mt-2 font-display text-xl font-bold tracking-[-0.02em]">{i.title}</h3>
+              <p class="mt-1 text-soft">{i.note}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Page>
+
+<style>
+  .dot { width: 0.55rem; height: 0.55rem; border-radius: 99px; background: #c9c3b4; }
+  .dot.building { background: #ff5a1f; } .dot.planned { background: #f2b705; }
+</style>

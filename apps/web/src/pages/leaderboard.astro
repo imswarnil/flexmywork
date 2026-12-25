@@ -3,28 +3,39 @@ import Page from '../layouts/Page.astro';
 import Podium from '../components/Podium.astro';
 import Stats from '../components/Stats.astro';
 import WaitlistForm from '../components/WaitlistForm.astro';
-const rules = [
-  ['List a project', 'Pick a project from your work log. Its page shows what it is, what you built and the skills behind it.'],
-  ['Place a bid', 'Bid for a place for the week. The three highest bids stand on the podium, the rest follow in order.'],
-  ['Get outbid, bid again', 'Every bid is shown. If someone passes you, you can raise yours until the week closes.'],
-  ['Start fresh each week', 'Places reset when the week ends, so a new project always has a chance at the top.'],
-];
 ---
 <Page bare title="Leaderboard · Flexmywork" description="The Flexmywork leaderboard: projects from real work logs, placed by bidding, with the site's live visitor numbers. It opens after launch." path="/leaderboard" heading="Leaderboard" wide>
   <div class="mx-auto max-w-4xl">
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div><p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-[#d9450f]">Leaderboard · this week</p><p class="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em]">Projects, placed by bidding.</p></div>
-      <p class="rounded-full border border-line bg-card px-3 py-1.5 text-sm text-soft">Opens after launch · every place is open</p>
+    <div class="mb-6 text-center">
+      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-[#d9450f]">Leaderboard · this week</p>
+      <p class="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em]">Anyone can bid to come first.</p>
     </div>
-    <Podium full />
+    <Podium />
     <Stats class="mt-6" />
+
     <h2 class="mt-16 text-center font-display text-3xl font-extrabold tracking-[-0.03em]">How it works</h2>
-    <ol class="mt-6 grid gap-4 sm:grid-cols-2">
-      {rules.map(([t, d], i) => (
-        <li class="rounded-[1.25rem] border border-line bg-card p-5"><span class="font-mono text-xs text-muted">0{i + 1}</span><h3 class="mt-1 font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p class="mt-1 text-soft">{d}</p></li>
-      ))}
-    </ol>
-    <p class="mt-6 rounded-[1.25rem] border border-dashed border-line p-5 text-sm text-soft"><strong class="text-ink">Not open yet.</strong> What a bid is made with, and where it goes, will be published here before the first bid is taken. Only projects backed by a real log can be listed, and the numbers above are the site's own counters: visits, sign-ups and people here now.</p>
+    <div class="how mt-6">
+      <figure>
+        <svg viewBox="0 0 160 110" aria-hidden="true"><rect x="34" y="18" width="92" height="74" rx="10" fill="#fffdf8" stroke="#14161a" stroke-width="2.5" /><rect x="44" y="28" width="30" height="30" rx="7" fill="#ffd9c8" /><path d="M82 34h34M82 46h24M44 70h72M44 80h48" stroke="#14161a" stroke-width="4" stroke-linecap="round" opacity=".35" /><circle cx="126" cy="18" r="13" fill="#1fa59c" /><path d="M120 18h12M126 12v12" stroke="#fff" stroke-width="3" stroke-linecap="round" /></svg>
+        <figcaption><b>1</b> Add your project</figcaption>
+      </figure>
+      <span class="arrow" aria-hidden="true">→</span>
+      <figure>
+        <svg viewBox="0 0 160 110" aria-hidden="true"><rect x="22" y="56" width="70" height="40" rx="9" fill="#fffdf8" stroke="#14161a" stroke-width="2.5" /><rect x="30" y="64" width="22" height="22" rx="6" fill="#ffd9c8" /><path d="M60 70h24M60 80h16" stroke="#14161a" stroke-width="4" stroke-linecap="round" opacity=".35" /><circle cx="118" cy="34" r="20" fill="#f2b705" stroke="#14161a" stroke-width="2.5" /><path d="M118 24v20M112 29h9a4 4 0 0 1 0 8h-6a4 4 0 0 0 0 8h9" fill="none" stroke="#14161a" stroke-width="2.5" stroke-linecap="round" transform="translate(0 -3)" /><path d="M104 56q-14 10 -18 14m0 0l1 -9m-1 9l9 0" fill="none" stroke="#14161a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <figcaption><b>2</b> Place a bid</figcaption>
+      </figure>
+      <span class="arrow" aria-hidden="true">→</span>
+      <figure>
+        <svg viewBox="0 0 160 110" aria-hidden="true"><rect x="16" y="62" width="40" height="40" rx="5" fill="#f2b705" /><rect x="60" y="34" width="40" height="68" rx="5" fill="#ff5a1f" /><rect x="104" y="80" width="40" height="22" rx="5" fill="#1fa59c" /><rect x="66" y="8" width="28" height="20" rx="5" fill="#fffdf8" stroke="#14161a" stroke-width="2.5" /><path d="M124 70v-30m0 0l-8 9m8 -9l8 9" fill="none" stroke="#14161a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><text x="80" y="62" text-anchor="middle" font-size="20" font-weight="800" font-family="system-ui" fill="#14161a">1</text></svg>
+        <figcaption><b>3</b> Highest bid stands first</figcaption>
+      </figure>
+      <span class="arrow" aria-hidden="true">→</span>
+      <figure>
+        <svg viewBox="0 0 160 110" aria-hidden="true"><circle cx="80" cy="55" r="36" fill="none" stroke="#14161a" stroke-width="2.5" stroke-dasharray="5 7" /><path d="M80 30v25l16 10" fill="none" stroke="#14161a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M116 22a44 44 0 0 1 8 44m0 0l-10 -5m10 5l4 -11" fill="none" stroke="#ff5a1f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <figcaption><b>4</b> Outbid? Bid again. New week, fresh start</figcaption>
+      </figure>
+    </div>
+    <p class="mt-6 text-center text-sm text-soft">Not open yet. How bids are paid, and where the money goes, will be published here before the first bid.</p>
     <div class="mt-12 text-center">
       <h2 class="font-display text-2xl font-extrabold tracking-[-0.03em]">Want a place on day one?</h2>
       <p class="mt-1 text-soft">Join the list and you hear the moment it opens.</p>
@@ -32,3 +43,13 @@ const rules = [
     </div>
   </div>
 </Page>
+
+<style>
+  .how { display: grid; grid-template-columns: 1fr; gap: 0.5rem; align-items: center; }
+  .how figure { border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); padding: 0.9rem 0.7rem; text-align: center; }
+  .how svg { width: 100%; max-width: 9rem; margin: 0 auto; display: block; }
+  .how figcaption { margin-top: 0.4rem; font-weight: 600; font-size: 0.92rem; line-height: 1.25; }
+  .how figcaption b { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; margin-right: 0.25rem; border-radius: 99px; background: var(--ink); color: #fff; font-size: 0.72rem; }
+  .how .arrow { text-align: center; font-size: 1.4rem; color: var(--muted); rotate: 90deg; }
+  @media (min-width: 760px) { .how { grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; } .how .arrow { rotate: none; } .how figure { height: 100%; } }
+</style>
