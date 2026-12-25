@@ -1,4 +1,5 @@
-// Typewriter sounds, synthesised with Web Audio (no audio files). Every key has its own voice:
+// Typing sounds, synthesised with Web Audio (no audio files): very quiet soft taps, closer to a
+// phone's haptic tick than a typewriter. Every key has its own voice:
 // its pitch and its place between the left and right speaker follow where the key sits on the
 // keyboard, so "a" never sounds like "p". The visitor can switch sound off; the choice is remembered.
 // Browsers only allow sound after a click or a key press, so call unlock() from one.
@@ -42,17 +43,23 @@ function voice(ch: string) {
   return { click: 1750 + col * 145 + (3 - row) * 230, thump: 172 - row * 16 + (col % 4) * 5, pan: Math.max(-0.7, Math.min(0.7, (col - 5) / 7)) };
 }
 
-function strike(click: number, thump: number, pan: number, gain: number, length = 0.045) {
-  const c = ctx!, t = c.currentTime;
-  const out = c.createStereoPanner(); out.pan.value = pan; out.connect(c.destination);
+// How loud everything is. Kept very low: the sound should be felt more than heard.
+const LEVEL = 0.22;
+
+/** A soft tap, like a phone's haptic tick: a short low thud with only a trace of click on top. */
+function strike(click: number, thump: number, pan: number, gain: number, length = 0.018) {
+  const c = ctx!, t = c.currentTime, v = gain * LEVEL;
+  const out = c.createStereoPanner(); out.pan.value = pan * 0.5; out.connect(c.destination);
+  const o = c.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(thump, t); o.frequency.exponentialRampToValueAtTime(thump * 0.55, t + 0.03);
+  const og = c.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.linearRampToValueAtTime(v, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+  o.connect(og).connect(out); o.start(t); o.stop(t + 0.05);
   const n = noise(length);
-  const band = c.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = click; band.Q.value = 1.3;
-  const g = c.createGain(); g.gain.value = gain;
-  n.connect(band).connect(g).connect(out); n.start(t);
-  const o = c.createOscillator(); o.type = 'triangle';
-  o.frequency.setValueAtTime(thump, t); o.frequency.exponentialRampToValueAtTime(thump * 0.42, t + 0.06);
-  const og = c.createGain(); og.gain.setValueAtTime(gain * 0.6, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-  o.connect(og).connect(out); o.start(t); o.stop(t + 0.08);
+  const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = click * 0.5; soft.Q.value = 0.5;
+  const g = c.createGain(); g.gain.value = v * 0.3;
+  n.connect(soft).connect(g).connect(out); n.start(t);
+  // on phones that support it, a real tap as well
+  try { navigator.vibrate?.(6); } catch { /* not available */ }
 }
 
 /**
@@ -64,7 +71,7 @@ export function key(what: string | boolean = false) {
   if (what === true) return strike(700, 110, 0, 0.35);
   if (what === false) return strike(2300 + Math.random() * 1100, 150, 0, 0.5);
   if (what === 'Enter') return ding();
-  if (what === ' ' || what === 'Spacebar') return strike(520, 92, 0, 0.6, 0.07); // the long bar: lower and longer
+  if (what === ' ' || what === 'Spacebar') return strike(520, 92, 0, 0.6, 0.03); // the long bar: lower and longer
   if (what === 'Backspace' || what === 'Delete') return strike(980, 128, 0.5, 0.38);
   if (what === 'Tab') return strike(1200, 118, -0.6, 0.4);
   if (what.length !== 1) return; // arrows, shift and the rest are silent
@@ -78,8 +85,8 @@ export function ding() {
   const c = ctx!, t = c.currentTime;
   [2093, 3140].forEach((f, i) => {
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f;
-    const g = c.createGain(); g.gain.setValueAtTime(i ? 0.05 : 0.14, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.95);
+    const g = c.createGain(); g.gain.setValueAtTime(i ? 0.008 : 0.025, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.5);
   });
 }
 
