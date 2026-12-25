@@ -20,8 +20,11 @@ type Work = {
   removeProject: (id: string) => Promise<string | null>;
   saveSkill: (s: { name: string; level?: Level | ''; wantToLearn?: boolean }) => Promise<string | null>;
   removeSkill: (id: string) => Promise<string | null>;
-  /** After a resume import made companies and skills on the server. */
-  merge: (companies: Company[], skills: Skill[]) => void;
+  /** Made from the box you write in: answers the new one, or a plain line that says why not. */
+  addCompany: (name: string) => Promise<Company | string>;
+  addProject: (name: string, companyId?: string) => Promise<Project | string>;
+  /** After a resume import made companies, projects and skills on the server. */
+  merge: (companies: Company[], skills: Skill[], projects?: Project[]) => void;
 };
 const Ctx = createContext<Work | null>(null);
 
@@ -64,7 +67,9 @@ export function WorkProvider({ children }: { children: ReactNode }) {
       removeProject: (id) => live.removeProject(id).then(() => { setProjects((all) => all.filter((x) => x.id !== id)); track('project_removed'); return done(); }, messageOf),
       saveSkill: (s) => live.saveSkill(s).then((one) => { track('skill_saved', { is_new: !skills.some((x) => x.id === one.id) }); setSkills((all) => byName(put(all, one))); return done(); }, messageOf),
       removeSkill: (id) => live.removeSkill(id).then(() => { setSkills((all) => all.filter((x) => x.id !== id)); track('skill_removed'); return done(); }, messageOf),
-      merge: (c, s) => { setCompanies((all) => byStart(c.reduce(put, all))); setSkills((all) => byName(s.reduce(put, all))); },
+      addCompany: (name) => live.saveCompany({ name }).then((one) => { setCompanies((all) => byStart(put(all, one))); track('company_saved', { is_new: true }); return one; }, messageOf),
+      addProject: (name, companyId) => live.saveProject({ name, companyId }).then((one) => { setProjects((all) => byName(put(all, one))); track('project_saved', { is_new: true }); return one; }, messageOf),
+      merge: (c, s, p = []) => { setCompanies((all) => byStart(c.reduce(put, all))); setSkills((all) => byName(s.reduce(put, all))); setProjects((all) => byName(p.reduce(put, all))); },
     };
   }, [companies, projects, skills, loading, failed]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -19,7 +19,8 @@ export type Session = {
   token: string | null;
   /** A plain line to show when sign-in could not start or finish. */
   note: string | null;
-  signIn: () => Promise<void>;
+  /** `with: 'Google'` goes straight to Google through the same hosted sign-in. */
+  signIn: (how?: { with?: 'Google' }) => Promise<void>;
   signOut: () => void;
   /** True while a person is looking around without an account, on the sample data. */
   guest: boolean;
@@ -141,7 +142,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const c = valid(token);
     const startGuest = () => { keepGuest(true); setGuest(true); setNote(null); };
     const leaveGuest = () => { keepGuest(false); setGuest(false); };
-    const signIn = async () => {
+    const signIn = async (how?: { with?: 'Google' }) => {
         // STUB, phones: sign-in on iOS and Android is not built. It needs the system browser and a
         // safe place for the token (expo-web-browser is here; expo-crypto and expo-secure-store are not).
         if (!web) { setNote('Sign-in on phones comes later.'); return; }
@@ -149,7 +150,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           const verifier = rand(), state = rand();
           sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state }));
           const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-          location.assign(`${config.authDomain}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: config.clientId, redirect_uri: here(), scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256' }));
+          location.assign(`${config.authDomain}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: config.clientId, redirect_uri: here(), scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256', ...(how?.with ? { identity_provider: how.with } : {}) }));
         } catch { setNote('Sign-in could not start. Try again.'); }
     };
     // A guest is "in", as the sample person, with no token: nothing they do can reach an account.

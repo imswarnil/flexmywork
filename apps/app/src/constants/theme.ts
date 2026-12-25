@@ -13,6 +13,12 @@ export const Colors = {
     backgroundSelected: '#e9e5da',
     textSecondary: '#5d616b',
     line: '#dedad0',
+    // Something that cannot be undone, a caution, and a thing that went well.
+    danger: '#c2410c',
+    warnBg: '#fff1c9', warnText: '#5b4300',
+    okBg: '#d9f2ef', okText: '#0d4f4a',
+    accentBg: '#ffe9df', accentText: '#a53408',
+    shadow: 'rgba(20,22,26,0.18)',
   },
   dark: {
     text: '#f6f4ee',
@@ -20,7 +26,12 @@ export const Colors = {
     backgroundElement: '#1f2228',
     backgroundSelected: '#2c3038',
     textSecondary: '#a9adb6',
-    line: '#2c3038',
+    line: '#343943',
+    danger: '#ff8a5c',
+    warnBg: '#3b3212', warnText: '#f7dc8a',
+    okBg: '#12332f', okText: '#8fe0d6',
+    accentBg: '#3d2015', accentText: '#ffb195',
+    shadow: 'rgba(0,0,0,0.5)',
   },
 } as const;
 

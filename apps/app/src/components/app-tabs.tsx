@@ -1,15 +1,12 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
-
 import { TABS } from '@/constants/tabs';
-import { Colors } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 // Placeholder icons: the template's two pictures, until the app has its own set.
 const ICONS = [require('@/assets/images/tabIcons/home.png'), require('@/assets/images/tabIcons/explore.png')];
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = useTheme();
 
   return (
     <NativeTabs

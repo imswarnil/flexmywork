@@ -23,7 +23,7 @@ const KEY = 'fmw-analytics';      // 'yes' | 'no'
 const WHO = 'fmw-analytics-id';   // kept only after a yes
 
 /** The pages of the app. A page view carries one of these, never the address itself. */
-export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/profile', '/import', '/search', '/connect'] as const;
+export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/dream', '/prepare', '/website'] as const;
 export type RouteName = (typeof ROUTES)[number] | 'other';
 type Mode = 'guest' | 'account' | 'sample';
 
@@ -56,6 +56,39 @@ export type Events = {
   search_used: { results: number };
   data_exported: undefined;
   account_deleted: undefined;
+  // The shell: light or dark, notifications, help.
+  theme_changed: { theme: 'system' | 'light' | 'dark' };
+  notification_opened: { kind: string };
+  notifications_read: undefined;
+  support_opened: undefined;
+  support_sent: undefined;
+  // The work log: which view, and the pickers in the box you write in.
+  log_view_changed: { view: 'list' | 'timeline' | 'calendar' | 'cards' | 'by-company' };
+  calendar_day_opened: undefined;
+  project_picked: { is_new: boolean };
+  company_picked: { is_new: boolean };
+  // Filling the profile, companies, projects and skills from a resume: how many of each, never which.
+  resume_created: undefined;
+  resume_duplicated: undefined;
+  resume_removed: undefined;
+  resume_printed: undefined;
+  website_handle_saved: undefined;
+  website_published: { published: boolean };
+  resume_applied: { profile: boolean; companies: number; projects: number; skills: number };
+  // Documents: names, notes and links in folders.
+  folder_saved: { is_new: boolean };
+  folder_removed: undefined;
+  doc_saved: { is_new: boolean; kind: string; with_link: boolean };
+  doc_removed: undefined;
+  // Dream roles and their careers pages.
+  watch_saved: { is_new: boolean; with_link: boolean };
+  watch_removed: undefined;
+  watch_checked: { result: 'ok' | 'empty' | 'failed'; matches: number; fresh: number };
+  // The plan and interview preparation.
+  plan_step_changed: { kind: string; done: boolean };
+  prepare_opened: { themes: number; gaps: number };
+  prepare_note_saved: { general: boolean };
+  prepare_check_changed: { done: boolean };
 };
 export type EventName = keyof Events;
 type Props = Record<string, string | number | boolean>;

@@ -1,15 +1,17 @@
 import { DarkTheme, DefaultTheme, ThemeProvider, usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { useColorScheme, View } from 'react-native';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppTabs from '@/components/app-tabs';
 import { SignIn } from '@/components/sign-in';
 import { ConsentStrip, GuestStrip } from '@/components/strips';
+import { InboxProvider } from '@/data/inbox';
 import { StoreProvider } from '@/data/store';
 import { WorkProvider } from '@/data/work';
 import { useTheme } from '@/hooks/use-theme';
 import { routeName, startAnalytics, track } from '@/lib/analytics';
+import { AppearanceProvider, useAppearance } from '@/lib/appearance';
 import { config } from '@/lib/config';
 import { SessionProvider, useSession } from '@/lib/session';
 
@@ -40,25 +42,41 @@ function Counting() {
 
 // The tabs for a signed-in person or a guest, the sign-in screen otherwise. The sample build is always
 // signed in. The store is made again when guest mode starts or ends, so the two never share data.
+//
+// The pages built ahead of time know nothing of this person: not the window's size, the time, the
+// colours they chose or whether they are signed in. So the built page is an empty one in the page's
+// colour, and the app is drawn in the browser. Drawing it ahead of time only made React throw the
+// result away (a hydration mismatch on every page).
+const never = () => () => {};
 function Gate() {
   const { status, guest } = useSession();
   const theme = useTheme();
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  if (!inBrowser) return <View style={{ flex: 1 }} />;
   return (
     <StoreProvider key={guest ? 'guest' : 'account'}>
       <WorkProvider>
+      <InboxProvider>
       <Counting />
       {status === 'in' ? <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={guest ? ['top'] : []}><GuestStrip /><View style={{ flex: 1, minHeight: 0 }}><AppTabs /></View></SafeAreaView> : <SignIn />}
       <ConsentStrip />
+      </InboxProvider>
       </WorkProvider>
     </StoreProvider>
   );
 }
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
+function Themed() {
+  const { scheme } = useAppearance();
+  const theme = useTheme();
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={{ ...base, colors: { ...base.colors, background: theme.background, card: theme.backgroundElement, text: theme.text, border: theme.line, primary: theme.text } }}>
       <SessionProvider><Gate /></SessionProvider>
     </ThemeProvider>
   );
+}
+
+export default function RootLayout() {
+  return <AppearanceProvider><Themed /></AppearanceProvider>;
 }

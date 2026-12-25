@@ -93,7 +93,7 @@ function JobOpen({ job, onChange, onRemoved, onClose }: { job: Job; onChange: (j
         <Button quiet onPress={onClose}>Close</Button>
       </Row>
       <Choice label="Status" options={JOB_STATUS} names={statusName} value={job.status} onChange={(status) => { if (status && status !== job.status) change({ status }).then((ok) => { if (ok) track('job_status_changed', { status }); }); }} />
-      {job.url !== '' && <Row><Outside href={job.url}>Open the posting ↗</Outside></Row>}
+      {job.url !== '' && <Row><Outside href={job.url}>Open the posting</Outside></Row>}
       {job.requirements.length > 0 && <><Label>What it asks for</Label><PageText text={job.requirements.map((r) => `- ${r}`).join('\n')} /></>}
       <Field label="Your notes" tall value={notes} onChangeText={(t) => { setNotes(t); setState('idle'); }} maxLength={2000} placeholder="Who you spoke to, what to prepare, when to follow up" />
       <Row>
@@ -272,7 +272,7 @@ function Jobs() {
                   {missing.map((r) => <Check key={r.skill} done={false}>{`${r.skill}  ·  ${PROFILE.skills.includes(r.skill) ? 'on your profile, but no entry shows it' : 'not in your log yet'}`}</Check>)}
                 </View>
               </View>
-              <Row><Button>Tailor a resume for it</Button><Button quiet onPress={() => setSaved(on ? saved.filter((t) => t !== job.title) : [...saved, job.title])}>{on ? 'Saved to the board ✓' : 'Save to the board'}</Button>{missing.length > 0 && <Button quiet>Add the gaps to Learn</Button>}</Row>
+              <Row><Button>Tailor a resume for it</Button><Button quiet onPress={() => setSaved(on ? saved.filter((t) => t !== job.title) : [...saved, job.title])}>{on ? 'Saved to the board' : 'Save to the board'}</Button>{missing.length > 0 && <Button quiet>Add the gaps to Learn</Button>}</Row>
             </Card>
           );
         })}

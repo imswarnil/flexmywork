@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { Drop, MenuItem } from '@/components/popover';
 import { Button, Card, Check, Field, Label, Pill, Progress, Row, Screen, Segmented, Split, Stat, T, useView , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
@@ -14,17 +15,17 @@ import { useTheme } from '@/hooks/use-theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** What each kind asks for. The first field is the goal's name. */
-const KINDS: Record<GoalKind, { icon: string; tone: string; what: string; date: string; fields: [string, string][]; steps: string[] }> = {
-  'Job switch': { icon: '➤', tone: Brand.orange, what: 'Move to a new role. Track the resume, the applications and the interviews.', date: 'Ready to move by',
+const KINDS: Record<GoalKind, { icon: IconName; tone: string; what: string; date: string; fields: [string, string][]; steps: string[] }> = {
+  'Job switch': { icon: 'send', tone: Brand.orange, what: 'Move to a new role. Track the resume, the applications and the interviews.', date: 'Ready to move by',
     fields: [['Role you want', 'Like: Staff Engineer, Platform'], ['Where', 'A city, or remote'], ['Kind of company', 'Size, field, what the team does'], ['Notice period', 'Like: 2 months']],
     steps: ['Bring the general resume up to date from the log', 'Tailor a resume for the role', 'Save five jobs that match', 'Apply to three of them', 'Practise the likely interview questions', 'First interview'] },
-  'Target company': { icon: '◎', tone: '#7a3fb0', what: 'One company you want to work at. See how ready your log makes you and close the gap.', date: 'Apply by',
+  'Target company': { icon: 'target', tone: '#7a3fb0', what: 'One company you want to work at. See how ready your log makes you and close the gap.', date: 'Apply by',
     fields: [['Company', 'The company you want to work at'], ['Role there', 'The job you would apply for'], ['Why this company', 'One line, in your own words'], ['Someone you know there', 'A name, or nobody yet']],
     steps: ['Add it to target companies', 'Follow their open roles', 'Close the biggest gap in your log', 'Tailor a resume when a role opens', 'Apply'] },
-  Certification: { icon: '✓', tone: Brand.sun, what: 'An exam to pass. Plan the study, book the date, keep the certificate in Documents.', date: 'Exam by',
+  Certification: { icon: 'award', tone: Brand.sun, what: 'An exam to pass. Plan the study, book the date, keep the certificate in Documents.', date: 'Exam by',
     fields: [['Certification', 'Its full name'], ['Given by', 'Who runs the exam'], ['Study material', 'Course, book or notes'], ['Exam booked', 'A date, or not yet']],
     steps: ['Read the exam guide', 'Finish the course', 'Two practice exams', 'Book and sit the exam', 'Add the certificate to Documents'] },
-  'Learn a new skill': { icon: '◔', tone: Brand.teal, what: 'Something new to be good at. Small steps, and a way to prove it in your log.', date: 'Reach it by',
+  'Learn a new skill': { icon: 'book-open', tone: Brand.teal, what: 'Something new to be good at. Small steps, and a way to prove it in your log.', date: 'Reach it by',
     fields: [['Skill', 'Like: Kubernetes'], ['Level to reach', 'Like: used every week at work'], ['Hours a week', 'Like: 3'], ['How you will prove it', 'Something you will build or ship']],
     steps: ['Learn the basics', 'Build one small thing with it', 'Use it once at work', 'Write it up in your log'] },
 };
@@ -87,7 +88,7 @@ function Goals() {
         {GOAL_KINDS.map((k) => {
           const mine = goals.filter((g) => g.kind === k);
           const all = mine.reduce((n, g) => n + g.steps.length, 0);
-          return <Stat key={k} label={`${KINDS[k].icon}  ${k}`} value={`${mine.length}`} note={all ? `${mine.reduce((n, g) => n + done(g), 0)} of ${all} steps done` : 'none yet'} />;
+          return <Stat key={k} label={k} value={`${mine.length}`} note={all ? `${mine.reduce((n, g) => n + done(g), 0)} of ${all} steps done` : 'none yet'} />;
         })}
         <Stat label="Next date" value={next ? next.due : 'None'} note={next ? `${next.title} · ${reached} reached so far` : undefined} />
       </Row>
@@ -98,7 +99,7 @@ function Goals() {
           <View style={styles.kinds}>
             {GOAL_KINDS.map((k) => (
               <Pressable key={k} onPress={() => start(k)} accessibilityRole="button" accessibilityLabel={`New goal: ${k}`} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.kind, { borderColor: hovered || pressed ? theme.text : theme.line, backgroundColor: theme.background }]}>
-                <View style={[styles.badge, { backgroundColor: KINDS[k].tone }]}><T size="lg" bold style={styles.white}>{KINDS[k].icon}</T></View>
+                <View style={[styles.badge, { backgroundColor: KINDS[k].tone }]}><Icon name={KINDS[k].icon} size={20} color="#fff" /></View>
                 <T size="lg" bold>{k}</T>
                 <T size="sm" tone="soft">{KINDS[k].what}</T>
                 <T size="xs" tone="soft">Asks for: {KINDS[k].fields.map(([name]) => name.toLowerCase()).join(', ')}</T>
@@ -111,8 +112,8 @@ function Goals() {
       {adding && adding !== 'pick' && (
         <Card>
           <Row style={styles.between}>
-            <Row gap={Spacing.three}><View style={[styles.badge, { backgroundColor: KINDS[adding].tone }]}><T size="lg" bold style={styles.white}>{KINDS[adding].icon}</T></View><View><Label>New goal · step 2 of 2</Label><T size="lg" bold>{adding}</T></View></Row>
-            <Row><Button quiet onPress={() => setAdding('pick')}>← Change kind</Button><Button quiet onPress={() => setAdding(null)}>Cancel</Button></Row>
+            <Row gap={Spacing.three}><View style={[styles.badge, { backgroundColor: KINDS[adding].tone }]}><Icon name={KINDS[adding].icon} size={20} color="#fff" /></View><View><Label>New goal · step 2 of 2</Label><T size="lg" bold>{adding}</T></View></Row>
+            <Row><Button quiet icon="arrow-left" onPress={() => setAdding('pick')}>Change kind</Button><Button quiet onPress={() => setAdding(null)}>Cancel</Button></Row>
           </Row>
           <View style={styles.form}>
             {KINDS[adding].fields.map(([name, hint]) => <Field key={name} label={name} placeholder={hint} value={form[name] ?? ''} onChangeText={(t) => setForm({ ...form, [name]: t })} box={styles.half} />)}
@@ -151,7 +152,7 @@ function Goals() {
               <Card>
                 <Row style={styles.between}>
                   <Row gap={Spacing.three} style={styles.flex}>
-                    <View style={[styles.badge, { backgroundColor: KINDS[one.kind].tone }]}><T size="lg" bold style={styles.white}>{KINDS[one.kind].icon}</T></View>
+                    <View style={[styles.badge, { backgroundColor: KINDS[one.kind].tone }]}><Icon name={KINDS[one.kind].icon} size={20} color="#fff" /></View>
                     <View style={styles.flex}><Label>{one.kind}</Label><T size="xl" bold>{one.title}</T></View>
                   </Row>
                   <Button quiet onPress={() => { setGoals(goals.filter((g) => g.id !== one.id)); setOpen(null); }}>Remove</Button>
@@ -179,7 +180,7 @@ function Goals() {
                 {one.steps.map((s, i) => (
                   <Row key={`${i}${s.text}`} style={styles.nowrap}>
                     <Pressable style={styles.flex} onPress={() => change(one.id, (g) => ({ ...g, steps: g.steps.map((x, k) => (k === i ? { ...x, done: !x.done } : x)) }))} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }}><Check done={s.done}>{s.text}</Check></Pressable>
-                    <Pill onPress={() => change(one.id, (g) => ({ ...g, steps: g.steps.filter((_, k) => k !== i) }))}>✕</Pill>
+                    <Pill onPress={() => change(one.id, (g) => ({ ...g, steps: g.steps.filter((_, k) => k !== i) }))} icon="x" label="Remove this step" />
                   </Row>
                 ))}
                 <Row style={styles.nowrap}>

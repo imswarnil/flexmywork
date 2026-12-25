@@ -11,6 +11,25 @@ OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 echo "==> Building"
 (cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-live}" EXPO_PUBLIC_CONNECTOR_CLIENT="${EXPO_PUBLIC_CONNECTOR_CLIENT-14s6vs65tjro5ojne3gvmve73u}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
 cd "$OUT/site"
+# Icon fonts are exported under a folder named after the package, with "+" in it. S3 reads "+" in an
+# address as a space, so those files would never load: give every such folder a plain name and point the
+# built files at it.
+python3 - <<'PY'
+import os, re
+moves = {}
+for root, dirs, _ in os.walk("assets", topdown=False):
+    for d in dirs:
+        if "+" in d:
+            plain = re.sub(r"[^A-Za-z0-9._-]", "_", d)
+            os.rename(os.path.join(root, d), os.path.join(root, plain)); moves[d] = plain
+if moves:
+    for root, _, files in os.walk("."):
+        for f in files:
+            if f.endswith((".js", ".html", ".css", ".json")):
+                path = os.path.join(root, f); text = open(path, encoding="utf-8").read(); new = text
+                for old, plain in sorted(moves.items(), key=lambda m: -len(m[0])): new = new.replace(old, plain)
+                if new != text: open(path, "w", encoding="utf-8").write(new)
+PY
 # the host serves a folder's index.html for /log, so each page also becomes log/index.html
 for f in *.html; do n="${f%.html}"; case "$n" in index|+not-found|_sitemap) ;; *) mkdir -p "$n" && cp "$f" "$n/index.html" ;; esac; done
 cp "+not-found.html" 404.html; rm -f _sitemap.html

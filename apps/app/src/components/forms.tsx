@@ -24,7 +24,7 @@ export function Choice<V extends string>({ label, options, value, onChange, none
 export function RemoveAsk({ what, note, onRemove }: { what: string; note?: string; onRemove: () => Promise<string | null> }) {
   const [state, setState] = useState<'idle' | 'ask' | 'busy'>('idle');
   const [problem, setProblem] = useState<string | null>(null);
-  if (state === 'idle') return <><Button quiet label={`Remove ${what}`} onPress={() => { setProblem(null); setState('ask'); }}>Remove</Button>{problem && <Warn>{problem}</Warn>}</>;
+  if (state === 'idle') return <><View style={formStyles.start}><Button quiet icon="trash-2" label={`Remove ${what}`} onPress={() => { setProblem(null); setState('ask'); }}>Remove</Button></View>{problem && <Warn>{problem}</Warn>}</>;
   return (
     <View style={styles.ask}>
       <T size="sm">Remove {what} for good?{note ? ` ${note}` : ''}</T>
@@ -49,6 +49,7 @@ export function FormBar({ onSave, onCancel, saving, problem, saveLabel = 'Save',
 export const listOf = (text: string) => text.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
 
 export const formStyles = StyleSheet.create({
+  start: { alignSelf: 'flex-start' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 2 },
   half: { flexGrow: 1, flexBasis: 240 },
   third: { flexGrow: 1, flexBasis: 150 },
