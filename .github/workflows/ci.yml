@@ -39,6 +39,8 @@ jobs:
         run: pnpm --filter @flexmywork/app-api test
       - name: App type check
         run: pnpm --filter @flexmywork/app typecheck
+      - name: App tests
+        run: pnpm --filter @flexmywork/app test
       - name: Admin panel build
         run: pnpm --filter @flexmywork/admin build
       - name: Build (production settings)
