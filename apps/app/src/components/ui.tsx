@@ -2,11 +2,15 @@
 // from these so they look like one product on web, iOS and Android.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
 
 import { Brand, BottomTabInset, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLive } from '@/lib/session';
+
+import { Flexa } from './flexa';
+import type { FlexaMood } from './flexa-drawing';
+import { Icon, type IconName } from './icon';
 
 type Tone = 'text' | 'soft';
 export const DANGER = '#c2410c';
@@ -53,7 +57,7 @@ export function Screen({ title, lede, action, children }: { title: string; lede:
 export function Soon({ title }: { title: string }) {
   return (
     <Screen title={title} lede="Not here yet.">
-      <Card><T size="lg" bold>Coming soon.</T><T tone="soft">Your log is saved; this page is next.</T></Card>
+      <Notice icon="clock" title="Coming soon.">Your log is saved. This page is being built on top of it.</Notice>
     </Screen>
   );
 }
@@ -69,26 +73,38 @@ export function liveOr(Live: ComponentType, Sample: ComponentType): ComponentTyp
 
 /** What a list shows while it loads, when it is empty and when it failed. Give `error` and `onRetry`
  *  for a failure, `loading` while waiting; otherwise it is the empty state with its one next step. */
-export function Notice({ title, children, loading, error, onRetry, action }: { title?: string; children?: ReactNode; loading?: boolean; error?: string | null; onRetry?: () => void; action?: ReactNode }) {
+export function Notice({ title, children, loading, error, onRetry, action, icon, flexa }: { title?: string; children?: ReactNode; loading?: boolean; error?: string | null; onRetry?: () => void; action?: ReactNode; icon?: IconName; /** Flexa stands here in this mood, in place of the icon (web; phones show the icon). */ flexa?: FlexaMood }) {
   const theme = useTheme();
-  if (loading) return <Card style={styles.notice}><ActivityIndicator color={theme.textSecondary} accessibilityLabel="Loading" /><T size="sm" tone="soft">{children ?? 'Loading.'}</T></Card>;
+  // While something loads, Flexa writes. Phones, which cannot draw him yet, show a spinner.
+  if (loading) return <Card style={styles.notice}>{Platform.OS === 'web' ? <View accessibilityRole="progressbar" accessibilityLabel="Loading"><Flexa mood="joy" size={56} /></View> : <ActivityIndicator color={theme.textSecondary} accessibilityLabel="Loading" />}<T size="sm" tone="soft">{children ?? 'Loading.'}</T></Card>;
   if (error) return (
     <Card style={styles.notice} >
+      <Icon name="alert-triangle" size={22} color={theme.danger} />
       <View accessibilityRole="alert" style={styles.noticeText}><T bold>That did not work.</T><T size="sm" tone="soft" style={styles.centerText}>{error}</T></View>
-      {onRetry && <Button quiet onPress={onRetry}>Try again</Button>}
+      {onRetry && <Button quiet icon="refresh-cw" onPress={onRetry}>Try again</Button>}
     </Card>
   );
-  return <Card style={styles.notice}>{title && <T bold>{title}</T>}{children != null && <T size="sm" tone="soft" style={styles.centerText}>{children}</T>}{action}</Card>;
+  return <Card style={styles.notice}>{flexa && Platform.OS === 'web' ? <Flexa mood={flexa} size={72} /> : icon && <View style={[styles.noticeIcon, { backgroundColor: theme.backgroundSelected }]}><Icon name={icon} size={20} tone="soft" /></View>}{title && <T bold style={styles.centerText}>{title}</T>}{children != null && <T size="sm" tone="soft" style={styles.centerText}>{children}</T>}{action}</Card>;
 }
 
 /** A line that says something went wrong, where it happened. */
 export function Warn({ children }: { children: ReactNode }) {
-  return <View style={styles.warn} accessibilityRole="alert"><T size="sm" style={styles.warnText}>{children}</T></View>;
+  const theme = useTheme();
+  return <View style={[styles.warn, { backgroundColor: theme.warnBg }]} accessibilityRole="alert"><Icon name="alert-triangle" size={14} color={theme.warnText} style={styles.warnIcon} /><T size="sm" style={[styles.flex, { color: theme.warnText }]}>{children}</T></View>;
+}
+/** A line that says something went well, where it happened. */
+export function Done({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return <View style={[styles.warn, { backgroundColor: theme.okBg }]} accessibilityLiveRegion="polite"><Icon name="check-circle" size={14} color={theme.okText} style={styles.warnIcon} /><T size="sm" style={[styles.flex, { color: theme.okText }]}>{children}</T></View>;
+}
+/** Words with an arrow after them, for "go and see the rest". Put it inside a Link or give it onPress. */
+export function More({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+  return <Row gap={4} style={styles.nowrap}><T size="sm" bold style={styles.accent} onPress={onPress} accessibilityRole={onPress ? 'link' : undefined}>{children}</T><Icon name="arrow-right" size={14} color={Brand.orange} /></Row>;
 }
 
 /** Words that open another site (privacy, terms, help) in the browser. */
 export function Outside({ href, children }: { href: string; children: ReactNode }) {
-  return <T size="sm" bold accessibilityRole="link" onPress={() => { Linking.openURL(href).catch(() => {}); }} style={styles.link} {...({ href, hrefAttrs: { target: '_blank', rel: 'noopener' } } as object)}>{children}</T>;
+  return <T size="sm" bold accessibilityRole="link" onPress={() => { Linking.openURL(href).catch(() => {}); }} style={styles.link} {...({ href, hrefAttrs: { target: '_blank', rel: 'noopener' } } as object)}>{children} <Icon name="external-link" size={12} /></T>;
 }
 
 export function Card({ children, style, pad = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: boolean }) {
@@ -115,25 +131,30 @@ export function Split({ children, side, sideWidth = 340 }: { children: ReactNode
   );
 }
 
-export function Pill({ children, dot, onPress, selected }: { children: ReactNode; dot?: string; onPress?: () => void; selected?: boolean }) {
+export function Pill({ children, dot, onPress, selected, icon, label, lead, onRemove }: { children?: ReactNode; dot?: string; onPress?: () => void; selected?: boolean; icon?: IconName; label?: string; lead?: ReactNode; onRemove?: () => void }) {
   const theme = useTheme();
   const body = (
     <View style={[styles.pill, { borderColor: selected ? theme.text : theme.line, backgroundColor: selected ? theme.text : 'transparent' }]}>
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-      <T size="xs" style={selected && { color: theme.background }} bold={selected}>{children}</T>
+      {icon && <Icon name={icon} size={12} color={selected ? theme.background : theme.textSecondary} />}
+      {lead}
+      {children != null && children !== '' && <T size="xs" style={selected && { color: theme.background }} bold={selected}>{children}</T>}
+      {onRemove && <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${typeof children === 'string' ? children : ''}`} hitSlop={8}><Icon name="x" size={12} color={selected ? theme.background : theme.textSecondary} /></Pressable>}
     </View>
   );
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }} hitSlop={6}>{body}</Pressable> : body;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => pressed && styles.pressed} accessibilityState={selected === undefined ? undefined : { selected }} hitSlop={6}>{body}</Pressable> : body;
 }
 
 /** `quiet` is the secondary look, `danger` is for something that cannot be undone, `label` is what a
  *  screen reader says when the words on the button are not enough. */
-export function Button({ children, onPress, quiet, disabled, danger, label }: { children: ReactNode; onPress?: () => void; quiet?: boolean; disabled?: boolean; danger?: boolean; label?: string }) {
+export function Button({ children, onPress, quiet, disabled, danger, label, icon, iconAfter }: { children?: ReactNode; onPress?: () => void; quiet?: boolean; disabled?: boolean; danger?: boolean; label?: string; icon?: IconName; iconAfter?: IconName }) {
   const theme = useTheme();
   return (
     <Pressable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.button, quiet ? { borderWidth: 1, borderColor: danger ? DANGER : theme.line, backgroundColor: theme.backgroundElement } : { backgroundColor: danger ? DANGER : theme.text }, pressed && styles.pressed, disabled && styles.disabled]}>
-      <T size="sm" bold style={quiet ? danger && { color: DANGER } : { color: danger ? '#fff' : theme.background }}>{children}</T>
+      style={({ pressed }) => [styles.button, quiet ? { borderWidth: 1, borderColor: danger ? theme.danger : theme.line, backgroundColor: theme.backgroundElement } : { borderWidth: 1, borderColor: danger ? DANGER : theme.text, backgroundColor: danger ? DANGER : theme.text }, pressed && styles.pressed, disabled && styles.disabled]}>
+      {icon && <Icon name={icon} size={14} color={quiet ? (danger ? theme.danger : theme.text) : danger ? '#fff' : theme.background} />}
+      {children != null && <T size="sm" bold style={quiet ? danger && { color: theme.danger } : { color: danger ? '#fff' : theme.background }}>{children}</T>}
+      {iconAfter && <Icon name={iconAfter} size={14} color={quiet ? (danger ? theme.danger : theme.text) : danger ? '#fff' : theme.background} />}
     </Pressable>
   );
 }
@@ -151,20 +172,21 @@ export function Check({ done, children }: { done: boolean; children: ReactNode }
   const theme = useTheme();
   return (
     <Row style={styles.check} gap={Spacing.two + 2}>
-      <View style={[styles.box, { borderColor: done ? Brand.teal : theme.line, backgroundColor: done ? Brand.teal : 'transparent' }]}>{done && <Text style={styles.tick}>✓</Text>}</View>
+      <View style={[styles.box, { borderColor: done ? Brand.teal : theme.line, backgroundColor: done ? Brand.teal : 'transparent' }]}>{done && <Icon name="check" size={12} color="#fff" />}</View>
       <T size="sm" tone={done ? 'soft' : 'text'} style={styles.flex}>{children}</T>
     </Row>
   );
 }
 
 /** A row of choices where one is on, like tabs. */
-export function Segmented<V extends string>({ options, value, onChange }: { options: readonly V[]; value: V; onChange: (v: V) => void }) {
+export function Segmented<V extends string>({ options, value, onChange, icons, compact }: { options: readonly V[]; value: V; onChange: (v: V) => void; icons?: Partial<Record<V, IconName>>; compact?: boolean }) {
   const theme = useTheme();
   return (
     <View style={[styles.seg, { borderColor: theme.line, backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
       {options.map((o) => (
-        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityState={{ selected: o === value }} style={[styles.segItem, o === value && { backgroundColor: theme.text }]}>
-          <T size="sm" bold={o === value} style={o === value && { color: theme.background }}>{o}</T>
+        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityLabel={o} accessibilityState={{ selected: o === value }} {...({ title: o } as object)} style={[styles.segItem, o === value && { backgroundColor: theme.text }]}>
+          {icons?.[o] && <Icon name={icons[o]!} size={14} color={o === value ? theme.background : theme.textSecondary} />}
+          {!(compact && icons?.[o]) && <T size="sm" bold={o === value} style={o === value && { color: theme.background }}>{o}</T>}
         </Pressable>
       ))}
     </View>
@@ -172,10 +194,11 @@ export function Segmented<V extends string>({ options, value, onChange }: { opti
 }
 
 /** An on/off switch with its label. */
-export function Toggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+export function Toggle({ on, onChange, children, icon }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode; icon?: IconName }) {
   const theme = useTheme();
   return (
     <Pressable onPress={() => onChange(!on)} accessibilityRole="switch" accessibilityState={{ checked: on }} style={styles.toggle}>
+      {icon && <Icon name={icon} size={14} tone="soft" />}
       <T size="sm" style={styles.flex}>{children}</T>
       <View style={[styles.switch, { backgroundColor: on ? Brand.teal : theme.backgroundSelected }]}><View style={[styles.knob, on && styles.knobOn]} /></View>
     </Pressable>
@@ -217,29 +240,63 @@ const styles = StyleSheet.create({
   splitSideNarrow: { gap: Spacing.three },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  button: { borderRadius: 999, paddingVertical: Spacing.two + 1, paddingHorizontal: Spacing.three, alignItems: 'center' },
+  button: { borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
+  nowrap: { flexWrap: 'nowrap' },
+  accent: { color: Brand.orange },
+  noticeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  warnIcon: { marginTop: 2 },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
   notice: { alignItems: 'center', paddingVertical: Spacing.four, gap: Spacing.two },
   noticeText: { alignItems: 'center', gap: 2 },
   centerText: { textAlign: 'center' },
-  warn: { backgroundColor: '#fff1c9', borderRadius: 10, padding: Spacing.two + 2 },
-  warnText: { color: '#5b4300' },
+  warn: { borderRadius: 10, padding: Spacing.two + 2, flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   link: { textDecorationLine: 'underline' },
   stat: { flexGrow: 1, flexBasis: 150, gap: 2 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   seg: { flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderRadius: 20, padding: 3, alignSelf: 'flex-start', maxWidth: '100%' },
-  segItem: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 },
+  segItem: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   switch: { width: 34, height: 20, borderRadius: 10, padding: 2 },
   knob: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff' },
   knobOn: { marginLeft: 14 },
   check: { alignItems: 'flex-start', flexWrap: 'nowrap' },
   box: { width: 18, height: 18, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  tick: { color: '#fff', fontSize: 11, lineHeight: 13, fontWeight: 700 },
   flex: { flex: 1 },
   field: { gap: 4 },
   input: { borderWidth: 1, borderRadius: 12, padding: Spacing.two + 2, fontSize: 14, lineHeight: 20, ...({ outlineStyle: 'none' } as object) },
   inputTall: { minHeight: 84, textAlignVertical: 'top' },
+});
+
+/** A tick box with whatever sits beside it. Used wherever a person chooses what to add or keep. */
+export function Tick({ on, onChange, children, label, disabled }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode; label: string; disabled?: boolean }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={() => !disabled && onChange(!on)} disabled={disabled} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: !!disabled }} accessibilityLabel={label} style={[tickStyles.row, disabled && styles.disabled]}>
+      <View style={[tickStyles.box, { borderColor: on ? Brand.teal : theme.line, backgroundColor: on ? Brand.teal : 'transparent' }]}>{on && <Icon name="check" size={13} color="#fff" />}</View>
+      <View style={tickStyles.body}>{children}</View>
+    </Pressable>
+  );
+}
+
+/** How far along something is: a ring with the number in it. `value` is 0 to 1. Sits on a card. */
+export function Meter({ value, size = 72, label }: { value: number; size?: number; label?: string }) {
+  const theme = useTheme();
+  const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
+  const color = pct >= 100 ? Brand.teal : Brand.orange;
+  // The web draws the arc; phones show the full ring and the number until they have a drawing library.
+  const ring = Platform.OS === 'web' ? ({ backgroundImage: `conic-gradient(${color} ${pct}%, ${theme.backgroundSelected} 0)` } as object) : { backgroundColor: theme.backgroundSelected };
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel={label ?? `${pct} percent`} accessibilityValue={{ min: 0, max: 100, now: pct }} style={[tickStyles.meter, { width: size, height: size, borderRadius: size / 2 }, ring]}>
+      <View style={[tickStyles.meter, { width: size - 12, height: size - 12, borderRadius: size / 2, backgroundColor: theme.backgroundElement }]}><T bold size={size >= 64 ? 'lg' : 'sm'}>{pct}%</T></View>
+    </View>
+  );
+}
+
+const tickStyles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: Spacing.two + 2, alignItems: 'flex-start', paddingVertical: 4 },
+  box: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  body: { flex: 1, gap: 2, minWidth: 0 },
+  meter: { alignItems: 'center', justifyContent: 'center' },
 });

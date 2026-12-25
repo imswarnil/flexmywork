@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/forms';
+import { Icon } from '@/components/icon';
 import { Button, Card, Check, Divider, Field, Label, Notice, Pill, Row, Screen, Segmented, Split, Stat, T, liveOr } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import type { Project as SavedProject } from '@/data/live';
@@ -73,10 +74,10 @@ function LiveProjects() {
                   <Card style={styles.fill}>
                     <Row style={styles.between}><Pill dot={company ? Brand.teal : Brand.sun}>{company ? 'Company project' : 'Side project'}</Pill><T size="xs" tone="soft">{n} {n === 1 ? 'entry' : 'entries'} loaded</T></Row>
                     <T size="lg" bold>{p.name}</T>
-                    {company && <T size="xs" tone="soft">{company.name}{company.confidential ? '  🔒' : ''}</T>}
+                    {company && <Row gap={5}><T size="xs" tone="soft">{company.name}</T>{company.confidential && <Icon name="lock" size={11} tone="soft" />}</Row>}
                     {p.about !== '' && <T size="sm" tone="soft">{p.about}</T>}
                     {p.tech.length > 0 && <Row>{p.tech.map((t) => <Pill key={t}>{t}</Pill>)}</Row>}
-                    {p.links.length > 0 && <Row>{p.links.map((l) => <T key={l} size="xs" tone="soft" numberOfLines={1}>↗ {l}</T>)}</Row>}
+                    {p.links.length > 0 && <Row>{p.links.map((l) => <Pill key={l} icon="link">{l}</Pill>)}</Row>}
                     <View style={styles.fill} />
                     <Row><Button quiet label={`Edit ${p.name}`} onPress={() => setEditing(p.id)}>Edit</Button><RemoveAsk what={p.name} note="No entry is deleted." onRemove={() => removeProject(p.id)} /></Row>
                   </Card>
@@ -118,7 +119,7 @@ function Projects() {
     const mine = of(one.name);
     const hidden = WORK.find((w) => w.name === one.company)?.confidential;
     return (
-      <Screen title={one.name} lede={one.what} action={<Row><Button quiet onPress={() => open()}>← All projects</Button><Button quiet>Edit</Button></Row>}>
+      <Screen title={one.name} lede={one.what} action={<Row><Button quiet icon="arrow-left" onPress={() => open()}>All projects</Button><Button quiet>Edit</Button></Row>}>
         <Row gap={Spacing.three}>
           <Stat label="Log entries" value={`${mine.length}`} note={mine.length ? `latest ${shortDay(Math.min(...mine.map((e) => e.daysAgo)))}` : 'none yet'} />
           <Stat label="Features built" value={`${one.features.length}`} />
@@ -131,11 +132,11 @@ function Projects() {
               <Label>About</Label>
               <Row><Pill dot={tone(one)}>{one.type}</Pill><Pill>{one.company}</Pill></Row>
               <T size="sm" tone="soft">{one.dates}</T>
-              {hidden && <T size="xs" tone="soft">🔒 {one.company} is confidential. On a resume this project is described by what it was, not named.</T>}
+              {hidden && <T size="xs" tone="soft">{one.company} is confidential. On a resume this project is described by what it was, not named.</T>}
             </Card>
             <Card><Label>Technologies</Label><Row>{one.tech.map((t) => <Pill key={t}>{t}</Pill>)}</Row></Card>
             <Card><Label>Skills used</Label><Row>{one.skills.map((s) => <Pill key={s} dot={Brand.orange}>{s}</Pill>)}</Row></Card>
-            <Card><Label>Links</Label>{one.links.length ? <Row>{one.links.map((l) => <Pill key={l}>↗ {l}</Pill>)}</Row> : <T size="sm" tone="soft">No links yet.</T>}</Card>
+            <Card><Label>Links</Label>{one.links.length ? <Row>{one.links.map((l) => <Pill key={l} icon="link">{l}</Pill>)}</Row> : <T size="sm" tone="soft">No links yet.</T>}</Card>
           </>}>
           <Card><Label>Features built</Label>{one.features.map((f) => <Check key={f} done>{f}</Check>)}{one.features.length === 0 && <T size="sm" tone="soft">Nothing listed yet.</T>}</Card>
           <Card>
@@ -144,7 +145,7 @@ function Projects() {
             {mine.map((e, i) => (
               <View key={e.id} style={styles.entry}>
                 {i > 0 && <Divider />}
-                <Row><Pill dot={KIND[e.kind].color}>{KIND[e.kind].label}</Pill><T size="xs" tone="soft">{shortDay(e.daysAgo)}</T>{e.sensitive && <Pill>🔒 Private</Pill>}</Row>
+                <Row><Pill dot={KIND[e.kind].color}>{KIND[e.kind].label}</Pill><T size="xs" tone="soft">{shortDay(e.daysAgo)}</T>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
                 <T size="sm">{e.text}</T>
               </View>
             ))}
@@ -187,7 +188,7 @@ function Projects() {
               <T size="xs" tone="soft">{p.company} · {p.dates}</T>
               <T size="sm" tone="soft" numberOfLines={3}>{p.what}</T>
               <Row>{p.tech.slice(0, 4).map((t) => <Pill key={t}>{t}</Pill>)}</Row>
-              <T size="xs" tone="soft">{p.features.length} features · {p.skills.length} skills · open →</T>
+              <T size="xs" tone="soft">{p.features.length} features · {p.skills.length} skills</T>
             </Card>
           </Pressable>
         ))}

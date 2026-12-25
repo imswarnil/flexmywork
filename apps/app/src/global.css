@@ -64,3 +64,49 @@
     print-color-adjust: exact;
   }
 }
+
+/* Keyboard focus: a clear ring on anything that can be pressed, only when the keyboard is in use. */
+[role='button']:focus-visible,
+[role='link']:focus-visible,
+[role='tab']:focus-visible,
+[role='menuitem']:focus-visible,
+[role='switch']:focus-visible,
+[role='checkbox']:focus-visible,
+a:focus-visible {
+  outline: 2px solid #ff5a1f !important;
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  border-color: #ff5a1f !important;
+}
+
+/* The dot that beats while the microphone is listening, and the bars beside it. */
+@keyframes fmw-pulse {
+  0% { transform: scale(0.8); opacity: 0.9; }
+  70% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes fmw-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+[data-pulse] { animation: fmw-pulse 1.4s ease-out infinite; }
+[data-bar] { animation: fmw-bar 0.9s ease-in-out infinite; transform-origin: center; }
+[data-bar='2'] { animation-delay: 0.15s; }
+[data-bar='3'] { animation-delay: 0.3s; }
+[data-bar='4'] { animation-delay: 0.45s; }
+[data-bar='5'] { animation-delay: 0.6s; }
+@media (prefers-reduced-motion: reduce) {
+  [data-pulse], [data-bar] { animation: none; }
+}
+
+/* Thin scroll bars that follow the theme. */
+* { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.4) transparent; }
+
+/* The page's colour before the app draws, so a dark screen does not flash white. The app then sets it
+   itself from the person's choice (lib/appearance). */
+html:not([data-theme]) { background: #f6f4ee; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) { background: #14161a; }
+}

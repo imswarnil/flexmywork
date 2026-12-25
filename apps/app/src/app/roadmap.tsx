@@ -1,12 +1,21 @@
-// The career roadmap: pick what you want to become and see the path from what your log already
-// shows, stage by stage, with a project to start and the technology to use. Sample plans for now.
+// Your plan: built from your own log, your saved jobs and your dream roles, the same way every time.
+// Each step says where it came from. A signed-in person's comes from the API (`GET plan`); a guest's
+// is made up. The sample build also keeps the designed "Roadmap" picture: stages from today to the
+// role, with a project to start at each. It is sample data and is not shown to a signed-in person.
+import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Check, Label, Pill, Row, Screen, T, useWide , soonInLive } from '@/components/ui';
+import { Icon, type IconName } from '@/components/icon';
+import { SkillIcon } from '@/components/skill-icon';
+import { Button, Card, Check, Label, Notice, Pill, Progress, Row, Screen, Segmented, Split, T, Tick, Warn, useWide } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
+import { useMore, type Plan, type StepKind } from '@/data/more';
 import { ROADMAPS, type Stage } from '@/data/sample';
+import { lineOf, useLoad } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
+import { useLive } from '@/lib/session';
 
 const TONES = [Brand.teal, Brand.orange, Brand.sun, '#7a3fb0'];
 
@@ -18,7 +27,7 @@ function StageCard({ stage, tone, n }: { stage: Stage; tone: string; n: number }
       <Row style={styles.between}><Label>{stage.when}</Label><T size="xs" tone="soft">{stage.done} of {stage.steps.length} done</T></Row>
       <T size="lg" bold>{n}. {stage.title}</T>
       <T size="sm" tone="soft">{stage.why}</T>
-      {stage.proof && <View style={[styles.proof, { borderColor: theme.line }]}><T size="sm">✎ From your log: {stage.proof}</T></View>}
+      {stage.proof && <View style={[styles.proof, { borderColor: theme.line }]}><Icon name="edit-3" size={13} tone="soft" /><T size="sm" style={styles.flex}>From your log: {stage.proof}</T></View>}
       <Row>{stage.skills.map((s) => <Pill key={s} dot={tone}>{s}</Pill>)}</Row>
       {stage.project && (
         <View style={[styles.project, { backgroundColor: theme.background }]}>
@@ -33,20 +42,119 @@ function StageCard({ stage, tone, n }: { stage: Stage; tone: string; n: number }
   );
 }
 
-function Roadmap() {
+const STEP: Record<StepKind, { icon: IconName; name: string; go: Href; act: string }> = {
+  goal: { icon: 'flag', name: 'Goal', go: { pathname: '/you', params: { view: 'account' } }, act: 'Set it in your profile' },
+  learn: { icon: 'book-open', name: 'Learn', go: '/skills', act: 'Open your skills' },
+  refresh: { icon: 'rotate-cw', name: 'Refresh', go: '/log', act: 'Write an entry' },
+  prove: { icon: 'edit-3', name: 'Show it', go: '/log', act: 'Write an entry' },
+  log: { icon: 'clock', name: 'Log', go: '/log', act: 'Write an entry' },
+  apply: { icon: 'send', name: 'Apply', go: '/jobs', act: 'Open your jobs' },
+};
+const short = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '');
+const FROM = { profile: 'the role you want, from your profile', watch: 'your newest dream role', job: 'your newest saved job', '': '' };
+
+function PlanView() {
+  const theme = useTheme();
+  const more = useMore();
+  const { data, setData, loading, error, reload } = useLoad(() => more.plan());
+  const [problem, setProblem] = useState<string | null>(null);
+  if (loading && !data) return <Notice loading>Building your plan from your log.</Notice>;
+  if (!data) return <Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} />;
+  const plan: Plan = data;
+  const tick = async (id: string, kind: StepKind, done: boolean) => {
+    setProblem(null);
+    setData({ ...plan, steps: plan.steps.map((s) => (s.id === id ? { ...s, done } : s)) });
+    try { setData(await more.planStep(id, done)); track('plan_step_changed', { kind, done }); }
+    catch (e) { setProblem(lineOf(e)); setData(plan); }
+  };
+  const done = plan.steps.filter((s) => s.done).length;
+  const most = Math.max(1, ...plan.have.map((h) => h.count));
+  return (
+    <Split
+      side={<>
+        <Card>
+          <Label>What your log shows</Label>
+          {plan.have.length === 0 && <T size="sm" tone="soft">No skill has shown up in your log yet. Pick skills on an entry, or name the tools you used in its text.</T>}
+          {plan.have.slice(0, 10).map((h) => (
+            <View key={h.name} style={styles.have}>
+              <Row style={styles.between}><Row gap={6}><SkillIcon name={h.name} icon={h.icon} size={15} /><T size="sm">{h.name}</T>{h.asked > 0 && <Icon name="target" size={12} color={Brand.orange} />}</Row><T size="xs" tone="soft">{h.count} {h.count === 1 ? 'entry' : 'entries'} · last {short(h.lastUsed)}</T></Row>
+              <Progress value={h.count / most} color={h.asked > 0 ? Brand.orange : Brand.teal} />
+            </View>
+          ))}
+          {plan.have.some((h) => h.asked > 0) && <Row gap={5}><Icon name="target" size={12} color={Brand.orange} /><T size="xs" tone="soft">asked for by a saved job or a dream role</T></Row>}
+        </Card>
+        <Card>
+          <Label>Not in your log yet</Label>
+          {plan.missing.length === 0 && <T size="sm" tone="soft">Nothing your jobs or dream roles ask for is missing from your log.</T>}
+          {plan.missing.map((m) => (
+            <Row key={m.name} style={styles.between}>
+              <Row gap={6}><SkillIcon name={m.name} icon={m.icon} size={15} /><T size="sm">{m.name}</T></Row>
+              <T size="xs" tone="soft">{[m.jobs ? `${m.jobs} ${m.jobs === 1 ? 'job' : 'jobs'}` : '', m.watches ? `${m.watches} dream ${m.watches === 1 ? 'role' : 'roles'}` : '', m.wantToLearn ? 'you want to learn it' : ''].filter(Boolean).join(' · ')}</T>
+            </Row>
+          ))}
+        </Card>
+        <Card>
+          <Label>Built from</Label>
+          <T size="sm" tone="soft">{plan.basis.entries} {plan.basis.entries === 1 ? 'entry' : 'entries'}{plan.basis.firstEntry ? `, ${short(plan.basis.firstEntry)} to ${short(plan.basis.lastEntry)}` : ''}, {plan.basis.jobs} saved {plan.basis.jobs === 1 ? 'job' : 'jobs'} and {plan.basis.watches} dream {plan.basis.watches === 1 ? 'role' : 'roles'}. Plain counting, nothing guessed: change any of them and the plan changes.</T>
+        </Card>
+      </>}>
+      <View style={styles.hero}>
+        <View style={styles.heroTop}>
+          <View style={styles.flex}>
+            <T size="xs" mono style={styles.dim}>{plan.goal.title ? 'Where you are heading' : 'No goal yet'}</T>
+            <T size="xl" bold style={styles.white}>{plan.goal.title || 'Say what you want next'}</T>
+            <T size="sm" style={styles.dim}>{plan.goal.title ? [plan.goal.company, `Taken from ${FROM[plan.goal.from]}`].filter(Boolean).join(' · ') : 'Set the role you want in your profile, or add a dream role, and the plan aims at it.'}</T>
+          </View>
+          <View style={styles.heroMeter}><T size="xxl" bold style={styles.white}>{done}<T size="lg" style={styles.dim}> of {plan.steps.length}</T></T><T size="xs" style={styles.dim}>steps done</T></View>
+        </View>
+        <View style={styles.track}><View style={[styles.trackFill, { width: `${plan.steps.length ? (done / plan.steps.length) * 100 : 0}%` }]} /></View>
+      </View>
+      {problem && <Warn>{problem}</Warn>}
+      {plan.steps.length === 0 && <Notice icon="check-circle" title="Nothing to do right now.">Your log covers what your saved jobs and dream roles ask for. Save another job or add a dream role, and the plan grows.</Notice>}
+      {plan.steps.map((s, i) => {
+        const meta = STEP[s.kind] ?? STEP.log;
+        return (
+          <Card key={s.id} style={s.done && styles.doneStep}>
+            <Tick on={s.done} onChange={(on) => tick(s.id, s.kind, on)} label={`${s.title}. Done`}>
+              <Row gap={6}><Pill icon={meta.icon}>{meta.name}</Pill><T size="xs" tone="soft">Step {i + 1}</T>{s.done && s.doneAt !== '' && <T size="xs" tone="soft">· done {short(s.doneAt.slice(0, 10))}</T>}</Row>
+              <T size="lg" bold style={s.done && { color: theme.textSecondary }}>{s.title}</T>
+              <Row gap={6} style={styles.why}><Icon name="info" size={13} tone="soft" style={styles.whyIcon} /><T size="sm" tone="soft" style={styles.flex}>{s.reason}</T></Row>
+              {!s.done && <Row><Link href={meta.go} asChild><Button quiet iconAfter="arrow-right">{meta.act}</Button></Link></Row>}
+            </Tick>
+          </Card>
+        );
+      })}
+    </Split>
+  );
+}
+
+const VIEWS = ['Your plan', 'Roadmap'] as const;
+export default function PlanPage() {
+  const isLive = useLive();
+  const [view, setView] = useState<(typeof VIEWS)[number]>('Your plan');
+  if (!isLive && view === 'Roadmap') return <Roadmap action={<Segmented options={VIEWS} value={view} onChange={setView} icons={{ 'Your plan': 'check-square', Roadmap: 'map' }} />} />;
+  return (
+    <Screen title="Your plan" lede="What to do next, worked out from your own log, your saved jobs and your dream roles. Every step says why it is there."
+      action={isLive ? undefined : <Segmented options={VIEWS} value={view} onChange={setView} icons={{ 'Your plan': 'check-square', Roadmap: 'map' }} />}>
+      <PlanView />
+    </Screen>
+  );
+}
+
+function Roadmap({ action }: { action: React.ReactNode }) {
   const theme = useTheme();
   const wide = useWide(1000);
   const goals = Object.keys(ROADMAPS);
   const [goal, setGoal] = useState(goals[0]);
   const map = ROADMAPS[goal];
   return (
-    <Screen title="Career roadmap" lede="Say what you want to become. The path is drawn from what your log already shows to what the role asks for." action={<Button>Make a new roadmap</Button>}>
-      <Row><T size="sm" tone="soft">I want to become</T>{goals.map((g) => <Pill key={g} selected={goal === g} onPress={() => setGoal(g)}>{g}</Pill>)}<Pill>Something else…</Pill></Row>
+    <Screen title="Career roadmap" lede="Say what you want to become. The path is drawn from what your log already shows to what the role asks for." action={action}>
+      <Row><T size="sm" tone="soft">I want to become</T>{goals.map((g) => <Pill key={g} selected={goal === g} onPress={() => setGoal(g)}>{g}</Pill>)}</Row>
 
       <View style={styles.hero}>
         <View style={styles.heroTop}>
           <View style={styles.flex}><T size="xs" mono style={styles.dim}>From</T><T size="xl" bold style={styles.white}>{map.from}</T></View>
-          <T size="xl" style={styles.arrow}>→</T>
+          <Icon name="arrow-right" size={22} color={Brand.orange} />
           <View style={[styles.flex, styles.end]}><T size="xs" mono style={styles.dim}>To</T><T size="xl" bold style={styles.white}>{goal}</T></View>
         </View>
         <View style={styles.track}>
@@ -78,7 +186,7 @@ function Roadmap() {
           ) : <View key={stage.title} style={styles.step}>{rail}<View style={styles.flex}>{card}</View></View>;
         })}
         <View style={styles.finish}>
-          <View style={[styles.goal, { backgroundColor: theme.text }]}><T size="lg" style={{ color: theme.background }}>★</T></View>
+          <View style={[styles.goal, { backgroundColor: theme.text }]}><Icon name="star" size={22} color={theme.background} /></View>
           <T size="lg" bold>{goal}</T>
           <T size="sm" tone="soft">With a log that shows every step you took to get here.</T>
         </View>
@@ -93,8 +201,12 @@ const styles = StyleSheet.create({
   between: { justifyContent: 'space-between' },
   white: { color: '#fff' },
   dim: { color: 'rgba(255,255,255,0.6)' },
-  arrow: { color: Brand.orange },
-  hero: { backgroundColor: '#14161a', borderRadius: 22, padding: Spacing.four, gap: Spacing.three },
+  have: { gap: 5 },
+  heroMeter: { alignItems: 'flex-end' },
+  doneStep: { opacity: 0.75 },
+  why: { alignItems: 'flex-start', flexWrap: 'nowrap' },
+  whyIcon: { marginTop: 3 },
+  hero: { backgroundColor: '#14161a', borderRadius: 22, borderWidth: 1, borderColor: '#343943', padding: Spacing.four, gap: Spacing.three },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   track: { height: 8, borderRadius: 4, backgroundColor: '#2c3038', marginHorizontal: 8, marginTop: Spacing.two },
   trackFill: { height: 8, borderRadius: 4, backgroundColor: Brand.orange },
@@ -107,11 +219,9 @@ const styles = StyleSheet.create({
   line: { flex: 1, width: 3, borderRadius: 2 },
   stage: { overflow: 'hidden', paddingTop: Spacing.three + 6, marginBottom: Spacing.four },
   stripe: { position: 'absolute', top: 0, left: 0, right: 0, height: 5 },
-  proof: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, padding: Spacing.two + 2 },
+  proof: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, padding: Spacing.two + 2, flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   project: { borderRadius: 12, padding: Spacing.three, gap: 6 },
   finish: { alignItems: 'center', gap: 4, paddingTop: Spacing.one },
   goal: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
 });
 
-// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
-export default soonInLive(Roadmap, 'Career roadmap');

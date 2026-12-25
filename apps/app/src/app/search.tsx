@@ -8,7 +8,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Choice, formStyles } from '@/components/forms';
-import { Card, Field, Label, Notice, Pill, Row, Screen, T, Warn } from '@/components/ui';
+import { DateField } from '@/components/date-field';
+import { Card, Label, Notice, Pill, Row, Screen, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { live, publicName, type Job } from '@/data/live';
 import { JOBS, KIND, OPENINGS, PROFILE, PROJECT_INFO, WORK, dayLabel, type Entry, type Kind } from '@/data/sample';
@@ -83,7 +84,7 @@ export default function Search() {
     if (!words.length) return out;
     if (isLive) {
       out.Jobs = (jobs ?? []).filter((j) => has(words, j.title, j.company, j.place, j.notes, j.requirements.join(' '))).map((j) => ({ key: j.id, title: j.title, note: [j.company, j.place, j.status].filter(Boolean).join(' · '), href: '/jobs' }));
-      out.Companies = work.companies.filter((c) => has(words, c.name, c.role, c.industry, c.place, c.alias)).map((c) => ({ key: c.id, title: c.confidential ? `${c.name}  🔒` : c.name, note: [c.role, c.industry, c.confidential ? `shown as "${publicName(c)}"` : ''].filter(Boolean).join(' · '), href: '/companies' }));
+      out.Companies = work.companies.filter((c) => has(words, c.name, c.role, c.industry, c.place, c.alias)).map((c) => ({ key: c.id, title: c.name, note: [c.role, c.industry, c.confidential ? `shown as "${publicName(c)}"` : ''].filter(Boolean).join(' · '), href: '/companies' }));
       out.Projects = work.projects.filter((p) => has(words, p.name, p.about, p.tech.join(' '))).map((p) => ({ key: p.id, title: p.name, note: [work.companies.find((c) => c.id === p.companyId)?.name ?? 'Side project', p.tech.slice(0, 4).join(', ')].filter(Boolean).join(' · '), href: '/projects' }));
       out.Skills = work.skills.filter((s) => has(words, s.name, s.level)).map((s) => ({ key: s.id, title: s.name, note: [s.level, s.wantToLearn ? 'want to learn' : ''].filter(Boolean).join(' · '), href: '/skills' }));
       return out;
@@ -115,10 +116,9 @@ export default function Search() {
         {wantEntries && <>
           <Choice label="Kind of entry" none="Any" options={KINDS} names={(k) => KIND[k].label} value={kind} onChange={setKind} />
           <View style={formStyles.grid}>
-            <Field label="Entries from (year-month-day)" value={from} onChangeText={setFrom} maxLength={10} placeholder="2026-01-01" box={formStyles.third} />
-            <Field label="Entries up to" value={to} onChangeText={setTo} maxLength={10} placeholder="2026-12-31" box={formStyles.third} />
+            <DateField label="Entries from" value={from} onChange={setFrom} box={formStyles.third} placeholder="Any day" />
+            <DateField label="Entries up to" value={to} onChange={setTo} box={formStyles.third} placeholder="Any day" />
           </View>
-          {!datesOk && <Warn>Write a date as year-month-day, like 2026-05-01.</Warn>}
         </>}
       </Card>
 
@@ -135,9 +135,9 @@ export default function Search() {
             {busy && found.length === 0 && <T size="sm" tone="soft">Searching your log.</T>}
             {found.map((e) => (
               <Pressable key={e.id} onPress={() => router.navigate('/log')} accessibilityRole="link" style={[styles.hit, { borderColor: theme.line }]}>
-                <Row><View style={[styles.dot, { backgroundColor: KIND[e.kind].color }]} /><T size="xs" tone="soft" mono>{dayLabel(e.daysAgo)} · {KIND[e.kind].label}</T>{e.sensitive && <Pill>🔒 Private</Pill>}</Row>
+                <Row><View style={[styles.dot, { backgroundColor: KIND[e.kind].color }]} /><T size="xs" tone="soft" mono>{dayLabel(e.daysAgo)} · {KIND[e.kind].label}</T>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
                 <T>{e.text}</T>
-                {(e.tags.length > 0 || e.project) && <Row>{e.tags.map((t) => <Pill key={t}>#{t}</Pill>)}{e.project && <T size="xs" tone="soft">▸ {e.project}</T>}</Row>}
+                {(e.tags.length > 0 || e.project) && <Row>{e.tags.map((t) => <Pill key={t}>#{t}</Pill>)}{e.project && <Pill icon="folder">{e.project}</Pill>}</Row>}
               </Pressable>
             ))}
           </Card>

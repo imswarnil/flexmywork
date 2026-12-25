@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { Button, Card, Label, Pill, Progress, Row, Screen, Segmented, Split, T, useView , soonInLive } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { ASK, CHATS, CHATS_KEPT, shortDay, type Chat } from '@/data/sample';
@@ -65,7 +66,7 @@ function Ask() {
           {first && <>
             <View style={[styles.question, { backgroundColor: theme.text }]}><T style={{ color: theme.background }}>{ASK.question}</T></View>
             <Card>
-              <Row><View style={styles.spark}><T size="xs" bold style={styles.white}>✦</T></View><Label>From your log</Label></Row>
+              <Row><View style={styles.spark}><Icon name="message-circle" size={11} color="#fff" /></View><Label>From your log</Label></Row>
               <T>{ASK.answer}</T>
               {ASK.points.map((p, i) => (
                 <Row key={p.from} style={styles.point} gap={Spacing.two + 2}>
@@ -81,7 +82,7 @@ function Ask() {
           {asked.map((q, i) => (
             <View key={i} style={styles.turn}>
               <View style={[styles.question, { backgroundColor: theme.text }]}><T style={{ color: theme.background }}>{q}</T></View>
-              <Card><Row><View style={styles.spark}><T size="xs" bold style={styles.white}>✦</T></View><Label>Sample</Label></Row><T tone="soft">This is where the answer will be, written from your entries with the source under each line. The AI is not connected yet.</T></Card>
+              <Card><Row><View style={styles.spark}><Icon name="message-circle" size={11} color="#fff" /></View><Label>Sample</Label></Row><T tone="soft">This is where the answer will be, written from your entries with the source under each line. Answers are not switched on yet.</T></Card>
             </View>
           ))}
           <Card style={styles.ask}>

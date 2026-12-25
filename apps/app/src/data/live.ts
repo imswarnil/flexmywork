@@ -11,7 +11,8 @@ export type Company = { id: string; name: string; industry: string; role: string
 export type Project = { id: string; name: string; companyId?: string; about: string; links: string[]; tech: string[] };
 export const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
 export type Level = (typeof LEVELS)[number];
-export type Skill = { id: string; name: string; level?: Level; wantToLearn: boolean };
+/** `icon` is a slug the app draws (components/skill-icon): the person's choice, or the one the API knows for the name. */
+export type Skill = { id: string; name: string; level?: Level; wantToLearn: boolean; icon?: string };
 
 export const JOB_STATUS = ['saved', 'applied', 'interview', 'offer', 'closed'] as const;
 export type JobStatus = (typeof JOB_STATUS)[number];
@@ -22,6 +23,9 @@ export type Gif = { gif: string; small: string; title: string };
 
 export type Parsed = {
   name: string; summary: string;
+  /** Read from the lines above the first heading. Web links only. */
+  headline?: string; place?: string; links?: string[];
+  projects?: { name: string; about: string; tech: string[]; links: string[] }[];
   experience: { title: string; company: string; place: string; start: string; end: string; current: boolean; bullets: string[] }[];
   education: { school: string; degree: string; start: string; end: string; lines: string[] }[];
   skills: string[];
@@ -47,7 +51,7 @@ export const live = {
 
   skills: async () => (await api.get<{ skills?: Skill[] }>('/skills')).skills ?? [],
   /** A skill is known by its name: saving a name that exists changes that skill. `level: ''` takes the level off. */
-  saveSkill: async (s: { name: string; level?: Level | ''; wantToLearn?: boolean }) => (await api.post<{ skill: Skill }>('/skill', given(s))).skill,
+  saveSkill: async (s: { name: string; level?: Level | ''; wantToLearn?: boolean; icon?: string }) => (await api.post<{ skill: Skill }>('/skill', given(s))).skill,
   removeSkill: async (id: string) => { await api.post('/skill-remove', { id }); },
 
   /** Each call counts towards a small daily limit: wait until the person stops typing. */
@@ -62,7 +66,6 @@ export const live = {
   resume: async () => api.get<{ resume: SavedResume | null; parsed: Parsed | null }>('/resume'),
   /** Text only: the file itself never leaves the browser. */
   saveResume: async (name: string, text: string) => api.post<{ resume: SavedResume; parsed: Parsed }>('/resume', { name, text }),
-  applyResume: async (companies: Partial<Company>[], skills: string[]) => api.post<{ companies: Company[]; skills: Skill[]; skipped: number }>('/resume-apply', { companies, skills }),
 
   search: async (text: string, filter: SearchFilter = {}) => {
     const out = await api.post<{ mode: 'meaning' | 'words'; results?: { entry: WireEntry; score: number }[] }>('/search', { q: text, ...given(filter) });

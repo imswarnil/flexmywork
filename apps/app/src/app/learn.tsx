@@ -9,7 +9,7 @@ function Learn() {
   const router = useRouter();
   const max = Math.max(...STRONG.map((s) => s[1]));
   return (
-    <Screen title="What to learn next" lede="The gap between what your log shows and the job you want." action={<Button onPress={() => router.navigate('/goals')}>Your goals →</Button>}>
+    <Screen title="What to learn next" lede="The gap between what your log shows and the job you want." action={<Button iconAfter="arrow-right" onPress={() => router.navigate('/goals')}>Your goals</Button>}>
       <Split
         side={<>
           <Card><Label>Your goal</Label><T size="lg" bold>{PERSON.goal}</T><T size="sm" tone="soft">Set from the jobs you matched.</T></Card>

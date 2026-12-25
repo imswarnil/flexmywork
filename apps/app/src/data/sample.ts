@@ -353,3 +353,6 @@ export const RECRUITER_CHAT = [
   { q: 'Have they worked on the frontend as well?', a: 'Yes. The log shows a dispatch console map rebuilt in React to draw 2,000 vehicles, and earlier a shared design system of 30 React components. Nothing public shows phone app work.', from: ['e6', 'r5'] },
   { q: 'Do they have Kubernetes or Kafka experience?', a: 'The public log shows neither. It shows containers on AWS, tracing with OpenTelemetry and queue work on a billing job. I cannot say more than the log shows.', from: ['r4', 'e8', 'r3'] },
 ];
+
+// ---- Website: the entries the sample person chose to show on their public page ----
+export const WEBSITE_LOG = ['e14', 'e12', 'e9', 'e7', 'e6', 'e3'];

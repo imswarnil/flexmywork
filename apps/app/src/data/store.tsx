@@ -15,13 +15,15 @@ import type { Entry, Kind } from './sample';
 type Store = {
   entries: Entry[];
   /** Each of these answers true when it was saved, false when it failed (`error` then says why). */
-  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean, more?: Pick<EntryDraft, 'skills' | 'gif' | 'projectId'>) => Promise<boolean>;
+  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean, more?: Pick<EntryDraft, 'skills' | 'gif' | 'projectId' | 'date'>) => Promise<boolean>;
   update: (id: string, change: Partial<EntryDraft>) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
   /** True when there are older entries not loaded yet. `loadMore` brings the next page. */
   more: boolean; loadMore: () => void;
   profile: Profile;
   saveProfile: (change: Partial<Profile>) => Promise<boolean>;
+  /** After the server changed the profile for us (filling it from a resume). */
+  putProfile: (profile: Profile) => void;
   /** True while the first load is on its way (never in sample mode). */
   loading: boolean;
   /** True when the first load failed, so nothing is on screen. `reload` tries again. */
@@ -84,6 +86,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         repo.updateEntry(id, change).then((entry) => { setEntries((all) => all.map((e) => (e.id === id ? entry : e))); track('entry_edited'); return ok(); }, fail),
       remove: (id) =>
         repo.removeEntry(id).then(() => { setEntries((all) => all.filter((e) => e.id !== id)); track('entry_removed'); return ok(); }, fail),
+      putProfile: (p) => setProfile((old) => ({ ...old, ...p })),
       saveProfile: (change) => repo.saveProfile(change).then((p) => { setProfile(p); return ok(); }, fail),
     };
   }, [repo, entries, profile, loading, error, query, compose, next, failed]);

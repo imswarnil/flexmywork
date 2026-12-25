@@ -7,9 +7,10 @@ import { api } from '@/lib/api';
 import { ENTRIES, PERSON, PROFILE, type Entry, type Kind } from './sample';
 
 /** `place`, `about`, `targetRole` and `links` are kept by the API; on sample data they start empty. */
-export type Profile = { name: string; headline: string; place?: string; about?: string; targetRole?: string; links?: string[] };
+export type Education = { school: string; degree: string; start: string; end: string };
+export type Profile = { name: string; headline: string; place?: string; about?: string; targetRole?: string; links?: string[]; education?: Education[] };
 /** What a person gives to make an entry. The rest (id, day, time) is filled in for them. */
-export type EntryDraft = { text: string; kind: Kind; tags: string[]; link?: string; project?: string; projectId?: string; sensitive?: boolean; skills?: string[]; gif?: string };
+export type EntryDraft = { text: string; kind: Kind; tags: string[]; link?: string; project?: string; projectId?: string; sensitive?: boolean; skills?: string[]; gif?: string; /** The day it belongs to (2027-01-01). Left out: today. */ date?: string };
 
 export type EntryPage = { entries: Entry[]; next?: string };
 
@@ -26,9 +27,15 @@ export interface Repository {
 }
 
 const clock = () => new Date().toTimeString().slice(0, 5);
+/** How many days back a day (2027-01-01) is from today, in the person's own time. Never below 0. */
+export function daysAgoOf(date: string) {
+  const day = new Date(`${date}T00:00:00`), today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((today.getTime() - day.getTime()) / 86400000));
+}
 
 function makeSampleRepo(): Repository {
-  let profile: Profile = { name: PERSON.name, headline: PROFILE.headline, place: PROFILE.place, about: '', targetRole: PERSON.goal, links: PROFILE.links };
+  let profile: Profile = { name: PERSON.name, headline: PROFILE.headline, place: PROFILE.place, about: '', targetRole: PERSON.goal, links: PROFILE.links, education: [{ school: 'Westfield Institute of Technology', degree: 'Bachelor of Engineering, Computer Science', start: '2012', end: '2016' }] };
   let entries = ENTRIES;
   let made = 0;
   const find = (id: string) => {
@@ -42,7 +49,8 @@ function makeSampleRepo(): Repository {
     saveProfile: async (change) => (profile = { ...profile, ...change }),
     entries: async () => ({ entries }),
     addEntry: async (draft) => {
-      const entry: Entry = { id: `n${++made}`, daysAgo: 0, time: clock(), ...draft };
+      const { date, ...rest } = draft;
+      const entry: Entry = { id: `n${++made}`, daysAgo: date ? daysAgoOf(date) : 0, time: clock(), ...rest };
       entries = [entry, ...entries];
       return entry;
     },
@@ -60,23 +68,20 @@ function makeSampleRepo(): Repository {
 export type WireEntry = { id: string; date: string; text: string; tags?: string[]; links?: string[]; kind?: Kind; project?: string; projectId?: string; skills?: string[]; gif?: string; private?: boolean; createdAt?: string };
 type Answer = { entry: WireEntry };
 
-const DAY = 86400000;
 /** The person's own day, as 2027-01-01. The server only knows UTC, so the app says which day it is. */
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export function fromWire(w: WireEntry): Entry {
-  const day = new Date(`${w.date}T00:00:00`), today = new Date();
-  today.setHours(0, 0, 0, 0);
   return {
     id: w.id, text: w.text, kind: w.kind ?? 'shipped', tags: w.tags ?? [], link: w.links?.[0], project: w.project, sensitive: w.private,
     projectId: w.projectId || undefined, skills: w.skills ?? [], gif: w.gif || undefined,
-    daysAgo: Math.max(0, Math.round((today.getTime() - day.getTime()) / DAY)),
+    daysAgo: daysAgoOf(w.date),
     time: w.createdAt ? new Date(w.createdAt).toTimeString().slice(0, 5) : '',
   };
 }
 // A field left out is left alone by the API. An empty project takes the project off.
 const toWire = (d: Partial<EntryDraft>) => ({ text: d.text, kind: d.kind, tags: d.tags, links: d.link === undefined ? undefined : [d.link], project: d.project, projectId: d.projectId, skills: d.skills, gif: d.gif, private: d.sensitive });
 
-const whole = (me: Partial<Profile>): Profile => ({ name: me.name ?? '', headline: me.headline ?? '', place: me.place ?? '', about: me.about ?? '', targetRole: me.targetRole ?? '', links: me.links ?? [] });
+const whole = (me: Partial<Profile>): Profile => ({ name: me.name ?? '', headline: me.headline ?? '', place: me.place ?? '', about: me.about ?? '', targetRole: me.targetRole ?? '', links: me.links ?? [], education: me.education ?? [] });
 
 // The app API (the contract is services/app/API.md): GET /me, POST /me, GET /entries, POST /entry,
 // POST /entry-remove. Who is asking is the sign-in token alone (`lib/api.ts` adds it); no id of a
@@ -88,7 +93,7 @@ const apiRepo: Repository = {
     const page = await api.get<{ entries?: WireEntry[]; next?: string | null }>(`/entries${before ? `?before=${encodeURIComponent(before)}` : ''}`);
     return { entries: (page.entries ?? []).map(fromWire), next: page.next ?? undefined };
   },
-  addEntry: async (draft) => fromWire((await api.post<Answer>('/entry', { ...toWire(draft), date: localDay() })).entry),
+  addEntry: async (draft) => fromWire((await api.post<Answer>('/entry', { ...toWire(draft), date: draft.date ?? localDay() })).entry),
   updateEntry: async (id, change) => fromWire((await api.post<Answer>('/entry', { id, ...toWire(change) })).entry),
   removeEntry: async (id) => { await api.post('/entry-remove', { id }); },
 };

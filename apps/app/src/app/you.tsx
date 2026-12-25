@@ -4,11 +4,13 @@ import { useRouter } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
+import { CompletionCard } from '@/components/completion';
 import { formStyles } from '@/components/forms';
 import { Button, Card, Check, Divider, Field, Label, Notice, Outside, Pill, Progress, Row, Screen, Segmented, Split, T, Toggle, Warn, initials, liveOr, useView } from '@/components/ui';
 import { Brand, Fonts, Spacing } from '@/constants/theme';
 import { live as api } from '@/data/live';
 import { BASE_RESUME, IDEAS, PERSON, PROFILE, USAGE } from '@/data/sample';
+import type { Education } from '@/data/repo';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,7 +26,9 @@ function ProfileCard() {
   const live = useLive();
   const { user } = useSession();
   const { profile, saveProfile, error, loading } = useStore();
-  const blank = { name: profile.name, headline: profile.headline, place: profile.place ?? '', targetRole: profile.targetRole ?? '', about: profile.about ?? '', links: (profile.links ?? []).join('\n') };
+  const router = useRouter();
+  const blank = { name: profile.name, headline: profile.headline, place: profile.place ?? '', targetRole: profile.targetRole ?? '', about: profile.about ?? '', links: (profile.links ?? []).join('\n'), education: (profile.education ?? []).map((e) => ({ ...e })) };
+  const setEdu = (i: number, patch: Partial<Education>) => set({ education: f.education.map((e, k) => (k === i ? { ...e, ...patch } : e)) });
   const [f, setF] = useState(blank);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   // The profile can arrive after this card is shown (a signed-in person), so follow it.
@@ -37,11 +41,11 @@ function ProfileCard() {
     if (!f.name.trim()) return;
     setState('saving');
     const links = f.links.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8);
-    setState((await saveProfile({ name: f.name.trim(), headline: f.headline.trim(), ...(live ? { place: f.place.trim(), targetRole: f.targetRole.trim(), about: f.about.trim(), links } : {}) })) ? 'saved' : 'failed');
+    setState((await saveProfile({ name: f.name.trim(), headline: f.headline.trim(), ...(live ? { place: f.place.trim(), targetRole: f.targetRole.trim(), about: f.about.trim(), links, education: f.education.map((e) => ({ school: e.school.trim(), degree: e.degree.trim(), start: e.start.trim(), end: e.end.trim() })).filter((e) => e.school || e.degree).slice(0, 10) } : {}) })) ? 'saved' : 'failed');
   };
   return (
     <Card>
-      <Label>Your profile</Label>
+      <Row style={styles.between}><Label>Your profile</Label><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Fill from a resume</Button></Row>
       <Row gap={Spacing.three}>
         <View style={styles.avatar} aria-hidden><T size="lg" bold style={styles.white}>{initials(profile.name)}</T></View>
         <View style={styles.flex}><T size="lg" bold>{profile.name || (loading ? 'Loading.' : 'No name yet')}</T><T size="sm" tone="soft">{profile.headline || 'No headline yet'}</T>{live && <T size="xs" tone="soft">{user?.email}</T>}</View>
@@ -53,9 +57,24 @@ function ProfileCard() {
         {live && <>
           <Field label="The role you want next" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer, platform" box={formStyles.whole} />
           <Field label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} />
-          <Field label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://…" box={formStyles.whole} />
+          <Field label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://" box={formStyles.whole} />
         </>}
       </View>
+      {live && (
+        <View style={styles.edu}>
+          <T size="xs" tone="soft">Education</T>
+          {f.education.map((e, i) => (
+            <View key={i} style={formStyles.grid}>
+              <Field accessibilityLabel={`Degree or course ${i + 1}`} value={e.degree} onChangeText={(degree) => setEdu(i, { degree })} maxLength={160} placeholder="Degree or course" box={formStyles.half} />
+              <Field accessibilityLabel={`School ${i + 1}`} value={e.school} onChangeText={(school) => setEdu(i, { school })} maxLength={120} placeholder="School" box={formStyles.half} />
+              <Field accessibilityLabel={`From year ${i + 1}`} value={e.start} onChangeText={(start) => setEdu(i, { start })} maxLength={7} placeholder="From, like 2014" box={formStyles.third} />
+              <Field accessibilityLabel={`To year ${i + 1}`} value={e.end} onChangeText={(end) => setEdu(i, { end })} maxLength={7} placeholder="To, like 2018" box={formStyles.third} />
+              <View style={styles.eduRemove}><Pill icon="trash-2" label={`Remove education ${i + 1}`} onPress={() => set({ education: f.education.filter((_, k) => k !== i) })}>Remove</Pill></View>
+            </View>
+          ))}
+          {f.education.length < 10 && <Row><Pill icon="plus" onPress={() => set({ education: [...f.education, { school: '', degree: '', start: '', end: '' }] })}>Add education</Pill></Row>}
+        </View>
+      )}
       <Row style={styles.between}>
         <T size="xs" tone="soft" style={styles.flex} accessibilityLiveRegion="polite">{state === 'failed' ? error ?? 'That did not save. Try again.' : state === 'saved' ? (live ? 'Saved.' : 'Changed, until you reload.') : state === 'saving' ? 'Saving.' : !f.name.trim() ? 'A name is needed.' : ''}</T>
         {changed && f.name.trim() !== '' && <Button onPress={save} disabled={state === 'saving'}>Save</Button>}
@@ -175,14 +194,15 @@ function LiveYou() {
           <SessionCard />
           <Card>
             <Label>In your account</Label>
-            <Row style={styles.between}><T size="sm">Entries</T><T size="sm" bold>{loading ? '…' : `${entries.length}${more ? '+' : ''}`}</T></Row>
+            <Row style={styles.between}><T size="sm">Entries</T><T size="sm" bold>{loading ? '' : `${entries.length}${more ? '+' : ''}`}</T></Row>
             <Row style={styles.between}><T size="sm">Companies</T><T size="sm" bold>{companies.length}</T></Row>
             <Row style={styles.between}><T size="sm">Projects</T><T size="sm" bold>{projects.length}</T></Row>
             <Row style={styles.between}><T size="sm">Skills</T><T size="sm" bold>{skills.length}</T></Row>
-            <Row><Button quiet onPress={() => router.navigate('/import')}>Import a resume</Button><Button quiet onPress={() => router.navigate('/connect')}>Connect Claude</Button></Row>
+            <Row><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Import a resume</Button><Button quiet icon="link-2" onPress={() => router.navigate('/connect')}>Connect Claude</Button></Row>
           </Card>
           <PrivacyCard />
         </>}>
+        {!failed && <CompletionCard />}
         {failed ? <Notice error={error} onRetry={reload} /> : <ProfileCard />}
         <DataCard />
       </Split>
@@ -210,7 +230,7 @@ function SampleYou() {
               <View style={styles.flex}><T size="lg" bold>{profile.name}</T><T size="sm" tone="soft">{profile.headline}</T><T size="xs" tone="soft">{PROFILE.place}</T></View>
               <Button quiet onPress={() => setTab('Account')}>Edit profile</Button>
             </Row>
-            <Row>{PROFILE.links.map((l) => <Pill key={l}>↗ {l}</Pill>)}</Row>
+            <Row>{PROFILE.links.map((l) => <Pill key={l} icon="link">{l}</Pill>)}</Row>
           </Card>
           <Card>
             <Row style={styles.between}><Label>Where you have worked</Label><Button quiet>Add</Button></Row>
@@ -250,9 +270,10 @@ function SampleYou() {
         <Split
           side={<>
             <SessionCard />
-            <Card><Label>Plan</Label><T size="lg" bold>Free</T><T size="sm" tone="soft">The log is free. The paid plan adds AI resumes and the learning plan.</T><Button>See the paid plan</Button></Card>
+            <Card><Label>Plan</Label><T size="lg" bold>Free</T><T size="sm" tone="soft">The log is free. The paid plan adds resumes written from your log and the learning plan.</T><Button>See the paid plan</Button></Card>
             <PrivacyCard />
           </>}>
+          <CompletionCard />
           <ProfileCard />
           <DataCard />
           <Card>
@@ -274,7 +295,7 @@ function SampleYou() {
               <Row key={name} style={styles.between}><View style={styles.flex}><T size="sm" bold>{name}</T><T size="xs" tone="soft">{what}</T></View><Pill>Planned</Pill></Row>
             ))}
           </Card>
-          <Card><Label>Vote on what gets built</Label>{IDEAS.map(([idea, votes, mine]) => <Row key={idea} style={styles.between}><T size="sm" style={styles.flex}>{idea}</T><Pill dot={mine ? Brand.orange : undefined} selected={mine}>▲ {votes}</Pill></Row>)}</Card>
+          <Card><Label>Vote on what gets built</Label>{IDEAS.map(([idea, votes, mine]) => <Row key={idea} style={styles.between}><T size="sm" style={styles.flex}>{idea}</T><Pill dot={mine ? Brand.orange : undefined} selected={mine} icon="arrow-up">{votes}</Pill></Row>)}</Card>
         </Split>
       )}
     </Screen>
@@ -288,6 +309,8 @@ const styles = StyleSheet.create({
   action: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   confirm: { gap: Spacing.two + 2 },
   between: { justifyContent: 'space-between', gap: Spacing.three },
+  edu: { gap: Spacing.two },
+  eduRemove: { justifyContent: 'center' },
   gapTop: { paddingTop: Spacing.two },
   use: { gap: 5 },
   white: { color: '#fff' },

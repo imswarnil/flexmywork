@@ -1,12 +1,11 @@
 // The pieces of the work log that more than one screen shows: the box you write in, one entry,
 // and the twelve-week picture of how often you wrote.
 import { Image } from 'expo-image';
-import { Link } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Brand, Spacing } from '@/constants/theme';
-import { KIND, WORK, companyOf, dayLabel, heat, looksSensitive, type Entry, type Kind } from '@/data/sample';
+import { KIND, PROFILE, WORK, companyOf, dayLabel, heat, looksSensitive, type Entry, type Kind } from '@/data/sample';
 import { live as api, type Gif } from '@/data/live';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
@@ -16,7 +15,12 @@ import { ApiError, messageOf } from '@/lib/api';
 import { useLive } from '@/lib/session';
 import { useDictation } from '@/lib/speech';
 
-import { Button, Card, DANGER, Field, Label, Pill, Row, T, Toggle, Warn } from './ui';
+import { data } from './editable';
+import { Flexa } from './flexa';
+import { Icon, type IconName } from './icon';
+import { Chevron, Drop } from './popover';
+import { SkillIcon } from './skill-icon';
+import { Button, Card, DANGER, Field, Label, Pill, Row, T, Warn } from './ui';
 
 // Set when the API says GIF search is not set up: the feature is then hidden until the page is reloaded.
 let gifsOff = false;
@@ -76,12 +80,117 @@ function parse(typed: string) {
   return { clean: typed.replace(/#[\w-]+/g, '').replace(/\s+/g, ' ').trim(), tags: (typed.match(/#[\w-]+/g) ?? []).map((t) => t.slice(1).toLowerCase()) };
 }
 
-export function Composer({ focusOn }: { focusOn?: number }) {
+type Option = { id: string; label: string; note?: string; icon?: string };
+
+/** A button that opens a list to pick from, with a box to search it and, when `onAdd` is given, a row
+ *  that makes a new one from what was typed. `many` keeps it open so several can be ticked. */
+function Picker({ icon, label, hint, value, options, onPick, onAdd, empty, many, skills, width = 300 }: {
+  icon: IconName; label: string; hint: string; value: string[]; options: Option[]; onPick: (id: string) => void;
+  onAdd?: (name: string) => Promise<string | null> | void; empty: string; many?: boolean; skills?: boolean; width?: number;
+}) {
+  const theme = useTheme();
+  const on = value.length > 0;
+  return (
+    <Drop bare scroll={false} width={width} hint={hint}
+      label={(open) => (
+        <View style={[styles.chip, { borderColor: open || on ? theme.text : theme.line, backgroundColor: theme.backgroundElement }]}>
+          <Icon name={icon} size={13} tone={on ? 'text' : 'soft'} />
+          <T size="xs" bold={on} numberOfLines={1} style={styles.chipText}>{label}</T>
+          <Chevron open={open} size={13} />
+        </View>
+      )}
+      menu={(close) => <PickerList options={options} value={value} empty={empty} many={many} skills={skills} onAdd={onAdd} onPick={(id) => { onPick(id); if (!many) close(); }} close={close} />} />
+  );
+}
+
+function PickerList({ options, value, onPick, onAdd, empty, many, skills, close }: { options: Option[]; value: string[]; onPick: (id: string) => void; onAdd?: (name: string) => Promise<string | null> | void; empty: string; many?: boolean; skills?: boolean; close: () => void }) {
+  const theme = useTheme();
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const words = q.trim().toLowerCase();
+  const shown = options.filter((o) => !words || `${o.label} ${o.note ?? ''}`.toLowerCase().includes(words));
+  const exact = options.some((o) => o.label.toLowerCase() === words);
+  const add = async () => {
+    if (!onAdd || !words || busy) return;
+    setBusy(true); setProblem(null);
+    const said = await onAdd(q.trim());
+    setBusy(false);
+    if (said) { setProblem(said); return; }
+    setQ('');
+    if (!many) close();
+  };
+  return (
+    <View style={styles.picker}>
+      <View style={[styles.pickerSearch, { borderColor: theme.line }]}>
+        <Icon name="search" size={14} tone="soft" />
+        <TextInput value={q} onChangeText={setQ} autoFocus placeholder={onAdd ? 'Search, or type a new one' : 'Search'} placeholderTextColor={theme.textSecondary} accessibilityLabel="Search this list" maxLength={80}
+          onSubmitEditing={() => { if (shown.length === 1) onPick(shown[0].id); else if (!exact) add(); }} style={[styles.pickerInput, { color: theme.text }]} />
+      </View>
+      <ScrollView style={styles.pickerList} contentContainerStyle={styles.pickerInner} keyboardShouldPersistTaps="handled">
+        {shown.map((o) => {
+          const picked = value.includes(o.id);
+          return (
+            <Pressable key={o.id} onPress={() => onPick(o.id)} accessibilityRole="menuitem" accessibilityState={{ selected: picked }}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.option, (hovered || pressed || picked) && { backgroundColor: theme.backgroundSelected }]}>
+              {skills && <SkillIcon name={o.label} icon={o.icon} size={16} />}
+              <View style={styles.optionText}><T size="sm" bold={picked} numberOfLines={1}>{o.label}</T>{!!o.note && <T size="xs" tone="soft" numberOfLines={1}>{o.note}</T>}</View>
+              {picked && <Icon name="check" size={15} color={Brand.teal} />}
+            </Pressable>
+          );
+        })}
+        {shown.length === 0 && !words && <T size="xs" tone="soft" style={styles.pickerNote}>{empty}</T>}
+        {shown.length === 0 && !!words && !onAdd && <T size="xs" tone="soft" style={styles.pickerNote}>Nothing matches that.</T>}
+        {onAdd && !!words && !exact && (
+          <Pressable onPress={add} disabled={busy} accessibilityRole="menuitem" style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.option, (hovered || pressed) && { backgroundColor: theme.backgroundSelected }]}>
+            <Icon name="plus" size={15} color={Brand.orange} />
+            <T size="sm" bold style={styles.optionText} numberOfLines={1}>{busy ? 'Adding.' : `Add "${q.trim()}"`}</T>
+          </Pressable>
+        )}
+        {problem && <Warn>{problem}</Warn>}
+      </ScrollView>
+      {many && <View style={[styles.pickerFoot, { borderColor: theme.line }]}><T size="xs" tone="soft" style={styles.optionText}>{value.length} picked</T><Button quiet onPress={close}>Done</Button></View>}
+    </View>
+  );
+}
+
+/** Private or not: one lock you press. No sentence beside it; the tip says what it means. */
+export function LockToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const theme = useTheme();
+  const tip = on ? 'Private: stays in your log, left out of resumes and answers. Press to share it with them again.' : 'Make this entry private: it stays in your log and is left out of resumes and answers.';
+  return (
+    <Pressable onPress={() => onChange(!on)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Private" accessibilityHint={tip} {...({ title: tip } as object)}
+      style={({ pressed }) => [styles.chip, { borderColor: on ? theme.text : theme.line, backgroundColor: on ? theme.text : theme.backgroundElement }, pressed && styles.pressed]}>
+      <Icon name={on ? 'lock' : 'unlock'} size={13} color={on ? theme.background : theme.textSecondary} />
+      <T size="xs" bold={on} style={on && { color: theme.background }}>Private</T>
+    </Pressable>
+  );
+}
+
+/** Shown while the microphone is on: a beating dot, moving bars, the last words heard, and Stop. */
+function Listening({ heard, onStop }: { heard: string; onStop: () => void }) {
+  const theme = useTheme();
+  const last = heard.split(' ').slice(-14).join(' ');
+  return (
+    <View style={[styles.listening, { backgroundColor: theme.accentBg, borderColor: Brand.orange }]} accessibilityRole="alert" accessibilityLabel="Listening. Speak now.">
+      <View style={styles.pulseWrap} aria-hidden><View style={styles.pulse} {...data({ pulse: '1' })} /><View style={styles.pulseDot} /></View>
+      <View style={styles.bars} aria-hidden>{[1, 2, 3, 4, 5].map((n) => <View key={n} style={[styles.barLine, { height: [10, 16, 12, 18, 9][n - 1] }]} {...data({ bar: `${n}` })} />)}</View>
+      <View style={styles.listenText}>
+        <T size="sm" bold style={{ color: theme.accentText }}>Listening</T>
+        <T size="xs" numberOfLines={2} accessibilityLiveRegion="polite" style={{ color: theme.accentText }}>{last ? `"${last}"` : 'Speak now. Your words appear in the box as you say them.'}</T>
+      </View>
+      <Pressable onPress={onStop} accessibilityRole="button" accessibilityLabel="Stop listening" style={({ pressed }) => [styles.stopButton, pressed && styles.pressed]}>
+        <View style={styles.stop} /><T size="sm" bold style={styles.white}>Stop</T>
+      </Pressable>
+    </View>
+  );
+}
+
+export function Composer({ focusOn, day }: { focusOn?: number; /** Write it under this day (2027-01-01) and not today. */ day?: string }) {
   const theme = useTheme();
   const live = useLive();
   const { add, entries, error } = useStore();
   const work = useWork();
-  const [projectId, setProjectId] = useState<string | undefined>();
   const [skillsOn, setSkillsOn] = useState<string[]>([]);
   const [gif, setGif] = useState<Gif | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
@@ -90,28 +199,71 @@ export function Composer({ focusOn }: { focusOn?: number }) {
   const [text, setText] = useState('');
   // Speak to write: what was heard is put after what was already in the box when recording began.
   const before = useRef('');
+  const [heard, setHeard] = useState('');
   const [voiceNote, setVoiceNote] = useState(false);
-  const voice = useDictation((heard) => setText([before.current, heard].filter(Boolean).join(' ')));
+  const voice = useDictation((said) => { setHeard(said); setText([before.current, said].filter(Boolean).join(' ')); });
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const stopVoice = () => { voice.stop(); input.current?.focus(); };
   const mic = () => {
-    if (voice.recording) { voice.stop(); input.current?.focus(); return; }
+    if (voice.recording) return stopVoice();
     before.current = text.trim();
+    setHeard('');
     voice.start();
     track('voice_used');
     // The first time, say plainly where the speech may go.
     try { if (!localStorage.getItem(VOICE_SEEN)) { setVoiceNote(true); localStorage.setItem(VOICE_SEEN, '1'); } } catch { setVoiceNote(true); }
   };
   const [kind, setKind] = useState<Kind>('shipped');
-  const [company, setCompany] = useState(WORK[0].name);
-  const [project, setProject] = useState<string | undefined>();
   const [sensitive, setSensitive] = useState(false);
   const [saving, setSaving] = useState(false);
-  const job = WORK.find((w) => w.name === company)!;
+  const [first, setFirst] = useState(false);   // the very first entry was just saved: Flexa dances
   const warn = looksSensitive(text) && !sensitive;
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
   useEffect(() => { if (focusOn) input.current?.focus(); }, [focusOn]);
   const { clean, tags } = parse(text);
-  // Live: the projects this person has already written under, the latest first.
-  const mine = [...new Set(entries.map((e) => e.project).filter((p): p is string => !!p))].slice(0, 6);
+
+  // Where it belongs. A signed-in person picks from their saved companies and projects; on sample data
+  // the lists are the made-up person's, and anything added lives until the page is reloaded.
+  const [made, setMade] = useState<{ companies: string[]; projects: Record<string, string[]> }>({ companies: [], projects: {} });
+  const [companyId, setCompanyId] = useState<string | undefined>(live ? undefined : WORK[0].name);
+  const [projectId, setProjectId] = useState<string | undefined>();
+  const [typedProject, setTypedProject] = useState<string | undefined>();   // live, before any project is saved
+  const companies: Option[] = live
+    ? work.companies.map((c) => ({ id: c.id, label: c.name, note: [c.role, c.confidential ? 'confidential' : ''].filter(Boolean).join(' · ') }))
+    : [...WORK.map((w) => ({ id: w.name, label: w.name, note: w.role || w.industry })), ...made.companies.map((c) => ({ id: c, label: c, note: 'added just now' }))];
+  const sampleProjects = (c: string) => [...(WORK.find((w) => w.name === c)?.projects ?? []), ...(made.projects[c] ?? [])];
+  const projects: Option[] = live
+    ? work.projects.filter((p) => !companyId || p.companyId === companyId).map((p) => ({ id: p.id, label: p.name, note: work.companies.find((c) => c.id === p.companyId)?.name ?? 'Side project' }))
+    : (companyId ? [companyId] : companies.map((c) => c.id)).flatMap((c) => sampleProjects(c).map((p) => ({ id: p, label: p, note: c })));
+  const company = companies.find((c) => c.id === companyId);
+  const project = live ? work.projects.find((p) => p.id === projectId) : undefined;
+  const projectName = live ? project?.name ?? typedProject : projectId;
+  const pickCompany = (id: string) => { const next = companyId === id ? undefined : id; setCompanyId(next); setProjectId(undefined); track('company_picked', { is_new: false }); };
+  const pickProject = (id: string) => {
+    const next = projectId === id ? undefined : id;
+    setProjectId(next); setTypedProject(undefined);
+    // A project says which company it is under.
+    if (next) setCompanyId(live ? work.projects.find((p) => p.id === next)?.companyId ?? companyId : companyOf(next) === 'Personal' && !WORK.some((w) => w.projects.includes(next)) ? companyId : companyOf(next));
+    track('project_picked', { is_new: false });
+  };
+  const addCompany = async (name: string) => {
+    if (!live) { setMade((m) => ({ ...m, companies: [...m.companies, name] })); setCompanyId(name); setProjectId(undefined); track('company_picked', { is_new: true }); return null; }
+    const out = await work.addCompany(name.slice(0, 80));
+    if (typeof out === 'string') return out;
+    setCompanyId(out.id); setProjectId(undefined); track('company_picked', { is_new: true });
+    return null;
+  };
+  const addProject = async (name: string) => {
+    if (!live) { const c = companyId ?? 'Personal'; setMade((m) => ({ ...m, projects: { ...m.projects, [c]: [...(m.projects[c] ?? []), name] } })); setCompanyId(c); setProjectId(name); track('project_picked', { is_new: true }); return null; }
+    const out = await work.addProject(name.slice(0, 80), companyId);
+    if (typeof out === 'string') return out;
+    setProjectId(out.id); setTypedProject(undefined); track('project_picked', { is_new: true });
+    return null;
+  };
+  const skillOptions: Option[] = live ? work.skills.map((k) => ({ id: k.name, label: k.name, icon: k.icon, note: k.level })) : PROFILE.skills.map((k) => ({ id: k, label: k }));
+  const allSkills = [...skillOptions, ...skillsOn.filter((k) => !skillOptions.some((o) => o.id === k)).map((k) => ({ id: k, label: k, note: 'new' }))];
+  const pickSkill = (name: string) => setSkillsOn((all) => (all.includes(name) ? all.filter((x) => x !== name) : all.length < 10 ? [...all, name] : all));
+  const iconOf = (name: string) => skillOptions.find((o) => o.id === name)?.icon;
+
   const save = async () => {
     if (clean.length < 3) { input.current?.focus(); return; }
     if (saving) return;
@@ -119,11 +271,14 @@ export function Composer({ focusOn }: { focusOn?: number }) {
     setSaving(true);
     // What was typed is cleared only once it is saved, so a refused entry is not lost.
     const saved = live
-      ? await add(clean, kind, tags, work.projects.length ? undefined : project?.trim() || undefined, sensitive, { projectId, skills: skillsOn.length ? skillsOn : undefined, gif: gif?.gif })
-      : await add(clean, kind, tags, project ?? job.projects[0], sensitive);
+      ? await add(clean, kind, tags, projectId ? undefined : typedProject?.trim() || undefined, sensitive, { projectId, skills: skillsOn.length ? skillsOn : undefined, gif: gif?.gif, date: day })
+      : await add(clean, kind, tags, projectId ?? sampleProjects(companyId ?? WORK[0].name)[0], sensitive, { skills: skillsOn.length ? skillsOn : undefined, date: day });
     setSaving(false);
     if (!saved) return;
-    setText('');
+    if (entries.length === 0) setFirst(true);
+    // A skill typed here for the first time is now in the skills list too: fetch it, with its icon.
+    if (live && skillsOn.some((k) => !work.skills.some((x) => x.name.toLowerCase() === k.toLowerCase()))) work.reload();
+    setText(''); setHeard('');
     setSensitive(false);
     setSkillsOn([]); setGif(null); setGifOpen(false);
   };
@@ -135,57 +290,39 @@ export function Composer({ focusOn }: { focusOn?: number }) {
         placeholderTextColor={theme.textSecondary} accessibilityLabel="New entry"
         style={[styles.input, { color: theme.text }]}
       />
-      <Row style={styles.between}>
-        <Row>
-          {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(k)}>{KIND[k].label}</Pill>)}
-          {tags.map((t) => <Pill key={t}>#{t}</Pill>)}
-        </Row>
-        <Row>
-          {voice.supported && (
-            <Pressable onPress={mic} accessibilityRole="button" accessibilityState={{ selected: voice.recording }}
-              accessibilityLabel={voice.recording ? 'Stop recording' : 'Speak your entry'}
-              style={({ pressed }) => [styles.mic, { borderColor: voice.recording ? DANGER : theme.line, backgroundColor: voice.recording ? DANGER : theme.backgroundElement }, pressed && styles.pressed]}>
-              {voice.recording ? <View style={styles.stop} /> : <MicIcon color={theme.text} />}
-              <T size="sm" bold style={voice.recording && styles.white}>{voice.recording ? 'Stop' : 'Speak'}</T>
-            </Pressable>
-          )}
-          <Button onPress={save} disabled={saving}>{saving && live ? 'Saving.' : 'Save entry'}</Button>
-        </Row>
-      </Row>
-      {voice.recording && <Row gap={6} accessibilityLiveRegion="polite"><View style={styles.live} /><T size="xs" tone="soft">Listening. Your words appear above. Press Stop, then read it through before you save.</T></Row>}
+      {voice.recording && <Listening heard={heard} onStop={stopVoice} />}
       {voiceNote && <T size="xs" tone="soft">Your browser turns the speech into text, not us. In some browsers that happens on the browser maker&apos;s servers.</T>}
       {voice.problem && <Warn>{voice.problem}</Warn>}
-      {live ? <>
-        {work.projects.length > 0
-          ? <Row accessibilityRole="radiogroup" accessibilityLabel="Project"><Label>Project</Label>{work.projects.slice(0, 12).map((p) => <Pill key={p.id} selected={projectId === p.id} onPress={() => setProjectId(projectId === p.id ? undefined : p.id)}>{p.name}</Pill>)}<Link href="/projects"><T size="xs" tone="soft">+ add</T></Link></Row>
-          : <>
-            <Field label="Project (optional)" value={project ?? ''} onChangeText={setProject} maxLength={80} placeholder="What this was part of" />
-            {mine.length > 0 && <Row>{mine.map((p) => <Pill key={p} selected={project === p} onPress={() => setProject(project === p ? undefined : p)}>{p}</Pill>)}</Row>}
-            {!work.loading && <Link href="/projects"><T size="xs" tone="soft">Add your projects once, then pick one here →</T></Link>}
-          </>}
-        {work.skills.length > 0 && <Row accessibilityLabel="Skills this entry shows"><Label>Skills</Label>{work.skills.slice(0, 16).map((k) => { const on = skillsOn.includes(k.name); return <Pill key={k.id} selected={on} onPress={() => setSkillsOn(on ? skillsOn.filter((x) => x !== k.name) : skillsOn.length < 10 ? [...skillsOn, k.name] : skillsOn)}>{k.name}</Pill>; })}</Row>}
-        {!noGifs && <>
-          <Row>
-            <Pill selected={gifOpen} onPress={() => setGifOpen(!gifOpen)}>{gif ? 'Change the GIF' : '+ GIF'}</Pill>
-            {gif && <Pill onPress={() => setGif(null)}>Remove the GIF</Pill>}
-          </Row>
-          {gif && !gifOpen && <Image source={{ uri: gif.small }} style={styles.gifChosen} contentFit="cover" alt={gif.title || 'The GIF for this entry'} />}
-          {gifOpen && <GifPicker onPick={(g) => { setGif(g); setGifOpen(false); }} onOff={gifOff} />}
-        </>}
-      </> : <>
-        <Row><Label>Company</Label>{WORK.map((w) => <Pill key={w.name} selected={company === w.name} onPress={() => { setCompany(w.name); setProject(undefined); }}>{w.name}</Pill>)}<T size="xs" tone="soft">{job.industry}</T></Row>
-        <Row><Label>Project</Label>{job.projects.map((p) => <Pill key={p} selected={project === p} onPress={() => setProject(project === p ? undefined : p)}>{p}</Pill>)}</Row>
-      </>}
-      <Toggle on={sensitive} onChange={setSensitive}>🔒 Private entry: kept in your log, never read by us or put on a resume</Toggle>
+      <Row accessibilityRole="radiogroup" accessibilityLabel="Kind of entry">
+        {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(k)}>{KIND[k].label}</Pill>)}
+        {tags.map((t) => <Pill key={t} icon="hash">{t}</Pill>)}
+      </Row>
+      {skillsOn.length > 0 && <Row accessibilityLabel="Skills this entry shows">{skillsOn.map((k) => <Pill key={k} lead={<SkillIcon name={k} icon={iconOf(k)} size={13} />} onRemove={() => pickSkill(k)}>{k}</Pill>)}</Row>}
+      <View style={[styles.bar, { borderColor: theme.line }]}>
+        <Row gap={6} style={styles.barLeft}>
+          <Picker icon="briefcase" hint="Company" label={company?.label ?? 'Company'} value={companyId ? [companyId] : []} options={companies} onPick={pickCompany} onAdd={addCompany} empty="No companies yet. Type a name to add the first." />
+          <Picker icon="folder" hint="Project" label={projectName || 'Project'} value={projectId ? [projectId] : []} options={projects} onPick={pickProject} onAdd={addProject} empty={company ? `No projects at ${company.label} yet. Type a name to add one.` : 'No projects yet. Type a name to add the first.'} />
+          <Picker icon="award" hint="Skills this entry shows" label={skillsOn.length ? `${skillsOn.length} ${skillsOn.length === 1 ? 'skill' : 'skills'}` : 'Skills'} value={skillsOn} options={allSkills} onPick={pickSkill} onAdd={(name) => { pickSkill(name.slice(0, 40)); }} many skills empty="No skills yet. Type one to add it." />
+          {live && !noGifs && <Pressable onPress={() => setGifOpen(!gifOpen)} accessibilityRole="button" accessibilityState={{ expanded: gifOpen }} accessibilityLabel={gif ? 'Change the GIF' : 'Add a GIF'} style={[styles.chip, { borderColor: gifOpen || gif ? theme.text : theme.line, backgroundColor: theme.backgroundElement }]}><Icon name="image" size={13} tone={gif ? 'text' : 'soft'} /><T size="xs" bold={!!gif}>GIF</T></Pressable>}
+          <LockToggle on={sensitive} onChange={setSensitive} />
+        </Row>
+        <Row gap={Spacing.two} style={styles.barRight}>
+          {voice.supported && !voice.recording && (
+            <Pressable onPress={mic} accessibilityRole="button" accessibilityLabel="Speak your entry" {...({ title: 'Speak your entry' } as object)}
+              style={({ pressed }) => [styles.mic, { borderColor: theme.line, backgroundColor: theme.backgroundElement }, pressed && styles.pressed]}>
+              <Icon name="mic" size={15} /><T size="sm" bold>Speak</T>
+            </Pressable>
+          )}
+          <Button onPress={save} disabled={saving} icon="check">{saving && live ? 'Saving.' : day ? 'Save to this day' : 'Save entry'}</Button>
+        </Row>
+      </View>
+      {gif && !gifOpen && <Row><Image source={{ uri: gif.small }} style={styles.gifChosen} contentFit="cover" alt={gif.title || 'The GIF for this entry'} /><Pill icon="x" onPress={() => setGif(null)}>Remove the GIF</Pill></Row>}
+      {gifOpen && <GifPicker onPick={(g) => { setGif(g); setGifOpen(false); }} onOff={gifOff} />}
+      {first && <Row gap={Spacing.three} style={styles.first} accessibilityLiveRegion="polite"><Flexa mood="dance" size={56} /><View style={styles.optionText}><T bold>Your first entry. Got it.</T><T size="sm" tone="soft">Future you says thanks. One line a day is all it takes.</T></View></Row>}
       {warn && <Warn>This looks like it may hold something sensitive (a secret, a customer or a number). Take it out, or mark the entry private.</Warn>}
       {error && <Warn>{error}</Warn>}
     </Card>
   );
-}
-
-/** A small microphone, drawn from two shapes so no icon file is needed. */
-function MicIcon({ color }: { color: string }) {
-  return <View style={styles.micIcon} aria-hidden><View style={[styles.micHead, { backgroundColor: color }]} /><View style={[styles.micStand, { borderColor: color }]} /></View>;
 }
 
 /** Change or remove one entry, where it stands. */
@@ -207,12 +344,12 @@ function EntryActions({ entry }: { entry: Entry }) {
   if (mode === 'edit') return (
     <View style={styles.editing}>
       <Field label="Change this entry. #tags work here too." value={text} onChangeText={setText} tall maxLength={2000} />
-      <Toggle on={sensitive} onChange={setSensitive}>🔒 Private entry</Toggle>
+      <Row><LockToggle on={sensitive} onChange={setSensitive} /></Row>
       <Row><Button onPress={save}>Save</Button><Button quiet onPress={() => setMode('idle')}>Cancel</Button>{entry.gif && <Button quiet onPress={async () => { setMode('busy'); await update(entry.id, { gif: '' }); setMode('idle'); }}>Remove the GIF</Button>}</Row>
     </View>
   );
   if (mode === 'remove') return <Row><T size="sm">Remove this entry for good?</T><Button danger onPress={drop}>Remove</Button><Button quiet onPress={() => setMode('idle')}>Keep</Button></Row>;
-  return <Row><Pill onPress={open}>Edit</Pill><Pill onPress={() => setMode('remove')}>Remove</Pill></Row>;
+  return <Row><Pill icon="edit-2" onPress={open}>Edit</Pill><Pill icon="trash-2" onPress={() => setMode('remove')}>Remove</Pill></Row>;
 }
 
 /** Where an entry belongs: company and project on sample data; in a person's own log the saved
@@ -228,23 +365,30 @@ function usePlace(entry: Entry) {
   return company ? `${company.name} · ${saved.name}` : saved.name;
 }
 
-export function EntryRow({ entry, compact }: { entry: Entry; compact?: boolean }) {
-  const theme = useTheme();
+/** The small lines under an entry: tags, where it belongs, its link, and the skills it shows. */
+export function EntryMeta({ entry }: { entry: Entry }) {
   const place = usePlace(entry);
+  const { skills } = useWork();
+  if (!entry.tags.length && !place && !entry.link && !entry.skills?.length) return null;
+  return (
+    <Row>
+      {entry.tags.map((t) => <Pill key={t} icon="hash">{t}</Pill>)}
+      {entry.skills?.map((k) => <Pill key={k} lead={<SkillIcon name={k} icon={skills.find((x) => x.name === k)?.icon} size={13} />}>{k}</Pill>)}
+      {place && <Row gap={4} style={styles.nowrap}><Icon name="folder" size={12} tone="soft" /><T size="xs" tone="soft">{place}</T></Row>}
+      {entry.link && <Row gap={4} style={styles.nowrap}><Icon name="link" size={12} tone="soft" /><T size="xs" tone="soft" numberOfLines={1}>{entry.link}</T></Row>}
+    </Row>
+  );
+}
+
+export function EntryRow({ entry, compact, last }: { entry: Entry; compact?: boolean; last?: boolean }) {
+  const theme = useTheme();
   return (
     <View style={styles.entry}>
-      <View style={styles.rail}><View style={[styles.node, { backgroundColor: KIND[entry.kind].color }]} /><View style={[styles.line, { backgroundColor: theme.line }]} /></View>
-      <View style={styles.entryBody}>
-        <Row><Label>{entry.time} · {KIND[entry.kind].label}</Label>{entry.sensitive && <Pill>🔒 Private</Pill>}</Row>
+      <View style={styles.rail}><View style={[styles.node, { backgroundColor: KIND[entry.kind].color }]} />{!last && <View style={[styles.line, { backgroundColor: theme.line }]} />}</View>
+      <View style={[styles.entryBody, last && styles.entryLast]}>
+        <Row><Label>{[entry.time, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
         <T numberOfLines={compact ? 2 : undefined}>{entry.text}</T>
-        {!compact && (
-          <Row>
-            {entry.tags.map((t) => <Pill key={t}>#{t}</Pill>)}
-            {place && <T size="xs" tone="soft">▸ {place}</T>}
-            {entry.link && <T size="xs" tone="soft">↗ {entry.link}</T>}
-          </Row>
-        )}
-        {!compact && !!entry.skills?.length && <Row>{entry.skills.map((k) => <Pill key={k} dot={Brand.teal}>{k}</Pill>)}</Row>}
+        {!compact && <EntryMeta entry={entry} />}
         {!compact && entry.gif && <Image source={{ uri: entry.gif }} style={styles.gifShown} contentFit="cover" alt="The GIF on this entry" />}
         {!compact && <EntryActions entry={entry} />}
       </View>
@@ -254,16 +398,14 @@ export function EntryRow({ entry, compact }: { entry: Entry; compact?: boolean }
 
 /** One entry as a card, for the card view. */
 export function EntryCard({ entry }: { entry: Entry }) {
-  const place = usePlace(entry);
   return (
     <Card style={styles.entryCard}>
       <View style={[styles.stripe, { backgroundColor: KIND[entry.kind].color }]} />
-      <Label>{dayLabel(entry.daysAgo)} · {KIND[entry.kind].label}</Label>
+      <Row><Label>{dayLabel(entry.daysAgo)} · {KIND[entry.kind].label}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
       <T>{entry.text}</T>
       <View style={styles.grow} />
       {entry.gif && <Image source={{ uri: entry.gif }} style={styles.gifShown} contentFit="cover" alt="The GIF on this entry" />}
-      {(place || entry.sensitive) && <T size="xs" tone="soft">{place ? `▸ ${place}` : ''}{entry.sensitive ? `${place ? '  ·  ' : ''}🔒 private` : ''}</T>}
-      <Row>{entry.tags.map((t) => <Pill key={t}>#{t}</Pill>)}</Row>
+      <EntryMeta entry={entry} />
     </Card>
   );
 }
@@ -290,7 +432,6 @@ export function Heat() {
 
 const styles = StyleSheet.create({
   input: { minHeight: 76, fontSize: 16, lineHeight: 23, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
-  between: { justifyContent: 'space-between', gap: Spacing.three },
   entry: { flexDirection: 'row', gap: Spacing.two + 4 },
   rail: { alignItems: 'center', width: 12, paddingTop: 4 },
   node: { width: 10, height: 10, borderRadius: 5 },
@@ -309,11 +450,32 @@ const styles = StyleSheet.create({
   gifShown: { width: 200, maxWidth: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
   white: { color: '#fff' },
   mic: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 6 },
-  micIcon: { width: 12, height: 17, alignItems: 'center' },
-  micHead: { width: 7, height: 11, borderRadius: 4 },
-  micStand: { position: 'absolute', top: 5, width: 12, height: 9, borderWidth: 1.5, borderTopWidth: 0, borderBottomLeftRadius: 6, borderBottomRightRadius: 6 },
   stop: { width: 10, height: 10, borderRadius: 2, backgroundColor: '#fff' },
-  live: { width: 8, height: 8, borderRadius: 4, backgroundColor: DANGER },
+  nowrap: { flexWrap: 'nowrap', flexShrink: 1 },
+  first: { flexWrap: 'nowrap', paddingVertical: Spacing.two },
+  entryLast: { paddingBottom: 0 },
+  bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.two + 4, marginTop: 2 },
+  barLeft: { flexShrink: 1 },
+  barRight: { marginLeft: 'auto', flexWrap: 'nowrap' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 11, maxWidth: 220 },
+  chipText: { flexShrink: 1 },
+  picker: { flexShrink: 1, maxHeight: 380 },
+  pickerSearch: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two + 4, borderBottomWidth: 1 },
+  pickerInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + 2, fontSize: 14, ...({ outlineStyle: 'none' } as object) },
+  pickerList: { flexGrow: 0 },
+  pickerInner: { padding: 6, gap: 2 },
+  pickerNote: { padding: Spacing.two + 2 },
+  pickerFoot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 4 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 9 },
+  optionText: { flex: 1, minWidth: 0 },
+  listening: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three },
+  pulseWrap: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
+  pulse: { position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: Brand.orange },
+  pulseDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Brand.orange },
+  bars: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 20 },
+  barLine: { width: 3, borderRadius: 2, backgroundColor: Brand.orange },
+  listenText: { flex: 1, minWidth: 0, gap: 1 },
+  stopButton: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: DANGER, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 6 },
   heatWrap: { gap: Spacing.two },
   heat: { flexDirection: 'row', gap: 4 },
   week: { flex: 1, gap: 4, maxWidth: 22 },

@@ -1,12 +1,18 @@
 // Import a resume: pick a PDF or Word file, it is turned into text in the browser, you check the
-// text, and only the text is saved. The API then sorts it into jobs, education and skills (by
-// headings and dates, no AI), and you tick which companies and skills to add to your account.
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+// text, and only the text is saved. The API then sorts it into a profile, jobs, projects, education
+// and skills (by headings and dates, no model), and you tick what to put into your account.
+// Nothing is added on its own. A guest sees the made-up person's resume sorted the same way.
+import { useRouter } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Check, Label, Notice, Pill, Row, Screen, Split, T, Warn } from '@/components/ui';
-import { Brand, Fonts, Spacing } from '@/constants/theme';
+import { SkillIcon } from '@/components/skill-icon';
+import { Button, Card, Check, Done, Label, Notice, Pill, Row, Screen, Split, T, Tick, Warn } from '@/components/ui';
+import { Fonts, Spacing } from '@/constants/theme';
 import { live, monthLabel, type Parsed, type SavedResume } from '@/data/live';
+import { GUEST_LINE, SAMPLE_PARSED, applyResume, type Apply } from '@/data/more';
+import { BASE_RESUME } from '@/data/sample';
+import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
@@ -16,21 +22,27 @@ import { useLive } from '@/lib/session';
 
 const MAX = 60000;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const PROFILE_PARTS = ['name', 'headline', 'place', 'about', 'links', 'education'] as const;
+type Part = (typeof PROFILE_PARTS)[number];
+const PART_NAME: Record<Part, string> = { name: 'Name', headline: 'Headline', place: 'Where you are', about: 'About you', links: 'Links', education: 'Education' };
 
-function Tick({ on, onChange, children, label }: { on: boolean; onChange: (on: boolean) => void; children: React.ReactNode; label: string }) {
+function Group({ title, note, children, action }: { title: string; note: string; children: ReactNode; action?: ReactNode }) {
   const theme = useTheme();
   return (
-    <Pressable onPress={() => onChange(!on)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} style={styles.tick}>
-      <View style={[styles.box, { borderColor: on ? Brand.teal : theme.line, backgroundColor: on ? Brand.teal : 'transparent' }]}>{on && <T size="xs" bold style={styles.white}>✓</T>}</View>
-      <View style={styles.flex}>{children}</View>
-    </Pressable>
+    <View style={[styles.group, { borderColor: theme.line }]}>
+      <Row style={styles.between}><T bold>{title}</T><Row><T size="xs" tone="soft">{note}</T>{action}</Row></Row>
+      {children}
+    </View>
   );
 }
 
 export default function Import() {
   const theme = useTheme();
+  const router = useRouter();
   const isLive = useLive();
   const work = useWork();
+  const { profile, putProfile } = useStore();
   const [saved, setSaved] = useState<SavedResume | null>(null);
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [loading, setLoading] = useState(isLive);
@@ -38,21 +50,39 @@ export default function Import() {
   const [text, setText] = useState('');
   const [state, setState] = useState<'idle' | 'reading' | 'saving' | 'adding'>('idle');
   const [problem, setProblem] = useState<string | null>(null);
+  const [parts, setParts] = useState<Part[]>([]);
   const [jobs, setJobs] = useState<number[]>([]);       // indexes into parsed.experience
+  const [projs, setProjs] = useState<number[]>([]);     // indexes into parsed.projects
   const [skills, setSkills] = useState<string[]>([]);
   const [result, setResult] = useState<string | null>(null);
 
+  // What the resume says for each part of the profile, and what the profile holds now.
+  const found = (p: Parsed): Record<Part, string> => ({
+    name: p.name, headline: p.headline ?? '', place: p.place ?? '', about: p.summary, links: (p.links ?? []).join('\n'),
+    education: p.education.map((e) => [e.degree, e.school, [e.start, e.end].filter(Boolean).join(' to ')].filter(Boolean).join(', ')).join('\n'),
+  });
+  const held: Record<Part, string> = {
+    name: profile.name, headline: profile.headline, place: profile.place ?? '', about: profile.about ?? '', links: (profile.links ?? []).join('\n'),
+    education: (profile.education ?? []).map((e) => [e.degree, e.school, [e.start, e.end].filter(Boolean).join(' to ')].filter(Boolean).join(', ')).join('\n'),
+  };
   // What the person already has, so those start unticked.
   const hasCompany = (x: Parsed['experience'][number]) => work.companies.some((c) => same(c.name, x.company) && same(c.role, x.title) && c.start === x.start);
+  const hasProject = (n: string) => work.projects.some((p) => same(p.name, n));
   const hasSkill = (s: string) => work.skills.some((k) => same(k.name, s));
   const show = (p: Parsed | null) => {
     setParsed(p);
+    const f = p ? found(p) : null;
+    // A part of the profile is ticked only when the profile has nothing there: nothing is replaced unless you tick it.
+    setParts(f ? PROFILE_PARTS.filter((k) => f[k] && (!isLive || !held[k])) : []);
     setJobs(p ? p.experience.map((x, i) => (x.company && !hasCompany(x) ? i : -1)).filter((i) => i >= 0) : []);
+    setProjs(p ? (p.projects ?? []).map((x, i) => (x.name && !hasProject(x.name) ? i : -1)).filter((i) => i >= 0) : []);
     setSkills(p ? p.skills.filter((s) => !hasSkill(s)) : []);
   };
 
   useEffect(() => {
-    if (!isLive) return;
+    // A guest: the made-up person's resume, already sorted, so the whole page can be tried.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sample data shown after the first paint
+    if (!isLive) { setName('asha-resume.pdf'); setText(BASE_RESUME); show(SAMPLE_PARSED); return; }
     let gone = false;
     live.resume().then((r) => { if (gone) return; setSaved(r.resume); if (r.resume?.text) { setText(r.resume.text); setName(r.resume.name); } show(r.parsed); setLoading(false); }, () => { if (!gone) setLoading(false); });
     return () => { gone = true; };
@@ -82,21 +112,38 @@ export default function Import() {
     catch (e) { setProblem(messageOf(e)); }
     setState('idle');
   };
+  const nothing = parts.length === 0 && jobs.length === 0 && projs.length === 0 && skills.length === 0;
   const add = async () => {
-    if (!parsed) return;
+    if (!parsed || nothing) return;
+    if (!isLive) { setResult(`${GUEST_LINE} Sign in and this fills your own profile.`); return; }
     setState('adding'); setProblem(null);
     try {
-      const companies = jobs.map((i) => parsed.experience[i]).map((x) => ({ name: x.company, role: x.title, start: x.start, end: x.current ? '' : x.end, place: x.place }));
-      const out = await live.applyResume(companies.slice(0, 20), skills.slice(0, 100));
-      work.merge(out.companies, out.skills);
-      track('resume_imported', { companies: out.companies.length, skills: out.skills.length });
-      setResult(`Added ${out.companies.length} ${out.companies.length === 1 ? 'company' : 'companies'} and ${out.skills.length} ${out.skills.length === 1 ? 'skill' : 'skills'}.${out.skipped ? ` ${out.skipped} were already there.` : ''}`);
-      setJobs([]); setSkills([]);
+      const f = found(parsed);
+      const body: Apply = {};
+      if (parts.length) body.profile = {
+        ...(parts.includes('name') ? { name: f.name.slice(0, 80) } : {}), ...(parts.includes('headline') ? { headline: f.headline.slice(0, 160) } : {}),
+        ...(parts.includes('place') ? { place: f.place.slice(0, 80) } : {}), ...(parts.includes('about') ? { about: f.about.slice(0, 1000) } : {}),
+        ...(parts.includes('links') ? { links: (parsed.links ?? []).slice(0, 8) } : {}),
+        ...(parts.includes('education') ? { education: parsed.education.slice(0, 10).map((e) => ({ school: e.school.slice(0, 120), degree: e.degree.slice(0, 160), start: e.start, end: e.end })) } : {}),
+      };
+      if (jobs.length) body.companies = jobs.slice(0, 20).map((i) => parsed.experience[i]).map((x) => ({ name: x.company, role: x.title, start: x.start, end: x.current ? '' : x.end, place: x.place }));
+      if (projs.length) body.projects = projs.slice(0, 20).map((i) => (parsed.projects ?? [])[i]).map((x) => ({ name: x.name, about: x.about, tech: x.tech, links: x.links }));
+      if (skills.length) body.skills = skills.slice(0, 100);
+      const out = await applyResume(body);
+      if (out.profile) putProfile(out.profile);
+      work.merge(out.companies ?? [], out.skills ?? [], out.projects ?? []);
+      track('resume_imported', { companies: out.companies?.length ?? 0, skills: out.skills?.length ?? 0 });
+      track('resume_applied', { profile: !!out.profile, companies: out.companies?.length ?? 0, projects: out.projects?.length ?? 0, skills: out.skills?.length ?? 0 });
+      const did = [out.profile ? 'your profile' : '', out.companies?.length ? count(out.companies.length, 'company', 'companies') : '', out.projects?.length ? count(out.projects.length, 'project', 'projects') : '', out.skills?.length ? count(out.skills.length, 'skill', 'skills') : ''].filter(Boolean);
+      setResult(`${did.length ? `Filled in ${did.join(', ')}.` : 'Nothing new to add.'}${out.skipped ? ` ${out.skipped} ${out.skipped === 1 ? 'was' : 'were'} already there.` : ''}`);
+      setParts([]); setJobs([]); setProjs([]); setSkills([]);
     } catch (e) { setProblem(messageOf(e)); }
     setState('idle');
   };
   const toggle = <V,>(all: V[], one: V) => (all.includes(one) ? all.filter((x) => x !== one) : [...all, one]);
   const busy = state !== 'idle';
+  const f = parsed ? found(parsed) : null;
+  const projects = parsed?.projects ?? [];
 
   return (
     <Screen title="Import a resume" lede="Start from the resume you already have. The file stays on your device: only its text is saved, after you have checked it.">
@@ -106,18 +153,18 @@ export default function Import() {
             <Label>How it works</Label>
             <Check done>Your browser reads the PDF or Word file. The file is not uploaded.</Check>
             <Check done>You check and correct the text.</Check>
-            <Check done>The text is sorted by its headings and dates. No AI is used, so check what it found.</Check>
-            <Check done>You tick the companies and skills to add. Nothing is added on its own.</Check>
+            <Check done>The text is sorted by its headings and dates. Nothing is guessed, so check what it found.</Check>
+            <Check done>You tick what goes into your profile, companies, projects and skills. Nothing is added on its own.</Check>
           </Card>
           {saved && <Card><Label>Saved resume</Label><T bold>{saved.name}</T><T size="sm" tone="soft">Saved {new Date(saved.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Saving a new one replaces it.</T></Card>}
-          {!isLive && <Card><Label>Guest mode</Label><T size="sm" tone="soft">You can pick a file and see the text your browser reads from it. Saving and sorting it needs an account.</T></Card>}
+          {!isLive && <Card><Label>Guest mode</Label><T size="sm" tone="soft">This is a made-up person&apos;s resume, sorted the way yours would be. You can pick your own file to see the text your browser reads from it. Saving it needs an account.</T></Card>}
         </>}>
         {loading ? <Notice loading>Looking for a saved resume.</Notice> : <>
           <Card>
             <Row style={styles.between}>
               <View style={styles.flex}><Label>1 · The file</Label><T size="sm" tone="soft">{name || 'PDF, Word (.docx) or plain text, up to 10 MB.'}</T></View>
               {canReadFiles
-                ? <Button onPress={pick} disabled={busy}>{state === 'reading' ? 'Reading.' : name ? 'Pick another file' : 'Pick a file'}</Button>
+                ? <Button icon="upload" onPress={pick} disabled={busy}>{state === 'reading' ? 'Reading.' : name ? 'Pick another file' : 'Pick a file'}</Button>
                 : <T size="xs" tone="soft">Picking a file works in the browser for now. Paste the text below.</T>}
             </Row>
             <Label>2 · Check the text</Label>
@@ -131,38 +178,74 @@ export default function Import() {
             {problem && <Warn>{problem}</Warn>}
           </Card>
 
-          {parsed && (
+          {parsed && f && (
             <Card>
-              <Label>3 · What we found. Tick what to add.</Label>
-              {parsed.name !== '' && <T size="lg" bold>{parsed.name}</T>}
-              {parsed.summary !== '' && <T size="sm" tone="soft">{parsed.summary}</T>}
+              <Label>3 · What we found. Tick what to fill in.</Label>
+              <T size="sm" tone="soft">Sorted by headings and dates, so some of it may be wrong. Untick anything that is, and fix the rest on its own page afterwards.</T>
 
-              <Row style={styles.between}><T bold>Where you have worked</T><T size="xs" tone="soft">{jobs.length} of {parsed.experience.length} ticked</T></Row>
-              {parsed.experience.length === 0 && <T size="sm" tone="soft">No jobs were found. Add companies by hand under Work log, Companies.</T>}
-              {parsed.experience.map((x, i) => {
-                const already = hasCompany(x);
-                return (
-                  <Tick key={i} on={jobs.includes(i)} onChange={() => x.company && !already && setJobs(toggle(jobs, i))} label={`Add ${x.company || 'this job'}`}>
-                    <T bold>{x.company || 'No company found'}{x.title ? ` · ${x.title}` : ''}</T>
-                    <T size="xs" tone="soft">{[[monthLabel(x.start), x.current ? 'now' : monthLabel(x.end)].filter(Boolean).join(' to '), x.place].filter(Boolean).join(' · ')}{already ? ' · already in your companies' : !x.company ? ' · needs a company name, add it by hand' : ''}</T>
-                    {x.bullets.slice(0, 3).map((b, n) => <T key={n} size="sm" tone="soft" numberOfLines={2}>• {b}</T>)}
-                    {x.bullets.length > 3 && <T size="xs" tone="soft">and {x.bullets.length - 3} more lines</T>}
-                  </Tick>
-                );
-              })}
+              <Group title="Your profile" note={`${parts.length} of ${PROFILE_PARTS.filter((k) => f[k]).length} ticked`}>
+                {PROFILE_PARTS.every((k) => !f[k]) && <T size="sm" tone="soft">Nothing for the profile was found above the first heading.</T>}
+                {PROFILE_PARTS.filter((k) => f[k]).map((k) => {
+                  const now = isLive ? held[k] : '';
+                  const equal = now !== '' && same(now, f[k]);
+                  return (
+                    <Tick key={k} on={parts.includes(k)} disabled={equal} onChange={() => setParts(toggle(parts, k))} label={`Fill in ${PART_NAME[k]}`}>
+                      <T size="xs" tone="soft">{PART_NAME[k]}</T>
+                      <T size="sm" numberOfLines={4}>{f[k]}</T>
+                      {equal ? <T size="xs" tone="soft">Already in your profile.</T> : now !== '' && <T size="xs" tone="soft" numberOfLines={2}>Ticking this replaces what is there now: {now.replace(/\n/g, ', ')}</T>}
+                    </Tick>
+                  );
+                })}
+              </Group>
 
-              <Row style={styles.between}><T bold>Skills</T><Row><T size="xs" tone="soft">{skills.length} of {parsed.skills.length} ticked</T>{parsed.skills.length > 0 && <Pill onPress={() => setSkills(skills.length ? [] : parsed.skills.filter((s) => !hasSkill(s)))}>{skills.length ? 'Untick all' : 'Tick all'}</Pill>}</Row></Row>
-              {parsed.skills.length === 0 && <T size="sm" tone="soft">No skills section was found.</T>}
-              <Row>{parsed.skills.map((s) => hasSkill(s)
-                ? <Pill key={s}>{s} · have it</Pill>
-                : <Pill key={s} selected={skills.includes(s)} onPress={() => setSkills(toggle(skills, s))}>{s}</Pill>)}</Row>
+              <Group title="Where you have worked" note={`${jobs.length} of ${parsed.experience.length} ticked`}>
+                {parsed.experience.length === 0 && <T size="sm" tone="soft">No jobs were found. Add companies by hand under Work log, Companies.</T>}
+                {parsed.experience.map((x, i) => {
+                  const already = hasCompany(x);
+                  return (
+                    <Tick key={i} on={jobs.includes(i)} disabled={!x.company || already} onChange={() => setJobs(toggle(jobs, i))} label={`Add ${x.company || 'this job'}`}>
+                      <T bold>{x.company || 'No company found'}{x.title ? ` · ${x.title}` : ''}</T>
+                      <T size="xs" tone="soft">{[[monthLabel(x.start), x.current ? 'now' : monthLabel(x.end)].filter(Boolean).join(' to '), x.place].filter(Boolean).join(' · ')}{already ? ' · already in your companies' : !x.company ? ' · needs a company name, add it by hand' : ''}</T>
+                      {x.bullets.slice(0, 2).map((b, n) => <T key={n} size="sm" tone="soft" numberOfLines={2}>{b}</T>)}
+                      {x.bullets.length > 2 && <T size="xs" tone="soft">and {x.bullets.length - 2} more lines</T>}
+                    </Tick>
+                  );
+                })}
+              </Group>
 
-              {parsed.education.length > 0 && <><T bold>Education</T>{parsed.education.map((e, i) => <View key={i}><T size="sm">{[e.degree, e.school].filter(Boolean).join(', ')}</T><T size="xs" tone="soft">{[e.start, e.end].filter(Boolean).join(' to ')}</T></View>)}</>}
-              {parsed.other.map((o, i) => <View key={i} style={styles.other}><T bold>{o.heading}</T>{o.lines.slice(0, 6).map((l, n) => <T key={n} size="sm" tone="soft">{l}</T>)}</View>)}
-              {(parsed.education.length > 0 || parsed.other.length > 0) && <T size="xs" tone="soft">Education and the other sections are kept with the resume text. They are not added anywhere else yet.</T>}
+              <Group title="Projects" note={`${projs.length} of ${projects.length} ticked`}>
+                {projects.length === 0 && <T size="sm" tone="soft">No projects section was found.</T>}
+                {projects.map((x, i) => {
+                  const already = hasProject(x.name);
+                  return (
+                    <Tick key={i} on={projs.includes(i)} disabled={!x.name || already} onChange={() => setProjs(toggle(projs, i))} label={`Add the project ${x.name}`}>
+                      <T bold>{x.name || 'No name found'}</T>
+                      {x.about !== '' && <T size="sm" tone="soft" numberOfLines={2}>{x.about}</T>}
+                      {(x.tech.length > 0 || already) && <T size="xs" tone="soft">{[x.tech.join(', '), already ? 'already in your projects' : ''].filter(Boolean).join(' · ')}</T>}
+                    </Tick>
+                  );
+                })}
+              </Group>
 
-              {result && <View style={styles.done} accessibilityLiveRegion="polite"><T size="sm" style={styles.doneText}>{result}</T></View>}
-              <Row><Button onPress={add} disabled={busy || (jobs.length === 0 && skills.length === 0)}>{state === 'adding' ? 'Adding.' : `Add ${jobs.length} ${jobs.length === 1 ? 'company' : 'companies'} and ${skills.length} ${skills.length === 1 ? 'skill' : 'skills'}`}</Button></Row>
+              <Group title="Skills" note={`${skills.length} of ${parsed.skills.length} ticked`} action={parsed.skills.length > 0 && <Pill onPress={() => setSkills(skills.length ? [] : parsed.skills.filter((s) => !hasSkill(s)))}>{skills.length ? 'Untick all' : 'Tick all'}</Pill>}>
+                {parsed.skills.length === 0 && <T size="sm" tone="soft">No skills section was found.</T>}
+                <Row>{parsed.skills.map((s) => hasSkill(s)
+                  ? <Pill key={s} icon="check">{s}</Pill>
+                  : <Pill key={s} lead={<SkillIcon name={s} size={13} color={skills.includes(s) ? theme.background : undefined} />} selected={skills.includes(s)} onPress={() => setSkills(toggle(skills, s))}>{s}</Pill>)}</Row>
+                {parsed.skills.some(hasSkill) && <T size="xs" tone="soft">A tick on a skill means you already have it.</T>}
+              </Group>
+
+              {parsed.other.length > 0 && (
+                <Group title="The rest" note="kept with the resume text">
+                  {parsed.other.map((o, i) => <View key={i} style={styles.other}><T size="sm" bold>{o.heading}</T>{o.lines.slice(0, 6).map((l, n) => <T key={n} size="sm" tone="soft">{l}</T>)}</View>)}
+                </Group>
+              )}
+
+              {result && <Done>{result}</Done>}
+              <Row>
+                <Button icon="check" onPress={add} disabled={busy || nothing}>{state === 'adding' ? 'Filling in.' : nothing ? 'Nothing ticked' : 'Fill in what is ticked'}</Button>
+                {result && isLive && <Button quiet iconAfter="arrow-right" onPress={() => router.navigate({ pathname: '/you', params: { view: 'account' } })}>See your profile</Button>}
+              </Row>
             </Card>
           )}
         </>}
@@ -174,11 +257,7 @@ export default function Import() {
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2, minWidth: 0 },
   between: { justifyContent: 'space-between', gap: Spacing.three },
-  white: { color: '#fff' },
-  text: { minHeight: 300, maxHeight: 520, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13, lineHeight: 20, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
-  tick: { flexDirection: 'row', gap: Spacing.two + 2, alignItems: 'flex-start', paddingVertical: 4 },
-  box: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  text: { minHeight: 240, maxHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13, lineHeight: 20, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
+  group: { borderTopWidth: 1, paddingTop: Spacing.two + 4, gap: Spacing.one + 2 },
   other: { gap: 2 },
-  done: { backgroundColor: '#d9f2ef', borderRadius: 10, padding: Spacing.two + 2 },
-  doneText: { color: '#0d4f4a' },
 });

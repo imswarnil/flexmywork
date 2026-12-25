@@ -17,7 +17,7 @@ export function PageText({ text }: { text: string }) {
         const head = /^(#{1,6})\s+(.*)$/.exec(line);
         if (head) return <T key={i} size={head[1].length === 1 ? 'lg' : 'md'} bold accessibilityRole="header" style={styles.head}>{head[2]}</T>;
         const item = /^(-|\d+\.)\s+(.*)$/.exec(line);
-        if (item) return <View key={i} style={styles.item}><T size="sm" tone="soft" style={styles.mark}>{item[1] === '-' ? '•' : item[1]}</T><T size="sm" style={styles.flex}>{item[2]}</T></View>;
+        if (item) return <View key={i} style={styles.item}><T size="sm" tone="soft" style={styles.mark}>{item[1] === '-' ? '\u2022' : item[1]}</T><T size="sm" style={styles.flex}>{item[2]}</T></View>;
         return <T key={i} size="sm" style={styles.para}>{line}</T>;
       })}
     </View>
