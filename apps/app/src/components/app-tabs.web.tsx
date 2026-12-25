@@ -1,12 +1,12 @@
 // The web layout: a sidebar with the menu on the left, a top bar with search, and the section on the
 // right. On a narrow window the sidebar becomes a bar along the bottom, like the phone apps.
-import { useRouter } from 'expo-router';
+import { useGlobalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
 import { Tabs, TabList, TabTrigger, TabSlot, TabTriggerSlotProps, TabListProps } from 'expo-router/ui';
 import type { ComponentProps } from 'react';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { TABS } from '@/constants/tabs';
+import { EXTRA, TABS, type Tab } from '@/constants/tabs';
 import { Brand, Spacing } from '@/constants/theme';
 import { PERSON } from '@/data/sample';
 import { useStore } from '@/data/store';
@@ -25,11 +25,13 @@ export default function AppTabs() {
             <Fragment key={tab.name}>
               {wide && tab.group !== all[i - 1]?.group && <ThemedText type="code" themeColor="textSecondary" style={styles.group}>{tab.group.toUpperCase()}</ThemedText>}
               <TabTrigger name={tab.name} href={tab.href} asChild>
-                <MenuItem icon={tab.icon} wide={wide}>{tab.label}</MenuItem>
+                <MenuItem icon={tab.icon} wide={wide} more={wide && !!tab.sub}>{tab.label}</MenuItem>
               </TabTrigger>
+              {wide && tab.sub && <SubMenu tab={tab} />}
             </Fragment>
           ))}
-          {!wide && TABS.filter((tab) => !tab.phone).map((tab) => <TabTrigger key={tab.name} name={tab.name} href={tab.href} style={styles.hidden} />)}
+          {!wide && TABS.filter((tab) => !tab.phone).map((tab) => <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild><Pressable style={styles.hidden} /></TabTrigger>)}
+          {EXTRA.map((page) => <TabTrigger key={page.name} name={page.name} href={page.href} asChild><Pressable style={styles.hidden} /></TabTrigger>)}
         </Menu>
       </TabList>
       <View style={styles.main}>
@@ -70,14 +72,37 @@ function Menu({ wide, children, ...props }: TabListProps & { wide: boolean }) {
   );
 }
 
-type MenuItemProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'> & { icon: string; wide: boolean };
+type MenuItemProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'> & { icon: string; wide: boolean; more?: boolean };
 
-function MenuItem({ children, isFocused, icon, wide, ...props }: MenuItemProps) {
+/** The drop-down under a section: shown while you are in that section. */
+function SubMenu({ tab }: { tab: Tab }) {
+  const theme = useTheme();
+  const path = usePathname();
+  const router = useRouter();
+  const { view } = useGlobalSearchParams<{ view?: string }>();
+  if (!tab.sub!.some((s) => s.path === path)) return null;
+  return (
+    <View style={[styles.sub, { borderColor: theme.line }]}>
+      {tab.sub!.map((s) => {
+        const on = s.path === path && (s.view ? view === s.view : !view || !tab.sub!.some((x) => x.path === path && x.view === view));
+        return (
+          <Pressable key={s.label} accessibilityRole="link" onPress={() => router.navigate((s.view ? { pathname: s.path, params: { view: s.view } } : s.path) as Href)}
+            style={[styles.subItem, s.cta && { backgroundColor: Brand.orange }, on && !s.cta && { backgroundColor: theme.backgroundSelected }]}>
+            <ThemedText type={on || s.cta ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'} style={s.cta && styles.ctaText}>{s.cta ? `${s.label} →` : s.label}</ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function MenuItem({ children, isFocused, icon, wide, more, ...props }: MenuItemProps) {
   const theme = useTheme();
   return (
     <Pressable {...props} style={({ pressed }) => [wide ? styles.item : styles.bottomItem, isFocused && wide && { backgroundColor: theme.backgroundSelected }, pressed && styles.pressed]}>
       <ThemedText style={[styles.icon, isFocused && { color: Brand.orange }]}>{icon}</ThemedText>
       <ThemedText type={isFocused ? 'smallBold' : 'small'} themeColor={isFocused ? 'text' : 'textSecondary'} style={!wide && styles.bottomLabel}>{children}</ThemedText>
+      {more && <ThemedText type="small" themeColor="textSecondary" style={styles.chev}>{isFocused ? '▾' : '▸'}</ThemedText>}
     </Pressable>
   );
 }
@@ -108,7 +133,7 @@ const styles = StyleSheet.create({
   shellNarrow: { flexDirection: 'column-reverse' },
   main: { flex: 1, minWidth: 0, minHeight: 0 },
   slot: { flex: 1 },
-  side: { width: 248, borderRightWidth: 1, padding: Spacing.three, gap: Spacing.one },
+  side: { width: 256, borderRightWidth: 1, padding: Spacing.three, gap: Spacing.one, overflow: 'scroll' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two, paddingBottom: Spacing.three },
   brandText: { fontSize: 18, fontWeight: 700, letterSpacing: -0.4 },
   mark: { gap: 2.5, width: 20 },
@@ -118,6 +143,10 @@ const styles = StyleSheet.create({
   icon: { width: 20, textAlign: 'center', fontSize: 15, lineHeight: 20 },
   pressed: { opacity: 0.7 },
   hidden: { display: 'none' },
+  chev: { marginLeft: 'auto', fontSize: 11 },
+  sub: { marginLeft: Spacing.three + 2, paddingLeft: Spacing.two, borderLeftWidth: 1, gap: 2, marginBottom: Spacing.one },
+  subItem: { paddingVertical: 6, paddingHorizontal: Spacing.two, borderRadius: Spacing.two },
+  ctaText: { color: '#14161a' },
   grow: { flex: 1 },
   account: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderRadius: Spacing.three, borderWidth: 1 },
   accountText: { flexShrink: 1 },

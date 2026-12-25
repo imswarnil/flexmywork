@@ -5,5 +5,5 @@ export const NAV: { group: string; items: [label: string, href: string, icon: st
   { group: 'Content', items: [['Blog', '/blog', 'pen'], ['Comments', '/comments', 'comment', '2'], ['Search and AI', '/search', 'search'], ['Wall', '/wall', 'board']] },
   { group: 'Email', items: [['Newsletter', '/newsletter', 'mail'], ['Journeys', '/journeys', 'flow'], ['Templates', '/templates', 'template']] },
   { group: 'Product', items: [['Roadmap and votes', '/roadmap', 'vote'], ['Releases', '/releases', 'release']] },
-  { group: 'Business', items: [['Money', '/money', 'money'], ['Team and settings', '/settings', 'settings']] },
+  { group: 'Business', items: [['Money', '/money', 'money'], ['Health and limits', '/health', 'shield', '2'], ['Team and settings', '/settings', 'settings']] },
 ];

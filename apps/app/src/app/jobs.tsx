@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Check, Label, Pill, Progress, Row, Screen, Segmented, Stat, T } from '@/components/ui';
+import { Button, Card, Check, Label, Pill, Progress, Row, Screen, Segmented, Stat, T, useView } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { COMPANIES, FOUND, JOBS, PREP } from '@/data/sample';
 import { useTheme } from '@/hooks/use-theme';
@@ -10,7 +10,7 @@ const TABS = ['Board', 'Find by link', 'Target companies'] as const;
 
 export default function Jobs() {
   const theme = useTheme();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Board');
+  const [tab, setTab] = useView(TABS);
   const [link, setLink] = useState('');
   const [read, setRead] = useState(false);
   const all = Object.values(JOBS).flat();

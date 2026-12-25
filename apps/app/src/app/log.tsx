@@ -4,10 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
 import { Card, Label, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { KIND, dayLabel, shortDay, type Kind } from '@/data/sample';
+import { KIND, WORK, dayLabel, shortDay, type Kind } from '@/data/sample';
 import { useStore } from '@/data/store';
 
-const VIEWS = ['List', 'By project', 'Cards'] as const;
+const VIEWS = ['List', 'By company', 'Cards'] as const;
 
 export default function Log() {
   const { entries, query, compose } = useStore();
@@ -17,7 +17,6 @@ export default function Log() {
   const q = query.trim().toLowerCase();
   const shown = entries.filter((e) => (!kind || e.kind === kind) && (!tag || e.tags.includes(tag)) && (!q || `${e.text} ${e.tags.join(' ')} ${e.project ?? ''}`.toLowerCase().includes(q)));
   const days = [...new Set(shown.map((e) => e.daysAgo))].sort((a, b) => a - b);
-  const projects = [...new Set(shown.map((e) => e.project ?? 'No project'))];
   const counts = new Map<string, number>();
   entries.forEach((e) => e.tags.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1)));
   const tags = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -50,18 +49,26 @@ export default function Log() {
             <View>{shown.filter((e) => e.daysAgo === d).map((e) => <EntryRow key={e.id} entry={e} />)}</View>
           </Card>
         ))}
-        {view === 'By project' && projects.map((p) => {
-          const list = shown.filter((e) => (e.project ?? 'No project') === p);
-          return (
-            <Card key={p} style={styles.group}>
-              <Row style={styles.between}>
-                <View><T size="lg" bold>{p}</T><T size="xs" tone="soft">{list.length} {list.length === 1 ? 'entry' : 'entries'} · {shortDay(Math.max(...list.map((e) => e.daysAgo)))} to {shortDay(Math.min(...list.map((e) => e.daysAgo)))}</T></View>
-                <Row>{(Object.keys(KIND) as Kind[]).filter((k) => list.some((e) => e.kind === k)).map((k) => <Pill key={k} dot={KIND[k].color}>{list.filter((e) => e.kind === k).length} {KIND[k].label.toLowerCase()}</Pill>)}</Row>
-              </Row>
-              <View>{list.map((e) => <EntryRow key={e.id} entry={e} />)}</View>
-            </Card>
-          );
-        })}
+        {view === 'By company' && WORK.filter((w) => shown.some((e) => w.projects.includes(e.project ?? ''))).map((w) => (
+          <Card key={w.name} style={styles.group}>
+            <Row style={styles.between}>
+              <View><T size="lg" bold>{w.name}{w.confidential ? '  🔒' : ''}</T><T size="xs" tone="soft">{[w.role, w.years].filter(Boolean).join(' · ') || 'Not a job'}</T></View>
+              <Pill>{w.industry}</Pill>
+            </Row>
+            {w.projects.filter((p) => shown.some((e) => e.project === p)).map((p) => {
+              const list = shown.filter((e) => e.project === p);
+              return (
+                <View key={p} style={styles.project}>
+                  <Row style={styles.between}>
+                    <T bold>{p}</T>
+                    <Row>{(Object.keys(KIND) as Kind[]).filter((k) => list.some((e) => e.kind === k)).map((k) => <Pill key={k} dot={KIND[k].color}>{list.filter((e) => e.kind === k).length} {KIND[k].label.toLowerCase()}</Pill>)}<T size="xs" tone="soft">{shortDay(Math.max(...list.map((e) => e.daysAgo)))} to {shortDay(Math.min(...list.map((e) => e.daysAgo)))}</T></Row>
+                  </Row>
+                  <View>{list.map((e) => <EntryRow key={e.id} entry={e} />)}</View>
+                </View>
+              );
+            })}
+          </Card>
+        ))}
         {view === 'Cards' && <View style={styles.cards}>{shown.map((e) => <EntryCard key={e.id} entry={e} />)}</View>}
       </Split>
     </Screen>
@@ -73,5 +80,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   count: { marginLeft: 'auto' },
   group: { gap: Spacing.three },
+  project: { gap: Spacing.two, borderTopWidth: 1, borderTopColor: '#dedad033', paddingTop: Spacing.two },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
 });

@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Check, Divider, Label, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
+import { Button, Card, Check, Divider, Label, Pill, Progress, Row, Screen, Segmented, Split, T, useView } from '@/components/ui';
 import { Brand, Fonts, Spacing } from '@/constants/theme';
-import { BASE_RESUME, IDEAS, PERSON, PROFILE } from '@/data/sample';
+import { BASE_RESUME, IDEAS, PERSON, PROFILE, USAGE } from '@/data/sample';
 import { useTheme } from '@/hooks/use-theme';
 
 const TABS = ['Profile', 'Your resume', 'Account'] as const;
 
 export default function You() {
   const theme = useTheme();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Profile');
+  const [tab, setTab] = useView(TABS);
   const [text, setText] = useState(BASE_RESUME);
   return (
     <Screen title="You" lede="Who you are, the resume you already have, and your account." action={<Segmented options={TABS} value={tab} onChange={setTab} />}>
@@ -73,6 +73,17 @@ export default function You() {
             <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm">not signed in</T></Row>
             <Row style={styles.between}><T size="sm" tone="soft">Daily reminder</T><T size="sm">6:00 pm, weekdays</T></Row>
           </Card>
+          <Card>
+            <Label>Your use, free plan</Label>
+            {USAGE.map(([what, used, of, note]) => (
+              <View key={what} style={styles.use}>
+                <Row style={styles.between}><T size="sm">{what}</T><T size="sm" bold>{used} of {of}{note === 'MB' ? ' MB' : ''}</T></Row>
+                <Progress value={used / of} color={used >= of ? Brand.orange : Brand.teal} />
+                {note !== '' && note !== 'MB' && <T size="xs" tone="soft">{note}</T>}
+              </View>
+            ))}
+            <T size="xs" tone="soft">Limits keep the service fast and fair for everyone. The paid plan raises them.</T>
+          </Card>
           <Card><Label>Emails you get</Label><Check done>Product updates: what changed and what is next</Check><Check done>Launch and early access</Check><Check done={false}>Tips and stories on keeping a work log</Check></Card>
           <Card>
             <Label>Connect</Label>
@@ -91,6 +102,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   between: { justifyContent: 'space-between', gap: Spacing.three },
   gapTop: { paddingTop: Spacing.two },
+  use: { gap: 5 },
   white: { color: '#fff' },
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: Brand.teal, alignItems: 'center', justifyContent: 'center' },
   text: { minHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13.5, lineHeight: 21, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },

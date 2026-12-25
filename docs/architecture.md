@@ -43,6 +43,49 @@ writes a resume, so this is not end-to-end encryption. Admin roles get no access
 documents; support works from counts and metadata. If end-to-end is wanted later for documents only
 (they are never read by AI unless the person says so), the browser can encrypt them before upload.
 
+## Companies, projects and sensitive work
+
+People log work that belongs to their employer, so the log must be safe to write in.
+
+- **Shape:** a person has companies (name, industry, role, years); a company has projects; an entry
+  belongs to one project. Rows: `USER#<id>` / `COMPANY#<id>`, `PROJECT#<companyId>#<id>`, and the
+  entry carries `projectId`. A resume groups experience by company from these.
+- **Private entries:** an entry marked private stays in the log but is never embedded, never sent to
+  a model and never put on a resume. The filter is applied where entries are read for AI, not in the
+  screen, so no client can skip it.
+- **Confidential companies:** a company marked confidential is replaced by its description ("a global
+  IT services firm") before any text leaves the log for a model, a resume, the connector or an
+  export. Its project names are replaced the same way.
+- **A check before saving:** the app warns when an entry looks like it holds a secret (a key, a
+  password, a long number, "confidential"). The API repeats the check and refuses anything that
+  matches a real key format.
+- **Not ours to train on:** entries are sent to the model only to answer that person's request, with
+  a provider setting that does not keep or train on them (Bedrock does neither).
+- **Advice shown to people:** write what you did and what changed; leave out customer names, figures
+  under agreement and anything copied from a private system.
+
+## Limits, clean-up and abuse
+
+Every limit has two jobs: it keeps one person from running up the bill, and it keeps the service
+fast for everyone else. The numbers live in one place (a `LIMITS` row per plan) so the admin panel
+can change them without a deploy.
+
+- **Per person, per day or month:** entries, entry length, questions to the log, resumes tailored,
+  storage. Counted in rows that delete themselves (the pattern the welcome-email cap already uses).
+- **Per minute:** a request rate per person and per network address at the edge (AWS WAF rate rules;
+  a few dollars a month, switched on when sign-in ships).
+- **Chats:** the newest 5 per person on the free plan. Saving a sixth deletes the oldest in the same
+  write, so there is never a backlog to sweep.
+- **Clean-up that needs no code:** DynamoDB time-to-live for counters, codes and expired chats; S3
+  lifecycle rules for unfinished uploads and for the files of deleted accounts.
+- **Clean-up jobs (scheduled Lambdas):** remove accounts that never confirmed their email, finish
+  account deletions after 30 days, check a backup can be restored.
+- **A ceiling on AI spend:** a daily total across everyone; past it, AI features answer "try again
+  tomorrow" and the log itself keeps working. The monthly budget stop stays as the last line.
+- **Sign-up:** email confirmation before anything is stored, and a bot check on the form.
+- **What the owner sees:** the admin page "Health and limits" lists refused requests, flagged people
+  and each job's last run.
+
 ## The log as the AI's memory (retrieval)
 
 The log is small per person (hundreds to a few thousand short entries), which decides the design:
@@ -88,7 +131,7 @@ from one key per environment rather than one KMS key per person.
 
 1. Sign-in (Cognito) and the `flexmywork-app` table with the per-person rule.
 2. Entries: write, list, search by text. The app's sample data is replaced by this.
-3. Files in the private bucket.
+3. Companies and projects, private entries, and the limits above. Files in the private bucket.
 4. Embeddings and "Ask your log".
 5. Resumes: tailor from the log, versions, design.
 6. The Claude connector and the command line.

@@ -151,3 +151,32 @@ export const templates = [
   { id: 'paid', name: 'Offer the paid plan', subject: 'You use this a lot', used: 'Heavy users, not paying', h: 'You have written {{entries}} entries.', p: 'The paid plan turns them into a resume for any job, in a minute.', cta: 'See the paid plan' },
   { id: 'update', name: 'Product update', subject: 'What changed this month', used: 'Newsletter', h: 'New this month', p: 'Three things shipped, and one thing you voted for is being built.', cta: 'Read the update' },
 ];
+
+// ---- Health and limits (sample) ----
+export const blocked = wave(18, 0.9, 7);
+export const automations = [
+  ['Keep the newest 5 chats per person', 'deletes older chats and their messages', 'on every new chat', '2 min ago', 'Healthy'],
+  ['Remove accounts that never confirmed their email', 'after 7 days', 'daily, 2 am', '5 h ago', 'Healthy'],
+  ['Clear unfinished uploads', 'files that were started and never saved, after 1 day', 'storage rule', 'always on', 'Healthy'],
+  ['Expire counters and one-time codes', 'rows delete themselves', 'database rule', 'always on', 'Healthy'],
+  ['Refresh the search index of changed entries', 'only the entries that changed', 'on every edit', '1 min ago', 'Healthy'],
+  ['Stop sending to addresses that bounce or complain', 'protects the sending reputation', 'on every bounce', 'yesterday', 'Healthy'],
+  ['Empty deleted accounts for good', '30 days after the person asked', 'daily, 3 am', '4 h ago', 'Healthy'],
+  ['Stop the paid services at the monthly budget', 'email and database writes stop at $40', 'budget rule', 'never triggered', 'Healthy'],
+  ['Check that last night\'s backup can be restored', 'restores one table to a scratch copy', 'weekly', '3 days ago', 'Healthy'],
+];
+export const limits = [
+  ['Entries a day', '100', '500', 'stops scripted flooding of the log'],
+  ['Length of one entry', '2,000 characters', '5,000 characters', 'an entry is a note, not a file'],
+  ['Questions to the log a day', '30', '300', 'the main AI cost'],
+  ['Resumes tailored a month', '10', '100', 'the largest AI calls'],
+  ['Chats kept', '5', '50', 'storage'],
+  ['Documents', '200 MB', '5 GB', 'storage'],
+  ['Requests a minute, per person', '60', '120', 'stops scraping and runaway scripts'],
+  ['Sign-up attempts an hour, per network address', '5', '5', 'stops fake accounts'],
+];
+export const flagged = [
+  ['sample-person-611', '412 questions in one hour', 'Slowed', 'limited to 1 request a second for a day', '20 min ago'],
+  ['network address ending .44', '38 sign-ups in ten minutes', 'Blocked', 'blocked for 24 hours', '2 h ago'],
+  ['sample-person-290', 'uploads look like a file dump, not documents', 'Watching', 'nothing yet', 'yesterday'],
+];

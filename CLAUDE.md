@@ -8,7 +8,7 @@ self-host, paid hosted version.
 - `apps/web/` is the public site: **Astro (static) + Tailwind v4 + GSAP**. Homepage built from
   `src/components/*.astro` (Hero, Film, Idea, Founder, Game, Wall, Faq, Share with Scene). Build with
   `cd apps/web && pnpm exec astro build`; preview with `pnpm exec astro preview --port 4399`.
-- `apps/app/` is the product app: **Expo** (one codebase for web, iOS and Android). Eight designed
+- `apps/app/` is the product app: **Expo** (one codebase for web, iOS and Android). Designed
   screens on SAMPLE DATA (`src/data/sample.ts`), no sign-in and nothing saved yet; screens are built from
   `src/components/ui.tsx`. `apps/admin/` is the team's admin panel, ten designed pages with charts on SAMPLE DATA (`src/data.ts`), **not
   deployed and not to be until it has sign-in**. `packages/shared` holds the data shapes. How it all

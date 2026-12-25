@@ -1,5 +1,6 @@
 // The app's building blocks: page frame, card, text, pill, button, progress bar. Every screen is made
 // from these so they look like one product on web, iOS and Android.
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 
@@ -14,6 +15,16 @@ export function T({ size = 'md', tone = 'text', bold, mono, style, ...rest }: Te
   const theme = useTheme();
   const [fontSize, lineHeight] = SIZE[size];
   return <Text {...rest} style={[{ color: tone === 'soft' ? theme.textSecondary : theme.text, fontSize, lineHeight, fontWeight: bold ? 700 : 400, fontFamily: mono ? Fonts?.mono : Fonts?.sans }, (size === 'xl' || size === 'xxl') && styles.tight, mono && styles.mono, style]} />;
+}
+
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+/** Which view of a screen is open, kept in the address (?view=) so the side menu can link to it. */
+export function useView<V extends string>(options: readonly V[]): [V, (v: V) => void] {
+  const { view } = useLocalSearchParams<{ view?: string }>();
+  const router = useRouter();
+  const current = options.find((o) => slug(o) === view) ?? options[0];
+  return [current, (v) => router.setParams({ view: v === options[0] ? undefined : slug(v) })];
 }
 
 /** True on a window wide enough for two columns side by side. */
