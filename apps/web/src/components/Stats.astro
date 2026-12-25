@@ -1,0 +1,43 @@
+---
+// Live numbers from our own counters (/api/stats): people who visited, people signed up for the
+// launch, and people here now. Nothing is shown until the API answers, so a number is never made up.
+interface Props { class?: string }
+const { class: cls } = Astro.props;
+---
+<div class:list={['stats', cls]} data-stats hidden>
+  <div><b data-stat="visits">0</b><span>visits so far</span></div>
+  <div><b data-stat="signups">0</b><span>signed up for launch</span></div>
+  <div class="live"><b data-stat="live">0</b><span><i></i>here right now</span></div>
+</div>
+
+<style>
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+  .stats[hidden] { display: none; }
+  .stats div { border: 1px solid var(--line); border-radius: 1.25rem; background: #fffdf8; padding: 1.1rem 1rem; text-align: center; }
+  .stats b { display: block; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.6rem); letter-spacing: -0.04em; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stats span { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .stats .live i { width: 0.5rem; height: 0.5rem; border-radius: 99px; background: #1fa59c; animation: live-dot 1.4s ease-in-out infinite; }
+  @keyframes live-dot { 50% { opacity: 0.25; scale: 0.7; } }
+  @media (prefers-reduced-motion: reduce) { .stats .live i { animation: none; } }
+</style>
+
+<script>
+  const boxes = document.querySelectorAll<HTMLElement>('[data-stats]');
+  if (boxes.length) {
+    const fmt = new Intl.NumberFormat('en');
+    const load = async () => {
+      try {
+        const res = await fetch('/api/stats');
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return;
+        const d = await res.json();
+        if (!d.ok) return;
+        boxes.forEach((box) => {
+          (['visits', 'signups', 'live'] as const).forEach((k) => { box.querySelector(`[data-stat="${k}"]`)!.textContent = fmt.format(Math.max(k === 'live' ? 1 : 0, d[k] || 0)); });
+          box.hidden = false;
+        });
+      } catch { /* the numbers stay hidden */ }
+    };
+    load();
+    setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
+  }
+</script>

@@ -7,7 +7,7 @@ with placeholders: the shape is decided, the features are not built.
 
 | Piece | Where | What it is | State |
 | --- | --- | --- | --- |
-| Website | `apps/web` | the public site, www.flexmywork.com | live |
+| Website | `apps/web` | the public site, flexmywork.com | live |
 | App | `apps/app` | **one** codebase (Expo) that becomes the web app, the iOS app and the Android app | skeleton, four placeholder sections |
 | Admin panel | `apps/admin` | for the team only: users, newsletter, email journeys, cases, roadmap votes, money, releases | skeleton, sample numbers, not deployed |
 | API | `services/api` | one function: newsletter, wall, scores today; accounts and the log later | live (newsletter part) |
@@ -17,7 +17,7 @@ with placeholders: the shape is decided, the features are not built.
 
 | Piece | Address | Hosting |
 | --- | --- | --- |
-| Website, blog, legal pages | `www.flexmywork.com` | S3 + CloudFront (as today) |
+| Website, blog, legal pages | `flexmywork.com` | S3 + CloudFront (as today) |
 | Web app | `app.flexmywork.com` | its own S3 bucket + CloudFront distribution |
 | Admin panel | `admin.flexmywork.com` | its own S3 bucket + CloudFront distribution |
 | API | `/api/*` on each of the three | the same Lambda functions behind each distribution |

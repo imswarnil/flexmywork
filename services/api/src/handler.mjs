@@ -34,7 +34,7 @@ import { TOPICS, ALL_TOPICS, cleanTopics } from "./topics.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const FROM_EMAIL = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
-const SITE_URL = process.env.SITE_URL || "https://www.flexmywork.com";
+const SITE_URL = process.env.SITE_URL || "https://flexmywork.com";
 const SEND_WELCOME = process.env.SEND_WELCOME !== "false";
 const WALL_OPEN = process.env.WALL_OPEN !== "false"; // set to "false" to stop new notes without a deploy
 // Anyone can type any address into the form. This ceiling stops the form being used to flood
@@ -127,6 +127,7 @@ async function subscribe(body) {
       },
       ConditionExpression: "attribute_not_exists(email)",
     }));
+    await bump("signups");
     await sendWelcome(email, token);
     return json(200, { ok: true, already: false });
   } catch (err) {
@@ -323,6 +324,42 @@ async function contact(body) {
 }
 
 // The two public lists are the same for everyone, so the CDN may keep them for half a minute.
+// ---- Numbers shown on the site: visits, sign-ups and who is here now ----
+// Counters only. No address, no device, nothing about the visitor is stored.
+// `#stats` holds the running totals; `#live#<minute>` rows count visits in one minute and delete themselves.
+const minuteKey = (ms) => `#live#${new Date(ms).toISOString().slice(0, 16)}`;
+async function bump(field) {
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: "#stats" },
+      UpdateExpression: "ADD #f :inc", ExpressionAttributeNames: { "#f": field }, ExpressionAttributeValues: { ":inc": 1 },
+    }));
+  } catch (err) { console.error("stats error", err?.name || "error"); }
+}
+// A page tells us it is open: `first` once per visit (counts a visit), then once a minute while it is on screen.
+async function hit(body) {
+  if (body.website) return json(200, { ok: true });
+  if (body.first === true) await bump("visits");
+  try {
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: minuteKey(Date.now()) },
+      UpdateExpression: "ADD #f :inc SET expiresAt = :x", ExpressionAttributeNames: { "#f": "n" },
+      ExpressionAttributeValues: { ":inc": 1, ":x": Math.floor(Date.now() / 1000) + 600 },
+    }));
+  } catch (err) { console.error("live error", err?.name || "error"); }
+  return json(200, { ok: true });
+}
+async function statsRead() {
+  try {
+    const get = (email) => db.send(new GetCommand({ TableName: TABLE, Key: { email } })).then((r) => r.Item || {});
+    const [total, now, before] = await Promise.all([get("#stats"), get(minuteKey(Date.now())), get(minuteKey(Date.now() - 60000))]);
+    return json(200, { ok: true, visits: total.visits || 0, signups: total.signups || 0, live: Math.max(now.n || 0, before.n || 0) });
+  } catch (err) {
+    console.error("stats read error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not load the numbers." });
+  }
+}
+
 // A busy page then costs one function call per 30 seconds per edge, not two per visitor.
 // Browsers are told not to keep them (max-age=0), so a person always asks the CDN.
 const shared = (res) => res.statusCode === 200
@@ -338,6 +375,7 @@ export const handler = async (event) => {
   if (method === "GET") {
     if (route === "wall") return shared(await wallRead());
     if (route === "scores") return shared(await scoresRead());
+    if (route === "stats") return shared(await statsRead());
     return json(400, { ok: false, error: "Unknown route." });
   }
   if (method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
@@ -351,5 +389,6 @@ export const handler = async (event) => {
   if (route === "wall") return wallWrite(body);
   if (route === "scores") return scoresWrite(body);
   if (route === "contact") return contact(body);
+  if (route === "hit") return hit(body);
   return json(400, { ok: false, error: "Unknown route." });
 };

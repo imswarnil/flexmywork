@@ -25,7 +25,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TABLE = 'flexmywork-newsletter', SITE = 'https://www.flexmywork.com', FROM = 'Flexmywork <admin@flexmywork.com>';
+const TABLE = 'flexmywork-newsletter', SITE = 'https://flexmywork.com', FROM = 'Flexmywork <admin@flexmywork.com>';
 const [cmd, name, ...rest] = process.argv.slice(2);
 if (!['preview', 'test', 'send', 'count', 'label', 'unlabel'].includes(cmd) || (cmd !== 'count' && !/^[a-z0-9-]+$/.test(name || ''))) {
   console.error('usage: newsletter.mjs preview|test|send <email-file> [address] [--yes]  |  count  |  label|unlabel <segment> <address>'); process.exit(2);

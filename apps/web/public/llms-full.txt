@@ -1,6 +1,6 @@
 # Flexmywork: full text for AI assistants
 
-Flexmywork is a work log that AI reads as its memory of you. Log what you did; AI remembers the rest. Site: https://www.flexmywork.com/
+Flexmywork is a work log that AI reads as its memory of you. Log what you did; AI remembers the rest. Site: https://flexmywork.com/
 
 ## The problem
 By the time most people update a resume, they have forgotten half of what they did. They cannot find the
@@ -40,9 +40,9 @@ A: One person, who forgot most of their own career and wanted this for themselve
 admin@flexmywork.com · https://github.com/imswarnil/flexmywork
 
 ## More pages
-- Blog: https://www.flexmywork.com/blog
-- Contact: https://www.flexmywork.com/contact
-- Privacy: https://www.flexmywork.com/privacy
-- Terms: https://www.flexmywork.com/terms
-- Blog post, You got it done with AI. Did you keep what you learned?: https://www.flexmywork.com/blog/work-with-ai-keep-what-you-learned
-- Blog feed (RSS): https://www.flexmywork.com/rss.xml
+- Blog: https://flexmywork.com/blog
+- Contact: https://flexmywork.com/contact
+- Privacy: https://flexmywork.com/privacy
+- Terms: https://flexmywork.com/terms
+- Blog post, You got it done with AI. Did you keep what you learned?: https://flexmywork.com/blog/work-with-ai-keep-what-you-learned
+- Blog feed (RSS): https://flexmywork.com/rss.xml

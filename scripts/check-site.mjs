@@ -18,9 +18,9 @@ const desc = pick(/<meta name="description" content="([^"]*)"/);
 const robots = pick(/<meta name="robots" content="([^"]*)"/);
 need(title.length >= 20 && title.length <= 65, `title should be 20 to 65 characters, is ${title.length}`);
 need(desc.length >= 80 && desc.length <= 165, `description should be 80 to 165 characters, is ${desc.length}`);
-need(pick(/<link rel="canonical" href="([^"]*)"/) === 'https://www.flexmywork.com/', 'canonical must be https://www.flexmywork.com/');
+need(pick(/<link rel="canonical" href="([^"]*)"/) === 'https://flexmywork.com/', 'canonical must be https://flexmywork.com/');
 need((html.match(/<h1[\s>]/g) || []).length === 1, 'the page needs exactly one h1');
-need(/property="og:image" content="https:\/\/www\.flexmywork\.com\/og\.png"/.test(html), 'og:image missing');
+need(/property="og:image" content="https:\/\/flexmywork\.com\/og\.png"/.test(html), 'og:image missing');
 need(live ? robots.startsWith('index') : robots.startsWith('noindex'), `robots meta is "${robots}" for ${env}`);
 
 const types = [];
@@ -32,7 +32,7 @@ for (const t of ['Organization', 'WebSite', 'WebPage', 'SoftwareApplication', 'F
   need(types.includes(t), `JSON-LD ${t} missing`);
 
 const robotsTxt = existsSync(join(dir, 'robots.txt')) ? readFileSync(join(dir, 'robots.txt'), 'utf8') : '';
-need(live ? /Sitemap: https:\/\/www\.flexmywork\.com\/sitemap-index\.xml/.test(robotsTxt) : /Disallow: \/\s*$/m.test(robotsTxt), `robots.txt is wrong for ${env}`);
+need(live ? /Sitemap: https:\/\/flexmywork\.com\/sitemap-index\.xml/.test(robotsTxt) : /Disallow: \/\s*$/m.test(robotsTxt), `robots.txt is wrong for ${env}`);
 need(!/<img(?![^>]*\balt=)[^>]*>/.test(html), 'an <img> has no alt text');
 
 if (problems.length) { console.error(`Site check failed (${env}):\n- ` + problems.join('\n- ')); process.exit(1); }

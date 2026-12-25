@@ -5,7 +5,7 @@ case "$1" in
   production)
     BUCKET=flexmywork-web-424052746059
     DISTRIBUTION=E3NYV6QR2SS78M
-    URL=https://www.flexmywork.com
+    URL=https://flexmywork.com
     ;;
   staging)
     BUCKET=flexmywork-web-staging-424052746059

@@ -22,7 +22,7 @@ self-host, paid hosted version.
   JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in
   `Faq.astro`). When the copy changes, change the visible text, the JSON-LD and the two llms files together.
 - `services/api/` is the newsletter API, one Lambda (`flexmywork-subscribe`) behind CloudFront `/api/*`:
-  subscribe, unsubscribe, preferences, wall, scores, contact (its own table, `flexmywork-contact`). One DynamoDB table, `flexmywork-newsletter`, one row
+  subscribe, unsubscribe, preferences, wall, scores, contact (its own table, `flexmywork-contact`), and `hit` / `stats` (counts of visits, sign-ups and pages open now; numbers only, nothing about the visitor). One DynamoDB table, `flexmywork-newsletter`, one row
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
@@ -32,6 +32,7 @@ self-host, paid hosted version.
 - Email: SES from `admin@flexmywork.com`. Templates in `services/api/src/emails/` share `layout.mjs`.
   The welcome email is sent by the API at signup. Product updates are sent by hand with
   `scripts/newsletter.mjs`. `scripts/wall.mjs` lists and removes wall notes.
+- The site's one address is `https://flexmywork.com` (no www); `www` redirects to it in `infra/cf-rewrite.js`.
 - Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). The site
   deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or

@@ -6,7 +6,7 @@ CloudFront. There are two environments.
 | | Staging | Production |
 |---|---|---|
 | Branch | `staging` | `main` |
-| Address | https://d5iuajm8yhbwa.cloudfront.net | https://www.flexmywork.com |
+| Address | https://d5iuajm8yhbwa.cloudfront.net | https://flexmywork.com |
 | Bucket | `flexmywork-web-staging-424052746059` | `flexmywork-web-424052746059` |
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
@@ -53,10 +53,10 @@ If the repository is ever deleted and recreated, its ID changes: redeploy the st
 
 ## The domain
 
-`www.flexmywork.com` is the one public address. DNS is at Hostinger: `www` is a CNAME and the root an
+`flexmywork.com` is the one public address. DNS is at Hostinger: `www` is a CNAME and the root an
 ALIAS, both to `d3qanum1ftbksl.cloudfront.net`. The certificate is in ACM (us-east-1) and renews itself as
 long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `flexmywork-rewrite`
-(`infra/cf-rewrite.js`) sends `flexmywork.com` to `www`. The MX records carry the mailbox: leave them alone.
+(`infra/cf-rewrite.js`) sends `www.flexmywork.com` to `flexmywork.com`. The MX records carry the mailbox: leave them alone.
 
 ## The API (newsletter list, wall, welcome email)
 

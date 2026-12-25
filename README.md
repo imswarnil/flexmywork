@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://www.flexmywork.com">Website</a> ·
-  <a href="https://www.flexmywork.com/blog/">Blog</a> ·
+  <a href="https://flexmywork.com">Website</a> ·
+  <a href="https://flexmywork.com/blog/">Blog</a> ·
   <a href="./docs/architecture.md">Architecture</a> ·
   <a href="./CONTRIBUTING.md">Contributing</a> ·
   <a href="./LICENSE">MIT license</a>

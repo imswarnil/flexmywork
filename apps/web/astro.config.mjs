@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // Static marketing site -> S3 + CloudFront. English only (i18n removed for now).
 export default defineConfig({
-  site: 'https://www.flexmywork.com',
+  site: 'https://flexmywork.com',
   output: 'static',
   trailingSlash: 'ignore',
   // /brand/* are internal review pages (logo options, social images): never in the sitemap

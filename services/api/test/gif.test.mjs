@@ -22,9 +22,9 @@ test("everything else is refused", () => {
   ]) assert.equal(cleanGif(bad), null, bad);
 });
 test("welcome email carries the unsubscribe link and escapes text", () => {
-  const { html, text, subject } = renderWelcomeEmail({ unsubscribeUrl: "https://www.flexmywork.com/unsubscribe?e=a%40b.co&t=1" });
+  const { html, text, subject } = renderWelcomeEmail({ unsubscribeUrl: "https://flexmywork.com/unsubscribe?e=a%40b.co&t=1" });
   assert.ok(subject.length > 5);
   assert.ok(html.includes("unsubscribe?e=a%40b.co&amp;t=1"));
-  assert.ok(text.includes("or unsubscribe: https://www.flexmywork.com/unsubscribe?e=a%40b.co&t=1"));
+  assert.ok(text.includes("or unsubscribe: https://flexmywork.com/unsubscribe?e=a%40b.co&t=1"));
   assert.equal(esc('<b a="1">'), "&lt;b a=&quot;1&quot;&gt;");
 });

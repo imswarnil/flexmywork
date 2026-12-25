@@ -4,7 +4,7 @@ import { posts } from '../lib/blog';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const GET: APIRoute = async () => {
-  const site = 'https://www.flexmywork.com';
+  const site = 'https://flexmywork.com';
   const items = (await posts()).map((p) => `    <item>
       <title>${esc(p.data.title)}</title>
       <link>${site}/blog/${p.id}</link>

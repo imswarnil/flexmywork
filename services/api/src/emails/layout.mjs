@@ -27,7 +27,7 @@ const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:17p
  * @param {string} [o.siteUrl]
  * @param {string} [o.unsubscribeUrl]
  */
-export function renderEmail({ subject, preheader, tag = "", heading, paragraphs, hero, steps = [], stepsTitle = "", features, note, button, signoff = "", reason, siteUrl = "https://www.flexmywork.com", unsubscribeUrl = "" }) {
+export function renderEmail({ subject, preheader, tag = "", heading, paragraphs, hero, steps = [], stepsTitle = "", features, note, button, signoff = "", reason, siteUrl = "https://flexmywork.com", unsubscribeUrl = "" }) {
   const text = [
     heading, "",
     ...paragraphs.flatMap((t) => [t, ""]),

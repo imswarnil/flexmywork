@@ -28,6 +28,7 @@ mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
     if (i.ConditionExpression?.includes("score < :s") && row.score >= v[":s"]) throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
     if (!row) { rows.set(i.Key.email, {}); }
     const r = rows.get(i.Key.email);
+    if (v[":inc"]) { const f = i.ExpressionAttributeNames["#f"]; r[f] = (r[f] || 0) + v[":inc"]; }
     if (v[":m"]) { r.message = v[":m"]; r.gif = v[":g"]; r.wall = "1"; r.noteAt = v[":t"]; }
     if (v[":u"]) { r.status = "unsubscribed"; delete r.wall; }
     if (v[":a"]) r.status = "active";
@@ -156,4 +157,19 @@ test("a contact message is stored, the owner is told, and the list grows only wh
   contactToday = 1e9;
   assert.equal((await call("POST", "/api/contact", good)).status, 429);
   assert.equal(messages.length, 2);
+});
+
+test("visits, sign-ups and people here now are counted, with nothing about the visitor kept", async () => {
+  const before = JSON.parse((await handler({ requestContext: { http: { method: "GET" } }, rawPath: "/api/stats" })).body);
+  const post = (path, body) => handler({ requestContext: { http: { method: "POST" } }, rawPath: path, body: JSON.stringify(body) });
+  await post("/api/hit", { first: true });
+  await post("/api/hit", { first: false });
+  await post("/api/subscribe", { email: "counted@example.com" });
+  const res = await handler({ requestContext: { http: { method: "GET" } }, rawPath: "/api/stats" });
+  const after = JSON.parse(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(after.visits, before.visits + 1);
+  assert.equal(after.signups, before.signups + 1);
+  assert.ok(after.live >= 2);
+  assert.deepEqual(Object.keys(rows.get("#stats")).sort(), ["signups", "visits"]);
 });

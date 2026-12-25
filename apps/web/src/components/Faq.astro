@@ -13,8 +13,8 @@ const faqs: { q: string; a: string }[] = [
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  '@id': 'https://www.flexmywork.com/#faq',
-  isPartOf: { '@id': 'https://www.flexmywork.com/#webpage' },
+  '@id': 'https://flexmywork.com/#faq',
+  isPartOf: { '@id': 'https://flexmywork.com/#webpage' },
   inLanguage: 'en',
   mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
 };

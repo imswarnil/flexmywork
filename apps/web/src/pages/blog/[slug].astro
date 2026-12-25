@@ -14,8 +14,8 @@ export async function getStaticPaths() {
 const { post, next, others } = Astro.props;
 const { Content, headings } = await render(post);
 const toc = headings.filter((h) => h.depth === 2);
-const url = `https://www.flexmywork.com/blog/${post.id}`;
-const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Flexmywork', url: 'https://www.flexmywork.com' }, publisher: { '@type': 'Organization', name: 'Flexmywork' } };
+const url = `https://flexmywork.com/blog/${post.id}`;
+const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Flexmywork', url: 'https://flexmywork.com' }, publisher: { '@type': 'Organization', name: 'Flexmywork' } };
 const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`], ['X', `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`], ['Email', `mailto:?subject=${encodeURIComponent(post.data.title)}&body=${encodeURIComponent(url)}`]];
 ---
 <Page icon={forTag(post.data.tag)} title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide crumbs={[['Home', '/'], ['Blog', '/blog'], [post.data.title, `/blog/${post.id}`]]}>

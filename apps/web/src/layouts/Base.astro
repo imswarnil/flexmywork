@@ -15,7 +15,7 @@ const {
   path = '',
 } = Astro.props;
 
-const site = Astro.site ?? new URL('https://www.flexmywork.com');
+const site = Astro.site ?? new URL('https://flexmywork.com');
 const origin = site.origin;
 const canonical = new URL(path, site).href;
 const ogImage = new URL('/og.png', site).href;
@@ -109,6 +109,16 @@ const jsonLd = {
   </head>
   <body>
     <slot />
+    <script>
+      // tell our own counter that a page is open: once per visit, then once a minute while it is on screen.
+      // Only a count is kept. Nothing about the visitor is sent or stored.
+      import { postJson } from '../lib/api';
+      const ping = (first: boolean) => postJson('/api/hit', { first }).catch(() => {});
+      let seen = false;
+      try { seen = sessionStorage.getItem('fmw-visit') === '1'; sessionStorage.setItem('fmw-visit', '1'); } catch { /* counts as a new visit */ }
+      ping(!seen);
+      setInterval(() => { if (document.visibilityState === 'visible') ping(false); }, 60000);
+    </script>
     <script is:inline>
       (function () {
         var els = document.querySelectorAll('.rv');

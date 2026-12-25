@@ -1,0 +1,28 @@
+---
+import Page from '../layouts/Page.astro';
+import Podium from '../components/Podium.astro';
+import WaitlistForm from '../components/WaitlistForm.astro';
+const rules = [
+  ['List a project', 'Pick a project from your work log. Its page shows what it is, what you built and the skills behind it.'],
+  ['Place a bid', 'Bid for a place for the week. The three highest bids stand on the podium, the rest follow in order.'],
+  ['Get outbid, bid again', 'Every bid is shown. If someone passes you, you can raise yours until the week closes.'],
+  ['Start fresh each week', 'Places reset when the week ends, so a new project always has a chance at the top.'],
+];
+---
+<Page icon="check" title="Leaderboard · Flexmywork" description="The Flexmywork leaderboard: projects from real work logs, placed by bidding, with the site's live visitor numbers. It opens after launch." path="/leaderboard" kicker="Leaderboard" heading="Show what you built." lede="Projects from real work logs, placed by bidding. It opens after launch, so every place is still open." wide crumbs={[['Home', '/'], ['Leaderboard', '/leaderboard']]}>
+  <div class="mx-auto max-w-3xl">
+    <Podium full />
+    <h2 class="mt-16 text-center font-display text-3xl font-extrabold tracking-[-0.03em]">How it works</h2>
+    <ol class="mt-6 grid gap-4 sm:grid-cols-2">
+      {rules.map(([t, d], i) => (
+        <li class="rounded-[1.25rem] border border-line bg-card p-5"><span class="font-mono text-xs text-muted">0{i + 1}</span><h3 class="mt-1 font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p class="mt-1 text-soft">{d}</p></li>
+      ))}
+    </ol>
+    <p class="mt-6 rounded-[1.25rem] border border-dashed border-line p-5 text-sm text-soft"><strong class="text-ink">Not open yet.</strong> What a bid is made with, and where it goes, will be published here before the first bid is taken. Only projects backed by a real log can be listed, and the numbers above are the site's own counters: visits, sign-ups and people here now.</p>
+    <div class="mt-12 text-center">
+      <h2 class="font-display text-2xl font-extrabold tracking-[-0.03em]">Want a place on day one?</h2>
+      <p class="mt-1 text-soft">Join the list and you hear the moment it opens.</p>
+      <div class="mt-5"><WaitlistForm /></div>
+    </div>
+  </div>
+</Page>

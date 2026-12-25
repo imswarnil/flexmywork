@@ -69,7 +69,7 @@ export const wall = [['All the best. Ship it on the 1st.', 'today', true], ['Wis
 export const payments = [['3 Jan', 'Lin (sample)', 'Paid plan, monthly', '$8.00', 'Paid'], ['2 Jan', 'Aarav (sample)', 'Paid plan, yearly', '$80.00', 'Paid'], ['2 Jan', 'Kabir (sample)', 'Paid plan, monthly', '$8.00', 'Failed'], ['1 Jan', 'Sofia (sample)', 'Paid plan, monthly', '$8.00', 'Refunded']];
 export const aws = [['CloudFront', 0.42], ['Lambda', 0.18], ['DynamoDB', 0.31], ['Email (SES)', 0.07], ['S3', 0.05], ['Cognito', 0]] as [string, number][];
 
-export const releases = [['Web app', '0.1.0', 'not deployed', '-'], ['iOS', '-', 'no store account yet', '-'], ['Android', '-', 'no store account yet', '-'], ['Website', 'live', 'www.flexmywork.com', '25 Dec'], ['API', 'live', 'Node.js 24', '25 Dec']];
+export const releases = [['Web app', '0.1.0', 'not deployed', '-'], ['iOS', '-', 'no store account yet', '-'], ['Android', '-', 'no store account yet', '-'], ['Website', 'live', 'flexmywork.com', '25 Dec'], ['API', 'live', 'Node.js 24', '25 Dec']];
 export const flags = [['github-import', 'Off', 'nobody'], ['resume-ai', 'Some', '12 people'], ['roadmap-votes', 'On', 'everyone']];
 
 export const team = [['admin@flexmywork.com', 'Owner', 'email code, every time', 'today']];

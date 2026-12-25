@@ -1,7 +1,7 @@
 // Sent once, automatically, the first time an address joins the guestlist.
 import { renderEmail } from "./layout.mjs";
 
-export function renderWelcomeEmail({ siteUrl = "https://www.flexmywork.com", unsubscribeUrl = "" } = {}) {
+export function renderWelcomeEmail({ siteUrl = "https://flexmywork.com", unsubscribeUrl = "" } = {}) {
   const art = (name) => `${siteUrl}/email/${name}.png`;
   return renderEmail({
     subject: "You're in. Welcome to Flexmywork",

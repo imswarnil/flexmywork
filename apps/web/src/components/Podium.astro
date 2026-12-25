@@ -1,0 +1,42 @@
+---
+// The leaderboard: projects people built, placed by bidding. The top three stand on the podium.
+// Until bidding opens there are no projects, so the places are shown open: nothing here is invented.
+import Stats from './Stats.astro';
+interface Props { full?: boolean }
+const { full = false } = Astro.props;
+const steps = [['2', 'Second bid'], ['1', 'Highest bid'], ['3', 'Third bid']];
+---
+<div class="podium-wrap">
+  <div class="podium" role="img" aria-label="A podium with three open places: first, second and third">
+    {steps.map(([n, label]) => (
+      <div class={`step s${n}`}>
+        <div class="who"><span>?</span><small>Open place</small></div>
+        <div class="block"><b>{n}</b><em>{label}</em></div>
+      </div>
+    ))}
+  </div>
+  {full && (
+    <ol class="rest">
+      {[4, 5, 6, 7, 8].map((n) => <li><b>{n}</b><span></span><em>open</em></li>)}
+    </ol>
+  )}
+  <Stats class="mt-6" />
+</div>
+
+<style>
+  .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 0.6rem; max-width: 34rem; margin: 0 auto; }
+  .step { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 0.6rem; text-align: center; }
+  .who { display: grid; justify-items: center; gap: 0.3rem; }
+  .who span { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 1.1rem; border: 2px dashed var(--line); background: #fffdf8; font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; color: var(--muted); }
+  .who small { font-size: 0.78rem; color: var(--muted); }
+  .block { display: grid; align-content: start; gap: 0.2rem; border-radius: 1rem 1rem 0 0; padding: 0.9rem 0.5rem; color: #14161a; }
+  .block b { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 1; }
+  .block em { font-style: normal; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .s1 .block { height: 9.5rem; background: #ff5a1f; } .s2 .block { height: 7rem; background: #f2b705; } .s3 .block { height: 5.2rem; background: #1fa59c; }
+  .s1 .who span { border-color: #ff5a1f; }
+  .rest { max-width: 34rem; margin: 0.75rem auto 0; display: grid; gap: 0.4rem; }
+  .rest li { display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: 0.8rem; border: 1px solid var(--line); border-radius: 0.9rem; background: #fffdf8; padding: 0.6rem 0.9rem; }
+  .rest b { font-family: var(--font-mono); color: var(--muted); }
+  .rest span { height: 0.55rem; border-radius: 9px; background: rgb(20 22 26 / 0.08); }
+  .rest em { font-style: normal; font-size: 0.78rem; color: var(--muted); }
+</style>
