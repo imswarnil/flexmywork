@@ -31,7 +31,7 @@ export default function Ask() {
             </Row>
           ))}
           <View style={[styles.none, { borderColor: theme.line }]}><T size="sm" tone="soft">{ASK.none}</T></View>
-          <Row><Button quiet>Copy</Button><Button quiet>Use in a résumé</Button></Row>
+          <Row><Button quiet>Copy</Button><Button quiet>Use in a resume</Button></Row>
         </Card>
         <Card style={styles.ask}>
           <TextInput placeholder="Ask about your work…" placeholderTextColor={theme.textSecondary} accessibilityLabel="Ask your log" style={[styles.input, { color: theme.text }]} />

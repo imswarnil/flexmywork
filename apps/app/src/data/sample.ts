@@ -1,7 +1,7 @@
 // SAMPLE DATA. A made-up person's log, so the screens can be seen as they will look. Nothing here
 // is saved; adding an entry keeps it only until the page is reloaded.
 export type Kind = 'shipped' | 'learned' | 'helped';
-export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string };
+export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string; project?: string };
 
 export const PERSON = { name: 'Sample Person', role: 'Backend engineer', company: 'a sample company', goal: 'Senior backend engineer', initials: 'SP' };
 
@@ -19,6 +19,10 @@ export const ENTRIES: Entry[] = [
   { id: 'e4', daysAgo: 10, time: '16:00', kind: 'shipped', text: 'Replaced the hand-written retry code in three services with one shared library.', tags: ['api', 'cleanup'], link: 'pull request 455' },
   { id: 'e3', daysAgo: 13, time: '10:10', kind: 'learned', text: 'Sat in on a system design interview as a shadow. Noted how the senior engineers frame trade-offs.', tags: ['interviews'] },
 ];
+
+export const PROJECTS = ['Faster reports', 'Billing migration', 'Public API', 'Team and onboarding', 'Learning'];
+const IN: Record<string, number> = { e14: 0, e6: 0, e12: 1, e9: 2, e4: 2, e7: 2, e13: 3, e10: 3, e5: 3, e11: 4, e8: 4, e3: 4 };
+ENTRIES.forEach((e) => { e.project = PROJECTS[IN[e.id]]; });
 
 export const KIND: Record<Kind, { label: string; color: string }> = {
   shipped: { label: 'Shipped', color: '#ff5a1f' },
@@ -44,11 +48,6 @@ export function heat(entries: Entry[]) {
   });
 }
 
-export const RESUMES = [
-  { id: 'r1', job: 'Senior Backend Engineer', company: 'Sample Payments Co', match: 82, made: 1, used: 9, state: 'Sent' },
-  { id: 'r2', job: 'Platform Engineer', company: 'Sample Cloud Co', match: 74, made: 4, used: 7, state: 'Draft' },
-  { id: 'r3', job: 'Staff Engineer, Reliability', company: 'Sample Retail Co', match: 61, made: 9, used: 5, state: 'Draft' },
-];
 export const RESUME_BODY = {
   summary: 'Backend engineer who makes slow things fast and fragile things dependable, and brings the team along.',
   sections: [
@@ -68,7 +67,7 @@ export const RESUME_BODY = {
 };
 
 export const JOBS: Record<string, { title: string; company: string; match: number; note: string }[]> = {
-  Saved: [{ title: 'Backend Engineer, Data', company: 'Sample Health Co', match: 69, note: 'closes in 9 days' }, { title: 'Staff Engineer, Reliability', company: 'Sample Retail Co', match: 61, note: 'résumé drafted' }],
+  Saved: [{ title: 'Backend Engineer, Data', company: 'Sample Health Co', match: 69, note: 'closes in 9 days' }, { title: 'Staff Engineer, Reliability', company: 'Sample Retail Co', match: 61, note: 'resume drafted' }],
   Applied: [{ title: 'Platform Engineer', company: 'Sample Cloud Co', match: 74, note: 'applied 4 days ago' }],
   Interview: [{ title: 'Senior Backend Engineer', company: 'Sample Payments Co', match: 82, note: 'call on Thursday, 3 pm' }],
   Offer: [],
@@ -82,14 +81,6 @@ export const SKILLS = [
 ];
 export const STRONG = [['APIs', 5], ['Performance', 4], ['Reliability', 3], ['Team and mentoring', 3], ['Queues', 2]] as [string, number][];
 
-export const DOCS = [
-  { name: 'Offer letter', kind: 'Offer', added: '12 Dec', size: '184 KB' },
-  { name: 'December payslip', kind: 'Payslip', added: '31 Dec', size: '92 KB' },
-  { name: 'November payslip', kind: 'Payslip', added: '30 Nov', size: '91 KB' },
-  { name: 'Cloud practitioner certificate', kind: 'Certificate', added: '3 Nov', size: '410 KB' },
-  { name: 'Degree certificate', kind: 'Certificate', added: '14 Oct', size: '1.2 MB' },
-  { name: 'Passport', kind: 'Identity', added: '14 Oct', size: '2.1 MB' },
-];
 export const PACK = [['Offer letter', true], ['Last three payslips', false], ['Degree certificate', true], ['Identity document', true]] as [string, boolean][];
 
 export const ASK = {
@@ -105,3 +96,66 @@ export const ASK = {
 };
 
 export const IDEAS = [['Log from GitHub', 124, true], ['Weekly summary email', 31, false], ['Share a public page of your work', 58, false]] as [string, number, boolean][];
+
+// ---- Documents in folders ----
+export const FOLDERS = ['Offers and contracts', 'Payslips', 'Certificates', 'Identity', 'Resumes'];
+export const FILES = [
+  { name: 'Offer letter', folder: 'Offers and contracts', type: 'PDF', daysAgo: 13, kb: 184 },
+  { name: 'Employment contract', folder: 'Offers and contracts', type: 'PDF', daysAgo: 13, kb: 420 },
+  { name: 'December payslip', folder: 'Payslips', type: 'PDF', daysAgo: 1, kb: 92 },
+  { name: 'November payslip', folder: 'Payslips', type: 'PDF', daysAgo: 25, kb: 91 },
+  { name: 'October payslip', folder: 'Payslips', type: 'PDF', daysAgo: 56, kb: 90 },
+  { name: 'Cloud practitioner certificate', folder: 'Certificates', type: 'PDF', daysAgo: 52, kb: 410 },
+  { name: 'Degree certificate', folder: 'Certificates', type: 'Image', daysAgo: 72, kb: 1240 },
+  { name: 'Passport', folder: 'Identity', type: 'Image', daysAgo: 72, kb: 2100 },
+  { name: 'Senior Backend Engineer, v3', folder: 'Resumes', type: 'PDF', daysAgo: 1, kb: 68 },
+  { name: 'My old resume', folder: 'Resumes', type: 'Word', daysAgo: 80, kb: 54 },
+];
+export const size = (kb: number) => (kb >= 1000 ? `${(kb / 1000).toFixed(1)} MB` : `${kb} KB`);
+
+// ---- Resume builder ----
+export const VERSIONS = [
+  { id: 'v3', name: 'Senior Backend Engineer', forJob: 'Sample Payments Co', when: 1, match: 82, note: 'tailored to the job description' },
+  { id: 'v2', name: 'Platform Engineer', forJob: 'Sample Cloud Co', when: 4, match: 74, note: 'tailored to the job role' },
+  { id: 'v1', name: 'General resume', forJob: 'no job', when: 12, match: 0, note: 'from your own text, plus the log' },
+];
+export const THEMES = ['Classic', 'Modern', 'Bold', 'Compact'] as const;
+export const ACCENTS = ['#14161a', '#ff5a1f', '#1fa59c', '#2456c9', '#7a3fb0'];
+export const PAIRS = ['Clean', 'Editorial', 'Typewriter'] as const;
+export const SECTIONS = ['Summary', 'What I did', 'How I work with people', 'Skills', 'Education'];
+export const EDUCATION = 'B.Tech, Computer Science · a sample university · 2019';
+
+// ---- Jobs: read from a link, and companies to aim for ----
+export const FOUND = { url: 'https://careers.example.com/jobs/senior-backend-engineer', title: 'Senior Backend Engineer', company: 'Sample Payments Co', place: 'Remote, India', match: 82, asks: [['Queues and background jobs', true], ['API design', true], ['Incident response', true], ['Kubernetes', false], ['Go', false]] as [string, boolean][] };
+export const COMPANIES = [
+  { name: 'Sample Payments Co', why: 'Payments at scale; strong engineering blog', open: 3, ready: 82, gap: ['Kubernetes', 'Go'], next: 'Interview on Thursday' },
+  { name: 'Sample Cloud Co', why: 'Platform team, remote first', open: 5, ready: 74, gap: ['Kubernetes'], next: 'Applied 4 days ago' },
+  { name: 'Sample Maps Co', why: 'The one you most want to work at', open: 1, ready: 58, gap: ['System design', 'Go', 'Large-scale data'], next: 'Watching for a backend role' },
+];
+
+// ---- Profile and the resume you already have ----
+export const PROFILE = {
+  headline: 'Backend engineer, 5 years. I make slow things fast.',
+  place: 'city, country', links: ['github', 'linkedin', 'personal site'],
+  work: [['Backend engineer', 'a sample company', '2023 to now'], ['Software engineer', 'another sample company', '2020 to 2023']],
+  skills: ['APIs', 'Queues', 'PostgreSQL', 'Python', 'Performance', 'Code review', 'Mentoring'],
+};
+export const BASE_RESUME = `SAMPLE PERSON
+Backend engineer · city, country · email · link
+
+SUMMARY
+Backend engineer with five years of experience building APIs and data pipelines.
+
+EXPERIENCE
+Backend engineer, a sample company (2023 to now)
+- Own the reporting and billing services
+- On-call for the public API
+
+Software engineer, another sample company (2020 to 2023)
+- Built internal tools for the support team
+
+EDUCATION
+B.Tech, Computer Science, a sample university, 2019
+
+SKILLS
+Python, PostgreSQL, queues, APIs`;

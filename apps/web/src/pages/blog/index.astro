@@ -9,9 +9,9 @@ const [first, ...rest] = all;
 <Page title="Blog · Flexmywork" description="Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way." path="/blog" kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide>
   {!first && <p class="text-soft">The first note is being written.</p>}
   {first && (
-    <a href={`/blog/${first.id}`} class="post-card group grid overflow-hidden md:grid-cols-[1.1fr_1fr]">
-      <Cover seed={first.data.title} class="h-full min-h-56 w-full" />
-      <div class="flex flex-col justify-center gap-3 p-7 sm:p-9">
+    <a href={`/blog/${first.id}`} class="post-card group grid overflow-hidden md:grid-cols-[1fr_1.05fr]">
+      <div class="relative min-h-60 md:order-2"><Cover seed={first.data.title} class="absolute inset-0 h-full w-full" /></div>
+      <div class="flex flex-col justify-center gap-3 p-7 sm:p-10">
         <p class="post-meta"><span class="tag">{first.data.tag}</span>{day(first.data.date)} · {minutes(first.body ?? '')} min read</p>
         <h2 class="font-display text-[clamp(1.6rem,3vw,2.2rem)] font-extrabold leading-[1.08] tracking-[-0.03em]">{first.data.title}</h2>
         <p class="text-soft">{first.data.description}</p>

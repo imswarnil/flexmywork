@@ -9,24 +9,49 @@ export async function getStaticPaths() {
   return all.map((post, i) => ({ params: { slug: post.id }, props: { post, next: all[i + 1] ?? (all.length > 1 ? all[0] : undefined) } }));
 }
 const { post, next } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2);
 const url = `https://www.flexmywork.com/blog/${post.id}`;
 const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Flexmywork', url: 'https://www.flexmywork.com' }, publisher: { '@type': 'Organization', name: 'Flexmywork' } };
+const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`], ['X', `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`], ['Email', `mailto:?subject=${encodeURIComponent(post.data.title)}&body=${encodeURIComponent(url)}`]];
 ---
 <Page title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide>
   <p slot="meta" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"><span class="font-semibold text-ink">The maker of Flexmywork</span><span>·</span><time datetime={post.data.date.toISOString()}>{day(post.data.date)}</time><span>·</span><span>{minutes(post.body ?? '')} min read</span></p>
-  <article class="mx-auto max-w-2xl">
-    <Cover seed={post.data.title} class="mb-10 aspect-[16/7] w-full rounded-[1.5rem]" />
-    <div class="prose"><Content /></div>
-    <div class="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm">
-      <a href="/blog" class="font-semibold hover:text-accent">← All notes</a>
-      <span class="flex gap-4 text-soft">
-        <a class="hover:text-ink" rel="noopener" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>Share on LinkedIn</a>
-        <a class="hover:text-ink" rel="noopener" href={`https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`}>Share on X</a>
-      </span>
-    </div>
-    {next && <a href={`/blog/${next.id}`} class="mt-6 block rounded-[1.25rem] border border-line bg-card p-5 hover:border-ink"><span class="font-mono text-[0.7rem] uppercase tracking-[0.12em] text-muted">Read next</span><strong class="mt-1 block font-display text-xl tracking-[-0.02em]">{next.data.title}</strong></a>}
-  </article>
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
+    <article class="min-w-0">
+      <div class="relative mb-10 aspect-[16/8] overflow-hidden rounded-[1.5rem]"><Cover seed={post.data.title} class="absolute inset-0 h-full w-full" /></div>
+      <div class="prose max-w-2xl"><Content /></div>
+      <div class="mt-12 max-w-2xl border-t border-line pt-6 text-sm"><a href="/blog" class="font-semibold hover:text-accent">← All notes</a></div>
+      {next && <a href={`/blog/${next.id}`} class="mt-6 block max-w-2xl rounded-[1.25rem] border border-line bg-card p-5 hover:border-ink"><span class="font-mono text-[0.7rem] uppercase tracking-[0.12em] text-muted">Read next</span><strong class="mt-1 block font-display text-xl tracking-[-0.02em]">{next.data.title}</strong></a>}
+    </article>
+    <aside class="rail">
+      {toc.length > 0 && (
+        <nav class="widget" aria-label="In this note">
+          <h2>In this note</h2>
+          <ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+        </nav>
+      )}
+      <div class="widget dark">
+        <h2>Get new notes by email</h2>
+        <p>One short email when there is something worth reading, and one the day Flexmywork launches.</p>
+        <form data-waitlist novalidate class="mt-3 grid gap-2">
+          <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+          <input type="email" name="email" required autocomplete="email" placeholder="you@email.com" aria-label="Email address" />
+          <button type="submit">Sign me up</button>
+          <p class="msg text-sm" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <div class="widget">
+        <h2>Share this note</h2>
+        <div class="flex flex-wrap gap-2">{share.map(([name, href]) => <a class="chip" rel="noopener" href={href}>{name}</a>)}</div>
+      </div>
+      <div class="widget">
+        <h2>What is Flexmywork?</h2>
+        <p>A work log of what you really did. AI reads it as its memory of you, to build résumés and learning plans. It never invents.</p>
+        <a href="/" class="more">See how it works →</a>
+      </div>
+    </aside>
+  </div>
   <section slot="after" class="border-t border-line bg-card px-6 py-14 text-center">
     <h2 class="font-display text-[clamp(1.6rem,3.4vw,2.3rem)] font-extrabold tracking-[-0.03em]">Start your log on day one.</h2>
     <p class="mx-auto mt-2 max-w-md text-soft">Flexmywork opens on 1 January 2027. One email when it does.</p>
@@ -34,3 +59,23 @@ const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline:
   </section>
   <script type="application/ld+json" set:html={JSON.stringify(ld)} />
 </Page>
+
+<style is:global>
+  .rail { display: grid; gap: 1rem; align-content: start; }
+  @media (min-width: 1024px) { .rail { position: sticky; top: 5.5rem; align-self: start; } }
+  .widget { border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); padding: 1.15rem 1.25rem; font-size: 0.93rem; color: var(--soft); }
+  .widget h2 { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.6rem; }
+  .widget ol { display: grid; gap: 0.1rem; border-left: 1px solid var(--line); }
+  .widget ol a { display: block; padding: 0.28rem 0 0.28rem 0.85rem; margin-left: -1px; border-left: 1px solid transparent; }
+  .widget ol a:hover { color: var(--ink); border-left-color: var(--accent); }
+  .widget .chip { border: 1px solid var(--line); border-radius: 99px; padding: 0.3rem 0.8rem; color: var(--ink); font-weight: 600; }
+  .widget .chip:hover { border-color: var(--ink); }
+  .widget .more { display: inline-block; margin-top: 0.6rem; font-weight: 700; color: var(--ink); }
+  .widget.dark { background: var(--ink); border-color: var(--ink); color: rgb(255 255 255 / 0.72); }
+  .widget.dark h2 { color: var(--accent); }
+  .widget.dark input[type="email"] { width: 100%; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.2); background: rgb(255 255 255 / 0.08); padding: 0.65rem 0.85rem; color: #fff; outline: none; }
+  .widget.dark input[type="email"]::placeholder { color: rgb(255 255 255 / 0.45); }
+  .widget.dark button { border-radius: 0.8rem; background: var(--accent); color: #14161a; font-weight: 700; padding: 0.65rem; }
+  .widget.dark .msg { color: #fff !important; }
+  .prose h2 { scroll-margin-top: 5.5rem; }
+</style>

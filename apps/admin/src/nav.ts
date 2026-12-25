@@ -1,7 +1,9 @@
-// The admin menu. Each item is a page in src/pages/.
+// The admin menu. Each item is a page in src/pages/; `icon` is a name in components/Icon.astro.
 export const NAV: { group: string; items: [label: string, href: string, icon: string, badge?: string][] }[] = [
-  { group: 'Run', items: [['Dashboard', '/', '◧']] },
-  { group: 'People', items: [['Users', '/users', '◉'], ['Newsletter', '/newsletter', '✉'], ['Email journeys', '/journeys', '⇢'], ['Cases', '/cases', '☰', '3']] },
-  { group: 'Product', items: [['Roadmap and votes', '/roadmap', '▲'], ['Wall', '/wall', '▢']] },
-  { group: 'Money and code', items: [['Money', '/money', '$'], ['Releases', '/releases', '⬆'], ['Team and settings', '/settings', '⚙']] },
+  { group: 'Run', items: [['Dashboard', '/', 'dashboard'], ['Analytics', '/analytics', 'chart'], ['Signals', '/signals', 'zap', '14']] },
+  { group: 'People', items: [['Users', '/users', 'users'], ['Cases', '/cases', 'inbox', '3']] },
+  { group: 'Content', items: [['Blog', '/blog', 'pen'], ['Comments', '/comments', 'comment', '2'], ['Search and AI', '/search', 'search'], ['Wall', '/wall', 'board']] },
+  { group: 'Email', items: [['Newsletter', '/newsletter', 'mail'], ['Journeys', '/journeys', 'flow'], ['Templates', '/templates', 'template']] },
+  { group: 'Product', items: [['Roadmap and votes', '/roadmap', 'vote'], ['Releases', '/releases', 'release']] },
+  { group: 'Business', items: [['Money', '/money', 'money'], ['Team and settings', '/settings', 'settings']] },
 ];

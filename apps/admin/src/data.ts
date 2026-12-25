@@ -94,3 +94,60 @@ export const roles = [
   ['Support', 'Read users, reply to cases', 'Owner or admin'],
   ['Viewer', 'Numbers only, read-only', 'Owner or admin'],
 ];
+
+// ---- Analytics, signals, content, search, journeys and templates (all sample) ----
+export const views = wave(260, 9, 6);
+export const regions = [['India', 1620, 248, 96], ['United States', 1210, 171, 88], ['United Kingdom', 540, 77, 41], ['Germany', 410, 52, 30], ['Canada', 330, 49, 27], ['Singapore', 250, 38, 22], ['Australia', 210, 29, 15], ['Other', 583, 68, 55]] as [string, number, number, number][];
+export const devices = [['Desktop', 58], ['Phone', 37], ['Tablet', 5]] as [string, number][];
+export const referrers = [['linkedin.com', 980], ['google.com', 910], ['github.com', 610], ['chatgpt.com', 240], ['x.com', 420], ['claude.ai', 130], ['perplexity.ai', 110]] as [string, number][];
+export const features = [['Wrote an entry', 204], ['Asked the log', 118], ['Made a resume', 87], ['Matched a job', 64], ['Uploaded a document', 51], ['Opened the learning plan', 43]] as [string, number][];
+
+export const signals = [
+  { id: 'heavy-free', name: 'Heavy users, not paying', n: 14, about: 'Use it most days but are on the free plan. The best people to offer the paid plan.', rule: [['entries in 30 days', '≥ 20'], ['plan', '= Free'], ['account age', '≥ 14 days']], action: 'Start journey: Offer the paid plan' },
+  { id: 'ready', name: 'Hit the free limit', n: 9, about: 'Tried a paid feature in the last 7 days and were stopped.', rule: [['paid feature tried', '≥ 1 in 7 days'], ['plan', '= Free']], action: 'Send: What the paid plan adds' },
+  { id: 'slipping', name: 'Slipping away', n: 23, about: 'Wrote often, then stopped.', rule: [['entries, days 30 to 15 ago', '≥ 6'], ['entries, last 14 days', '= 0']], action: 'Start journey: Come back' },
+  { id: 'stuck', name: 'New and stuck', n: 31, about: 'Made an account, never wrote a first entry.', rule: [['account age', '≥ 2 days'], ['entries', '= 0']], action: 'Send: Your first entry in one minute' },
+  { id: 'champions', name: 'Champions', n: 6, about: 'Pay, write most days and brought someone else.', rule: [['plan', '= Paid'], ['referrals', '≥ 1']], action: 'Ask for a story for the blog' },
+];
+export const heavy = [
+  ['Maya (sample)', 96, '31', '4', 'India', ['power-user', 'beta'], '2 days ago'],
+  ['Noah (sample)', 91, '28', '6', 'United States', ['power-user'], 'today'],
+  ['Zara (sample)', 84, '26', '2', 'United Kingdom', ['power-user', 'asked-for-teams'], 'today'],
+  ['Kabir (sample)', 80, '24', '3', 'India', ['student'], 'yesterday'],
+  ['Elena (sample)', 77, '22', '5', 'Germany', ['power-user'], 'today'],
+  ['Ravi (sample)', 71, '21', '1', 'Singapore', [], '3 days ago'],
+] as [string, number, string, string, string, string[], string][];
+export const userTags = [['power-user', 41], ['beta', 28], ['student', 19], ['asked-for-teams', 7], ['press', 2]] as [string, number][];
+
+export const blogPosts = [
+  ['Why a work log', 'Published', 'The idea', '1,120', '3', '25 Dec'],
+  ['How the AI reads your log (and why it cannot invent)', 'Draft', 'How it works', '-', '-', '24 Dec'],
+  ['What shipped in the first week', 'Scheduled', 'Changelog', '-', '-', '8 Jan'],
+  ['A resume is a summary of a log you never kept', 'Draft', 'The idea', '-', '-', '20 Dec'],
+];
+export const comments = [
+  ['Asha (sample)', 'Why a work log', 'This is exactly my appraisal problem every year. When can I try it?', 'Waiting', '1 h ago'],
+  ['Tom (sample)', 'Why a work log', 'Does it work if most of my work is meetings, not code?', 'Waiting', '3 h ago'],
+  ['Lin (sample)', 'Why a work log', 'I kept a text file for this for years. Glad someone is building it properly.', 'Approved', 'yesterday'],
+  ['unknown', 'Why a work log', 'Great post! Visit my site for cheap followers', 'Spam', 'yesterday'],
+];
+
+export const queries = [['work log app', '1,840', '212', '11.5%', '4.2'], ['how to keep a work log', '1,310', '164', '12.5%', '6.1'], ['resume from work history ai', '960', '71', '7.4%', '9.8'], ['brag document template', '2,400', '58', '2.4%', '14.3'], ['flexmywork', '310', '241', '77.7%', '1.0']];
+export const bots = [['GPTBot', 412], ['ClaudeBot', 388], ['PerplexityBot', 204], ['Google-Extended', 190], ['Bingbot', 176], ['OAI-SearchBot', 141], ['Applebot-Extended', 62]] as [string, number][];
+export const aiAnswers = [['ChatGPT', '240', '"best way to track work achievements"'], ['Claude', '130', '"apps that build a resume from a work log"'], ['Perplexity', '110', '"work log tools for engineers"'], ['Google AI overview', '86', '"how to keep a work log"']];
+// These rows are true today; the admin will check them on each deploy.
+export const readiness = [
+  ['robots.txt welcomes search and AI crawlers by name', 'Done'], ['llms.txt and llms-full.txt, kept in step with the page', 'Done'], ['Sitemap, with every public page', 'Done'],
+  ['Structured data: Organization, WebSite, SoftwareApplication, FAQPage, BlogPosting', 'Done'], ['RSS feed for the blog', 'Done'], ['Questions answered in plain sentences (FAQ on the homepage)', 'Done'],
+  ['Google Search Console verified and sitemap submitted', 'Missing'], ['Bing Webmaster Tools verified', 'Missing'],
+];
+
+export const flow = { name: 'First week', trigger: 'Creates an account', people: 0 };
+export const templates = [
+  { id: 'welcome', name: 'Welcome', subject: 'You are on the list', used: 'Welcome journey', h: 'You are in.', p: 'Flexmywork opens on 1 January 2027. Here is what you will be able to do on day one.', cta: 'See what is coming' },
+  { id: 'first-entry', name: 'Your first entry', subject: 'One minute, one entry', used: 'First week, day 0', h: 'Write one line about today.', p: 'What did you finish, fix or learn? One or two lines is enough. That is the whole habit.', cta: 'Write my first entry' },
+  { id: 'week', name: 'Your week', subject: 'Your first week, summed up', used: 'First week, day 6', h: 'You wrote {{entries}} entries this week.', p: 'Here is what they add up to, and the one skill your log shows most.', cta: 'Open my log' },
+  { id: 'comeback', name: 'Come back', subject: 'What did you do this fortnight?', used: 'Come back', h: 'Two weeks is easy to forget.', p: 'Answer one question and your log is up to date again.', cta: 'Answer in one line' },
+  { id: 'paid', name: 'Offer the paid plan', subject: 'You use this a lot', used: 'Heavy users, not paying', h: 'You have written {{entries}} entries.', p: 'The paid plan turns them into a resume for any job, in a minute.', cta: 'See the paid plan' },
+  { id: 'update', name: 'Product update', subject: 'What changed this month', used: 'Newsletter', h: 'New this month', p: 'Three things shipped, and one thing you voted for is being built.', cta: 'Read the update' },
+];

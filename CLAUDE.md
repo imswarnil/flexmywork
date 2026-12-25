@@ -36,6 +36,8 @@ self-host, paid hosted version.
   deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or
   `services/api/`. Film sources live in `video/`, which is not tracked.
+- How accounts, per-person private storage, encryption, retrieval over the log and the Claude connector
+  are meant to work (decided, not built): `docs/architecture.md`. Read it before building any of them.
 - Later: a Claude connector (MCP server) so a person can log work and query their log from Claude.
   Not started; keep data shapes simple (dated entries with text, tags and links) so it stays easy.
 

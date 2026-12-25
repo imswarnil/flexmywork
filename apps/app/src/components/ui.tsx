@@ -96,6 +96,31 @@ export function Check({ done, children }: { done: boolean; children: ReactNode }
   );
 }
 
+/** A row of choices where one is on, like tabs. */
+export function Segmented<V extends string>({ options, value, onChange }: { options: readonly V[]; value: V; onChange: (v: V) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.seg, { borderColor: theme.line, backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
+      {options.map((o) => (
+        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityState={{ selected: o === value }} style={[styles.segItem, o === value && { backgroundColor: theme.text }]}>
+          <T size="sm" bold={o === value} style={o === value && { color: theme.background }}>{o}</T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** An on/off switch with its label. */
+export function Toggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={() => onChange(!on)} accessibilityRole="switch" accessibilityState={{ checked: on }} style={styles.toggle}>
+      <T size="sm" style={styles.flex}>{children}</T>
+      <View style={[styles.switch, { backgroundColor: on ? Brand.teal : theme.backgroundSelected }]}><View style={[styles.knob, on && styles.knobOn]} /></View>
+    </Pressable>
+  );
+}
+
 export function Divider() {
   const theme = useTheme();
   return <View style={{ height: 1, backgroundColor: theme.line }} />;
@@ -123,6 +148,12 @@ const styles = StyleSheet.create({
   stat: { flexGrow: 1, flexBasis: 150, gap: 2 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
+  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, padding: 3, alignSelf: 'flex-start' },
+  segItem: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  switch: { width: 34, height: 20, borderRadius: 10, padding: 2 },
+  knob: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff' },
+  knobOn: { marginLeft: 14 },
   check: { alignItems: 'flex-start', flexWrap: 'nowrap' },
   box: { width: 18, height: 18, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   tick: { color: '#fff', fontSize: 11, lineHeight: 13, fontWeight: 700 },

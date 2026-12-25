@@ -5,6 +5,7 @@ const { title, note, columns, rows, search, filters = [], action } = Astro.props
 const STATE: Record<string, string> = {
   Active: 'good', Live: 'good', Paid: 'good', On: 'good', Closed: 'muted', Shipped: 'good',
   Quiet: 'warn', Draft: 'warn', Some: 'warn', 'Waiting on them': 'warn', Refunded: 'warn', Normal: 'muted', Low: 'muted', Free: 'muted', Idea: 'muted', Off: 'muted',
+  Published: 'good', Approved: 'good', Done: 'good', Scheduled: 'warn', Waiting: 'warn', Missing: 'bad', Spam: 'bad',
   Gone: 'bad', Failed: 'bad', 'Waiting on us': 'bad', High: 'bad',
 };
 const MARK: Record<string, string> = { good: '●', warn: '▲', bad: '◆', muted: '○' };

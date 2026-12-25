@@ -1,0 +1,16 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import { comments } from '../data';
+const tone: Record<string, [string, string]> = { Waiting: ['warn', '▲'], Approved: ['good', '●'], Spam: ['bad', '◆'] };
+---
+<Panel title="Comments" about="What readers wrote under blog posts. Nothing shows on the site until it is approved.">
+  <Kpis items={[{ label: 'Waiting for you', value: '2' }, { label: 'Approved', value: '1' }, { label: 'Marked as spam', value: '1' }, { label: 'Comments', value: 'On', note: 'held until approved' }]} />
+  <section class="card">
+    <header class="bar"><div><b>Latest</b></div><div class="tools"><input type="search" placeholder="Search comments" aria-label="Search comments" /><button type="button" class="chip">Status ▾</button><button type="button" class="chip">Post ▾</button></div></header>
+    <div class="scroll"><table>
+      <thead><tr><th>From</th><th>On</th><th>Comment</th><th>Status</th><th>When</th><th></th></tr></thead>
+      <tbody>{comments.map(([who, post, text, state, when]) => <tr><td>{who}</td><td>{post}</td><td style="white-space:normal;min-width:280px">{text}</td><td><span class={`pill ${tone[state][0]}`}><i aria-hidden="true">{tone[state][1]}</i>{state}</span></td><td>{when}</td><td style="text-align:right"><span class="row" style="justify-content:flex-end;flex-wrap:nowrap">{state !== 'Approved' && <button type="button" class="chip">Approve</button>}<button type="button" class="chip">Reply</button><button type="button" class="danger">Remove</button></span></td></tr>)}</tbody>
+    </table></div>
+  </section>
+</Panel>

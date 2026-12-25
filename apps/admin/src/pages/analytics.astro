@@ -1,0 +1,24 @@
+---
+import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
+import Line from '../components/Line.astro';
+import Bars from '../components/Bars.astro';
+import Table from '../components/Table.astro';
+import { DAYS, views, visitors, regions, devices, referrers, features, pages, sum, fmt } from '../data';
+---
+<Panel title="Analytics" about="Who visits, from where, on what, and what they do in the product." range>
+  <Kpis items={[{ label: 'Page views', value: fmt(sum(views)), delta: 34, trend: views }, { label: 'Visitors', value: fmt(sum(visitors)), delta: 38, trend: visitors }, { label: 'Views per visit', value: (sum(views) / sum(visitors)).toFixed(1) }, { label: 'Time on site', value: '2m 04s', delta: 6 }, { label: 'Left after one page', value: '41%', delta: -5 }]} />
+  <Line title="Views and visitors per day" note="last 30 days" labels={DAYS} series={[{ name: 'Page views', values: views }, { name: 'Visitors', values: visitors }]} />
+  <div class="grid2">
+    <Bars title="Visitors by country" note="last 30 days" rows={regions.map((r) => [r[0], r[1]] as [string, number])} />
+    <Table title="Country by country" note="from visit to paying" columns={['Country', 'Visitors', 'Joined', 'Accounts', 'Visit to account']} rows={regions.map(([c, v, j, a]) => [c, fmt(v), j, a, `${((a / v) * 100).toFixed(1)}%`])} />
+  </div>
+  <div class="grid2">
+    <Bars title="Where visits came from" note="search, social and AI assistants" rows={[...referrers].sort((a, b) => b[1] - a[1])} />
+    <Bars title="Device" note="share of visits, %" rows={devices} />
+  </div>
+  <div class="grid2">
+    <Bars title="What people do in the product" note="people who did it at least once, last 30 days" rows={features} />
+    <Table title="Most read pages" columns={['Page', 'Views', 'Time on page', 'Joined the list']} rows={pages} />
+  </div>
+</Panel>

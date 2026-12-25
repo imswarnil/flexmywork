@@ -12,14 +12,14 @@ export default function Home() {
   const week = entries.filter((e) => e.daysAgo < 7).length;
   const interview = JOBS.Interview[0];
   return (
-    <Screen title={`Good to see you, ${PERSON.name.split(' ')[0]}.`} lede="A minute now saves an hour when you need a résumé.">
+    <Screen title={`Good to see you, ${PERSON.name.split(' ')[0]}.`} lede="A minute now saves an hour when you need a resume.">
       <Split
         side={<>
           <Card>
             <Label>Up next</Label>
             <T size="lg" bold>{interview.title}</T>
             <T size="sm" tone="soft">{interview.company} · {interview.note}</T>
-            <Row><Link href="/jobs" asChild><Button>Prepare</Button></Link><Link href="/resume" asChild><Button quiet>Open résumé</Button></Link></Row>
+            <Row><Link href="/jobs" asChild><Button>Prepare</Button></Link><Link href="/resume" asChild><Button quiet>Open resume</Button></Link></Row>
           </Card>
           <Card>
             <Label>Your goal</Label>

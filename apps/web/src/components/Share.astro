@@ -3,6 +3,7 @@
 // including the single "Send it to them" button under the hero.
 import Logo from './Logo.astro';
 import Scene from './Scene.astro';
+import WaitlistForm from './WaitlistForm.astro';
 import { siX, siWhatsapp, siTelegram, siReddit, siFacebook } from 'simple-icons';
 
 const linkedin = 'M4.2 8.6h3.3V20H4.2zM5.85 3.2a1.95 1.95 0 1 1 0 3.9 1.95 1.95 0 0 1 0-3.9zM9.7 8.6h3.15v1.56h.05c.44-.83 1.52-1.86 3.3-1.86 3.52 0 4.17 2.1 4.17 5.1V20h-3.3v-5.9c0-1.4-.03-2.86-1.7-2.86-1.72 0-1.98 1.34-1.98 2.77V20H9.7z';
@@ -39,6 +40,10 @@ const post = 'You know how we forget half of what we did at work by the time we 
         </button>
       </div>
       <p data-share-msg class="plea-msg" role="status" aria-live="polite"></p>
+      <div class="plea-join">
+        <p><b>Not on the list yet?</b> Sign up and you get one email the day it launches, 1 January 2027.</p>
+        <WaitlistForm />
+      </div>
     </div>
 
     <figure class="plea-post">
@@ -52,6 +57,11 @@ const post = 'You know how we forget half of what we did at work by the time we 
 </section>
 
 <style is:global>
+  .plea-join { margin-top: 2rem; padding-top: 1.6rem; border-top: 1px solid rgb(20 22 26 / 0.12); }
+  .plea-join > p { margin-bottom: 0.9rem; color: var(--soft); }
+  .plea-join > p b { color: var(--ink); }
+  .plea-join form { margin-left: 0; }
+  .plea-join .msg { text-align: left; }
   /* light, with the city standing along the bottom edge; the footer below is its ground */
   .plea { position: relative; overflow: hidden; background: linear-gradient(180deg, var(--bg) 0%, #fbeede 62%, #f8e3cd 100%); color: var(--ink); border-top: 1px solid var(--line); }
   .plea-in { position: relative; z-index: 1; max-width: 72rem; margin: 0 auto; padding: 5rem 1.5rem calc(max(11.5rem, 16.3vw) + 3rem); display: grid; gap: 3rem; align-items: center; }

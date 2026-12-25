@@ -6,7 +6,7 @@ export const TABS: Tab[] = [
   { name: 'index', href: '/', label: 'Home', icon: '⌂', group: 'Every day', phone: true },
   { name: 'log', href: '/log', label: 'Work log', icon: '✎', group: 'Every day', phone: true },
   { name: 'ask', href: '/ask', label: 'Ask your log', icon: '✦', group: 'Every day', phone: true },
-  { name: 'resume', href: '/resume', label: 'Résumés', icon: '▤', group: 'Next job', phone: true },
+  { name: 'resume', href: '/resume', label: 'Resumes', icon: '▤', group: 'Next job', phone: true },
   { name: 'jobs', href: '/jobs', label: 'Jobs', icon: '➤', group: 'Next job' },
   { name: 'learn', href: '/learn', label: 'Learn', icon: '◔', group: 'Next job' },
   { name: 'documents', href: '/documents', label: 'Documents', icon: '▢', group: 'Yours' },
