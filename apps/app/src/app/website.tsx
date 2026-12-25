@@ -3,12 +3,12 @@
 // Nothing is public until the person publishes. A confidential company is shown by its alias, and a
 // private entry is never offered. A signed-in person's choices are kept by the app API ("Website" in
 // services/app/API.md); a guest tries it on the sample person and nothing is published.
-// The public page's own address is not built in the app yet: this screen is the editor and a preview.
+// The public page itself is a plain page outside the app, `public/p/`, at app.flexmywork.com/p/<handle>.
 import { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { useSource } from '@/components/resume/source';
-import { Button, Card, Done, Field, Label, Notice, Pill, Row, Screen, Segmented, T, Tick, Toggle, Warn } from '@/components/ui';
+import { Button, Card, Done, Field, Label, Notice, Outside, Pill, Row, Screen, Segmented, T, Tick, Toggle, Warn } from '@/components/ui';
 import { SitePreview } from '@/components/website';
 import { LOG_LIMIT, SITE_THEMES, THEME_INFO, buildPage, checkHandle, emptySite, entriesToChoose, picked, siteApi, type Pick, type PublicPage, type Site } from '@/components/website/site';
 import { Spacing } from '@/constants/theme';
@@ -22,7 +22,7 @@ import { messageOf } from '@/lib/api';
 import { useLive } from '@/lib/session';
 
 const DEVICES = ['Desktop', 'Phone'] as const;
-const HOST = 'flexmywork.com/';
+const HOST = 'app.flexmywork.com/p/';
 const keyOf = (s: Site) => JSON.stringify([s.handle, s.theme, s.sections]);
 const sampleSite = (): Site => ({ ...emptySite(), handle: HANDLE, sections: { ...emptySite().sections, log: { show: true, items: WEBSITE_LOG } } });
 
@@ -124,6 +124,7 @@ export default function Website() {
   const [device, setDevice] = useState<(typeof DEVICES)[number]>('Desktop');
   const [typed, setTyped] = useState<string | null>(null);
   const [find, setFind] = useState('');
+  const [copied, setCopied] = useState(false);
   const lede = 'Your public page. You choose what is on it, and nothing is public until you publish.';
 
   if (s.live && (s.loading || store.loading || work.loading)) return <Screen title="Website" lede={lede}><Notice loading>Loading your page.</Notice></Screen>;
@@ -135,6 +136,14 @@ export default function Website() {
   const handleText = typed ?? site.handle;
   const check = checkHandle(handleText);
   const address = `${HOST}${site.handle || 'your-handle'}`;
+  const url = `https://${address}`;
+  /** The page's address, put on the clipboard in a browser and handed to the share sheet on a phone. */
+  const copyLink = async () => {
+    try {
+      if (Platform.OS === 'web') await navigator.clipboard.writeText(url); else await Share.share({ message: url });
+      setCopied(true); setTimeout(() => setCopied(false), 2000);
+    } catch { /* the address is on the screen to copy by hand */ }
+  };
   const company = (id?: string) => source.companies.find((c) => c.id === id);
   const choose = entriesToChoose(source);
   const hiddenByCompany = source.entries.length - choose.length;
@@ -164,6 +173,12 @@ export default function Website() {
           </>
         )}
         {site.published && <Done>Your page is public. Changes you make here go to it as you make them.</Done>}
+        {site.published && !!site.handle && (
+          <Row>
+            <Outside href={url}>Open my page</Outside>
+            <Button quiet icon={copied ? 'check' : 'copy'} onPress={copyLink}>{copied ? 'Copied' : 'Copy link'}</Button>
+          </Row>
+        )}
       </Card>
       <Card>
         <Label>Theme</Label>

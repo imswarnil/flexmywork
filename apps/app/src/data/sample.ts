@@ -146,7 +146,7 @@ export const RESUME_SKILLS = ['TypeScript', 'Node.js', 'Go', 'PostgreSQL', 'SQL'
 export const RESUME: ResumeDoc = {
   name: PERSON.name,
   title: PERSON.role,
-  contact: [ln('c1', 'Lisbon'), ln('c2', 'flexmywork.com/asha'), ln('c3', 'pagewatch.example')],
+  contact: [ln('c1', 'Lisbon'), ln('c2', 'app.flexmywork.com/p/asha'), ln('c3', 'pagewatch.example')],
   sections: [
     { id: 's-summary', type: 'Summary', title: 'Summary', text: SUMMARY, items: [], lines: [] },
     { id: 's-exp', type: 'Experience', title: 'Experience', text: '', lines: [], items: [
@@ -337,7 +337,7 @@ export const GOALS: Goal[] = [
     steps: steps(SKILLS[0].steps, 2), proof: ['e11', 'e8'], missing: ['A design doc reviewed by other teams', 'A load test written up'] },
 ];
 
-// ---- Public profile at flexmywork.com/<handle>: a one-page site, and the recruiter chat on it ----
+// ---- Public profile at app.flexmywork.com/p/<handle>: a one-page site, and the recruiter chat on it ----
 export const HANDLE = 'asha';
 export const TAKEN = ['admin', 'engineer', 'developer', 'backend', 'flexmywork'];
 export const SITE = {
