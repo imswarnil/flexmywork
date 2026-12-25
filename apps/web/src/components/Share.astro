@@ -40,10 +40,6 @@ const post = 'You know how we forget half of what we did at work by the time we 
         </button>
       </div>
       <p data-share-msg class="plea-msg" role="status" aria-live="polite"></p>
-      <div class="plea-join">
-        <p><b>Not on the list yet?</b> Sign up and you get one email the day it launches, 1 January 2027.</p>
-        <WaitlistForm />
-      </div>
     </div>
 
     <figure class="plea-post">
@@ -52,16 +48,22 @@ const post = 'You know how we forget half of what we did at work by the time we 
       <p>{post}</p>
       <div class="plea-link"><span>flexmywork.com</span><b>Flexmywork: log what you did, AI remembers the rest</b></div>
     </figure>
+
+    <div class="plea-join">
+      <div><b>Not on the list yet?</b><p>Sign up and you get one email the day it launches, 1 January 2027.</p></div>
+      <WaitlistForm />
+    </div>
   </div>
   <Scene />
 </section>
 
 <style is:global>
-  .plea-join { margin-top: 2rem; padding-top: 1.6rem; border-top: 1px solid rgb(20 22 26 / 0.12); }
-  .plea-join > p { margin-bottom: 0.9rem; color: var(--soft); }
-  .plea-join > p b { color: var(--ink); }
-  .plea-join form { margin-left: 0; }
+  .plea-join { display: grid; gap: 1rem 2rem; align-items: center; border: 1px solid var(--line); border-radius: 1.5rem; background: #fffdf8; padding: 1.4rem 1.6rem; box-shadow: 0 20px 40px -30px rgb(20 22 26 / 0.35); }
+  .plea-join b { font-family: var(--font-display); font-size: 1.35rem; letter-spacing: -0.02em; }
+  .plea-join p { color: var(--soft); margin-top: 0.15rem; }
+  .plea-join form { margin: 0; max-width: none; }
   .plea-join .msg { text-align: left; }
+  @media (min-width: 960px) { .plea-join { grid-column: 1 / -1; grid-template-columns: 1fr minmax(0, 27rem); } }
   /* light, with the city standing along the bottom edge; the footer below is its ground */
   .plea { position: relative; overflow: hidden; background: linear-gradient(180deg, var(--bg) 0%, #fbeede 62%, #f8e3cd 100%); color: var(--ink); border-top: 1px solid var(--line); }
   .plea-in { position: relative; z-index: 1; max-width: 72rem; margin: 0 auto; padding: 5rem 1.5rem calc(max(11.5rem, 16.3vw) + 3rem); display: grid; gap: 3rem; align-items: center; }

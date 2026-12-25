@@ -28,7 +28,7 @@
 
     <canvas class="block w-full" aria-label="Typing game. Type the falling words before they land on the bar."></canvas>
     <!-- takes the typing: keeps phone keyboards open and keeps keystrokes off the page -->
-    <input data-keys type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the falling words" class="absolute bottom-0 left-0 h-px w-px opacity-0" />
+    <input data-keys data-own-sound type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the falling words" class="absolute bottom-0 left-0 h-px w-px opacity-0" />
 
     <div class="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-stage/85 p-6 pt-16 text-center" data-overlay>
       <div class="w-full max-w-md">
@@ -223,7 +223,7 @@
         if (cur) cur.typo = true;
         return;
       }
-      hits += 1; buf = next; key();
+      hits += 1; buf = next; key(ch);
       if (match.text === next) {
         const gain = next.length * 10 + (match.typo ? 0 : next.length * 5);
         score += gain; logged += 1; buf = ''; ding();

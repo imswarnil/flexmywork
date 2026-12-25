@@ -1,5 +1,6 @@
 ---
 import Logo from './Logo.astro';
+import NavIcon from './NavIcon.astro';
 import WaitlistForm from './WaitlistForm.astro';
 
 const units = ['days', 'hours', 'minutes', 'seconds'];
@@ -9,7 +10,12 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
 
   <header class="relative mx-auto flex w-full max-w-5xl items-center justify-between px-6 pt-5">
     <a href="/" aria-label="Flexmywork home"><Logo /></a>
-    <nav class="flex items-center gap-5 text-sm font-semibold text-soft"><a href="/blog" class="hover:text-ink">Blog</a><a href="/contact" class="hover:text-ink">Contact</a><a href="#wall" class="hover:text-ink">Leave a note</a></nav>
+    <nav class="flex items-center gap-1 text-sm font-semibold text-soft sm:gap-2">
+      <a href="/blog" class="nav-link"><NavIcon name="blog" /><span>Blog</span></a>
+      <a href="/contact" class="nav-link"><NavIcon name="contact" /><span>Contact</span></a>
+      <a href="#wall" class="nav-link"><NavIcon name="note" /><span>Leave a note</span></a>
+      <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="nav-link icon-only" aria-label="Flexmywork on GitHub" title="GitHub"><NavIcon name="github" /></a>
+    </nav>
   </header>
 
   <div class="relative mx-auto my-auto w-full max-w-4xl px-6 py-[clamp(0.75rem,2.5vh,2.5rem)] text-center">
@@ -20,10 +26,6 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
 
     <div class="rv mt-[clamp(0.7rem,2.4vh,1.8rem)] flex items-center justify-center gap-3 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-muted" style="--d:.04s">
       <span>Log entry 001</span>
-      <button type="button" data-retype class="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-[0.66rem] font-semibold tracking-[0.12em] text-soft hover:border-ink hover:text-ink">
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M1 4.2h2.2L6.4 1.6v8.8L3.2 7.8H1z" /><path d="M8.2 3.6a3.4 3.4 0 0 1 0 4.8M9.8 2a5.6 5.6 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
-        Hear it typed
-      </button>
     </div>
     <h1 class="typed typed-bold mt-[clamp(0.4rem,1.4vh,1rem)] text-ink text-[clamp(2.3rem,min(8.4vw,11.5vh),5.6rem)]" data-typed aria-label="Log what you did. AI remembers the rest.">
       <span class="typed-line" aria-hidden="true">Log what you did.</span>
@@ -56,8 +58,6 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
 </section>
 
 <script>
-  import { unlock, key, ding, carriage } from '../lib/typesound';
-
   // countdown to launch: midnight, 1 January 2027, in the visitor's own time zone
   const launch = new Date(2027, 0, 1, 0, 0, 0).getTime();
   const box = document.querySelector<HTMLElement>('[data-countdown]');
@@ -76,7 +76,7 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
     setInterval(tick, 1000);
   }
 
-  // headline: typed out like an entry on an old typewriter. Every letter already holds its place,
+  // headline: typed out like an entry on an old typewriter, silently (sound is for the visitor's own typing). Every letter already holds its place,
   // so nothing shifts while it types; the orange block is the carriage. Each key lands with a small
   // strike, sits a hair off the baseline like real type, and nudges the whole line.
   const typed = document.querySelector<HTMLElement>('[data-typed]');
@@ -111,12 +111,8 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
           const prev = chars[i - 1];
           prev.classList.remove('cur');
           prev.classList.add('on');
-          if (prev.dataset.eol) { ding(); if (i < chars.length) setTimeout(carriage, 180); }
-          else if (prev.textContent !== ' ') {
-            key();
-            // the impact: the line takes the hit
-            prev.parentElement!.animate([{ transform: 'translate(1.5px, 1px)' }, { transform: 'none' }], { duration: 70 });
-          } else key(true);
+// the impact: the line takes the hit
+          if (!prev.dataset.eol && prev.textContent!.trim()) prev.parentElement!.animate([{ transform: 'translate(1.5px, 1px)' }, { transform: 'none' }], { duration: 70 });
         }
         if (i >= chars.length) { chars[chars.length - 1].classList.add('cur', 'rest'); return; }
         chars[i].classList.add('cur');
@@ -128,16 +124,6 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
     };
 
     if (still) chars.forEach((c) => c.classList.add('on'));
-    else {
-      // sound from the first letter where the browser allows it; otherwise from the visitor's first click or key
-      unlock();
-      const wake = () => { unlock(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
-      window.addEventListener('pointerdown', wake);
-      window.addEventListener('keydown', wake);
-      setTimeout(play, 120);
-    }
-
-    // sound needs a click first (browser rule), so the button both unlocks it and types the line again
-    document.querySelector<HTMLButtonElement>('[data-retype]')?.addEventListener('click', () => { unlock(); play(); });
+    else setTimeout(play, 120);
   }
 </script>

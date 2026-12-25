@@ -3,11 +3,12 @@
 // the footer. `toc` adds an "On this page" list built from the page's h2 headings; `wide` drops the
 // reading column for pages that lay themselves out (blog list, contact).
 import Base from './Base.astro';
+import NavIcon from '../components/NavIcon.astro';
 import Logo from '../components/Logo.astro';
 import Footer from '../components/Footer.astro';
 interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean }
 const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false } = Astro.props;
-const menu = [['Blog', '/blog'], ['Contact', '/contact']];
+const menu = [['Blog', '/blog', 'blog'], ['Contact', '/contact', 'contact']];
 ---
 <Base title={title} description={description} path={path}>
   <div class="flex min-h-screen flex-col">
@@ -15,7 +16,8 @@ const menu = [['Blog', '/blog'], ['Contact', '/contact']];
       <div class="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-3.5">
         <a href="/" aria-label="Flexmywork home"><Logo size={28} /></a>
         <nav class="flex items-center gap-1 text-sm font-medium text-soft sm:gap-2">
-          {menu.map(([label, href]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined} class="rounded-full px-3 py-1.5 hover:text-ink aria-[current]:bg-card aria-[current]:text-ink">{label}</a>)}
+          {menu.map(([label, href, icon]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined} class="nav-link aria-[current]:bg-card aria-[current]:text-ink"><NavIcon name={icon} /><span>{label}</span></a>)}
+          <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="nav-link icon-only" aria-label="Flexmywork on GitHub" title="GitHub"><NavIcon name="github" /></a>
           <a href="/" class="ml-1 rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-accent">Join the list</a>
         </nav>
       </div>
