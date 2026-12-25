@@ -1,4 +1,4 @@
-# Every pull request and every push: test the API, build the site both ways and check what search
+# Every pull request and every push: test the API, type-check the app, build the admin panel and the site both ways and check what search
 # engines will see. This workflow has no secrets and no cloud access, so it is safe to run on pull
 # requests from forks. Actions are pinned to exact commits.
 name: CI
@@ -33,6 +33,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: API tests
         run: pnpm --filter @flexmywork/api test
+      - name: App type check
+        run: pnpm --filter @flexmywork/app typecheck
+      - name: Admin panel build
+        run: pnpm --filter @flexmywork/admin build
       - name: Build (production settings)
         working-directory: apps/web
         run: PUBLIC_SITE_ENV=production pnpm exec astro build

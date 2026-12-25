@@ -8,6 +8,10 @@ self-host, paid hosted version.
 - `apps/web/` is the public site: **Astro 5 (static) + Tailwind v4 + GSAP**, one page built from
   `src/components/*.astro` (Hero, Film, Idea, Founder, Game, Wall, Faq, Share with Scene). Build with
   `cd apps/web && pnpm exec astro build`; preview with `pnpm exec astro preview --port 4399`.
+- `apps/app/` is the product app, a skeleton: **Expo** (one codebase for web, iOS and Android), four
+  placeholder sections. `apps/admin/` is the team's admin panel, a skeleton with sample numbers, **not
+  deployed and not to be until it has sign-in**. `packages/shared` holds the data shapes. How it all
+  fits, and how changes ship: `docs/product.md`. Follow `apps/app/AGENTS.md` for Expo work.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
 - **Flexa** is the product's character, a small round pencil who loves writing: drawing, moods and character
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).

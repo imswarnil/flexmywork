@@ -1,0 +1,8 @@
+---
+// One page per section in src/sections.ts ("/" is the overview).
+import Panel from '../layouts/Panel.astro';
+import { SECTIONS } from '../sections';
+export function getStaticPaths() { return SECTIONS.map((section) => ({ params: { slug: section.slug || undefined }, props: { section } })); }
+const { section } = Astro.props;
+---
+<Panel section={section} />
