@@ -18,7 +18,7 @@ POOL=$(aws cognito-idp create-user-pool --pool-name flexmywork \
   --admin-create-user-config AllowAdminCreateUserOnly=true \
   --policies "PasswordPolicy={MinimumLength=12,RequireUppercase=true,RequireLowercase=true,RequireNumbers=true,RequireSymbols=false,TemporaryPasswordValidityDays=3}" \
   --account-recovery-setting "RecoveryMechanisms=[{Priority=1,Name=admin_only}]" \
-  --email-configuration "EmailSendingAccount=DEVELOPER,SourceArn=arn:aws:ses:ap-south-1:$ACCOUNT:identity/flexmywork.com,From=Flexmywork <admin@flexmywork.com>" \
+  --email-configuration "EmailSendingAccount=DEVELOPER,SourceArn=arn:aws:ses:ap-south-1:$ACCOUNT:identity/flexmywork.com,From=Flexmywork <noreply@flexmywork.com>" \
   --query UserPool.Id --output text)
 fi
 
