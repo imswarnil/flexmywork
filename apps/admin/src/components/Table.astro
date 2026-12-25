@@ -1,15 +1,10 @@
 ---
 // A table with an optional toolbar. A cell whose text is a known state is drawn as a labelled pill.
-interface Props { title?: string; note?: string; columns: string[]; rows: (string | number)[][]; search?: string; filters?: string[]; action?: string }
-const { title, note, columns, rows, search, filters = [], action } = Astro.props;
-const STATE: Record<string, string> = {
-  Active: 'good', Live: 'good', Paid: 'good', On: 'good', Closed: 'muted', Shipped: 'good',
-  Quiet: 'warn', Draft: 'warn', Some: 'warn', 'Waiting on them': 'warn', Refunded: 'warn', Normal: 'muted', Low: 'muted', Free: 'muted', Idea: 'muted', Off: 'muted',
-  Published: 'good', Approved: 'good', Done: 'good', Scheduled: 'warn', Waiting: 'warn', Missing: 'bad', Spam: 'bad',
-  Healthy: 'good', Blocked: 'bad', Watching: 'warn', Slowed: 'warn',
-  Gone: 'bad', Failed: 'bad', 'Waiting on us': 'bad', High: 'bad',
-};
-const MARK: Record<string, string> = { good: '●', warn: '▲', bad: '◆', muted: '○' };
+// A cell may also be a link: { label, href }, drawn as a small button when `chip` is set.
+import { STATE, MARK } from '../lib/state';
+type Cell = string | number | { label: string; href: string; chip?: boolean };
+interface Props { title?: string; note?: string; columns: string[]; rows: Cell[][]; search?: string; filters?: string[]; action?: string; actionHref?: string }
+const { title, note, columns, rows, search, filters = [], action, actionHref } = Astro.props;
 ---
 <section class="card">
   {(title || search || action) && (
@@ -18,12 +13,12 @@ const MARK: Record<string, string> = { good: '●', warn: '▲', bad: '◆', mut
       <div class="tools">
         {search && <input type="search" placeholder={search} aria-label={search} />}
         {filters.map((f) => <button type="button" class="chip">{f} ▾</button>)}
-        {action && <button type="button" class="primary">{action}</button>}
+        {action && (actionHref ? <a class="primary" href={actionHref}>{action}</a> : <button type="button" class="primary">{action}</button>)}
       </div>
     </header>
   )}
   <div class="scroll"><table>
     <thead><tr>{columns.map((c) => <th>{c}</th>)}</tr></thead>
-    <tbody>{rows.map((r) => <tr>{r.map((c) => <td>{STATE[String(c)] ? <span class={`pill ${STATE[String(c)]}`}><i aria-hidden="true">{MARK[STATE[String(c)]]}</i>{c}</span> : c}</td>)}</tr>)}</tbody>
+    <tbody>{rows.map((r) => <tr>{r.map((c) => <td>{typeof c === 'object' ? <a href={c.href} class={c.chip ? 'chip' : 'link'}>{c.label}</a> : STATE[String(c)] ? <span class={`pill ${STATE[String(c)]}`}><i aria-hidden="true">{MARK[STATE[String(c)]]}</i>{c}</span> : c}</td>)}</tr>)}</tbody>
   </table></div>
 </section>

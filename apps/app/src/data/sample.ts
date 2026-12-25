@@ -140,7 +140,29 @@ export const VERSIONS = [
 export const THEMES = ['Classic', 'Modern', 'Bold', 'Compact'] as const;
 export const ACCENTS = ['#14161a', '#ff5a1f', '#1fa59c', '#2456c9', '#7a3fb0'];
 export const PAIRS = ['Clean', 'Editorial', 'Typewriter'] as const;
-export const SECTIONS = ['Summary', 'What I did', 'How I work with people', 'Skills', 'Education'];
+export const SECTIONS = ['Summary', 'Experience', 'Projects', 'Skills', 'Education', 'Certificates'] as const;
+export type SectionName = (typeof SECTIONS)[number];
+export type Bullet = { text: string; from: string };
+/** One resume as the editor holds it. `work` is the company in WORK, so matching entries can be found. */
+export type Draft = { summary: string; experience: { work: string; title: string; years: string; bullets: Bullet[] }[]; projects: { name: string; what: string }[]; skills: string; education: string; certificates: string };
+export const DRAFT: Draft = {
+  summary: RESUME_BODY.summary,
+  experience: [
+    { work: 'Stripe', title: 'Backend engineer, Stripe', years: '2023 to now', bullets: [
+      { text: 'Cut report export time from 40 s to 6 s by moving the work to a queue.', from: 'e14' },
+      { text: 'Caught a rounding bug in a billing migration before release, preventing overcharges on yearly plans.', from: 'e12' },
+      { text: 'Added rate limits to the public API so two heavy clients no longer slowed everyone else.', from: 'e9' },
+      { text: 'Wrote the onboarding guide that took local setup from a day to 20 minutes.', from: 'e10' },
+    ] },
+    { work: 'Accenture', title: 'Software engineer, a global IT services firm', years: '2020 to 2023', bullets: [
+      { text: 'Built internal tools for a support team that cut ticket handling time.', from: 'r1' },
+    ] },
+  ],
+  projects: [{ name: 'Faster reports', what: 'Moved slow report jobs to queues and incremental builds.' }],
+  skills: RESUME_BODY.skills.join(', '),
+  education: 'B.Tech, Computer Science · a sample university · 2019',
+  certificates: 'Cloud practitioner certificate · 2026',
+};
 export const EDUCATION = 'B.Tech, Computer Science · a sample university · 2019';
 
 // ---- Jobs: read from a link, and companies to aim for ----
@@ -213,3 +235,58 @@ export const ROADMAPS: Record<string, { from: string; ready: number; months: num
     { when: 'Months 12 to 16', title: 'Make the move', why: 'An internal move is the easiest first step.', skills: ['Language models', 'Retrieval', 'Experiment design'], steps: ['Join a project with the data team', 'Build one retrieval feature', 'Apply with a log that shows a year of it'], done: 0 },
   ] },
 };
+
+// ---- Projects in depth. Names match WORK, so entries in the log count towards them. ----
+export const PROJECT_TYPES = ['Company project', 'Side project'] as const;
+export type Project = { name: string; company: string; type: (typeof PROJECT_TYPES)[number]; what: string; features: string[]; tech: string[]; skills: string[]; links: string[]; dates: string };
+export const PROJECT_INFO: Project[] = [
+  { name: 'Faster reports', company: 'Stripe', type: 'Company project', what: 'Reports that took minutes now take seconds. Exports run in a queue and nightly jobs build only what changed.', features: ['Report export in a background queue', 'Incremental nightly builds', 'Progress shown while an export runs'], tech: ['Python', 'PostgreSQL', 'Queues'], skills: ['Performance', 'Queues', 'Data pipelines'], links: ['pull request 482'], dates: 'Oct 2026 to now' },
+  { name: 'Billing migration', company: 'Stripe', type: 'Company project', what: 'Moving yearly and monthly plans to the new billing tables without changing what anyone pays.', features: ['Review of the migration scripts', 'Rounding checks for yearly plans'], tech: ['PostgreSQL', 'Python'], skills: ['Code review', 'Data migration'], links: ['pull request 476'], dates: 'Nov 2026 to now' },
+  { name: 'Public API', company: 'Stripe', type: 'Company project', what: 'The API that customers build on. Work here is about keeping it fast and fair for everyone.', features: ['Rate limits per client', 'One shared retry library for three services', 'Incident review after the checkout outage'], tech: ['Python', 'Redis', 'OpenAPI'], skills: ['APIs', 'Reliability', 'Incident response'], links: ['pull request 470', 'pull request 455'], dates: 'Mar 2025 to now' },
+  { name: 'Team and onboarding', company: 'Stripe', type: 'Company project', what: 'Everything that helps the team work better: guides, sessions and pairing.', features: ['Onboarding guide for local setup', 'Session on reading query plans', 'Notes on the three confusing alerts'], tech: ['Docs', 'PostgreSQL'], skills: ['Mentoring', 'Writing docs', 'Teaching'], links: ['onboarding guide'], dates: 'Jun 2024 to now' },
+  { name: 'Retail client migration', company: 'Accenture', type: 'Company project', what: 'A retail client moved its order system to the cloud with no downtime during the switch.', features: ['Cut-over plan with a rollback', 'Data copied and checked in stages'], tech: ['Java', 'Cloud', 'SQL'], skills: ['Cloud migration', 'Planning'], links: [], dates: '2022 to 2023' },
+  { name: 'Support tooling', company: 'Accenture', type: 'Company project', what: 'Internal tools that let a support team answer tickets faster.', features: ['Ticket search across systems', 'Saved replies'], tech: ['Java', 'SQL'], skills: ['Internal tools', 'Working with support'], links: [], dates: '2020 to 2022' },
+  { name: 'Learning', company: 'Personal', type: 'Side project', what: 'Courses, reading and interviews sat in on. What you are learning outside the day job.', features: ['Kubernetes course', 'Notes on queue retries', 'Shadowed a system design interview'], tech: ['Kubernetes', 'Docker'], skills: ['Kubernetes', 'System design'], links: [], dates: 'Sep 2026 to now' },
+  { name: 'Rate limiter in Go', company: 'Personal', type: 'Side project', what: 'A small rate limiter service, built to learn Go and to practise writing a design document first.', features: ['Design document', 'Token bucket per client'], tech: ['Go', 'Redis', 'Load testing'], skills: ['Go', 'System design'], links: ['github'], dates: 'Planned for Jan 2027' },
+];
+
+// ---- Jobs matched to the profile. A skill counts when log entries carry one of its tags. ----
+export const LOG_SKILLS: Record<string, string[]> = {
+  APIs: ['api'], Queues: ['queues'], Performance: ['performance'], Reliability: ['reliability', 'on-call'], 'Incident response': ['incident', 'on-call'],
+  'Code review': ['review'], Mentoring: ['team'], Kubernetes: ['kubernetes'], 'Data pipelines': ['data'], 'Writing docs': ['docs'], 'Cloud migration': ['migration', 'cloud'],
+};
+export const OPENINGS = [
+  { title: 'Senior Backend Engineer, Payments', company: 'Sample Payments Co', place: 'Remote, India', posted: 2, asks: ['APIs', 'Queues', 'Reliability', 'Incident response', 'Kubernetes', 'Go'] },
+  { title: 'Backend Engineer, Developer Tools', company: 'Sample Tools Co', place: 'Hybrid', posted: 1, asks: ['APIs', 'Performance', 'Code review', 'Writing docs', 'Mentoring'] },
+  { title: 'Platform Engineer', company: 'Sample Cloud Co', place: 'Remote', posted: 4, asks: ['Kubernetes', 'Reliability', 'Performance', 'Terraform'] },
+  { title: 'Engineering Manager, Billing', company: 'Sample Retail Co', place: 'On site', posted: 6, asks: ['Mentoring', 'Hiring', 'Incident response', 'Planning'] },
+  { title: 'Data Engineer', company: 'Sample Health Co', place: 'Remote', posted: 3, asks: ['Data pipelines', 'Performance', 'Python', 'Spark', 'Airflow'] },
+];
+/** How much of a job the log shows. Two or more entries on a skill count in full, one counts half. Private entries are not counted. */
+export function matchJob(asks: string[], entries: Entry[]) {
+  const rows = asks.map((skill) => ({ skill, n: entries.filter((e) => !e.sensitive && e.tags.some((t) => (LOG_SKILLS[skill] ?? []).includes(t))).length }));
+  return { rows, percent: Math.round((rows.reduce((sum, r) => sum + Math.min(r.n, 2), 0) / (asks.length * 2)) * 100) };
+}
+
+// ---- Goals ----
+export const GOAL_TYPES = ['Learn a skill', 'Earn a certificate', 'Target a company', 'Reach a role'] as const;
+export type Goal = { id: string; type: (typeof GOAL_TYPES)[number]; title: string; due: string; why: string; steps: { text: string; done: boolean }[] };
+const inDays = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const steps = (all: string[], done: number) => all.map((text, i) => ({ text, done: i < done }));
+export const GOALS: Goal[] = [
+  { id: 'g1', type: 'Learn a skill', title: 'Kubernetes', due: inDays(70), why: 'Asked for in 2 of your matched jobs. Your log has one entry on it.', steps: steps(SKILLS[0].steps, 2) },
+  { id: 'g2', type: 'Earn a certificate', title: 'Cloud architect certificate, associate level', due: inDays(120), why: 'Backs up the cloud work from your earlier job, which your log can only describe.', steps: steps(['Book the exam date', 'Finish the official course', 'Two practice exams above 80%', 'Sit the exam', 'Add the certificate to Documents'], 1) },
+  { id: 'g3', type: 'Target a company', title: 'Sample Maps Co', due: inDays(180), why: 'The one you most want to work at. Your log makes you 58% ready today.', steps: steps(['Add it to target companies', 'Close the system design gap', 'Build the rate limiter in Go', 'Tailor a resume for a backend role', 'Apply when a role opens'], 1) },
+  { id: 'g4', type: 'Reach a role', title: 'Senior backend engineer', due: inDays(270), why: 'Your career roadmap puts you 62% of the way there.', steps: steps(['Tell your manager the goal', 'Lead one project end to end', 'Write one design document at work', 'Mentor one teammate for a quarter', 'Ask for the promotion review'], 1) },
+];
+
+// ---- Public profile at flexmywork.com/<handle>, and the recruiter chat on it ----
+export const HANDLE = 'sample-person';
+export const TAKEN = ['sample', 'admin', 'backend', 'engineer', 'stripe'];
+export const PUBLIC_PARTS = [['Headline and summary', true], ['Work history', true], ['Projects', true], ['Skills', true], ['Highlights from your log', true], ['Goals', false], ['Resume to download', false], ['Recruiter chat', true]] as [string, boolean][];
+export const RECRUITER_LIMIT = 3;
+export const RECRUITER_CHAT = [
+  { q: 'We need a senior backend engineer who cares about performance. Is this person a fit?', a: 'The public log shows two pieces of performance work, both with numbers: a report export cut from 40 s to 6 s, and nightly reports cut from 50 minutes to 9. That fits the performance part of the role.', from: ['e14', 'e6'] },
+  { q: 'Have they helped other engineers or led anything?', a: 'Yes, three public entries show it: an onboarding guide for new teammates, a team session on reading query plans, and pairing with a new teammate on their first on-call shift. Nothing public shows a formal lead role.', from: ['e10', 'e5', 'e13'] },
+  { q: 'Do they have Go or Kubernetes experience in production?', a: 'The public log shows no Go. Kubernetes appears once, as a course in progress, not as production work. I cannot say more than the log shows.', from: ['e8'] },
+];

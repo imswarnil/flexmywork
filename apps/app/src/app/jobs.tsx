@@ -3,17 +3,21 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Check, Label, Pill, Progress, Row, Screen, Segmented, Stat, T, useView } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
-import { COMPANIES, FOUND, JOBS, PREP } from '@/data/sample';
+import { COMPANIES, FOUND, JOBS, OPENINGS, PREP, PROFILE, matchJob } from '@/data/sample';
+import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
 
-const TABS = ['Board', 'Find by link', 'Target companies'] as const;
+const TABS = ['Board', 'For you', 'Find by link', 'Target companies'] as const;
 
 export default function Jobs() {
   const theme = useTheme();
   const [tab, setTab] = useView(TABS);
   const [link, setLink] = useState('');
   const [read, setRead] = useState(false);
+  const { entries } = useStore();
+  const [saved, setSaved] = useState<string[]>([]);
   const all = Object.values(JOBS).flat();
+  const matched = OPENINGS.map((job) => ({ ...job, ...matchJob(job.asks, entries) })).sort((a, b) => b.percent - a.percent);
   return (
     <Screen title="Jobs" lede="Every job you are going for, the companies you are aiming at, and the resume made for each." action={<Segmented options={TABS} value={tab} onChange={setTab} />}>
       {tab === 'Board' && <>
@@ -45,6 +49,41 @@ export default function Jobs() {
           {PREP.map((q, i) => <Check key={q} done={i === 0}>{q}</Check>)}
           <Row><Button>Practise answers</Button><Button quiet>Download documents</Button></Row>
         </Card>
+      </>}
+
+      {tab === 'For you' && <>
+        <Row style={styles.between}>
+          <T tone="soft" style={styles.flex}>Open jobs compared with your log. A skill counts in full when two or more entries show it, and half when one does. Private entries are not counted.</T>
+          <Row>{PROFILE.skills.slice(0, 4).map((s) => <Pill key={s} dot={Brand.orange}>{s}</Pill>)}</Row>
+        </Row>
+        {matched.map((job) => {
+          const found = job.rows.filter((r) => r.n > 0);
+          const missing = job.rows.filter((r) => r.n === 0);
+          const on = saved.includes(job.title);
+          return (
+            <Card key={job.title}>
+              <Row style={styles.between}>
+                <View style={styles.flex}><T size="lg" bold>{job.title}</T><T size="sm" tone="soft">{job.company} · {job.place} · posted {job.posted} {job.posted === 1 ? 'day' : 'days'} ago</T></View>
+                <View style={styles.right}><T size="xl" bold>{job.percent}%</T><T size="xs" tone="soft">found in your log</T></View>
+              </Row>
+              <Progress value={job.percent / 100} color={job.percent >= 75 ? Brand.teal : job.percent >= 50 ? Brand.sun : Brand.orange} />
+              <View style={styles.cols}>
+                <View style={styles.col}>
+                  <Label>Why it matches</Label>
+                  {found.length === 0 && <T size="sm" tone="soft">Nothing in your log yet.</T>}
+                  {found.map((r) => <Check key={r.skill} done>{`${r.skill}  ·  ${r.n} ${r.n === 1 ? 'entry, thin' : 'entries'}`}</Check>)}
+                </View>
+                <View style={styles.col}>
+                  <Label>What is missing</Label>
+                  {missing.length === 0 && <T size="sm" tone="soft">Nothing. Your log shows every skill asked for.</T>}
+                  {missing.map((r) => <Check key={r.skill} done={false}>{`${r.skill}  ·  ${PROFILE.skills.includes(r.skill) ? 'on your profile, but no entry shows it' : 'not in your log yet'}`}</Check>)}
+                </View>
+              </View>
+              <Row><Button>Tailor a resume for it</Button><Button quiet onPress={() => setSaved(on ? saved.filter((t) => t !== job.title) : [...saved, job.title])}>{on ? 'Saved to the board ✓' : 'Save to the board'}</Button>{missing.length > 0 && <Button quiet>Add the gaps to Learn</Button>}</Row>
+            </Card>
+          );
+        })}
+        <T size="xs" tone="soft">Sample jobs. Real ones are fetched for your profile once the server is there.</T>
       </>}
 
       {tab === 'Find by link' && <>
@@ -103,5 +142,7 @@ const styles = StyleSheet.create({
   board: { gap: Spacing.three, paddingBottom: Spacing.one },
   lane: { width: 272, gap: Spacing.two + 2, borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, padding: Spacing.two + 4, alignSelf: 'flex-start', minHeight: 140 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  cols: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  col: { flexGrow: 1, flexBasis: 260, gap: Spacing.two },
   company: { flexGrow: 1, flexBasis: 300, maxWidth: 420 },
 });

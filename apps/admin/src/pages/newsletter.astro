@@ -1,17 +1,128 @@
 ---
+// Write an update, choose who gets it, test it, then send or schedule. The page keeps its own
+// state; no email is sent and nothing is saved.
 import Panel from '../layouts/Panel.astro';
 import Kpis from '../components/Kpis.astro';
 import Line from '../components/Line.astro';
-import Bars from '../components/Bars.astro';
 import Table from '../components/Table.astro';
-import { DAYS, joined, sends, topics, segments } from '../data';
+import Editor from '../components/Editor.astro';
+import { DAYS, joined, sends, topics, segments, LIST_SIZE } from '../data';
+const body = `Three things shipped this month, and one thing you voted for is being built.
+
+## New
+
+- **Daily work log**: one line a day, from the web or your phone
+- Sign in with a code sent to your email
+
+## Next
+
+Log from GitHub is planned for February. [See the full changelog](https://www.flexmywork.com/changelog)`;
 ---
-<Panel title="Newsletter" about="The list, by topic and by segment, and how each email did." range>
-  <Kpis items={[{ label: 'Active on the list', value: '612', delta: 24, trend: joined }, { label: 'Unsubscribed', value: '9', note: '1.4% of everyone who joined' }, { label: 'Average opened', value: '59%' }, { label: 'Average clicked', value: '22%' }, { label: 'Bounced or complained', value: '0' }]} />
+<Panel title="Newsletter" about="Write an update, choose who gets it, test it, then send. People only get the topics they chose." range>
+  <Kpis items={[{ label: 'Active on the list', value: String(LIST_SIZE), delta: 24, trend: joined }, { label: 'Unsubscribed', value: '9', note: '1.4% of everyone who joined' }, { label: 'Average opened', value: '59%' }, { label: 'Average clicked', value: '22%' }, { label: 'Bounced or complained', value: '0' }]} />
+  <div class="grid3">
+    <section class="card pad stack">
+      <b>Write an update</b>
+      <label class="field"><span>Subject <span class="counter" id="c-subject"></span></span><input type="text" id="subject" value="What changed in January" /></label>
+      <div class="field">Email<Editor id="body" label="Email" value={body} rows={12} /></div>
+      <span class="muted">How it arrives</span>
+      <div class="mailview"><header><b id="m-subject"></b><span>Flexmywork · admin@flexmywork.com</span></header><div class="body prose" id="m-body"></div><p class="foot">Choose which emails you get, or unsubscribe</p></div>
+    </section>
+    <div class="stack" style="gap:16px">
+      <section class="card pad stack" id="audience">
+        <b>Who gets it</b>
+        <span class="muted">Topics people chose</span>
+        <div class="checks">{topics.map(([name, n], i) => <label><input type="checkbox" data-topic={i} data-n={n} checked={i === 0} />{name}<span>{n}</span></label>)}</div>
+        <span class="muted">Only people in these segments (none ticked means everyone)</span>
+        <div class="checks">{segments.map(([name, n, about], i) => <label title={about}><input type="checkbox" data-segment={i} data-n={n} />{name}<span>{n}</span></label>)}</div>
+        <div><span class="big" id="people">0</span> <span class="muted" id="people-note">people will get it</span></div>
+      </section>
+      <section class="card pad stack">
+        <b>Test, then send</b>
+        <div class="row" style="flex-wrap:nowrap"><input type="email" id="test-to" value="admin@flexmywork.com" aria-label="Send a test to" style="flex:1" /><button type="button" class="chip" id="test">Send a test</button></div>
+        <div class="checks"><label><input type="radio" name="when" value="now" checked />Send now</label><label><input type="radio" name="when" value="later" />Schedule</label></div>
+        <label class="field" id="when-field" hidden>Send on<input type="datetime-local" id="when" value="2027-01-05T09:00" /></label>
+        <button type="button" class="primary" id="send">Review and send</button>
+        <p class="muted" id="say" role="status" style="font-size:12.5px">Send yourself a test first.</p>
+      </section>
+    </div>
+  </div>
+  <section class="card">
+    <header class="bar"><div><b>Past sends</b><span>people, and the share of those delivered</span></div></header>
+    <div class="scroll" id="sends"></div>
+  </section>
   <div class="grid2">
     <Line title="Joined the list per day" labels={DAYS} series={[{ name: 'Joined', values: joined }]} />
-    <Bars title="What people chose to get" note="people per topic" rows={topics} />
+    <Table title="Segments" note="labels we put on people, to send to one group only" columns={['Segment', 'People', 'Meaning']} rows={segments} />
   </div>
-  <Table title="Emails sent" action="New email" columns={['Email', 'Sent to', 'People', 'Opened', 'Clicked', 'Unsubscribed', 'When']} rows={sends} />
-  <Table title="Segments" note="labels we put on people, to send to one group only" columns={['Segment', 'People', 'Meaning']} rows={segments} />
+  <dialog id="confirm"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="row" style="justify-content:flex-end"><button class="chip" value="no">Cancel</button><button class="primary" value="yes" id="confirm-yes"></button></div></form></dialog>
+  <script type="application/json" id="send-data" set:html={JSON.stringify({ sends, size: LIST_SIZE, topics: topics.map((t) => t[0]), segments: segments.map((s) => s[0]) })}></script>
 </Panel>
+<script>
+  import { md } from '../lib/md';
+  import { pill, esc } from '../lib/state';
+  type Send = { subject: string; to: string; when: string; sent: number; delivered: number; opened: number; clicked: number; unsubscribed: number; state: string };
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const data = JSON.parse($('send-data').textContent!) as { sends: Send[]; size: number; topics: string[]; segments: string[] };
+  const dialog = $<HTMLDialogElement>('confirm'), say = $('say');
+  let tested = false;
+
+  // Sample people: each label is given to exactly as many of the 612 as its count says, spread evenly,
+  // so ticking boxes gives a real overlap instead of a sum.
+  const STRIDE = [5, 7, 11, 13, 19, 23, 25, 29, 31, 35];
+  const has = (person: number, label: number, n: number) => (person * STRIDE[label] + label * 37) % data.size < n;
+  const ticked = (kind: string) => [...document.querySelectorAll<HTMLInputElement>(`#audience [data-${kind}]:checked`)];
+  function people() {
+    const t = ticked('topic'), s = ticked('segment');
+    let n = 0;
+    for (let p = 0; p < data.size; p++) {
+      if (t.some((b) => has(p, Number(b.dataset.topic), Number(b.dataset.n))) && (!s.length || s.some((b) => has(p, Number(b.dataset.segment) + 3, Number(b.dataset.n))))) n++;
+    }
+    return n;
+  }
+  const audience = () => [...ticked('topic').map((b) => data.topics[Number(b.dataset.topic)]), ...ticked('segment').map((b) => 'only ' + data.segments[Number(b.dataset.segment)])].join(', ');
+  const later = () => (document.querySelector('input[name="when"]:checked') as HTMLInputElement).value === 'later';
+  const share = (n: number, of: number) => (of ? `<span class="sub" style="display:inline"> ${n && n / of < 0.005 ? 'under 1' : Math.round((n / of) * 100)}%</span>` : '');
+
+  function draw() {
+    const n = people(), subject = $('subject').value;
+    $('people').textContent = n.toLocaleString('en-US');
+    $('people-note').textContent = ticked('topic').length ? (n === 1 ? 'person will get it' : 'people will get it') : 'Tick at least one topic';
+    $('m-subject').textContent = subject || 'Subject';
+    $('m-body').innerHTML = md($<HTMLTextAreaElement>('body').value);
+    const c = $('c-subject'); c.textContent = `${subject.length} / 60`; c.className = 'counter ' + (subject.length > 60 || !subject.length ? 'off' : 'ok');
+    $('when-field').hidden = !later();
+    $<HTMLButtonElement>('send').disabled = !n || !subject.trim();
+    $('send').textContent = later() ? 'Review and schedule' : 'Review and send';
+  }
+  function table() {
+    $('sends').innerHTML = `<table><thead><tr><th>Email</th><th>Sent to</th><th>When</th><th>State</th><th class="num">People</th><th class="num">Delivered</th><th class="num">Opened</th><th class="num">Clicked</th><th class="num">Unsubscribed</th></tr></thead><tbody>${
+      data.sends.map((s) => { const cell = (n: number) => `<td class="num">${s.delivered ? n.toLocaleString('en-US') + share(n, s.delivered) : '-'}</td>`;
+        return `<tr><td><b>${esc(s.subject)}</b></td><td>${esc(s.to)}</td><td>${esc(s.when)}</td><td>${pill(s.state)}</td><td class="num">${s.sent.toLocaleString('en-US')}</td><td class="num">${s.delivered ? s.delivered.toLocaleString('en-US') + share(s.delivered, s.sent) : '-'}</td>${cell(s.opened)}${cell(s.clicked)}${cell(s.unsubscribed)}</tr>`; }).join('')
+    }</tbody></table>`;
+  }
+  document.querySelector('main')!.addEventListener('input', draw);
+  document.querySelector('main')!.addEventListener('change', draw);
+  $('test').addEventListener('click', () => {
+    const to = $('test-to').value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(to)) { say.textContent = 'That does not look like an email address.'; return; }
+    tested = true;
+    say.textContent = 'A test would go to that address now. On this page only: no email is sent.';
+  });
+  $('send').addEventListener('click', () => {
+    const n = people(), when = $('when').value.replace('T', ' at ');
+    $('confirm-title').textContent = later() ? `Schedule for ${n.toLocaleString('en-US')} people?` : `Send to ${n.toLocaleString('en-US')} people now?`;
+    $('confirm-text').textContent = `"${$('subject').value}" goes to ${n.toLocaleString('en-US')} ${n === 1 ? 'person' : 'people'} (${audience()})${later() ? ` on ${when}. You can cancel it until then.` : '. An email cannot be taken back once it is sent.'}${tested ? '' : ' You have not sent yourself a test yet.'}`;
+    $('confirm-yes').textContent = later() ? 'Schedule' : `Send to ${n.toLocaleString('en-US')} people`;
+    dialog.returnValue = 'no';
+    dialog.showModal();
+  });
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue !== 'yes') return;
+    const n = people();
+    data.sends.unshift({ subject: $('subject').value, to: audience(), when: later() ? $('when').value.replace('T', ', ') : 'just now', sent: n, delivered: 0, opened: 0, clicked: 0, unsubscribed: 0, state: later() ? 'Scheduled' : 'Sent' });
+    table();
+    say.textContent = `${later() ? 'Scheduled' : 'Sent'} to ${n.toLocaleString('en-US')} people, and added to the table below. On this page only: no email is sent.`;
+  });
+  draw(); table();
+</script>

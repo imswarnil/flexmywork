@@ -9,7 +9,7 @@ import { cases, thread } from '../data';
   <div class="grid3">
     <Table title="Open and recent" search="Search cases" filters={['Status', 'Kind']} columns={['Case', 'Person', 'Subject', 'Kind', 'Status', 'Priority', 'Open for']} rows={cases} />
     <section class="card pad stack">
-      <div class="row" style="justify-content:space-between"><b>#1042 · Cannot download my résumé as PDF</b></div>
+      <div class="row" style="justify-content:space-between"><b>#1042 · Cannot download my resume as PDF</b></div>
       <div class="row"><span class="pill bad"><i aria-hidden="true">◆</i>Waiting on us</span><span class="pill muted"><i aria-hidden="true">○</i>Bug</span></div>
       {thread.map(([who, when, text], i) => <div class={`msg ${i ? 'ours' : ''}`}><small>{who} · {when}</small>{text}</div>)}
       <textarea rows="3" placeholder="Write a reply…" aria-label="Reply"></textarea>

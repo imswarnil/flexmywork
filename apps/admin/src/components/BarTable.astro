@@ -1,0 +1,15 @@
+---
+// A table where one number column also draws a bar, so the rows can be compared at a glance.
+// One colour: the bar length carries the number, the first column carries the name.
+interface Props { title: string; note?: string; columns: string[]; rows: (string | number)[][]; bar: number }
+const { title, note, columns, rows, bar } = Astro.props;
+const max = Math.max(...rows.map((r) => Number(r[bar])), 1);
+const show = (c: string | number) => (typeof c === 'number' ? c.toLocaleString('en-US') : c);
+---
+<section class="card">
+  <header class="bar"><div><b>{title}</b>{note && <span>{note}</span>}</div></header>
+  <div class="scroll"><table>
+    <thead><tr>{columns.map((c, i) => <th class={i >= bar ? 'num' : ''}>{c}</th>)}</tr></thead>
+    <tbody>{rows.map((r) => <tr>{r.map((c, i) => <td class={i >= bar ? 'num' : ''}>{i === bar && <span class="cbar"><i style={`width:${Math.max((Number(c) / max) * 100, 2)}%`}></i></span>}{i === bar ? <span class="cnum">{show(c)}</span> : show(c)}</td>)}</tr>)}</tbody>
+  </table></div>
+</section>

@@ -1,13 +1,88 @@
 ---
+// The changelog: what went out, in the words the public site shows. Each line links back to the
+// Board row it closed. The form keeps its own state; nothing is saved or sent.
 import Panel from '../layouts/Panel.astro';
+import Kpis from '../components/Kpis.astro';
 import Table from '../components/Table.astro';
-import { releases, history, flags } from '../data';
+import { changelog, board, topics, releases, flags } from '../data';
+const GROUPS = [['New', '✦'], ['Better', '▲'], ['Fixed', '✔']] as const;
+const lines = changelog.flatMap((e) => GROUPS.flatMap(([g]) => e.groups[g]));
+const open = board.filter((r) => ['In progress', 'Planned'].includes(r.state));
+const updates = topics.find((t) => t[0] === 'Product updates')![1];
 ---
-<Panel title="Releases" about="Which version is live where, what went out, and which features are switched on for whom.">
-  <Table title="Live now" columns={['Where', 'Version', 'State', 'Last release']} rows={releases} />
+<Panel title="Changelog" about="What went out and when, as people read it on the site. Every line points back to the Board row it closed.">
+  <Kpis items={[{ label: 'Entries', value: String(changelog.length) }, { label: 'Changes listed', value: String(lines.length) }, { label: 'Board rows closed', value: String(lines.filter((l) => l[1]).length) }, { label: 'Emailed', value: String(changelog.filter((e) => e.emailed).length), note: 'to people who chose product updates' }]} />
+  <div class="grid2" id="write">
+    <form class="card pad stack" id="entry">
+      <b>Write a new entry</b>
+      <div class="two"><label class="field">Version<input type="text" name="version" value="0.4" /></label><label class="field">Date<input type="date" name="date" value="2027-01-01" /></label></div>
+      <label class="field">Title<input type="text" name="title" value="Flexmywork is open" /></label>
+      <label class="field">Summary, one or two sentences<textarea name="summary" rows="2">The work log is live. Write one line a day and sign in with a code sent to your email.</textarea></label>
+      <div class="split">
+        <label class="field">New<textarea name="New" rows="4">Daily work log B-101
+Sign in with a code B-105</textarea></label>
+        <label class="field">Better<textarea name="Better" rows="4"></textarea></label>
+        <label class="field">Fixed<textarea name="Fixed" rows="4">Resume download in Safari B-112</textarea></label>
+      </div>
+      <p class="muted" style="font-size:12.5px">One change per line. End a line with a Board number, like B-112, and it links to that row.</p>
+      <div class="row">
+        <select id="pick" aria-label="A row from the Board" style="flex:1;min-width:0">{open.map((r) => <option value={r.id}>{r.id} · {r.title}</option>)}</select>
+        <select id="pick-group" aria-label="Add it under">{GROUPS.map(([g]) => <option>{g}</option>)}</select>
+        <button type="button" class="chip" id="pick-add">Add line</button>
+      </div>
+      <label class="row" style="gap:8px"><input type="checkbox" name="email" /> Also email it to people who chose product updates <span class="muted">({updates} people)</span></label>
+      <div class="row"><button type="submit" class="primary">Publish entry</button><span class="muted" id="say" role="status"></span></div>
+    </form>
+    <section class="card pad stack">
+      <b>How it reads on the site</b>
+      <div class="pubview"><header>flexmywork.com/changelog</header><div id="preview"></div></div>
+      <p class="muted" style="font-size:12.5px" id="email-note" hidden>The same text goes out as an email, with the unsubscribe link at the bottom.</p>
+    </section>
+  </div>
+  <div class="row" style="justify-content:space-between"><h2 class="t">Published</h2><a class="chip" href="/roadmap">Open the Board</a></div>
+  <div class="stack" id="entries" style="gap:12px">
+    {changelog.map((e) => (
+      <article class="card log" id={e.id}>
+        <header><span class="ver">{e.version}</span><time>{e.date}</time>{e.emailed && <span class="pill good"><i aria-hidden="true">●</i>Emailed</span>}</header>
+        <h3>{e.title}</h3><p>{e.summary}</p>
+        <dl>{GROUPS.filter(([g]) => e.groups[g].length).map(([g, mark]) => <><dt><span class="pill type"><i aria-hidden="true">{mark}</i>{g}</span></dt><dd><ul>{e.groups[g].map(([text, id]) => <li>{text}{id && <a href={`/roadmap#${id}`}>{id}</a>}</li>)}</ul></dd></>)}</dl>
+      </article>
+    ))}
+  </div>
   <div class="grid2">
-    <Table title="What went out" columns={['Date', 'Where', 'What']} rows={history} />
+    <Table title="Live now" note="which version is where" columns={['Where', 'Version', 'State', 'Last release']} rows={releases} />
     <Table title="Feature switches" note="turn a feature on for some people first" action="New switch" columns={['Feature', 'State', 'Who has it']} rows={flags} />
   </div>
-  <Table title="How a change ships" columns={['Change', 'How', 'Time to people']} rows={[['Website and web app', 'merge to main', 'minutes'], ['App screens, text, logic', 'over-the-air update', 'minutes'], ['New native feature', 'store build, then Apple and Google review', '1 to 3 days'], ['API', 'deploy script, by hand', 'minutes']]} />
 </Panel>
+<script>
+  import { esc } from '../lib/state';
+  const form = document.getElementById('entry') as HTMLFormElement, preview = document.getElementById('preview')!, say = document.getElementById('say')!;
+  const MARKS: Record<string, string> = { New: '✦', Better: '▲', Fixed: '✔' };
+  const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+  const day = (iso: string) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const line = (text: string) => { const m = text.match(/^(.*?)\s*\b(B-\d+)\s*$/); return m ? `<li>${esc(m[1])}<a href="/roadmap#${m[2]}">${m[2]}</a></li>` : `<li>${esc(text)}</li>`; };
+  function entry(tag: string, id: string) {
+    const groups = Object.keys(MARKS).map((g) => [g, field(g).split('\n').map((l) => l.trim()).filter(Boolean)] as const).filter(([, l]) => l.length);
+    return `<${tag} class="${tag === 'article' ? 'card ' : ''}log"${id ? ` id="${id}"` : ''}>
+      <header><span class="ver">${esc(field('version') || '?')}</span><time>${day(field('date'))}</time>${tag === 'article' && (form.elements.namedItem('email') as HTMLInputElement).checked ? '<span class="pill good"><i aria-hidden="true">●</i>Emailed</span>' : ''}</header>
+      <h3>${esc(field('title') || 'A title for this release')}</h3><p>${esc(field('summary'))}</p>
+      <dl>${groups.map(([g, l]) => `<dt><span class="pill type"><i aria-hidden="true">${MARKS[g]}</i>${g}</span></dt><dd><ul>${l.map(line).join('')}</ul></dd>`).join('')}</dl></${tag}>`;
+  }
+  const draw = () => { preview.innerHTML = entry('div', ''); document.getElementById('email-note')!.hidden = !(form.elements.namedItem('email') as HTMLInputElement).checked; };
+  form.addEventListener('input', draw);
+  document.getElementById('pick-add')!.addEventListener('click', () => {
+    const pick = document.getElementById('pick') as HTMLSelectElement, group = (document.getElementById('pick-group') as HTMLSelectElement).value;
+    const area = form.elements.namedItem(group) as HTMLTextAreaElement, [id, title] = pick.selectedOptions[0].textContent!.split(' · ');
+    area.value = (area.value.trim() ? area.value.trim() + '\n' : '') + `${title} ${id}`;
+    draw();
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!field('title') || !field('version')) { say.textContent = 'Give it a version and a title first.'; return; }
+    const id = 'v' + field('version').replace(/[^0-9a-z]+/gi, '-');
+    document.getElementById('entries')!.insertAdjacentHTML('afterbegin', entry('article', id));
+    const emailed = (form.elements.namedItem('email') as HTMLInputElement).checked;
+    say.textContent = `Added below${emailed ? ', and it would be emailed' : ''}. On this page only: nothing is saved or sent.`;
+  });
+  draw();
+</script>

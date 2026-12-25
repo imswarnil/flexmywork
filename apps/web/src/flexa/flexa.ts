@@ -1,6 +1,6 @@
-// Flexa, a round drop of ink, drawn as an SVG string so the page, the emails and anything later can use the same drawing.
+// Flexa, a small sheet of paper with a folded corner, drawn as an SVG string so the page, the emails and anything later can use the same drawing.
 // Who he is and how he behaves: see README.md in this folder. His moods are styled in flexa.css.
-export const FLEXA = { body: '#ff5a1f', shade: '#e0460f', shine: '#ff8a5c', cheek: '#ffb199', ink: '#14161a' };
+export const FLEXA = { paper: '#fffdf8', fold: '#ff5a1f', rule: '#d9d3c4', cheek: '#ffb199', ink: '#14161a' };
 export const FLEXA_VIEWBOX = '0 0 120 132';
 export type FlexaStill = 'happy' | 'joy' | 'shy';
 
@@ -9,7 +9,7 @@ export type FlexaStill = 'happy' | 'joy' | 'shy';
  * With no argument every face part is present and flexa.css shows the right ones for his mood.
  * With `still`, only one expression is drawn: for pictures where no stylesheet runs (emails).
  *
- * Kept deliberately simple: a round body with a curled tip, two feet, two dots and a line for the face.
+ * Kept deliberately simple: a sheet with a folded corner, two ruled lines, two feet, two dots and a line for the face.
  */
 export function flexaSvg(still?: FlexaStill): string {
   const C = FLEXA, show = (...m: FlexaStill[]) => !still || m.includes(still);
@@ -21,11 +21,10 @@ export function flexaSvg(still?: FlexaStill): string {
   <g class="fx-body">
     <path class="fx-arm fx-arm-l" d="${armL}" fill="none" stroke="${C.ink}" stroke-width="5" stroke-linecap="round"/>
     <path class="fx-arm fx-arm-r" d="${armR}" fill="none" stroke="${C.ink}" stroke-width="5" stroke-linecap="round"/>
-    <ellipse cx="47" cy="110" rx="9" ry="5" fill="${C.ink}"/><ellipse cx="73" cy="110" rx="9" ry="5" fill="${C.ink}"/>
-    <path class="fx-eraser" d="M40 34q16 -10 22 -32q4 14 20 20q10 4 6 14z" fill="${C.body}"/>
-    <circle cx="60" cy="66" r="41" fill="${C.body}"/>
-    <path d="M22 80a41 41 0 0 0 76 0a41 41 0 0 1 -76 0z" fill="${C.shade}" opacity=".55"/>
-    <path d="M30 46a34 34 0 0 1 20 -16" fill="none" stroke="${C.shine}" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="47" cy="111" rx="9" ry="5" fill="${C.ink}"/><ellipse cx="73" cy="111" rx="9" ry="5" fill="${C.ink}"/>
+    <path d="M32 20h46l20 20v58a10 10 0 0 1 -10 10h-56a10 10 0 0 1 -10 -10v-68a10 10 0 0 1 10 -10z" fill="${C.paper}" stroke="${C.ink}" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M36 86h30M36 95h44" stroke="${C.rule}" stroke-width="3.4" stroke-linecap="round"/>
+    <path class="fx-eraser" d="M78 20v12a8 8 0 0 0 8 8h12z" fill="${C.fold}" stroke="${C.ink}" stroke-width="3.2" stroke-linejoin="round"/>
     <g class="f-cheeks"><circle cx="33" cy="68" r="6" fill="${C.cheek}"/><circle cx="87" cy="68" r="6" fill="${C.cheek}"/></g>
     ${show('happy', 'joy') ? `<g class="f-open"><g class="f-pupils"><circle cx="44" cy="57" r="5.6" fill="${C.ink}"/><circle cx="76" cy="57" r="5.6" fill="${C.ink}"/><circle cx="45.8" cy="55" r="1.9" fill="#fff"/><circle cx="77.8" cy="55" r="1.9" fill="#fff"/></g></g>` : ''}
     ${show('shy') ? `<path class="f-shut" d="M38 58q6 5 12 0M70 58q6 5 12 0" fill="none" stroke="${C.ink}" stroke-width="3.6" stroke-linecap="round"/>` : ''}

@@ -1,0 +1,116 @@
+---
+// Write or edit one post: Markdown on the left, how it reads on the right, then the settings that
+// decide how it is found and shared. The page keeps its own state; nothing is saved or uploaded.
+import Panel from '../layouts/Panel.astro';
+import Editor from '../components/Editor.astro';
+import { blogPosts, blogBody, blogTags } from '../data';
+const first = blogPosts[0];
+---
+<Panel title="Write a post" about="Markdown on the left, the post as readers see it on the right. Below: how it looks in search and when shared.">
+  <div class="row"><a class="chip" href="/blog">Back to posts</a><span class="pill warn" id="state-pill"><i aria-hidden="true">▲</i><span>Draft</span></span><span class="muted" id="say" role="status" style="margin-left:auto"></span><button type="button" class="primary" id="save">Save draft</button></div>
+  <div class="grid2 editor">
+    <section class="card pad stack">
+      <label class="field">Title<input type="text" id="title" value={first.title} /></label>
+      <div class="field">Post<Editor id="body" label="Post" value={blogBody} rows={20} /></div>
+      <span class="muted" id="count"></span>
+    </section>
+    <section class="card pad stack">
+      <div class="row" style="justify-content:space-between"><b>Preview</b><span class="muted">updates as you type</span></div>
+      <span class="cover cv1" id="cover-main"></span>
+      <article class="prose"><h1 id="p-title"></h1><div class="prose" id="preview"></div></article>
+    </section>
+  </div>
+  <div class="grid3">
+    <section class="card pad stack">
+      <b>Search and sharing</b>
+      <label class="field"><span>Title for search <span class="counter" id="c-title"></span></span><input type="text" id="seo-title" value={`${first.title} · Flexmywork`} /></label>
+      <label class="field"><span>Description, 60 to 165 characters <span class="counter" id="c-desc"></span></span><textarea id="seo-desc" rows="3">{first.summary}</textarea></label>
+      <label class="field">Address<span class="row" style="flex-wrap:nowrap;gap:6px"><span>flexmywork.com/blog/</span><input type="text" id="slug" value={first.slug} style="flex:1" /></span></label>
+      <div class="grid2">
+        <div class="stack"><span class="muted">In a search result</span><div class="serp"><small id="s-url"></small><b id="s-title"></b><p id="s-desc"></p></div></div>
+        <div class="stack"><span class="muted">When shared</span><div class="sharecard"><span class="cover cv1" id="cover-share"></span><div><small>flexmywork.com</small><b id="h-title"></b><p id="h-desc"></p></div></div></div>
+      </div>
+    </section>
+    <div class="stack" style="gap:16px">
+      <section class="card pad stack">
+        <b>Publish</b>
+        <label class="field">Status<select id="status"><option value="Draft">Draft</option><option value="Scheduled">Scheduled</option><option value="Published">Published</option></select></label>
+        <label class="field" id="when-field" hidden>Goes live on<input type="datetime-local" id="when" value="2027-01-08T09:00" /></label>
+        <label class="field">Tag<select id="tag">{blogTags.map((t) => <option selected={t === first.tag}>{t}</option>)}</select></label>
+      </section>
+      <section class="card pad stack">
+        <b>Cover image</b>
+        <div class="covers" role="radiogroup" aria-label="Cover image">{[1, 2, 3, 4].map((n) => <label><input type="radio" name="cover" value={`cv${n}`} checked={n === 1} aria-label={`Sample cover ${n}`} /><span class={`cover cv${n}`}></span></label>)}</div>
+        <label class="field">Or choose a file<input type="file" id="cover-file" accept="image/png,image/jpeg,image/webp" /></label>
+        <p class="muted" style="font-size:12.5px">Images go to private storage and are served through the site. Best size: 1200 by 630.</p>
+      </section>
+      <section class="card pad stack">
+        <b>Comments</b>
+        <label class="row" style="gap:8px"><input type="checkbox" id="c-on" checked /> Allow comments on this post</label>
+        <label class="field">Moderation<select id="c-mod"><option>Hold every comment until approved</option><option>Hold the first comment from each person</option><option>Show comments at once</option></select></label>
+        <label class="row" style="gap:8px"><input type="checkbox" id="c-react" checked /> Allow likes and dislikes</label>
+      </section>
+    </div>
+  </div>
+  <script type="application/json" id="posts" set:html={JSON.stringify({ posts: blogPosts, body: blogBody })}></script>
+</Panel>
+<script>
+  import { md, words } from '../lib/md';
+  import { STATE, MARK } from '../lib/state';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const { posts, body } = JSON.parse($('posts').textContent!);
+  const title = $('title'), area = $<HTMLTextAreaElement>('body'), seoTitle = $('seo-title'), seoDesc = $<HTMLTextAreaElement>('seo-desc'), slug = $('slug'), status = $<HTMLSelectElement>('status');
+  const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  let ownSlug = true, ownSeo = true; // an existing post keeps its address and search title until you change them
+
+  // ?new=1 starts empty, ?post=2 opens that sample post, no query opens the first one
+  const query = new URLSearchParams(location.search), post = query.has('new') ? null : posts[Number(query.get('post') ?? 0)] ?? posts[0];
+  if (!post) { title.value = ''; area.value = ''; seoTitle.value = ''; seoDesc.value = ''; slug.value = ''; ownSlug = ownSeo = false; }
+  else if (post !== posts[0]) { title.value = post.title; area.value = ''; seoTitle.value = `${post.title} · Flexmywork`; seoDesc.value = post.summary; slug.value = post.slug; $<HTMLSelectElement>('tag').value = post.tag; }
+  else area.value = body;
+  if (post) status.value = post.status;
+  document.querySelector('h1')!.textContent = post ? 'Edit post' : 'New post';
+
+  function counter(el: HTMLElement, n: number, min: number, max: number) {
+    el.textContent = `${n} / ${max}`;
+    el.className = 'counter ' + (n > max || n < min ? 'off' : 'ok');
+    el.title = n > max ? 'Too long: it will be cut off' : n < min ? 'Too short' : 'Good length';
+  }
+  function draw() {
+    if (!ownSlug) slug.value = slugify(title.value);
+    if (!ownSeo) seoTitle.value = title.value ? `${title.value} · Flexmywork` : '';
+    $('p-title').textContent = title.value || 'Your title';
+    $('preview').innerHTML = md(area.value) || '<p class="muted">Start writing and the post shows here.</p>';
+    const n = words(area.value);
+    $('count').textContent = `${n} words · ${Math.max(1, Math.round(n / 220))} min read`;
+    counter($('c-title'), seoTitle.value.length, 10, 60);
+    counter($('c-desc'), seoDesc.value.length, 60, 165);
+    $('s-url').textContent = `flexmywork.com › blog › ${slug.value || '...'}`;
+    $('s-title').textContent = $('h-title').textContent = seoTitle.value || 'Title for search';
+    $('s-desc').textContent = $('h-desc').textContent = seoDesc.value || 'The description shows here. Without one, search engines pick their own lines from the post.';
+    const pill = $<HTMLElement>('state-pill'), tone = STATE[status.value];
+    pill.className = `pill ${tone}`; pill.firstElementChild!.textContent = MARK[tone]; pill.lastElementChild!.textContent = status.value;
+    $('when-field').hidden = status.value !== 'Scheduled';
+    $('save').textContent = { Draft: 'Save draft', Scheduled: 'Schedule', Published: 'Publish' }[status.value]!;
+    $('c-mod').disabled = !$('c-on').checked;
+  }
+  slug.addEventListener('input', () => { ownSlug = true; slug.value = slug.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'); });
+  seoTitle.addEventListener('input', () => { ownSeo = true; });
+  document.querySelector('main')!.addEventListener('input', draw);
+  document.querySelector('main')!.addEventListener('change', draw);
+
+  const covers = [$<HTMLElement>('cover-main'), $<HTMLElement>('cover-share')];
+  document.querySelectorAll<HTMLInputElement>('input[name="cover"]').forEach((r) => r.addEventListener('change', () => covers.forEach((c) => { c.className = `cover ${r.value}`; c.style.backgroundImage = ''; })));
+  $('cover-file').addEventListener('change', (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file); // shown from this computer only; nothing is uploaded
+    covers.forEach((c) => { c.className = 'cover'; c.style.backgroundImage = `url("${url}")`; });
+    $('say').textContent = `Showing ${file.name} from this computer. Nothing is uploaded.`;
+  });
+  $('save').addEventListener('click', () => {
+    const what = { Draft: 'Saved as a draft', Scheduled: `Scheduled for ${$('when').value.replace('T', ' at ')}`, Published: 'Published' }[status.value];
+    $('say').textContent = title.value.trim() ? `${what}. On this page only: nothing is stored yet.` : 'Give the post a title first.';
+  });
+  draw();
+</script>

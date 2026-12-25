@@ -3,35 +3,12 @@ import Panel from '../layouts/Panel.astro';
 import Kpis from '../components/Kpis.astro';
 import Table from '../components/Table.astro';
 import { blogPosts } from '../data';
-const body = `Try to list what you did at work in March. Not the project names: the actual things.
-
-## The file you upload is not your career
-
-AI can already rewrite a resume for a job in seconds. But it only knows the file you give it.
-
-## A minute a day
-
-Flexmywork starts with the smallest habit that works: one short entry about what you did.`;
+const count = (s: string) => String(blogPosts.filter((p) => p.status === s).length);
 ---
-<Panel title="Blog" about="Write, schedule and publish posts for the website. A post goes live on the site, the RSS feed and the files AI assistants read.">
-  <Kpis items={[{ label: 'Published', value: '1' }, { label: 'Drafts', value: '2' }, { label: 'Scheduled', value: '1' }, { label: 'Views, 30 days', value: '1,120' }, { label: 'Joined the list from a post', value: '68' }]} />
-  <Table title="Posts" search="Search posts" filters={['Status', 'Tag']} action="New post" columns={['Title', 'Status', 'Tag', 'Views', 'Comments', 'Date']} rows={blogPosts} />
-  <div class="grid3 editor">
-    <section class="card pad stack">
-      <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Write</button><button role="tab" aria-selected="false">Preview</button></div>
-      <label class="field">Title<input type="text" value="Why a work log" /></label>
-      <label class="field">Post, in Markdown<textarea>{body}</textarea></label>
-      <div class="row"><button type="button" class="primary">Save draft</button><button type="button" class="chip">Preview on the site</button><span class="muted" style="margin-left:auto">212 words · 1 min read</span></div>
-    </section>
-    <section class="card pad stack">
-      <b>Post settings</b>
-      <label class="field">Address<input type="text" value="/blog/why-a-work-log" /></label>
-      <label class="field">Tag<select><option>The idea</option><option>How it works</option><option>Changelog</option></select></label>
-      <label class="field">Summary, for search and AI (80 to 165 characters)<textarea rows="3">Most of what you do at work is gone from memory within a year. A minute a day of writing it down fixes that.</textarea></label>
-      <label class="field">Publish<select><option>Now</option><option>On a date</option><option>Keep as draft</option></select></label>
-      <label class="row" style="gap:8px"><input type="checkbox" checked /> Allow comments</label>
-      <label class="row" style="gap:8px"><input type="checkbox" /> Email it to the "tips" topic</label>
-      <button type="button" class="primary">Publish</button>
-    </section>
-  </div>
+<Panel title="Blog" about="Posts for the website. A post goes live on the site, the RSS feed and the files AI assistants read.">
+  <Kpis items={[{ label: 'Published', value: count('Published') }, { label: 'Drafts', value: count('Draft') }, { label: 'Scheduled', value: count('Scheduled') }, { label: 'Views, 30 days', value: '1,120' }, { label: 'Joined the list from a post', value: '68' }]} />
+  <Table title="Posts" search="Search posts" filters={['Status', 'Tag']} action="New post" actionHref="/blog-editor?new=1"
+    columns={['Title', 'Status', 'Tag', 'Views', 'Comments', 'Likes', 'Dislikes', 'Date', '']}
+    rows={blogPosts.map((p, i) => [p.title, p.status, p.tag, p.views, p.comments, p.likes, p.dislikes, p.date, { label: 'Edit', href: `/blog-editor?post=${i}`, chip: true }])} />
+  <p class="muted">Comments and reactions are on the <a class="link" href="/comments">Comments</a> page.</p>
 </Panel>

@@ -1,7 +1,8 @@
 // Where you work and have worked: each company with its industry and its projects. An entry in the
 // log belongs to one project, so this is what the log is filed under.
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Check, Label, Pill, Row, Screen, Split, T, Toggle } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
@@ -10,9 +11,10 @@ import { useStore } from '@/data/store';
 
 export default function Companies() {
   const { entries } = useStore();
+  const router = useRouter();
   const [hidden, setHidden] = useState<Record<string, boolean>>(Object.fromEntries(WORK.map((w) => [w.name, w.confidential])));
   return (
-    <Screen title="Companies and projects" lede="Set up where you work once. Every entry is then filed under a company and one of its projects." action={<Button>Add a company</Button>}>
+    <Screen title="Companies" lede="Set up where you work once. Every entry is then filed under a company and one of its projects." action={<Button>Add a company</Button>}>
       <Split
         side={<>
           <Card>
@@ -39,9 +41,9 @@ export default function Companies() {
               <Label>Projects</Label>
               <View style={styles.projects}>
                 {w.projects.map((p) => (
-                  <View key={p} style={styles.project}><T bold>{p}</T><T size="xs" tone="soft">{count(p)} {count(p) === 1 ? 'entry' : 'entries'}</T></View>
+                  <Pressable key={p} onPress={() => router.navigate({ pathname: '/projects', params: { project: p } })} accessibilityRole="link" style={styles.project}><T bold>{p}</T><T size="xs" tone="soft">{count(p)} {count(p) === 1 ? 'entry' : 'entries'} · open →</T></Pressable>
                 ))}
-                <View style={[styles.project, styles.add]}><T size="sm" tone="soft">+ Add a project</T></View>
+                <Pressable onPress={() => router.navigate('/projects')} accessibilityRole="link" style={[styles.project, styles.add]}><T size="sm" tone="soft">+ Add a project</T></Pressable>
               </View>
               {w.role !== '' && <>
                 <Toggle on={hidden[w.name]} onChange={(on) => setHidden({ ...hidden, [w.name]: on })}>🔒 Confidential: never name this company outside my log</Toggle>

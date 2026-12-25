@@ -1,33 +1,25 @@
 ---
-// The picture on a blog post, drawn from the post itself so every post gets one without an image file:
-// a large drawing of the post's icon (the same one shown beside its tag) on a tile, next to a page of
-// log lines whose lengths come from the title. It fills whatever box it is given. Decorative.
+// The picture on a blog post, made from the post itself so no image file is needed: a sheet of paper
+// with a folded corner carrying the post's title, and its tag icon as a stamp. Fills its box. Decorative.
 import { ICONS } from './PageIcon.astro';
 interface Props { seed: string; icon?: string; class?: string }
 const { seed, icon = 'blog', class: cls } = Astro.props;
-let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 9973;
-const rnd = () => (h = (h * 137 + 71) % 9973) / 9973;
-const tones = ['#ff5a1f', '#1fa59c', '#f2b705'];
-const rows = Array.from({ length: 5 }, (_, i) => ({ y: 118 + i * 40, w: 90 + Math.round(rnd() * 120), tone: tones[Math.floor(rnd() * 3)] }));
-const TILE: Record<string, string> = { ai: '#1fa59c', idea: '#f2b705', check: '#1fa59c', blog: '#ff5a1f' };
-const tile = TILE[icon] ?? '#ff5a1f';
+const TONE: Record<string, [string, string]> = { ai: ['#d9f1ee', '#1fa59c'], idea: ['#fdf0c4', '#f2b705'], check: ['#d9f1ee', '#1fa59c'], blog: ['#ffe3d3', '#ff5a1f'] };
+const [bg, hot] = TONE[icon] ?? TONE.blog;
+// break the title into lines of about 17 characters, four lines at most
+const lines: string[] = [];
+for (const w of seed.split(' ')) { const last = lines[lines.length - 1]; if (last !== undefined && (last + ' ' + w).length <= 17) lines[lines.length - 1] = last + ' ' + w; else lines.push(w); }
+const shown = lines.slice(0, 4); if (lines.length > 4) shown[3] = shown[3].replace(/.{0,2}$/, '…');
 ---
 <svg viewBox="0 0 640 400" class={cls} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <rect width="640" height="400" fill="#14161a" />
-  <g opacity=".07" stroke="#fff">{Array.from({ length: 16 }, (_, i) => <line x1={i * 44} x2={i * 44} y1="0" y2="400" />)}</g>
-  <circle cx="560" cy="40" r="130" fill={tile} opacity=".18" />
-  <g transform="translate(330 70) rotate(3)">
-    <rect x="8" y="10" width="250" height="270" rx="22" fill="#000" opacity=".35" />
-    <rect width="250" height="270" rx="22" fill="#fffdf8" />
-    <rect x="28" y="30" width="110" height="18" rx="9" fill="#14161a" />
-    {rows.map((r) => (<>
-      <circle cx="38" cy={r.y - 40} r="7" fill={r.tone} />
-      <rect x="56" y={r.y - 49} width={r.w} height="18" rx="9" fill="#14161a" opacity=".22" />
-    </>))}
-  </g>
-  <g transform="translate(70 96) rotate(-6)">
-    <rect x="10" y="12" width="216" height="216" rx="50" fill="#000" opacity=".35" />
-    <rect width="216" height="216" rx="50" fill={tile} />
-    <path d={ICONS[icon] ?? ICONS.blog} transform="translate(42 42) scale(5.5)" fill="none" stroke="#14161a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+  <rect width="640" height="400" fill={bg} />
+  <circle cx="90" cy="360" r="150" fill={hot} opacity=".16" /><circle cx="590" cy="30" r="110" fill={hot} opacity=".22" />
+  <g transform="translate(130 44) rotate(-3)">
+    <path d="M10 12h300l64 64v240a16 16 0 0 1 -16 16H10a16 16 0 0 1 -16 -16V28a16 16 0 0 1 16 -16z" fill="#14161a" opacity=".16" transform="translate(8 10)" />
+    <path d="M10 0h300l64 64v240a16 16 0 0 1 -16 16H10a16 16 0 0 1 -16 -16V16a16 16 0 0 1 16 -16z" fill="#fffdf8" stroke="#14161a" stroke-width="3" stroke-linejoin="round" />
+    <path d="M310 0v48a16 16 0 0 0 16 16h48z" fill={hot} stroke="#14161a" stroke-width="3" stroke-linejoin="round" />
+    {shown.map((t, i) => <text x="26" y={78 + i * 46} font-family="Bricolage Grotesque Variable, Bricolage Grotesque, system-ui, sans-serif" font-size="38" font-weight="800" letter-spacing="-1.4" fill="#14161a">{t}</text>)}
+    <path d="M26 276h150M26 294h96" stroke="#14161a" stroke-width="6" stroke-linecap="round" opacity=".16" />
+    <g transform="translate(286 232) rotate(9)"><rect width="76" height="76" rx="20" fill="#14161a" /><path d={ICONS[icon] ?? ICONS.blog} transform="translate(14 14) scale(2)" fill="none" stroke={hot} stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></g>
   </g>
 </svg>

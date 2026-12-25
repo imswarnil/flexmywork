@@ -2,7 +2,7 @@
 // from these so they look like one product on web, iOS and Android.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
 
 import { Brand, BottomTabInset, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -132,6 +132,18 @@ export function Toggle({ on, onChange, children }: { on: boolean; onChange: (v: 
   );
 }
 
+/** A text box with a small label above it. `tall` makes it a box for several lines. */
+export function Field({ label, tall, style, box, ...rest }: TextInputProps & { label?: string; tall?: boolean; box?: StyleProp<ViewStyle> }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.field, box]}>
+      {label && <T size="xs" tone="soft">{label}</T>}
+      <TextInput accessibilityLabel={label} multiline={tall} placeholderTextColor={theme.textSecondary} {...rest}
+        style={[styles.input, tall && styles.inputTall, { borderColor: theme.line, color: theme.text, backgroundColor: theme.background }, style]} />
+    </View>
+  );
+}
+
 export function Divider() {
   const theme = useTheme();
   return <View style={{ height: 1, backgroundColor: theme.line }} />;
@@ -169,4 +181,7 @@ const styles = StyleSheet.create({
   box: { width: 18, height: 18, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   tick: { color: '#fff', fontSize: 11, lineHeight: 13, fontWeight: 700 },
   flex: { flex: 1 },
+  field: { gap: 4 },
+  input: { borderWidth: 1, borderRadius: 12, padding: Spacing.two + 2, fontSize: 14, lineHeight: 20, ...({ outlineStyle: 'none' } as object) },
+  inputTall: { minHeight: 84, textAlignVertical: 'top' },
 });

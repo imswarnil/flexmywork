@@ -3,22 +3,34 @@ import Panel from '../layouts/Panel.astro';
 import Kpis from '../components/Kpis.astro';
 import Line from '../components/Line.astro';
 import Bars from '../components/Bars.astro';
-import Table from '../components/Table.astro';
-import { DAYS, views, visitors, regions, devices, referrers, features, pages, sum, fmt } from '../data';
+import BarTable from '../components/BarTable.astro';
+import { DAYS, views, visitors, regions, places, devices, referrers, features, topPages, stay, sourceKinds, clock, sum, fmt } from '../data';
+const all = sum(regions.map((r) => r[1]));
+const share = (n: number) => `${((n / all) * 100).toFixed(1)}%`;
 ---
-<Panel title="Analytics" about="Who visits, from where, on what, and what they do in the product." range>
-  <Kpis items={[{ label: 'Page views', value: fmt(sum(views)), delta: 34, trend: views }, { label: 'Visitors', value: fmt(sum(visitors)), delta: 38, trend: visitors }, { label: 'Views per visit', value: (sum(views) / sum(visitors)).toFixed(1) }, { label: 'Time on site', value: '2m 04s', delta: 6 }, { label: 'Left after one page', value: '41%', delta: -5 }]} />
+<Panel title="Analytics" about="Who visits, from where, on what, how long they stay, and what they do in the product." range>
+  <Kpis items={[{ label: 'Visitors', value: fmt(sum(visitors)), delta: 38, trend: visitors }, { label: 'Page views', value: fmt(sum(views)), delta: 34, trend: views }, { label: 'Pages per visit', value: (sum(views) / sum(visitors)).toFixed(1), delta: 4 }, { label: 'Time on page', value: '2m 04s', delta: 6 }, { label: 'Left after one page', value: '41%', delta: -5 }]} />
   <Line title="Views and visitors per day" note="last 30 days" labels={DAYS} series={[{ name: 'Page views', values: views }, { name: 'Visitors', values: visitors }]} />
   <div class="grid2">
-    <Bars title="Visitors by country" note="last 30 days" rows={regions.map((r) => [r[0], r[1]] as [string, number])} />
-    <Table title="Country by country" note="from visit to paying" columns={['Country', 'Visitors', 'Joined', 'Accounts', 'Visit to account']} rows={regions.map(([c, v, j, a]) => [c, fmt(v), j, a, `${((a / v) * 100).toFixed(1)}%`])} />
+    <BarTable title="Visitors by country" note="last 30 days" bar={1} columns={['Country', 'Visitors', 'Share', 'Joined', 'Accounts']} rows={regions.map(([c, v, j, a]) => [c, v, share(v), j, a])} />
+    <BarTable title="Visitors by region" note="the busiest regions inside those countries" bar={2} columns={['Region', 'Country', 'Visitors']} rows={[...places].sort((a, b) => b[2] - a[2]).map(([c, r, v]) => [r, c, v])} />
+  </div>
+  <BarTable title="Top pages" note="last 30 days" bar={1} columns={['Page', 'Views', 'Visitors', 'Time on page', 'Pages per visit', 'Left after this page']} rows={topPages.map(([p, v, u, s, n, left]) => [p, v, u, clock(s), n.toFixed(1), `${left}%`])} />
+  <div class="grid2">
+    <Bars title="Time on page" note="visits, by how long they stayed" rows={stay} />
+    <BarTable title="Where visitors came from" note="by kind of source" bar={1} columns={['Source', 'Visitors', 'Time on page', 'Pages per visit']} rows={sourceKinds.map(([k, v, s, n]) => [k, v, clock(s), n.toFixed(1)])} />
   </div>
   <div class="grid2">
-    <Bars title="Where visits came from" note="search, social and AI assistants" rows={[...referrers].sort((a, b) => b[1] - a[1])} />
+    <Bars title="Sites that sent visitors" note="search, social and AI assistants" rows={[...referrers].sort((a, b) => b[1] - a[1])} />
     <Bars title="Device" note="share of visits, %" rows={devices} />
   </div>
   <div class="grid2">
     <Bars title="What people do in the product" note="people who did it at least once, last 30 days" rows={features} />
-    <Table title="Most read pages" columns={['Page', 'Views', 'Time on page', 'Joined the list']} rows={pages} />
+    <section class="card pad stack note">
+      <b>Where these numbers will come from</b>
+      <p>First: our own request logs. They already hold the page, the country and region, the device and the site a visit came from. No cookie, nothing stored on the visitor's side, and no extra cost.</p>
+      <p>Later: a cookieless analytics tool, for time on page and pages per visit, which request logs can only estimate.</p>
+      <p class="muted">Until then every number on this page is a sample.</p>
+    </section>
   </div>
 </Panel>

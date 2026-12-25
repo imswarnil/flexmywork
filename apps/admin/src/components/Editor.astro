@@ -1,0 +1,38 @@
+---
+// A small Markdown editor: a formatting bar over a textarea. Each button wraps or prefixes the
+// selected text. The page reads the textarea (by `id`) to draw its own preview.
+import Icon from './Icon.astro';
+interface Props { id: string; label: string; value?: string; rows?: number }
+const { id, label, value = '', rows = 14 } = Astro.props;
+const tools: [string, string, string?][] = [['bold', 'Bold'], ['italic', 'Italic'], ['heading', 'Heading'], ['list', 'List', 'list'], ['quote', 'Quote', 'quote'], ['link', 'Link', 'link'], ['image', 'Image', 'image']];
+---
+<div class="md-editor" data-editor={id}>
+  <div class="md-bar" role="toolbar" aria-label={`Formatting for ${label}`}>
+    {tools.map(([act, name, icon]) => <button type="button" data-md={act} title={name} aria-label={name}>{icon ? <Icon name={icon} size={16} /> : <span class={`glyph ${act}`}>{act === 'heading' ? 'H' : name[0]}</span>}</button>)}
+    <span class="muted">Markdown</span>
+  </div>
+  <textarea id={id} rows={rows} aria-label={label} spellcheck="true">{value}</textarea>
+</div>
+<script>
+  // Wrap the selection (bold, italic, link, image) or prefix each selected line (heading, list, quote).
+  const wrap: Record<string, [string, string, string]> = { bold: ['**', '**', 'bold text'], italic: ['*', '*', 'italic text'], link: ['[', '](https://)', 'link text'], image: ['![', '](/blog/img/picture.png)', 'what the picture shows'] };
+  const prefix: Record<string, string> = { heading: '## ', list: '- ', quote: '> ' };
+  document.querySelectorAll<HTMLElement>('.md-editor').forEach((box) => {
+    const area = box.querySelector('textarea')!;
+    box.querySelectorAll<HTMLButtonElement>('[data-md]').forEach((btn) => btn.addEventListener('click', () => {
+      const act = btn.dataset.md!, { selectionStart: a, selectionEnd: b, value } = area;
+      if (wrap[act]) {
+        const [open, close, hint] = wrap[act], text = value.slice(a, b) || hint;
+        area.value = value.slice(0, a) + open + text + close + value.slice(b);
+        area.setSelectionRange(a + open.length, a + open.length + text.length);
+      } else {
+        const start = value.lastIndexOf('\n', a - 1) + 1, end = b;
+        const block = value.slice(start, end).split('\n').map((l) => (l.startsWith(prefix[act]) ? l.slice(prefix[act].length) : prefix[act] + l)).join('\n');
+        area.value = value.slice(0, start) + block + value.slice(end);
+        area.setSelectionRange(start, start + block.length);
+      }
+      area.focus();
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
+  });
+</script>

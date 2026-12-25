@@ -121,6 +121,80 @@ Both use the same API as the app; neither gets a side door.
 - Everything an assistant or the command line does is written to the person's own activity list, so
   they can see what was read and added.
 
+## Public things: the board, the changelog, the blog, profiles
+
+These are read by anyone, so they live apart from the private per-person table. Nothing here is
+built yet; the admin panel and the app show them on sample data.
+
+### The board (`flexmywork-board`)
+
+One table for everything people send us or we plan. A row is an **item**:
+
+- `id`, `type` (idea, feedback, suggestion, bug, issue, fix, plan), `title`, `detail`
+- `state` (new, planned, in progress, shipped, declined, merged), `priority` (P0 to P3)
+- `release` (the group it is planned for, for example `2027-01`), `votes` (a number)
+- `source` (wall, contact form, app, team), `mergedInto` (the item that absorbed it)
+- `changelog` (the changelog entry that shipped it), dates
+
+Merging keeps one item, adds the others' votes to it and marks them `merged` with `mergedInto`, so
+a person who voted on a merged item still sees where it went. The public page `/roadmap` lists
+items by state and release; a shipped item links to its changelog entry.
+
+**Votes** are rows in the same table: key `VOTE#<itemId>` / `<voter>`, so one person counts once.
+The voter is the signed-in person, or for a visitor a hash of their email after they confirm it.
+The item's `votes` number is raised in the same write as the vote row.
+
+### The changelog (`flexmywork-changelog`)
+
+Separate from the board, because it is what we publish, not what was asked for. An entry has a
+date or version, a title, a summary, and lines grouped as New, Better and Fixed, each naming the
+board item it closed. Public page: `/changelog`. An entry can also be sent to people who chose
+product updates.
+
+### The blog (`flexmywork-blog`), comments and reactions
+
+Today posts are Markdown files in the repository. When writing moves to the admin panel:
+
+- `POST#<slug>`: title, description, tag, body (Markdown), cover image key, status (draft,
+  scheduled, published), dates, counts of likes and dislikes
+- `COMMENT#<slug>` / `<time>#<id>`: name, text, state (waiting, shown, hidden), counts
+- `REACT#<target>` / `<voter>`: like or dislike, one per person per post or comment
+- Images go to a private S3 bucket, written only by the admin API, read through CloudFront.
+- Publishing rebuilds the static site, so pages stay fast and readable by search engines and AI.
+
+Contact messages keep their own table, `flexmywork-contact` (built).
+
+### Stopping bots and abuse on public forms
+
+Voting, commenting, the wall, contact and sign-up all accept input from strangers:
+
+- **A bot check** on each form (Cloudflare Turnstile: free, no puzzle for most people, works on
+  any host). The API verifies the token before doing anything else.
+- **Rate limits** per network address and per email, counted in rows that delete themselves.
+- **Email confirmation** before a visitor's vote or comment counts.
+- **Moderation**: comments from new people wait for approval; the admin can hide, merge or delete.
+- The honeypot field and daily caps already on the wall and contact form stay.
+
+### Public profiles and the recruiter chat
+
+A person can claim a unique handle and publish a page at `flexmywork.com/<handle>`.
+
+- `HANDLE#<handle>` → the person's id, written with a condition so a handle is given once.
+  Reserved words (blog, contact, privacy, terms, roadmap, changelog, api, admin, app and the like)
+  can never be handles.
+- The page shows only what the person switched on. Private entries and confidential companies
+  are never included, by the same server-side filter used for AI.
+- **Recruiter chat**: a recruiter can ask whether the person fits a role. Answers come only from
+  the public part of the log and resume, and cite entries. A small number of questions per
+  recruiter per profile (three to start), then they are pointed to contact the person. The person
+  sees who asked what, and can switch the chat off.
+
+### Numbers for the admin panel
+
+Visits, countries and time on page: start with CloudFront's own logs and reports (already paid
+for) and our own tables. If that is not enough, add PostHog in cookieless mode on the app, rather
+than building analytics on AWS or adding Google Analytics.
+
 ## What this costs when nobody uses it
 
 Nothing: DynamoDB on demand, S3, Lambda, Cognito (free up to a large number of monthly users) and
@@ -135,3 +209,4 @@ from one key per environment rather than one KMS key per person.
 4. Embeddings and "Ask your log".
 5. Resumes: tailor from the log, versions, design.
 6. The Claude connector and the command line.
+7. The board with votes, the changelog, comments, public profiles and the recruiter chat.
