@@ -108,15 +108,15 @@ const d = (s: number) => `--d:${s}s`;
   .fw-tabs li em, .p-job em { margin-left: auto; font-style: normal; font-size: 0.62em; letter-spacing: 0.06em; text-transform: uppercase; border: 1.5px solid currentColor; border-radius: 99px; padding: 0.05em 0.5em; }
   .fw-tabs li.on { background: #14161a; color: #fffdf8; } .fw-tabs li.on span { background: #ff5a1f; opacity: 1; }
   .fw-page { position: relative; flex: 1; min-width: 0; }
-  .pane { position: absolute; inset: 0; padding: 1em 1.2em; opacity: 0; visibility: hidden; transition: opacity 0.3s; display: flex; flex-direction: column; gap: 0.55em; }
-  .pane.on { opacity: 1; visibility: visible; }
+  .fw .pane { position: absolute; inset: 0; padding: 1em 1.2em; opacity: 0; visibility: hidden; transition: opacity 0.3s; display: flex; flex-direction: column; gap: 0.55em; }
+  .fw .pane.on { opacity: 1; visibility: visible; }
   /* everything inside a page arrives when its page is on */
-  .pane .in, .pane .pop { opacity: 0; } .pane .type, .pane .bar { clip-path: inset(0 100% 0 0); } .pane .rise { height: 0; } .pane .draw { stroke-dashoffset: 1; }
-  .pane.on .in { animation: fw-in 0.45s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards; }
-  .pane.on .pop { animation: fw-pop 0.4s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.5) forwards; transform-box: fill-box; transform-origin: center; }
-  .pane.on .type, .pane.on .bar { animation: fw-type 0.7s var(--d, 0s) steps(22) forwards; }
-  .pane.on .rise { animation: fw-rise 0.6s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.15) forwards; }
-  .pane.on .draw { animation: fw-draw 1.3s var(--d, 0s) ease-out forwards; }
+  .fw .pane .in, .fw .pane .pop { opacity: 0; } .pane .type, .fw .pane .bar { clip-path: inset(0 100% 0 0); } .pane .rise { height: 0; } .pane .draw { stroke-dashoffset: 1; }
+  .fw .pane.on .in { animation: fw-in 0.45s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards; }
+  .fw .pane.on .pop { animation: fw-pop 0.4s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.5) forwards; transform-box: fill-box; transform-origin: center; }
+  .fw .pane.on .type, .fw .pane.on .bar { animation: fw-type 0.7s var(--d, 0s) steps(22) forwards; }
+  .fw .pane.on .rise { animation: fw-rise 0.6s var(--d, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.15) forwards; }
+  .fw .pane.on .draw { animation: fw-draw 1.3s var(--d, 0s) ease-out forwards; }
   @keyframes fw-in { from { opacity: 0; translate: 0 0.6em; } to { opacity: 1; translate: 0 0; } }
   @keyframes fw-pop { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
   @keyframes fw-type { to { clip-path: inset(0 0 0 0); } }
@@ -130,7 +130,7 @@ const d = (s: number) => `--d:${s}s`;
   .p-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9em; } .p-cols > div { display: grid; gap: 0.5em; align-content: start; }
   .p-card { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6em; align-items: center; border: 1.5px solid #14161a; border-radius: 0.8em; padding: 0.5em 0.65em; background: #fff; }
   .p-card i { grid-row: span 2; width: 1.9em; height: 1.9em; border-radius: 0.55em; } .p-card b { line-height: 1.1; } .p-card small { color: #5d6068; font-size: 0.75em; }
-  .pane[data-pane="2"] { flex-direction: row; gap: 1em; }
+  .fw .pane[data-pane="2"] { flex-direction: row; gap: 1em; }
   .p-sheet { flex: 1; display: flex; flex-direction: column; gap: 0.45em; border: 1.5px solid #14161a; border-radius: 0.6em; background: #fff; padding: 0.8em 0.9em; }
   .p-sheet b { font-family: var(--font-display); font-size: 1.15em; line-height: 1; } .p-sheet small { color: #5d6068; margin-bottom: 0.3em; }
   .p-sheet .bar { height: 0.55em; width: var(--w); border-radius: 99px; background: #d9d3c4; } .p-sheet .bar:first-of-type { background: #ff5a1f; }
@@ -149,8 +149,8 @@ const d = (s: number) => `--d:${s}s`;
   @keyframes fw-bob { 50% { translate: 0 -0.35em; } }
   /* the words, under the window */
   .story-caps { position: absolute; left: 6%; right: 6%; bottom: 0; height: 25%; margin: 0; padding: 0; list-style: none; }
-  .cap { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; opacity: 0; translate: 0 0.5rem; transition: opacity 0.35s, translate 0.35s; }
-  .cap.on { opacity: 1; translate: 0 0; }
+  .story-caps .cap { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; opacity: 0; translate: 0 0.5rem; transition: opacity 0.35s, translate 0.35s; }
+  .story-caps .cap.on { opacity: 1; translate: 0 0; }
   .story-big { margin: 0; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; font-size: clamp(1.05rem, 3.6cqw, 2.3rem); color: #14161a; text-wrap: balance; }
   .story-big span { color: #d9450f; }
   .story-play { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; }
@@ -159,7 +159,7 @@ const d = (s: number) => `--d:${s}s`;
   .story.stopped .story-play span { opacity: 1; scale: 1; }
   .story.stopped .pane *, .story.stopped .fw-flexa { animation-play-state: paused; }
   @media (max-width: 640px) { .fw { top: 5%; bottom: 30%; left: 4%; right: 5%; } .story-caps { height: 30%; } .fw-tabs li em { display: none; } .fw-flexa { width: 4em; } }
-  @media (prefers-reduced-motion: reduce) { .pane.on .in, .pane.on .pop, .pane.on .type, .pane.on .bar, .pane.on .rise, .pane.on .draw, .fw-flexa { animation-duration: 0.01s; animation-delay: 0s; } }
+  @media (prefers-reduced-motion: reduce) { .pane.on .in, .pane.on .pop, .pane.on .type, .fw .pane.on .bar, .pane.on .rise, .pane.on .draw, .fw-flexa { animation-duration: 0.01s; animation-delay: 0s; } }
 </style>
 
 <script>
