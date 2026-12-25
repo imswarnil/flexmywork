@@ -13,7 +13,7 @@ const hasArt = Astro.slots.has('art');
 // the header's background: the things the product is made of, drawn small and repeated
 const tile = [['blog', 8, 10], ['contact', 70, 22], ['doc', 132, 6], ['check', 38, 70], ['chat', 102, 80], ['folder', 160, 64], ['note', 6, 128], ['idea', 72, 138], ['ai', 136, 124]];
 const crumbLd = crumbs && { '@type': 'BreadcrumbList', '@id': `https://flexmywork.com${path}#crumbs`, itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://flexmywork.com${href === '/' ? '' : href}` })) };
-const menu = [['Guides', '/guides', 'guide'], ['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
+const menu = [['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
 ---
 <Base title={title} description={description} path={path} ogType={ogType} ld={crumbLd ? [crumbLd, ...ld] : ld} published={published} modified={modified} image={image} imageAlt={imageAlt}>
   <div class="flex min-h-screen flex-col">

@@ -3,8 +3,7 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
-// The sitemap gives a "last changed" date only where we know the real one: a blog post's `date`, and a
-// guide's `updated` in src/data/guides.ts (read as text here, so keep `slug` before `updated` there).
+// The sitemap gives a "last changed" date only where we know the real one: a blog post's `date`.
 // A date that moves on every build teaches search engines to ignore all of them.
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const changed = {};
@@ -12,8 +11,6 @@ for (const f of readdirSync(new URL('./src/content/blog/', import.meta.url)).fil
   const date = (read(`./src/content/blog/${f}`).match(/^date:\s*(\S+)/m) || [])[1];
   if (date) changed[`/blog/${f.slice(0, -3)}`] = new Date(date).toISOString();
 }
-for (const [, slug, day] of read('./src/data/guides.ts').matchAll(/slug: '([^']+)'[\s\S]*?updated: '([^']+)'/g))
-  changed[`/guides/${slug}`] = new Date(day).toISOString();
 
 // Static marketing site -> S3 + CloudFront. English only (i18n removed for now).
 export default defineConfig({

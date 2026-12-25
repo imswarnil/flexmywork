@@ -21,8 +21,7 @@ self-host, paid hosted version.
 - For search and AI assistants: generated `robots.txt`, `/llms.txt` and `/llms-full.txt` (`src/pages/llms*.txt.ts`), sitemap, JSON-LD
   (Organization, WebSite, WebPage on every page and SoftwareApplication on the homepage, in `layouts/Base.astro`; FAQPage in `Faq.astro`).
   The plain facts and the homepage questions live once in `src/data/faq.ts`: change them there and the page, the JSON-LD and both
-  llms files follow. Guides (`src/pages/guides/`, listed in `src/data/guides.ts`, layout `layouts/Guide.astro`) carry Article and
-  HowTo data; bump a guide's `updated` when its text changes. `scripts/check-site.mjs` checks every built page.
+  llms files follow. `scripts/check-site.mjs` checks every built page.
 - `services/api/` is the newsletter API, one Lambda (`flexmywork-subscribe`) behind CloudFront `/api/*`:
   subscribe, unsubscribe, preferences, wall, scores, contact (its own table, `flexmywork-contact`), and `hit` / `stats` (counts of visits, sign-ups and pages open now; numbers only, nothing about the visitor). One DynamoDB table, `flexmywork-newsletter`, one row
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that

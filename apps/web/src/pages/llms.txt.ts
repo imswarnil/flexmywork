@@ -2,7 +2,7 @@
 // then lists of links). Written from the same data as the pages: see lib/llms.ts.
 import type { APIRoute } from 'astro';
 import { ABOUT, WHO, STATUS, PRICING, REPO, EMAIL } from '../data/faq';
-import { SITE, text, guideLinks, postLinks, CITE } from '../lib/llms';
+import { SITE, text, postLinks, CITE } from '../lib/llms';
 
 export const GET: APIRoute = async () => text(`
 # Flexmywork
@@ -20,9 +20,6 @@ export const GET: APIRoute = async () => text(`
 - [Roadmap](${SITE}/roadmap): what is being built for launch and what comes after
 - [Changelog](${SITE}/changelog): what has shipped, newest first
 
-## Guides
-- [All guides](${SITE}/guides): how to keep a work log and use it
-${guideLinks()}
 
 ## Blog
 - [Blog](${SITE}/blog): notes from building Flexmywork

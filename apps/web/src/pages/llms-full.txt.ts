@@ -2,7 +2,7 @@
 // pages (see lib/llms.ts); the questions and answers are the homepage ones, word for word.
 import type { APIRoute } from 'astro';
 import { ABOUT, WHO, STATUS, PRICING, REPO, EMAIL, faqs } from '../data/faq';
-import { SITE, text, guideLinks, postLinks, plan, done, CITE } from '../lib/llms';
+import { SITE, text, postLinks, plan, done, CITE } from '../lib/llms';
 
 export const GET: APIRoute = async () => text(`
 # Flexmywork: full text for AI assistants
@@ -58,10 +58,6 @@ ${done()}
 ## Questions and answers
 ${faqs.map((f) => `Q: ${f.q}\nA: ${f.a}`).join('\n\n')}
 
-## Guides
-Free guides that work with any tool, including a text file.
-- All guides: ${SITE}/guides
-${guideLinks()}
 
 ## Blog
 ${await postLinks()}
