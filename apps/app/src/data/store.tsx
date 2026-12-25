@@ -1,18 +1,21 @@
 // What the screens share: the person's profile, the list of entries, the search box's text, and a
 // signal that asks the work log to open its composer. The data comes from a repository (`repo.ts`):
-// sample data by default, the API in live mode once the person is signed in.
+// sample data by default and for a guest, the API in the live build once the person is signed in.
+// The provider is made again when a person enters or leaves guest mode (`key` in app/_layout.tsx),
+// so nothing of one is ever shown to the other.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
-import { useSession } from '@/lib/session';
+import { useLive, useSession } from '@/lib/session';
 
-import { repo, type EntryDraft, type Profile } from './repo';
+import { apiRepo, makeSampleRepo, type EntryDraft, type Profile } from './repo';
 import type { Entry, Kind } from './sample';
 
 type Store = {
   entries: Entry[];
   /** Each of these answers true when it was saved, false when it failed (`error` then says why). */
-  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean) => Promise<boolean>;
+  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean, more?: Pick<EntryDraft, 'skills' | 'gif' | 'projectId'>) => Promise<boolean>;
   update: (id: string, change: Partial<EntryDraft>) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
   /** True when there are older entries not loaded yet. `loadMore` brings the next page. */
@@ -21,6 +24,8 @@ type Store = {
   saveProfile: (change: Partial<Profile>) => Promise<boolean>;
   /** True while the first load is on its way (never in sample mode). */
   loading: boolean;
+  /** True when the first load failed, so nothing is on screen. `reload` tries again. */
+  failed: boolean; reload: () => void;
   /** A plain line about the last thing that failed, or null. */
   error: string | null;
   query: string; setQuery: (q: string) => void;
@@ -30,6 +35,10 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const session = useSession();
+  const live = useLive();
+  const [repo] = useState(() => (live ? apiRepo : makeSampleRepo()));
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [entries, setEntries] = useState<Entry[]>(repo.initial?.entries ?? []);
   const [profile, setProfile] = useState<Profile>(repo.initial?.profile ?? { name: '', headline: '' });
   const [loading, setLoading] = useState(!repo.initial);
@@ -42,36 +51,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const userId = session.status === 'in' ? session.user?.id : undefined;
   useEffect(() => {
     if (repo.initial) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- forgetting one person's data when they sign out
     if (!userId) { setEntries([]); setNext(undefined); setProfile({ name: '', headline: '' }); return; }
     let gone = false;
     setLoading(true);
     Promise.all([repo.profile(), repo.entries()]).then(
-      ([p, page]) => { if (!gone) { setProfile(p); setEntries(page.entries); setNext(page.next); setError(null); setLoading(false); } },
-      (e) => { if (!gone) { setError(messageOf(e)); setLoading(false); } },
+      ([p, page]) => { if (!gone) { setProfile(p); setEntries(page.entries); setNext(page.next); setError(null); setFailed(false); setLoading(false); } },
+      (e) => { if (!gone) { setError(messageOf(e)); setFailed(true); setLoading(false); } },
     );
     return () => { gone = true; };
-  }, [userId]);
+  }, [repo, userId, tries]);
 
   const value = useMemo<Store>(() => {
     const fail = (e: unknown) => { setError(messageOf(e)); return false; };
     const ok = () => { setError(null); return true; };
     return {
-      entries, profile, loading, error, query, setQuery, compose,
+      entries, profile, loading, error, query, setQuery, compose, failed,
+      reload: () => setTries((n) => n + 1),
       more: next !== undefined,
       loadMore: () => {
         if (next === undefined) return;
         repo.entries(next).then((page) => { setEntries((all) => [...all, ...page.entries.filter((e) => !all.some((a) => a.id === e.id))]); setNext(page.next); setError(null); }, fail);
       },
       askCompose: () => setCompose((n) => n + 1),
-      add: (text, kind, tags, project, sensitive) =>
-        repo.addEntry({ text, kind, tags, project, sensitive }).then((entry) => { setEntries((all) => [entry, ...all]); return ok(); }, fail),
+      add: (text, kind, tags, project, sensitive, more) =>
+        repo.addEntry({ text, kind, tags, project, sensitive, ...more }).then((entry) => {
+          setEntries((all) => [entry, ...all]);
+          track('entry_added', { kind, with_gif: !!more?.gif, with_project: !!project, is_private: !!sensitive });
+          return ok();
+        }, fail),
       update: (id, change) =>
-        repo.updateEntry(id, change).then((entry) => { setEntries((all) => all.map((e) => (e.id === id ? entry : e))); return ok(); }, fail),
+        repo.updateEntry(id, change).then((entry) => { setEntries((all) => all.map((e) => (e.id === id ? entry : e))); track('entry_edited'); return ok(); }, fail),
       remove: (id) =>
-        repo.removeEntry(id).then(() => { setEntries((all) => all.filter((e) => e.id !== id)); return ok(); }, fail),
+        repo.removeEntry(id).then(() => { setEntries((all) => all.filter((e) => e.id !== id)); track('entry_removed'); return ok(); }, fail),
       saveProfile: (change) => repo.saveProfile(change).then((p) => { setProfile(p); return ok(); }, fail),
     };
-  }, [entries, profile, loading, error, query, compose, next]);
+  }, [repo, entries, profile, loading, error, query, compose, next, failed]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

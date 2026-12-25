@@ -2,11 +2,11 @@ import { Link } from 'expo-router';
 import { View } from 'react-native';
 
 import { Composer, EntryRow, Heat } from '@/components/log';
-import { Button, Card, Check, Label, Progress, Row, Screen, Split, Stat, T } from '@/components/ui';
+import { Button, Card, Check, Label, Notice, Progress, Row, Screen, Split, Stat, T, liveOr } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { JOBS, PERSON, SKILLS } from '@/data/sample';
 import { useStore } from '@/data/store';
-import { config } from '@/lib/config';
+import { useWork } from '@/data/work';
 
 /** Days in a row with an entry, counted back from today (or from yesterday, if today is still empty). */
 function streak(days: Set<number>) {
@@ -17,12 +17,27 @@ function streak(days: Set<number>) {
 
 // A signed-in person's home: their own log and nothing of the sample person.
 function LiveHome() {
-  const { entries, profile, loading, more } = useStore();
+  const { entries, profile, loading, more, failed, error, reload } = useStore();
+  const { companies, projects, skills } = useWork();
   const first = profile.name.split(' ')[0];
+  const setUp: [string, boolean, '/log' | '/companies' | '/projects' | '/skills' | '/import'][] = [['Write your first entry', entries.length > 0, '/log'], ['Add where you work', companies.length > 0, '/companies'], ['Add a project', projects.length > 0, '/projects'], ['Add your skills', skills.length > 0, '/skills']];
   return (
     <Screen title={first ? `Good to see you, ${first}.` : 'Good to see you.'} lede="A minute now saves an hour when you need a resume.">
       <Split
-        side={<Card><Label>What comes next</Label><T size="lg" bold>Coming soon.</T><T size="sm" tone="soft">Your log is saved. Resumes, jobs, documents and the learning plan are built from it, and they are next.</T></Card>}>
+        side={<>
+          <Card>
+            <Label>Getting started</Label>
+            {setUp.map(([what, done, href]) => <Link key={what} href={href} accessibilityRole="link"><Check done={done}>{what}</Check></Link>)}
+            <Link href="/import" asChild><Button quiet>Import a resume to fill these in</Button></Link>
+          </Card>
+          <Card>
+            <Label>Next job</Label>
+            <T size="sm" tone="soft">Save a job from its link and keep track of where it stands.</T>
+            <Link href={{ pathname: '/jobs', params: { view: 'find-by-link' } }} asChild><Button quiet>Add a job by link</Button></Link>
+          </Card>
+          <Card><Label>What comes next</Label><T size="sm" tone="soft">Resumes written from your log, the learning plan and documents are being built. Your log is what they are made from.</T></Card>
+        </>}>
+        {failed && <Notice error={error} onRetry={reload} />}
         <Composer />
         <Row gap={Spacing.three}>
           <Stat label="This week" value={`${entries.filter((e) => e.daysAgo < 7).length} entries`} />
@@ -79,7 +94,7 @@ function SampleHome() {
         <Composer />
         <Row gap={Spacing.three}>
           <Stat label="This week" value={`${week} entries`} />
-          <Stat label="Days in a row" value="4" note="best: 9" />
+          <Stat label="Days in a row" value={`${streak(new Set(entries.map((e) => e.daysAgo)))}`} note="best: 9" />
           <Stat label="In your log" value={`${entries.length + 15}`} note="since October" />
         </Row>
         <Card>
@@ -95,4 +110,4 @@ function SampleHome() {
   );
 }
 
-export default config.mode === 'live' ? LiveHome : SampleHome;
+export default liveOr(LiveHome, SampleHome);

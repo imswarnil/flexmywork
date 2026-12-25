@@ -20,6 +20,9 @@
 //   GET  /posts, POST /post-read, /post, /post-preview, /post-remove   blog posts written here (blog.mjs)
 //   POST /site-rebuild                                                  ask for the site to be built now
 //   GET  /usage         how much of each service was used in the last 30 days
+//   GET  /app-usage     sign-ins, people active and feature use in the app, per day. Numbers only (appusage.mjs)
+//   GET  /accounts, POST /account-invite, -disable, -enable, -remove    the people who can sign in (accounts.mjs)
+//   POST /search { q }  a few results of each kind, from what the pages above already show (search.mjs)
 //   GET  /costs         this month's bill by service, against the budget (kept for 12 hours)
 //
 // This function has its own role (infra/admin-api-role-policy.json). It can send email only from our
@@ -37,6 +40,9 @@ import { TOPICS, ALL_TOPICS } from "../../api/src/topics.mjs";
 import { VOTE_IDS } from "../../api/src/board.mjs";
 import * as manage from "./manage.mjs";
 import * as blog from "./blog.mjs";
+import * as accounts from "./accounts.mjs";
+import { appUsage } from "./appusage.mjs";
+import { makeSearch } from "./search.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
@@ -204,6 +210,13 @@ async function wallRemove(body) {
   return json(200, { ok: true });
 }
 
+// ---- Search: reads through the same functions as the pages. A note is named by its scramble here too. ----
+const search = makeSearch({
+  users: manage.peopleRows, accounts: async () => (await accounts.accountRows()).accounts, messages: readMessages,
+  notes: async () => (await wallRows()).map((n) => ({ id: noteId(n.email), message: n.message })),
+  campaigns: manage.campaignRows, posts: blog.postRows, board: manage.boardRows,
+});
+
 // ---- Usage: the last 30 days, a number per day ----
 async function usage() {
   const end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - 30 * 86400000);
@@ -278,7 +291,9 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "content") return await manage.contentRead();
       if (route === "media") return await manage.mediaList();
       if (route === "templates") return await manage.templateRead();
-      if (route === "posts") return await blog.postList();
+      if (route === "posts") return await blog.postList({ site: true });
+      if (route === "accounts") return await accounts.accountList(who);
+      if (route === "app-usage") return await appUsage();
       if (route === "costs") return await costs();
       return json(400, { ok: false, error: "Unknown route." });
     }
@@ -289,7 +304,9 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       body = JSON.parse(text);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
     } catch { return json(400, { ok: false, error: "Invalid request." }); }
+    if (route === "search") return await search(body);
     console.log("admin change", route);   // what was changed, never by whom or with what
+    search.forget();
     if (route === "email") return await emailWrite(body);
     if (route === "message") return await messageWrite(body);
     if (route === "wall-remove") return await wallRemove(body);
@@ -297,7 +314,8 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,
       "message-reply": manage.messageReply, content: manage.contentWrite, upload: manage.mediaUpload,
       template: manage.templateWrite, "template-preview": manage.templatePreview,
-      "post-read": blog.postRead, post: blog.postWrite, "post-preview": blog.postPreview, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild }[route];
+      "post-read": blog.postRead, post: blog.postWrite, "post-preview": blog.postPreview, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild,
+      "account-invite": accounts.accountInvite, "account-disable": accounts.accountDisable, "account-enable": accounts.accountEnable, "account-remove": accounts.accountRemove }[route];
     if (change) return await change(body, who);
     return json(400, { ok: false, error: "Unknown route." });
   } catch (err) {

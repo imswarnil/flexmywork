@@ -49,6 +49,20 @@ const ICONS = {
   send: 'M20.5 3.5 3 10.5l6.5 3 3 6.5z M20.5 3.5l-11 10',
   eye: 'M2.5 12c2.5-4.5 5.7-6.5 9.5-6.5s7 2 9.5 6.5c-2.5 4.5-5.7 6.5-9.5 6.5S5 16.5 2.5 12z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z',
   globe: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z M4 12h16 M12 4c2.5 2.5 3.5 5 3.5 8s-1 5.5-3.5 8c-2.5-2.5-3.5-5-3.5-8s1-5.5 3.5-8z',
+  accounts: 'M9.5 4.5a3.25 3.25 0 1 0 0 6.5a3.25 3.25 0 0 0 0-6.5z M3.5 19.5c.5-3 2.9-5 6-5 1.2 0 2.3.3 3.2.8 M14.5 17.5l2.2 2.2 4.3-4.7',
+  app: 'M7.5 3.5h9v17h-9z M10.5 6.5h3 M11 17.5h2',
+  grip: 'M9 6.5h.01 M15 6.5h.01 M9 12h.01 M15 12h.01 M9 17.5h.01 M15 17.5h.01',
+  text: 'M5 7h14 M5 12h14 M5 17h9',
+  heading: 'M6 5v14 M18 5v14 M6 12h12',
+  list: 'M9 7h11 M9 12h11 M9 17h11 M4.5 7h.01 M4.5 12h.01 M4.5 17h.01',
+  numbered: 'M10 7h10 M10 12h10 M10 17h10 M4 5.5l1.5-.5v4 M4 14.5c.3-1 2.5-1 2.5.2 0 .9-2.5 1.8-2.5 3.3h2.7',
+  quote: 'M5 17c2.5-1 3.5-2.7 3.5-5V7H4.5v5h4 M14 17c2.5-1 3.5-2.7 3.5-5V7h-4v5h4',
+  divider: 'M4 12h16 M8 6.5h8 M8 17.5h8',
+  code: 'M8.5 7.5 4 12l4.5 4.5 M15.5 7.5 20 12l-4.5 4.5',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  cta: 'M4 8h16v8H4z M8.5 12h7',
+  focus: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
+  enter: 'M19 5v8H6 M10 9l-4 4 4 4',
 };
 const SVG = 'http://www.w3.org/2000/svg';
 export const icon = (name, px = 16) => {
@@ -68,6 +82,10 @@ export const tile = (value, label, name) => h('div', { class: 'card tile' }, h('
 export const empty = (title, text, action) => h('div', { class: 'card empty' }, h('div', { class: 'mark', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', null, title), text && h('span', null, text), action);
 export const section = (title, text, ...actions) => h('div', { class: 'sec' }, h('h2', null, title), h('p', { class: 'muted' }, text), ...actions);   // a heading inside a page, with its actions on the right
 export const pageHead = (title, lede, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', null, lede)), h('div', { class: 'acts' }, ...actions));
+
+// kbd: the name of a key. spot: bring one thing on the page into view and mark it for a moment (a search result that was opened).
+export const kbd = (text) => h('kbd', null, text);
+export const spot = (el) => { if (!el) return el; el.classList.add('hit'); setTimeout(() => { if (el.isConnected) el.scrollIntoView({ block: 'center' }); }, 60); setTimeout(() => el.classList.remove('hit'), 6000); return el; };
 
 // ---- toast and errors ----
 export const say = (text, bad) => { document.querySelectorAll('.toast').forEach((x) => x.remove()); const n = h('p', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : 'status' }, text); document.body.append(n); setTimeout(() => n.remove(), bad ? 8000 : 5000); };
@@ -104,6 +122,31 @@ export const tabs = (panes, label) => {
   const show = (i) => { [...bar.children].forEach((b, n) => b.setAttribute('aria-selected', String(n === i))); made[i] ||= h('div', { class: 'stack-y' }, panes[i][1]()); box.textContent = ''; box.append(made[i]); };
   show(0);
   return h('div', { class: 'stack-y' }, bar, box);
+};
+
+// modal: a dialog over the page. Returns { dlg, close }; closing resolves `done` with what close() was given (null for Escape).
+export const modal = (title, cls = '') => {
+  let settle; const done = new Promise((ok) => { settle = ok; });
+  const close = (v = null) => { if (dlg.open) dlg.close(); dlg.remove(); settle(v); };
+  const dlg = h('dialog', { class: 'dlg ' + cls, 'aria-label': title });
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(null); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(null); });   // a press on the dark part around it
+  const show = (...kids) => { dlg.append(...kids.flat().filter(Boolean)); document.body.append(dlg); dlg.showModal(); return done; };
+  return { dlg, close, show, head: h('header', null, h('h2', null, title), button('Close', 'quiet sm', () => close(null), 'close')) };
+};
+// ask: a dialog with one box to type in. check(value) returns what is wrong, or ''. Resolves to the value, or null.
+// Used for an invitation, and for the "type it again to be sure" before something final.
+export const ask = ({ title, text, label, placeholder = '', hint, type = 'text', go = 'OK', kind = 'pri', check = () => '' }) => {
+  const m = modal(title, 'small'), box = h('input', { type, placeholder, autocomplete: 'off', spellcheck: 'false', autofocus: '' }), why = h('p', { class: 'count over', role: 'alert' });
+  const ok = button(go, kind, () => { const v = box.value.trim(), wrong = check(v); why.textContent = wrong; if (wrong) { box.focus(); return; } m.close(v); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
+  box.addEventListener('input', () => { why.textContent = ''; });
+  return m.show(m.head, [text].flat().map((t) => h('p', { class: 'muted' }, t)), field(label, box, hint), why, h('footer', null, h('span', { class: 'grow' }), button('Cancel', 'quiet', () => m.close(null)), ok));
+};
+// sure: a question with more to say than a button can hold. Resolves to true, or null.
+export const sure = ({ title, text, go = 'Yes', kind = 'pri' }) => {
+  const m = modal(title, 'small');
+  return m.show(m.head, [text].flat().map((t) => h('p', { class: 'muted' }, t)), h('footer', null, h('span', { class: 'grow' }), button('Cancel', 'quiet', () => m.close(null)), button(go, kind, () => m.close(true))));
 };
 
 // ---- form fields ----
@@ -144,7 +187,8 @@ export const last = (list, n) => (list || []).slice(-n);
 // ---- data table: search, filters, sortable columns, row actions, an empty state ----
 // columns: [{ label, cls, sort: (row) => value, cell: (row, tr) => node or text }]
 // filters: [{ kind: 'seg' | 'pick', label, options: [value, text], test: (row, value) => boolean }]; the value '' means all
-export function dataTable({ columns, rows, noun = 'rows', search, searchLabel = 'Search', filters = [], none = ['Nothing here yet.', ''], limit = 300, free = false }) {
+// mark: (row) => true for the one row to bring into view and mark, when the page was opened from a search result
+export function dataTable({ columns, rows, noun = 'rows', search, searchLabel = 'Search', filters = [], none = ['Nothing here yet.', ''], limit = 300, free = false, mark }) {
   const q = search && h('input', { type: 'search', placeholder: searchLabel, 'aria-label': searchLabel });
   const st = { sort: null, dir: 1, f: filters.map(() => '') };
   const body = h('tbody'), count = h('span', { class: 'muted' });
@@ -156,7 +200,9 @@ export function dataTable({ columns, rows, noun = 'rows', search, searchLabel = 
     ths.forEach((th, i) => th.hasAttribute('aria-sort') && th.setAttribute('aria-sort', st.sort === i ? (st.dir > 0 ? 'ascending' : 'descending') : 'none'));
     count.textContent = list.length === rows.length ? `${num(rows.length)} ${noun}` : `${num(list.length)} of ${num(rows.length)} ${noun}`;
     body.textContent = '';
-    body.append(...list.slice(0, limit).map((r) => { const tr = h('tr'); tr.append(...columns.map((c) => h('td', { class: c.cls }, c.cell(r, tr)))); return tr; }));
+    const hit = mark && list.findIndex(mark);
+    if (hit >= limit) list.unshift(...list.splice(hit, 1));   // far down a long list: shown first
+    body.append(...list.slice(0, limit).map((r) => { const tr = h('tr'); tr.append(...columns.map((c) => h('td', { class: c.cls }, c.cell(r, tr)))); if (mark && mark(r)) { spot(tr); mark = null; } return tr; }));
     if (!list.length) body.append(h('tr', { class: 'none' }, h('td', { colspan: columns.length }, h('div', { class: 'empty' }, h('b', null, rows.length ? 'Nothing matches.' : none[0]), h('span', null, rows.length ? 'Try another search or filter.' : none[1])))));
     if (list.length > limit) body.append(h('tr', { class: 'none' }, h('td', { colspan: columns.length, class: 'muted' }, `Showing the first ${num(limit)}. Search to narrow it down.`)));
   };

@@ -1,80 +1,17 @@
-// The app API's rules, checked without AWS. The table is a fake that behaves like the narrowed sign-in:
-// a client made for one person is refused any key that is not that person's, as AWS would refuse it.
+// The app API's first rules, checked without AWS (the fake table is in fake.mjs): sign-in, the profile,
+// entries, the key check, one person kept from another, pages and the daily limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
-import { ISSUER, APP_CLIENT, ADMIN_CLIENT } from "../../api/src/token.mjs";
+import { ADMIN_CLIENT } from "../../api/src/token.mjs";
 import { LIMITS } from "../src/limits.mjs";
 import { makeHandler } from "../src/handler.mjs";
+import { rows, asked, fakeTable, jwks, token, ADA, BOB, ada, bob, AWS_KEY, rowsOf, caller } from "./fake.mjs";
 
-const rows = new Map();   // "pk|sk" -> row
-const asked = [];         // every call: who the client was made for, and the partition it named
-const denied = () => Object.assign(new Error("denied"), { name: "AccessDeniedException" });
-const failed = () => Object.assign(new Error("condition"), { name: "ConditionalCheckFailedException" });
-
-const fakeTable = (sub) => ({
-  async send(cmd) {
-    const i = cmd.input, name = cmd.constructor.name;
-    const pk = i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues?.[":pk"];
-    asked.push({ sub, name, pk });
-    if (pk !== `USER#${sub}` || (i.ExclusiveStartKey && i.ExclusiveStartKey.pk !== pk)) throw denied();
-    const at = (k) => `${k.pk}|${k.sk}`;
-    const N = (n) => i.ExpressionAttributeNames?.[n] ?? n, V = (v) => i.ExpressionAttributeValues[v];
-    const holds = (row) => {
-      const c = i.ConditionExpression;
-      if (!c) return true;
-      if (c === "attribute_exists(pk)") return !!row;
-      if (c === "attribute_not_exists(pk)") return !row;
-      if (c === "attribute_not_exists(n) OR n < :max") return !row || row.n === undefined || row.n < V(":max");
-      throw new Error("unexpected condition " + c);
-    };
-    if (name === "GetCommand") return { Item: rows.get(at(i.Key)) };
-    if (name === "PutCommand") { if (!holds(rows.get(at(i.Item)))) throw failed(); rows.set(at(i.Item), { ...i.Item }); return {}; }
-    if (name === "DeleteCommand") { rows.delete(at(i.Key)); return {}; }
-    if (name === "UpdateCommand") {
-      const old = rows.get(at(i.Key));
-      if (!holds(old)) throw failed();
-      const row = { ...i.Key, ...old };
-      const [, set = "", rest = ""] = i.UpdateExpression.match(/^SET (.*?)(?: (REMOVE .*| ?ADD .*))?$/);
-      for (const part of set.split(/, (?![^(]*\))/)) {
-        const [left, right] = part.split(" = ");
-        const keep = right.match(/^if_not_exists\((\S+), (\S+)\)$/);
-        if (keep) row[N(left)] ??= V(keep[2]); else row[N(left)] = V(right);
-      }
-      if (rest.trim().startsWith("REMOVE")) for (const n of rest.trim().slice(7).split(", ")) delete row[N(n)];
-      if (rest.trim().startsWith("ADD")) { const [, n, v] = rest.trim().split(" "); row[n] = (row[n] || 0) + V(v); }
-      rows.set(at(i.Key), row);
-      return { Attributes: row };
-    }
-    if (name === "QueryCommand") {
-      let list = [...rows.values()].filter((r) => r.pk === pk && r.sk.startsWith(V(":e"))).sort((a, b) => (a.sk < b.sk ? 1 : -1));
-      if (i.Select === "COUNT") return { Count: list.length };
-      if (i.ExclusiveStartKey) list = list.filter((r) => r.sk < i.ExclusiveStartKey.sk);
-      const page = list.slice(0, i.Limit);
-      return { Items: page, LastEvaluatedKey: list.length > page.length ? { pk, sk: page.at(-1).sk } : undefined };
-    }
-    throw new Error("unexpected " + name);
-  },
-});
-
-const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const jwks = [{ ...publicKey.export({ format: "jwk" }), kid: "k1" }];
-const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const token = (claims = {}) => {
-  const body = `${b64({ alg: "RS256", kid: "k1" })}.${b64({ iss: ISSUER, token_use: "id", aud: APP_CLIENT, sub: ADA, exp: Math.floor(Date.now() / 1000) + 600, ...claims })}`;
-  return `${body}.${sign("RSA-SHA256", Buffer.from(body), privateKey).toString("base64url")}`;
-};
-const ADA = "11111111-aaaa-4aaa-8aaa-111111111111", BOB = "22222222-bbbb-4bbb-8bbb-222222222222";
-const ada = token(), bob = token({ sub: BOB });
-
+console.log = () => {};   // the usage lines have their own test (usage.test.mjs)
 let tablesMade = 0;
-const handler = makeHandler({ jwks, tableFor: async (sub) => { tablesMade += 1; return fakeTable(sub); } });
-const call = async (method, path, body, t = ada, query) => {
-  const res = await handler({ requestContext: { http: { method } }, headers: t ? { "x-fmw-token": t } : {}, rawPath: path, queryStringParameters: query, body: body ? JSON.stringify(body) : undefined });
-  return { status: res.statusCode, text: res.body, ...JSON.parse(res.body) };
-};
-const AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE";   // the example from AWS's own documentation, split so scanners stay quiet
-const entriesOf = (sub) => [...rows.values()].filter((r) => r.pk === `USER#${sub}` && r.sk.startsWith("ENTRY#"));
+const handler = makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => { tablesMade += 1; return fakeTable(sub); } });
+const call = caller(handler);
+const entriesOf = (sub) => rowsOf(sub, "ENTRY#");
 
 test("nothing opens without a token made for the app", async () => {
   for (const [method, path] of [["GET", "/api/me"], ["POST", "/api/me"], ["GET", "/api/entries"], ["POST", "/api/entry"], ["POST", "/api/entry-remove"]]) {

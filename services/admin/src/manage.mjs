@@ -38,17 +38,17 @@ async function scanAll(input) {
 }
 
 // ---- People on the list ----
-export async function peopleList() {
+export async function peopleRows() {
   const items = await scanAll({
     TableName: TABLE, FilterExpression: "attribute_exists(#s)", ExpressionAttributeNames: { "#s": "status", "#g": "segments", "#src": "source" },
     ProjectionExpression: "email, #s, topics, #g, createdAt, #src, wall, sentCount, lastSentAt, lastEmail, unsubscribedAt",
   });
-  const people = items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5000).map((p) => ({
+  return items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5000).map((p) => ({
     email: p.email, status: p.status, topics: [...(p.topics || [])], segments: [...(p.segments || [])], joined: p.createdAt, source: p.source || "landing",
     note: !!p.wall, sent: p.sentCount || 0, lastSentAt: p.lastSentAt || null, lastEmail: p.lastEmail || null, leftAt: p.unsubscribedAt || null,
   }));
-  return json(200, { ok: true, people, topics: ALL_TOPICS, segments: ALL_SEGMENTS });
 }
+export const peopleList = async () => json(200, { ok: true, people: await peopleRows(), topics: ALL_TOPICS, segments: ALL_SEGMENTS });
 const personKey = (body) => { const e = String(body.email || "").trim().toLowerCase(); return EMAIL_RE.test(e) && !e.startsWith("#") ? e : null; };
 export async function personWrite(body) {
   const email = personKey(body);
@@ -104,11 +104,11 @@ const audience = (c, id) => ({
 });
 const countAudience = async (c, id) => (await scanAll({ TableName: TABLE, ProjectionExpression: "#s", ...audience(c, id) })).length;
 
-export async function campaignList() {
+export async function campaignRows() {
   const items = await scanAll({ TableName: TABLE, FilterExpression: "begins_with(email, :p)", ExpressionAttributeValues: { ":p": "#campaign#" } });
-  const campaigns = items.map(({ email, ...c }) => ({ id: email.slice("#campaign#".length), ...c })).sort((a, b) => b.id.localeCompare(a.id));
-  return json(200, { ok: true, campaigns, topics: ALL_TOPICS, segments: ALL_SEGMENTS });
+  return items.map(({ email, ...c }) => ({ id: email.slice("#campaign#".length), ...c })).sort((a, b) => b.id.localeCompare(a.id));
 }
+export const campaignList = async () => json(200, { ok: true, campaigns: await campaignRows(), topics: ALL_TOPICS, segments: ALL_SEGMENTS });
 export async function campaignWrite(body) {
   const c = fields(body);
   if (c.subject.length < 3) return bad("Give the email a subject.");
@@ -205,6 +205,7 @@ export async function messageReply(body) {
 // Kept as one row, `#content`; the public API hands it to the site. Empty means: show what the site was built with.
 const STATES = ["later", "planned", "building"];
 const slug = (s) => clean(s, 60).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+export const boardRows = async () => { const c = await row("#content"); return c?.board ? JSON.parse(c.board) : null; };
 export async function contentRead() {
   const c = await row("#content");
   const votes = (await row("#votes")) || {};

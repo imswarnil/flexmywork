@@ -1,5 +1,5 @@
-// Usage, Money and Tools: what the product uses, what it costs, and what is connected.
-import { h, num, money, when, size, card, tile, pill, bars, days, meter, link, section, ranged, last } from '../ui.js';
+// Usage, App usage, Money and Tools: what the product uses, how the app is used, what it costs, and what is connected.
+import { h, num, money, when, size, card, tile, pill, bars, days, meter, link, section, ranged, last, empty } from '../ui.js';
 import { api } from '../api.js';
 
 export const usage = { id: 'usage', title: 'Usage', icon: 'usage', lede: 'How much of each service was used in the last 30 days.', load: async () => {
@@ -17,6 +17,33 @@ export const usage = { id: 'usage', title: 'Usage', icon: 'usage', lede: 'How mu
       card('Stored data', d.tables ? bars(d.tables.map((t) => [t.name, t.rows])) : h('p', { class: 'muted' }, 'Not available.'), d.tables && h('p', { class: 'muted mt' }, 'Rows per table. ' + d.tables.map((t) => `${t.name}: ${size(t.bytes)}`).join(', ') + '. AWS refreshes these about every six hours.')),
       card('Email allowance', d.email ? [meter(d.email.sent / Math.max(1, d.email.max) * 100), h('p', { class: 'muted' }, `${num(d.email.sent)} of ${num(d.email.max)} emails in the last 24 hours.`)] : h('p', { class: 'muted' }, 'Not available.'))),
   ];
+} };
+
+// App usage: sign-ins, people active and which parts of the app are used. Numbers per day, never a person.
+// A route the app API counts gets plain words here; one that is not listed shows under its own name.
+const FEATURES = { entries: 'Reading the work log', entry: 'Writing a log entry', 'entry-remove': 'Deleting a log entry', search: 'Searching the log', ask: 'Asking the log a question', link: 'Fetching a page from a link', gifs: 'Searching for a GIF',
+  resume: 'Reading a resume file', companies: 'Companies', projects: 'Projects', skills: 'Skills', mcp: 'Claude connector', profile: 'Profile', account: 'Account settings', speak: 'Speaking an entry', voice: 'Speaking an entry', export: 'Exporting the log', upload: 'Uploading a file', documents: 'Documents', goals: 'Goals', tags: 'Tags' };
+const feature = (route) => { const key = String(route).toLowerCase().replace(/^(get|post|put|delete)[ :/]+/, '').replace(/^\/+|\/+$/g, ''); return FEATURES[key] || FEATURES[key.replace(/s$/, '')] || route; };
+
+export const appUsage = { id: 'app-usage', title: 'App usage', icon: 'app', lede: 'How much the app is used, day by day. Numbers only: nothing here is about any one person.', load: async () => {
+  const d = await api('app-usage');
+  const sum = (list, n) => last(list, n).reduce((a, x) => a + (x.n || 0), 0), top = (list, n) => Math.max(0, ...last(list, n).map((x) => x.n || 0));
+  const what = card('What is counted', h('p', { class: 'muted' }, 'How many sign-ins to the app succeeded each day, how many people were active each day, and how many times each part of the app was called. Not who they were, and not what they wrote: the app keeps no such record for us to read. The sign-in numbers come from the sign-in service and can be a few hours behind.'));
+  const any = sum(d.signins, 30) + sum(d.active, 30) + (d.features || []).reduce((a, f) => a + sum(f.perDay, 30), 0);
+  if (!any) return [empty('No data yet.', d.signins || d.active ? 'Nobody has signed in to the app or used it in the last 30 days. The numbers show here as soon as someone does.' : 'The numbers could not be read. They show here once the app has been used and this console is allowed to read them.'), what];
+  const off = h('p', { class: 'muted' }, 'Not available.');
+  const charts = ranged((n) => {
+    const used = (d.features || []).map((f) => [feature(f.route), sum(f.perDay, n)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    const calls = used.reduce((a, x) => a + x[1], 0);
+    return [
+      h('div', { class: 'grid' }, tile(d.active ? num(top(d.active, n)) : '-', 'Most people active in one day', 'users'), tile(d.signins ? num(sum(d.signins, n)) : '-', 'Sign-ins', 'accounts'), tile(d.features ? num(calls) : '-', 'Calls to the app', 'usage'), tile(d.features ? num(used.length) : '-', 'Parts of the app used', 'app')),
+      h('div', { class: 'two' },
+        card(`People active per day, last ${n} days`, d.active ? [days(last(d.active, n), 'n', 'people active'), h('p', { class: 'muted mt' }, 'One person counts once a day, however much they do.')] : off.cloneNode(true)),
+        card(`Sign-ins per day, last ${n} days`, d.signins ? [days(last(d.signins, n), 'n', 'sign-ins', true), h('p', { class: 'muted mt' }, `${num(sum(d.signins, n))} sign-ins to the app in these ${n} days.`)] : off.cloneNode(true))),
+      card(`What people use, most used first, last ${n} days`, d.features ? (used.length ? [bars(used, (v) => `${num(v)} · ${calls ? Math.round(v / calls * 100) : 0}%`), h('p', { class: 'muted mt' }, 'Calls to each part of the app, and its share of all calls.')] : h('p', { class: 'muted' }, 'Nothing was used in these days.')) : off.cloneNode(true)),
+    ];
+  });
+  return [section('Day by day', 'Choose how far back to look.', charts.toggle), charts.box, what];
 } };
 
 export const costs = { id: 'money', title: 'Money', icon: 'money', lede: 'This month on AWS: what was used, what the budget is, and which service costs most.', load: async () => {

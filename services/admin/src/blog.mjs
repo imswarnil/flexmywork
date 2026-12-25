@@ -54,15 +54,47 @@ function bodyProblem(body) {
   return "";
 }
 
-export async function postList() {
-  const [items, meta] = await Promise.all([rows(), row("#posts")]);
-  const posts = items.map((p) => ({ slug: p.email.slice(6), title: p.title, description: p.description, tag: p.tag, status: p.status, date: p.date, updatedAt: p.updatedAt, cover: p.cover || "" }))
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  return json(200, { ok: true, posts, rebuild: { ready: !!process.env.GITHUB_DISPATCH_TOKEN, lastAt: meta?.rebuildAt || null } });
+export const postRows = async () => (await rows()).map((p) => ({ slug: p.email.slice(6), title: p.title, description: p.description, tag: p.tag, status: p.status, date: p.date, updatedAt: p.updatedAt, cover: p.cover || "" }))
+  .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+
+// ---- Posts that are files in the repository ----
+// The site lists every post it was built with at one fixed address. It is read from here, not from the
+// page, because the site sends no header that lets another address read it. Kept for five minutes.
+// `null` means the site could not be read; the console then shows its own posts alone.
+const SITE_POSTS = "https://flexmywork.com/blog/posts.json", SITE_KEEP_MS = 5 * 60000, MAX_SITE_POSTS = 300;
+let site = { at: 0, posts: null };
+export const forgetSite = () => { site = { at: 0, posts: null }; };   // for tests
+async function sitePosts() {
+  if (site.posts && Date.now() - site.at < SITE_KEEP_MS) return site.posts;
+  try {
+    const res = await fetch(SITE_POSTS, { signal: AbortSignal.timeout(4000), headers: { accept: "application/json", "user-agent": "flexmywork-admin" } });
+    const data = res.ok ? await res.json() : null;
+    if (data?.ok !== true || !Array.isArray(data.posts)) throw new Error("not a list");
+    const posts = data.posts.filter((p) => SLUG_RE.test(p?.slug || "")).slice(0, MAX_SITE_POSTS).map((p) => ({
+      slug: p.slug, title: clean(p.title, 200), description: clean(p.description, 400), tag: clean(p.tag, 30), date: DATE_RE.test(p.date || "") ? p.date : "",
+      cover: typeof p.cover === "string" && /^(\/(?!\/)|https:\/\/)[^\s"<>]*$/.test(p.cover) ? p.cover.slice(0, 300) : "", coverAlt: clean(p.coverAlt, 160),
+      from: p.from === "file" ? "file" : "console", body: p.from === "file" ? String(p.body ?? "").slice(0, MAX_POST) : "",
+    }));
+    site = { at: Date.now(), posts };
+    return posts;
+  } catch (err) { console.error("site posts error", err?.name || "error"); return null; }
 }
 
+/** `site: true` adds the posts the live site shows (`sitePosts`), without their text. */
+export async function postList({ site: withSite = false } = {}) {
+  const [posts, meta, live] = await Promise.all([postRows(), row("#posts"), withSite ? sitePosts() : undefined]);
+  return json(200, { ok: true, posts, rebuild: { ready: !!process.env.GITHUB_DISPATCH_TOKEN, lastAt: meta?.rebuildAt || null },
+    ...(withSite ? { sitePosts: live && live.map(({ body, ...p }) => p) } : {}) });
+}
+
+// `file: true` reads a post that is a file in the repository, as the live site shows it, to copy it in.
 export async function postRead(body) {
-  const have = SLUG_RE.test(body.slug || "") && await row(key(body.slug));
+  if (!SLUG_RE.test(body.slug || "")) return bad("Unknown post.");
+  if (body.file === true) {
+    const hit = ((await sitePosts()) || []).find((p) => p.slug === body.slug && p.from === "file");
+    return hit ? json(200, { ok: true, post: { ...hit, status: "draft" } }) : bad("Unknown post.");
+  }
+  const have = await row(key(body.slug));
   if (!have) return bad("Unknown post.");
   return json(200, { ok: true, post: shape(have) });
 }
@@ -131,6 +163,9 @@ export function mdPage(text) {
   const out = [];
   let list = "", para = [], quote = [], fence = null;
   const flush = () => {
+    // a picture alone in its paragraph, with an optional line in *italics* under it as the caption
+    const pic = para.length && para.length < 3 && para[0].trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/), cap = para.length === 2 ? para[1].trim().match(/^\*([^*]+)\*$/) : null;
+    if (pic && media(pic[2]) && (para.length === 1 || cap)) { out.push(`<figure><img src="${pic[2]}" alt="${esc(pic[1])}" loading="lazy" />${cap ? `<figcaption>${esc(cap[1])}</figcaption>` : ""}</figure>`); para = []; }
     if (para.length) { out.push(`<p>${para.map(inline).join(" ")}</p>`); para = []; }
     if (quote.length) { out.push(`<blockquote><p>${quote.map(inline).join(" ")}</p></blockquote>`); quote = []; }
     if (list) { out.push(`</${list}>`); list = ""; }
@@ -155,7 +190,7 @@ export function mdPage(text) {
   flush();
   return out.join("\n");
 }
-const CSS = "body{margin:0;background:#f6f4ee;color:#4a4e57;font:17px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1,h2,h3,h4,strong{color:#14161a}h1{font-size:2.2rem;line-height:1.08;letter-spacing:-.03em;margin:0 0 1.2rem}h2{font-size:1.5rem;line-height:1.2;margin:2.2rem 0 0}h3,h4{font-size:1.15rem;margin:1.6rem 0 0}p,ul,ol,blockquote,pre{margin:1rem 0 0}img{display:block;max-width:100%;height:auto;border-radius:14px;margin:.5rem 0}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 1.5rem}a{color:#14161a;font-weight:600}blockquote{border-left:3px solid #ff5a1f;padding-left:1rem}blockquote p{margin:0}code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid #dedad0;border-radius:6px;padding:.1em .35em}pre{background:#14161a;color:#f6f4ee;border-radius:14px;padding:1rem;overflow:auto}pre code{background:none;border:0;padding:0;color:inherit}hr{border:0;border-top:1px solid #dedad0;margin:2rem 0}";
+const CSS = "body{margin:0;background:#f6f4ee;color:#4a4e57;font:17px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1,h2,h3,h4,strong{color:#14161a}h1{font-size:2.2rem;line-height:1.08;letter-spacing:-.03em;margin:0 0 1.2rem}h2{font-size:1.5rem;line-height:1.2;margin:2.2rem 0 0}h3,h4{font-size:1.15rem;margin:1.6rem 0 0}p,ul,ol,blockquote,pre{margin:1rem 0 0}img{display:block;max-width:100%;height:auto;border-radius:14px;margin:.5rem 0}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 1.5rem}a{color:#14161a;font-weight:600}blockquote{border-left:3px solid #ff5a1f;padding-left:1rem}blockquote p{margin:0}code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid #dedad0;border-radius:6px;padding:.1em .35em}pre{background:#14161a;color:#f6f4ee;border-radius:14px;padding:1rem;overflow:auto}pre code{background:none;border:0;padding:0;color:inherit}hr{border:0;border-top:1px solid #dedad0;margin:2rem 0}figure{margin:1.5rem 0 0}figcaption{margin-top:.4rem;font-size:.9rem;color:#6b6f78;text-align:center}";
 export async function postPreview(body) {
   const text = String(body.body ?? "");
   if (Buffer.byteLength(text) > MAX_POST) return bad("The post is too long (60 KB at most).");

@@ -44,6 +44,18 @@ You will get an answer within a few days.
   and entries per day are capped, and the log of the function holds route names and error names
   only. Its table, `flexmywork-app`, is encrypted, with point-in-time recovery and delete
   protection. It is deployed by hand too.
+- **The app API reads outside pages narrowly.** When a person pastes a job link, the function
+  fetches that one page (`services/app/src/fetch.mjs`): https on port 443 only, every address the
+  name resolves to must be public, the connection goes to the address that was checked, redirects
+  are followed by hand with the same checks, and time and size are capped. Nothing fetched is logged.
+- **Embeddings.** The function's role may call one Bedrock embedding model and nothing else in
+  Bedrock. Private entries and entries of a confidential company are never sent.
+- **Sign-in accounts from the console.** The admin API may list, invite, disable and remove users
+  in the one user pool. It refuses to disable or remove the person asking, or any owner, and
+  refuses when it cannot check.
+- **The Claude connector is not switched on.** Its code is in the repository; `infra/create-connector.sh`
+  has not been run. It would add an address that AWS does not sign, guarded by a header only
+  CloudFront knows and by the person's own token on every call.
 - **The data.** One DynamoDB table, encrypted, with point-in-time recovery and delete protection.
   The API's role can read and write single rows and the two public lists, nothing else.
 

@@ -6,7 +6,9 @@ export type Mode = 'sample' | 'preview' | 'live';
 // Expo only fills these in when each is written out in full, so no loop over names here.
 export const config = {
   /** `sample`: the designed screens on sample data, no sign-in. `preview`: sign-in first, then the same
-   *  sample data. `live`: sign-in and the app API; the profile and the work log are saved. */
+   *  sample data. `live`: sign-in and the app API; what a person writes is saved. In `preview` and `live`
+   *  a person can also come in as a guest, on the sample data. Whether a screen shows saved data is
+   *  decided while the app runs: `useLive()` in `session.tsx`. */
   mode: (process.env.EXPO_PUBLIC_MODE === 'live' ? 'live' : process.env.EXPO_PUBLIC_MODE === 'preview' ? 'preview' : 'sample') as Mode,
   /** Where the API answers. The same address as the app, behind CloudFront. */
   apiBase: (process.env.EXPO_PUBLIC_API_BASE || '/api').replace(/\/+$/, ''),
@@ -14,4 +16,11 @@ export const config = {
   authDomain: (process.env.EXPO_PUBLIC_AUTH_DOMAIN || 'https://flexmywork.auth.ap-south-1.amazoncognito.com').replace(/\/+$/, ''),
   /** The app's client in the user pool. */
   clientId: process.env.EXPO_PUBLIC_CLIENT_ID || '7anptoo7senphlgv70ihs3a2a8',
+  /** The one address where analytics runs (`lib/analytics.ts`). Anywhere else, nothing is counted. */
+  analyticsHost: process.env.EXPO_PUBLIC_ANALYTICS_HOST || 'app.flexmywork.com',
+  /** The Claude connector's client in the user pool, shown on the Connect page. An identifier, not a
+   *  secret. Empty until the connector is switched on: the page then says so and lists no steps. */
+  connectorClient: (process.env.EXPO_PUBLIC_CONNECTOR_CLIENT || '').trim(),
+  /** The public site: privacy, terms and help live there. */
+  site: 'https://flexmywork.com',
 } as const;

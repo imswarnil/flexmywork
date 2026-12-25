@@ -4,6 +4,7 @@ import { CLIENT, NEEDS, claims, door, signIn, signOut, finishSignIn } from './ap
 import { start } from './shell.js';
 import overview from './sections/overview.js';
 import users from './sections/users.js';
+import accounts from './sections/accounts.js';
 import guestbook from './sections/guestbook.js';
 import messages from './sections/messages.js';
 import newsletter from './sections/newsletter.js';
@@ -12,15 +13,15 @@ import email from './sections/email.js';
 import blog from './sections/blog.js';
 import pictures from './sections/pictures.js';
 import { roadmapSection, changelogSection } from './sections/content.js';
-import { usage, costs, tools } from './sections/account.js';
+import { usage, appUsage, costs, tools } from './sections/account.js';
 
 // the sidebar, group by group
 const GROUPS = [
   ['', [overview]],
-  ['Audience', [users, guestbook, messages]],
+  ['Audience', [users, accounts, guestbook, messages]],
   ['Email', [newsletter, templates, email]],
   ['Site', [blog, pictures, roadmapSection, changelogSection]],
-  ['Account', [usage, costs, tools]],
+  ['Account', [usage, appUsage, costs, tools]],
 ];
 
 function show() {

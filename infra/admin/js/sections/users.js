@@ -1,9 +1,9 @@
-// Users: everyone on the list. The API still calls them people (routes people, person, person-remove).
+// Users: everyone on the newsletter list. Not the people who can sign in (that is Accounts). The API still calls them people (routes people, person, person-remove).
 import { h, num, pill, chips, button, confirm, dataTable } from '../ui.js';
 import { api } from '../api.js';
 import { open } from '../shell.js';
 
-export default { id: 'users', title: 'Users', icon: 'users', lede: 'Everyone on the list. Edit what they get, unsubscribe them, or delete them for good.', load: async () => {
+export default { id: 'users', title: 'Users', icon: 'users', lede: 'Everyone on the newsletter list: what they get, and whether they still get it. Who can sign in is under Accounts.', load: async ({ item } = {}) => {
   const d = await api('people');
   const save = async (p, change) => { await api('person', { email: p.email, ...change }); open('users'); };
   const acts = (p, row) => {
@@ -18,7 +18,7 @@ export default { id: 'users', title: 'Users', icon: 'users', lede: 'Everyone on 
     return [edit, button(p.status === 'active' ? 'Unsubscribe' : 'Subscribe again', '', () => save(p, { status: p.status === 'active' ? 'unsubscribed' : 'active' })),
       confirm('Delete', 'Delete for good?', async () => { await api('person-remove', { email: p.email }); open('users'); })];
   };
-  return [dataTable({ rows: d.people, noun: 'users', search: (p) => p.email, searchLabel: 'Search an address', none: ['No users yet.', 'People who join from the site show here.'],
+  return [dataTable({ rows: d.people, noun: 'users', search: (p) => p.email, searchLabel: 'Search an address', none: ['No users yet.', 'People who join from the site show here.'], mark: item && ((p) => p.email === item),
     filters: [{ kind: 'seg', label: 'Status', options: [['', 'All'], ['active', 'Active'], ['unsubscribed', 'Unsubscribed']], test: (p, v) => p.status === v },
       { kind: 'pick', label: 'Topic or label', options: [['', 'Any topic or label'], ...d.topics.map((t) => ['t:' + t, 'Gets: ' + t]), ...d.segments.map((g) => ['g:' + g, 'Label: ' + g])], test: (p, v) => v.startsWith('t:') ? p.topics.includes(v.slice(2)) : p.segments.includes(v.slice(2)) }],
     columns: [

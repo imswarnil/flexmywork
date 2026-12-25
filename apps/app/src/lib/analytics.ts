@@ -1,0 +1,130 @@
+// Analytics for the app. Production web build only, on the app's own address: nothing runs in local
+// development, and nothing loads on iOS or Android yet.
+//
+// The app shows private work logs, so this is deliberately small. Only the NAME of something that
+// happened is sent, from the one list below, with at most the harmless details typed beside it.
+// NEVER send entry text, a name, an email address, a tag, a link, a file name or an id. There is no
+// autocapture, no session recording, and the person is never identified: PostHog's own script is
+// not loaded at all, each event is one small POST that we write ourselves.
+//
+// Until the person presses Allow: PostHog only, no cookie and nothing stored in the browser (the
+// visitor id lives in memory and is new on every load). After Allow: the id is remembered, so one
+// person counts once, and Google Analytics is loaded too. Without a yes, Google gets nothing.
+// The two values below are public identifiers, the same ones the public site uses; not secrets.
+// If what is collected changes, change the privacy page on the public site too.
+import { Platform } from 'react-native';
+
+import { config } from './config';
+
+const POSTHOG_KEY = 'phc_oQ5a9VTZgzd4NoADLdQDXPhogjis2kAHhVVCnzJq6q7p';
+const POSTHOG_URL = 'https://us.i.posthog.com/i/v0/e/';
+const GA_ID = 'G-F728YY46JH';
+const KEY = 'fmw-analytics';      // 'yes' | 'no'
+const WHO = 'fmw-analytics-id';   // kept only after a yes
+
+/** The pages of the app. A page view carries one of these, never the address itself. */
+export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/profile', '/import', '/search', '/connect'] as const;
+export type RouteName = (typeof ROUTES)[number] | 'other';
+type Mode = 'guest' | 'account' | 'sample';
+
+/** Every event the app can send, with the only details each may carry. Add new ones here and nowhere else. */
+export type Events = {
+  app_opened: { mode: Mode };
+  signed_in: undefined;
+  guest_started: undefined;
+  page_viewed: { route: RouteName; mode: Mode };
+  entry_added: { kind: 'shipped' | 'learned' | 'helped'; with_gif: boolean; with_project: boolean; is_private: boolean };
+  entry_edited: undefined;
+  entry_removed: undefined;
+  voice_used: undefined;
+  analytics_choice: { allowed: boolean };
+  // Feature actions: what was done, never what it was done to.
+  company_saved: { is_new: boolean };
+  company_removed: undefined;
+  project_saved: { is_new: boolean };
+  project_removed: undefined;
+  skill_saved: { is_new: boolean };
+  skill_removed: undefined;
+  gif_searched: undefined;
+  gif_picked: undefined;
+  job_link_read: { ok: boolean };
+  job_saved: undefined;
+  job_status_changed: { status: string };
+  job_removed: undefined;
+  resume_file_read: { type: 'pdf' | 'docx' | 'text'; ok: boolean };
+  resume_imported: { companies: number; skills: number };
+  search_used: { results: number };
+  data_exported: undefined;
+  account_deleted: undefined;
+};
+export type EventName = keyof Events;
+type Props = Record<string, string | number | boolean>;
+
+declare global { interface Window { dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void } }
+
+/** True only in the production web build, opened at the app's own address. */
+export const analyticsOn = () =>
+  Platform.OS === 'web' && process.env.NODE_ENV === 'production' && typeof location !== 'undefined' && location.hostname === config.analyticsHost;
+
+const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+export const choice = (): 'yes' | 'no' | null => { const c = analyticsOn() ? read(KEY) : null; return c === 'yes' || c === 'no' ? c : null; };
+
+const newId = () => { try { return crypto.randomUUID(); } catch { return `${Date.now()}-${Math.random().toString(16).slice(2)}`; } };
+let memoryId: string | null = null;
+/** A random id for this visit. Remembered only after a yes; it is never tied to the account. */
+function visitor(): string {
+  if (choice() === 'yes') {
+    let id = read(WHO);
+    if (!id) { id = newId(); try { localStorage.setItem(WHO, id); } catch { /* a new one next time */ } }
+    return id;
+  }
+  return (memoryId ??= newId());
+}
+
+/** The page without its query or fragment, which could hold something a person typed. */
+const page = () => location.origin + location.pathname;
+
+function loadGoogle() {
+  if (window.gtag) return;
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { window.dataLayer!.push(arguments); };
+  window.gtag('js', new Date());
+  // No automatic page view: we send our own, with the page's plain address.
+  window.gtag('config', GA_ID, { send_page_view: false, page_location: page(), allow_google_signals: false, allow_ad_personalization_signals: false });
+  const s = document.createElement('script'); s.async = true; s.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
+  document.head.appendChild(s);
+}
+
+/** Count something that happened. The name and its details are checked by the `Events` type. */
+export function track<N extends EventName>(name: N, ...details: Events[N] extends undefined ? [] : [Events[N]]) {
+  if (!analyticsOn()) return;
+  const props: Props = { ...(details[0] as Props | undefined) };
+  try {
+    fetch(POSTHOG_URL, {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        api_key: POSTHOG_KEY, event: name, distinct_id: visitor(), timestamp: new Date().toISOString(),
+        // No person profile is made from these events: they are counts, not people.
+        properties: { ...props, $process_person_profile: false, $lib: 'fmw-app', $current_url: page(), $host: location.host, $pathname: location.pathname, wide: window.innerWidth >= 820 },
+      }),
+    }).catch(() => {});
+  } catch { /* counting must never break the app */ }
+  window.gtag?.('event', name, { ...props, page_location: page() });
+}
+
+/** Call once when the app opens: loads Google Analytics if the person said yes earlier. */
+export function startAnalytics() {
+  if (analyticsOn() && choice() === 'yes') loadGoogle();
+}
+
+export function decide(yes: boolean) {
+  if (!analyticsOn()) return;
+  try {
+    localStorage.setItem(KEY, yes ? 'yes' : 'no');
+    if (!yes) localStorage.removeItem(WHO);
+  } catch { /* asked again next time */ }
+  if (yes) loadGoogle();
+  track('analytics_choice', { allowed: yes });
+}
+
+export const routeName = (path: string): RouteName => ((ROUTES as readonly string[]).includes(path) ? (path as RouteName) : 'other');

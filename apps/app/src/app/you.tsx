@@ -1,71 +1,190 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+// You: the profile, the resume you already have, and the account page (which mode you are in, sign
+// out, export my data, delete my account, privacy and terms).
+import { useRouter } from 'expo-router';
+import { useState, useSyncExternalStore } from 'react';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Check, Divider, Field, Label, Pill, Progress, Row, Screen, Segmented, Split, T, initials, useView } from '@/components/ui';
+import { formStyles } from '@/components/forms';
+import { Button, Card, Check, Divider, Field, Label, Notice, Outside, Pill, Progress, Row, Screen, Segmented, Split, T, Toggle, Warn, initials, liveOr, useView } from '@/components/ui';
 import { Brand, Fonts, Spacing } from '@/constants/theme';
+import { live as api } from '@/data/live';
 import { BASE_RESUME, IDEAS, PERSON, PROFILE, USAGE } from '@/data/sample';
 import { useStore } from '@/data/store';
+import { useWork } from '@/data/work';
 import { useTheme } from '@/hooks/use-theme';
+import { analyticsOn, choice, decide, track } from '@/lib/analytics';
+import { messageOf } from '@/lib/api';
 import { config } from '@/lib/config';
-import { useSession } from '@/lib/session';
+import { useLive, useSession } from '@/lib/session';
 
 const TABS = ['Profile', 'Your resume', 'Account'] as const;
 
-/** Who is signed in, the name and headline they can change, and the way out. */
-function AccountCard() {
-  const { user, signOut } = useSession();
-  const { profile, saveProfile, error } = useStore();
-  const [name, setName] = useState(profile.name);
-  const [headline, setHeadline] = useState(profile.headline);
+/** The name and headline a person can change; a signed-in person also has a place, a target role, a few lines about them and links. */
+function ProfileCard() {
+  const live = useLive();
+  const { user } = useSession();
+  const { profile, saveProfile, error, loading } = useStore();
+  const blank = { name: profile.name, headline: profile.headline, place: profile.place ?? '', targetRole: profile.targetRole ?? '', about: profile.about ?? '', links: (profile.links ?? []).join('\n') };
+  const [f, setF] = useState(blank);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-  const sample = config.mode !== 'live';        // the data is sample data
-  const noAccount = config.mode === 'sample';   // and there is no sign-in at all
-  // The profile can arrive after this card is shown (live mode), so follow it.
-  useEffect(() => { setName(profile.name); setHeadline(profile.headline); }, [profile.name, profile.headline]);
-  const changed = name.trim() !== profile.name || headline.trim() !== profile.headline;
+  // The profile can arrive after this card is shown (a signed-in person), so follow it.
+  const key = JSON.stringify(blank);
+  const [seen, setSeen] = useState(key);
+  if (seen !== key) { setSeen(key); setF(blank); }
+  const changed = JSON.stringify({ ...f, name: f.name.trim(), headline: f.headline.trim() }) !== key;
+  const set = (patch: Partial<typeof blank>) => { setF({ ...f, ...patch }); setState('idle'); };
   const save = async () => {
-    if (!name.trim()) return;
+    if (!f.name.trim()) return;
     setState('saving');
-    setState((await saveProfile({ name: name.trim(), headline: headline.trim() })) ? 'saved' : 'failed');
+    const links = f.links.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8);
+    setState((await saveProfile({ name: f.name.trim(), headline: f.headline.trim(), ...(live ? { place: f.place.trim(), targetRole: f.targetRole.trim(), about: f.about.trim(), links } : {}) })) ? 'saved' : 'failed');
   };
-  const edit = (set: (v: string) => void) => (v: string) => { set(v); setState('idle'); };
   return (
     <Card>
-      <Label>You</Label>
+      <Label>Your profile</Label>
       <Row gap={Spacing.three}>
-        <View style={styles.avatar}><T size="lg" bold style={styles.white}>{initials(profile.name)}</T></View>
-        <View style={styles.flex}><T size="lg" bold>{profile.name || 'No name yet'}</T><T size="sm" tone="soft">{profile.headline || 'No headline yet'}</T><T size="xs" tone="soft">{user?.email}</T></View>
+        <View style={styles.avatar} aria-hidden><T size="lg" bold style={styles.white}>{initials(profile.name)}</T></View>
+        <View style={styles.flex}><T size="lg" bold>{profile.name || (loading ? 'Loading.' : 'No name yet')}</T><T size="sm" tone="soft">{profile.headline || 'No headline yet'}</T>{live && <T size="xs" tone="soft">{user?.email}</T>}</View>
       </Row>
-      <Field label="Name" value={name} onChangeText={edit(setName)} maxLength={80} />
-      <Field label="Headline" value={headline} onChangeText={edit(setHeadline)} maxLength={160} tall placeholder="One line on what you do" />
+      <View style={formStyles.grid}>
+        <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={80} box={formStyles.half} />
+        {live && <Field label="Where you are" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} placeholder="A city, or remote" box={formStyles.half} />}
+        <Field label="Headline" value={f.headline} onChangeText={(headline) => set({ headline })} maxLength={160} tall placeholder="One line on what you do" box={formStyles.whole} />
+        {live && <>
+          <Field label="The role you want next" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer, platform" box={formStyles.whole} />
+          <Field label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} />
+          <Field label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://…" box={formStyles.whole} />
+        </>}
+      </View>
       <Row style={styles.between}>
-        <T size="xs" tone="soft" style={styles.flex}>{state === 'failed' ? error ?? 'That did not save. Try again.' : state === 'saved' ? (sample ? 'Changed, until you reload.' : 'Saved.') : state === 'saving' ? 'Saving.' : !name.trim() ? 'A name is needed.' : ''}</T>
-        {changed && name.trim() !== '' && state !== 'saving' && <Button onPress={save}>Save</Button>}
-      </Row>
-      <Divider />
-      <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm">{user?.email}</T></Row>
-      <Row style={styles.between}><T size="sm" tone="soft">Mode</T><T size="sm">{sample ? 'Sample data, nothing is saved' : 'Signed in, saved to your account'}</T></Row>
-      {sample && <Row style={styles.between}><T size="sm" tone="soft">Daily reminder</T><T size="sm">6:00 pm, weekdays</T></Row>}
-      <Row style={styles.between}>
-        <T size="xs" tone="soft" style={styles.flex}>{noAccount ? 'There is no account in sample mode, so there is nothing to sign out of.' : 'Signing out removes your sign-in from this browser tab.'}</T>
-        <Button quiet onPress={signOut}>Sign out</Button>
+        <T size="xs" tone="soft" style={styles.flex} accessibilityLiveRegion="polite">{state === 'failed' ? error ?? 'That did not save. Try again.' : state === 'saved' ? (live ? 'Saved.' : 'Changed, until you reload.') : state === 'saving' ? 'Saving.' : !f.name.trim() ? 'A name is needed.' : ''}</T>
+        {changed && f.name.trim() !== '' && <Button onPress={save} disabled={state === 'saving'}>Save</Button>}
       </Row>
     </Card>
   );
 }
 
-// A signed-in person: their name, headline and account, saved for real. The rest of this page
-// (work history, skills, the resume they have, usage) has no backend yet, so none of it is shown.
-function LiveYou() {
-  const { entries, more } = useStore();
+/** Who is signed in, which mode the app is in, and the way out. */
+function SessionCard() {
+  const live = useLive();
+  const { user, guest, signOut, leaveGuest } = useSession();
+  const noAccount = config.mode === 'sample';   // the sample build: no sign-in at all
   return (
-    <Screen title="You" lede="Who you are, and your account.">
+    <Card>
+      <Label>Account</Label>
+      {!guest && !noAccount && <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm" numberOfLines={1} style={styles.shrink}>{user?.email}</T></Row>}
+      <Row style={styles.between}><T size="sm" tone="soft">Mode</T><Pill dot={live ? Brand.teal : Brand.sun}>{guest ? 'Guest' : live ? 'Signed in' : noAccount ? 'Sample' : 'Preview'}</Pill></Row>
+      <T size="xs" tone="soft">{guest ? 'You are looking around as a guest. This is a made-up person, and nothing you write is saved.' : live ? 'What you write is saved to your account, in your own locked space.' : noAccount ? 'Sample data. Nothing is saved, and there is no account to sign out of.' : 'You are signed in, on sample data. Nothing is saved yet.'}</T>
+      <Row style={styles.between}><T size="sm" tone="soft">Plan</T><T size="sm">Free</T></Row>
+      {guest ? <Row><Button onPress={leaveGuest}>Sign in</Button></Row>
+        : !noAccount && <Row style={styles.between}><T size="xs" tone="soft" style={styles.flex}>Signing out removes your sign-in from this browser tab.</T><Button quiet onPress={signOut}>Sign out</Button></Row>}
+    </Card>
+  );
+}
+
+const CONFIRM = 'delete my account';
+/** Take your data with you, or remove the account. Both work for a signed-in person only. */
+function DataCard() {
+  const live = useLive();
+  const { guest, signOut } = useSession();
+  const [state, setState] = useState<'idle' | 'exporting' | 'exported' | 'asking' | 'deleting'>('idle');
+  const [typed, setTyped] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const web = Platform.OS === 'web';
+  const exportAll = async () => {
+    setState('exporting'); setProblem(null);
+    try {
+      const all = await api.exportAll();
+      // Made and saved in the browser: the file goes from our API to this device and nowhere else.
+      const url = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `flexmywork-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      track('data_exported');
+      setState('exported');
+    } catch (e) { setProblem(messageOf(e)); setState('idle'); }
+  };
+  const remove = async () => {
+    if (typed.trim().toLowerCase() !== CONFIRM) return;
+    setState('deleting'); setProblem(null);
+    try { await api.removeAccount(); track('account_deleted'); signOut(); }
+    catch (e) { setProblem(e instanceof Error && e.message === 'more' ? 'Your log is large and is still being removed. Press the button again to carry on.' : messageOf(e)); setState('asking'); }
+  };
+  return (
+    <Card>
+      <Label>Your data</Label>
+      <T size="sm" tone="soft">Kept in your own locked space, encrypted. Take it with you or remove it at any time.</T>
+      {!live && <Warn>{guest ? 'Guest mode: there is no account here, so there is nothing to export or delete. Sign in to use these.' : 'Sample data: there is nothing of yours here to export or delete.'}</Warn>}
+      <View style={styles.action}>
+        <View style={styles.grow}><T bold>Export my data</T><T size="xs" tone="soft">One file with your profile, every entry, companies, projects, skills, saved jobs and your resume text.{live && !web ? ' Works in the browser for now.' : ''}</T></View>
+        <Button quiet disabled={!live || !web || state === 'exporting' || state === 'deleting'} onPress={exportAll}>{state === 'exporting' ? 'Preparing.' : 'Export my data'}</Button>
+      </View>
+      {state === 'exported' && <T size="xs" tone="soft" accessibilityLiveRegion="polite">Done. The file is in your downloads. Confidential company names are in it as you typed them, so keep it somewhere safe.</T>}
+      <Divider />
+      <View style={styles.action}>
+        <View style={styles.grow}><T bold>Delete my account</T><T size="xs" tone="soft">Removes everything you have saved, for good. It cannot be undone, so export first if you want a copy.</T></View>
+        {state !== 'asking' && state !== 'deleting' && <Button quiet danger disabled={!live || state === 'exporting'} onPress={() => { setTyped(''); setProblem(null); setState('asking'); }}>Delete my account</Button>}
+      </View>
+      {(state === 'asking' || state === 'deleting') && (
+        <View style={styles.confirm}>
+          <T size="sm">This removes your profile, every entry, your companies, projects, skills, saved jobs and resume. To go ahead, type <T size="sm" bold>{CONFIRM}</T> below.</T>
+          <Field label={`To confirm, type: ${CONFIRM}`} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} editable={state !== 'deleting'} />
+          <Row>
+            <Button danger disabled={typed.trim().toLowerCase() !== CONFIRM || state === 'deleting'} onPress={remove}>{state === 'deleting' ? 'Deleting.' : 'Delete everything'}</Button>
+            <Button quiet disabled={state === 'deleting'} onPress={() => setState('idle')}>Keep my account</Button>
+          </Row>
+          <T size="xs" tone="soft">Your saved data is removed straight away and you are signed out. The sign-in itself is removed by us afterwards; until then signing in again would open an empty account.</T>
+        </View>
+      )}
+      {problem && <Warn>{problem}</Warn>}
+    </Card>
+  );
+}
+
+const never = () => () => {};
+
+/** Privacy and terms on the public site, and the analytics choice where analytics runs. */
+function PrivacyCard() {
+  // Read in the browser only, so the page built ahead of time and the browser agree.
+  const on = useSyncExternalStore(never, analyticsOn, () => false);
+  const kept = useSyncExternalStore(never, choice, () => null);
+  const [now, setSaid] = useState<'yes' | 'no' | null>(null);
+  const said = now ?? kept;
+  const answer = (yes: boolean) => { decide(yes); setSaid(yes ? 'yes' : 'no'); };
+  return (
+    <Card>
+      <Label>Privacy</Label>
+      <T size="sm" tone="soft">We count which pages and features are used. Never what you write, your name or your email.</T>
+      {on && <Toggle on={said === 'yes'} onChange={answer}>Allow cookies, with Google Analytics, so this browser is recognised next time</Toggle>}
+      <Row gap={Spacing.three}><Outside href={`${config.site}/privacy`}>Privacy</Outside><Outside href={`${config.site}/terms`}>Terms</Outside><Outside href={`${config.site}/contact`}>Contact us</Outside></Row>
+    </Card>
+  );
+}
+
+// A signed-in person: their profile and account, saved for real. The parts of this page with no
+// backend yet (usage, plans, the public profile) are not shown.
+function LiveYou() {
+  const router = useRouter();
+  const { entries, more, loading, failed, error, reload } = useStore();
+  const { companies, projects, skills } = useWork();
+  return (
+    <Screen title="You" lede="Your profile, your account and your data.">
       <Split
         side={<>
-          <Card><Label>Your log</Label><T size="lg" bold>{entries.length}{more ? '+' : ''} {entries.length === 1 ? 'entry' : 'entries'}</T><T size="sm" tone="soft">Kept in your own locked space, encrypted. Only your sign-in can read it.</T></Card>
-          <Card><Label>What comes next</Label><T size="lg" bold>Coming soon.</T><T size="sm" tone="soft">Your log is saved; your work history, skills and the resume you already have are next.</T></Card>
+          <SessionCard />
+          <Card>
+            <Label>In your account</Label>
+            <Row style={styles.between}><T size="sm">Entries</T><T size="sm" bold>{loading ? '…' : `${entries.length}${more ? '+' : ''}`}</T></Row>
+            <Row style={styles.between}><T size="sm">Companies</T><T size="sm" bold>{companies.length}</T></Row>
+            <Row style={styles.between}><T size="sm">Projects</T><T size="sm" bold>{projects.length}</T></Row>
+            <Row style={styles.between}><T size="sm">Skills</T><T size="sm" bold>{skills.length}</T></Row>
+            <Row><Button quiet onPress={() => router.navigate('/import')}>Import a resume</Button><Button quiet onPress={() => router.navigate('/connect')}>Connect Claude</Button></Row>
+          </Card>
+          <PrivacyCard />
         </>}>
-        <AccountCard />
+        {failed ? <Notice error={error} onRetry={reload} /> : <ProfileCard />}
+        <DataCard />
       </Split>
     </Screen>
   );
@@ -73,6 +192,7 @@ function LiveYou() {
 
 function SampleYou() {
   const theme = useTheme();
+  const router = useRouter();
   const [tab, setTab] = useView(TABS);
   const [text, setText] = useState(BASE_RESUME);
   const { profile } = useStore();
@@ -112,13 +232,13 @@ function SampleYou() {
             </Card>
             <Card>
               <Label>What happens to it</Label>
-              <Check done>Saved as your "General resume"</Check>
+              <Check done>Saved as your &quot;General resume&quot;</Check>
               <Check done>Read together with your log when a resume is tailored</Check>
               <Check done={false}>Never changed without you seeing it</Check>
             </Card>
           </>}>
           <Card>
-            <Row style={styles.between}><Label>The resume you have</Label><Row><Button quiet>Import a file</Button><Button>Save</Button></Row></Row>
+            <Row style={styles.between}><Label>The resume you have</Label><Row><Button quiet onPress={() => router.navigate('/import')}>Import a file</Button><Button>Save</Button></Row></Row>
             <TextInput multiline value={text} onChangeText={setText} accessibilityLabel="Your resume as text"
               style={[styles.text, { borderColor: theme.line, backgroundColor: theme.background, color: theme.text, fontFamily: Fonts?.mono }]} />
             <T size="xs" tone="soft">{text.trim().split(/\s+/).length} words · PDF and Word files are turned into text when you import them.</T>
@@ -129,10 +249,12 @@ function SampleYou() {
       {tab === 'Account' && (
         <Split
           side={<>
+            <SessionCard />
             <Card><Label>Plan</Label><T size="lg" bold>Free</T><T size="sm" tone="soft">The log is free. The paid plan adds AI resumes and the learning plan.</T><Button>See the paid plan</Button></Card>
-            <Card><Label>Your data</Label><T size="sm" tone="soft">Kept in your own locked space, encrypted. Take it with you or remove it at any time.</T><Row><Button quiet>Export everything</Button><Button quiet>Delete account</Button></Row></Card>
+            <PrivacyCard />
           </>}>
-          <AccountCard />
+          <ProfileCard />
+          <DataCard />
           <Card>
             <Label>Your use, free plan</Label>
             {USAGE.map(([what, used, of, note]) => (
@@ -147,7 +269,8 @@ function SampleYou() {
           <Card><Label>Emails you get</Label><Check done>Product updates: what changed and what is next</Check><Check done>Launch and early access</Check><Check done={false}>Tips and stories on keeping a work log</Check></Card>
           <Card>
             <Label>Connect</Label>
-            {[['Claude', 'log your work and ask your log from a chat'], ['Command line', 'add an entry from your terminal'], ['GitHub', 'turn merged pull requests into entries'], ['Calendar', 'suggest entries from meetings you led']].map(([name, what]) => (
+            <Row style={styles.between}><View style={styles.flex}><T size="sm" bold>Claude</T><T size="xs" tone="soft">log your work and ask your log from a chat</T></View><Button quiet onPress={() => router.navigate('/connect')}>How it works</Button></Row>
+            {[['Command line', 'add an entry from your terminal'], ['GitHub', 'turn merged pull requests into entries'], ['Calendar', 'suggest entries from meetings you led']].map(([name, what]) => (
               <Row key={name} style={styles.between}><View style={styles.flex}><T size="sm" bold>{name}</T><T size="xs" tone="soft">{what}</T></View><Pill>Planned</Pill></Row>
             ))}
           </Card>
@@ -159,7 +282,11 @@ function SampleYou() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, gap: 2 },
+  flex: { flex: 1, gap: 2, minWidth: 0 },
+  shrink: { flexShrink: 1 },
+  grow: { flex: 1, flexBasis: 220, gap: 2 },
+  action: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  confirm: { gap: Spacing.two + 2 },
   between: { justifyContent: 'space-between', gap: Spacing.three },
   gapTop: { paddingTop: Spacing.two },
   use: { gap: 5 },
@@ -168,4 +295,4 @@ const styles = StyleSheet.create({
   text: { minHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13.5, lineHeight: 21, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
 });
 
-export default config.mode === 'live' ? LiveYou : SampleYou;
+export default liveOr(LiveYou, SampleYou);
