@@ -9,10 +9,10 @@ export const PERSON = { name: 'Asha R.', role: 'Salesforce Engineer', company: '
 export const SUMMARY = 'Salesforce and CRM Analytics engineer with 7+ years building analytics for sales operations, opportunity management, quote-to-cash, marketing and customer service. Strong in the Salesforce platform, data preparation, automation, SAQL, data modelling and reporting. Delivers analytics projects end to end, from KPI definition to production dashboards. Now expanding into AI tools.';
 
 export const ENTRIES: Entry[] = [
-  { id: 'e14', daysAgo: 0, time: '11:40', kind: 'shipped', text: 'Added the help-desk tab to Analytics Junction, so people can raise a dashboard request without leaving Salesforce.', tags: ['lwc', 'apex', 'crm-analytics'], link: 'Analytics Junction', project: 'Analytics Junction' },
+  { id: 'e14', daysAgo: 0, time: '11:40', kind: 'shipped', text: 'Added the help-desk tab to Dashboard Hub, so people can raise a dashboard request without leaving Salesforce.', tags: ['lwc', 'apex', 'crm-analytics'], link: 'Dashboard Hub', project: 'Dashboard Hub' },
   { id: 'e13', daysAgo: 0, time: '09:15', kind: 'helped', text: 'Walked the Marketing team through the new SEO dashboard and wrote down the KPI definitions they asked about.', tags: ['stakeholders', 'marketing'], project: 'Marketing and SEO dashboards' },
   { id: 'e12', daysAgo: 1, time: '17:05', kind: 'shipped', text: 'Rebuilt the opportunity recipe after finding duplicate rows from a join. Sales Performance now agrees with the source reports.', tags: ['data-prep', 'recipes', 'data-quality'], link: 'opportunity recipe', project: 'Sales dashboards' },
-  { id: 'e11', daysAgo: 1, time: '10:30', kind: 'learned', text: 'Read how Claude Code works through a repository, then tried it on the Apex controller behind Analytics Junction.', tags: ['ai', 'claude-code'], project: 'Learning' },
+  { id: 'e11', daysAgo: 1, time: '10:30', kind: 'learned', text: 'Read how Claude Code works through a repository, then tried it on the Apex controller behind Dashboard Hub.', tags: ['ai', 'claude-code'], project: 'Learning' },
   { id: 'e10', daysAgo: 2, time: '16:20', kind: 'helped', text: 'Wrote the KPI glossary: one definition for each number that Sales, Marketing and Service all use.', tags: ['docs', 'kpi', 'stakeholders'], link: 'KPI glossary', project: 'Qlik Sense to CRM Analytics' },
   { id: 'e9', daysAgo: 3, time: '15:10', kind: 'shipped', text: 'Released the Upsell dashboard with an exploration table, so managers can go from a total to the accounts behind it.', tags: ['dashboards', 'saql', 'sales'], link: 'Upsell dashboard', project: 'Sales dashboards' },
   { id: 'e8', daysAgo: 4, time: '12:00', kind: 'learned', text: 'Built a first n8n flow that posts a note when a dataset refresh fails.', tags: ['n8n', 'automation', 'ai'], project: 'Learning' },
@@ -20,7 +20,7 @@ export const ENTRIES: Entry[] = [
   { id: 'e6', daysAgo: 7, time: '14:45', kind: 'shipped', text: 'Linked top-of-funnel SEO data to sales activity in one dashboard, so Marketing can see which pages lead to pipeline.', tags: ['dashboards', 'marketing', 'data-modelling'], project: 'Marketing and SEO dashboards' },
   { id: 'e5', daysAgo: 8, time: '11:00', kind: 'helped', text: 'Went through the regional targets with the Sales Operations lead before the quarterly review.', tags: ['sales', 'stakeholders'], project: 'Sales dashboards', sensitive: true },
   { id: 'e4', daysAgo: 10, time: '16:00', kind: 'shipped', text: 'Standardised how win rate and pipeline coverage are calculated across the Sales Performance and Sales Efficiency dashboards.', tags: ['kpi', 'saql', 'dashboards'], project: 'Sales dashboards' },
-  { id: 'e3', daysAgo: 13, time: '10:10', kind: 'shipped', text: 'Published a new lesson on bindings, with a working example dashboard, on CRM Analytics Academy.', tags: ['teaching', 'bindings', 'crm-analytics'], link: 'analytics-academy.example', project: 'CRM Analytics Academy' },
+  { id: 'e3', daysAgo: 13, time: '10:10', kind: 'shipped', text: 'Published a new lesson on bindings, with a working example dashboard, on Dashboard School.', tags: ['teaching', 'bindings', 'crm-analytics'], link: 'analytics-academy.example', project: 'Dashboard School' },
   // Filled in from the plain-text resume (You, Your resume), so the years before the log are not empty.
   { id: 'r7', daysAgo: 330, time: 'from your resume', kind: 'shipped', text: 'Launched Unified CPQ Insights, which shows configuration and pricing in one view. The whole team adopted it.', tags: ['cpq', 'dashboards', 'sales'], project: 'Unified CPQ Insights' },
   { id: 'r6', daysAgo: 520, time: 'from your resume', kind: 'shipped', text: 'Built AE productivity dashboards: Account Insight Cards, Performance Trackers and Cross-Sell Views.', tags: ['dashboards', 'sales', 'crm-analytics'], project: 'AE productivity dashboards' },
@@ -34,11 +34,11 @@ export const ENTRIES: Entry[] = [
 // Where the person has worked, each with its industry and its projects. A confidential company is
 // never named outside the log: resumes and AI answers use `alias` instead.
 export const WORK = [
-  { name: 'Brightpath Learning', industry: 'Education', role: 'Salesforce Engineer', years: '05/2026 to now', place: 'Lisbon', confidential: false, alias: 'an international education company', projects: ['Qlik Sense to CRM Analytics', 'Analytics Junction', 'Sales dashboards', 'Marketing and SEO dashboards'] },
+  { name: 'Brightpath Learning', industry: 'Education', role: 'Salesforce Engineer', years: '05/2026 to now', place: 'Lisbon', confidential: false, alias: 'an international education company', projects: ['Qlik Sense to CRM Analytics', 'Dashboard Hub', 'Sales dashboards', 'Marketing and SEO dashboards'] },
   { name: 'Relaywave', industry: 'Software', role: 'Salesforce GTM Analytics Engineer', years: '07/2022 to 04/2026', place: 'Pune', confidential: false, alias: 'a cloud communications company', projects: ['AE productivity dashboards', 'Unified CPQ Insights', 'Snowflake as one source'] },
   { name: 'Northgate Systems', industry: 'IT Services', role: 'Salesforce CRM Analytics Consultant', years: '08/2021 to 06/2022', place: 'Pune', confidential: false, alias: 'a global IT services firm', projects: ['Dashboard redesign'] },
   { name: 'Halden Consulting', industry: 'IT Services', role: 'Salesforce Engineer', years: '03/2018 to 08/2021', place: 'Pune', confidential: false, alias: 'a global consulting firm', projects: ['Trade Promotion Management analytics', 'Telecom Sales Cloud dashboards'] },
-  { name: 'Personal', industry: 'Learning and side projects', role: '', years: '', place: '', confidential: false, alias: '', projects: ['CRM Analytics Academy', 'Flexmywork', 'Learning'] },
+  { name: 'Personal', industry: 'Learning and side projects', role: '', years: '', place: '', confidential: false, alias: '', projects: ['Dashboard School', 'Flexmywork', 'Learning'] },
 ];
 export const INDUSTRIES = ['Education', 'Software', 'IT Services', 'Consumer goods', 'Telecom', 'Banking', 'Retail', 'Other'];
 export const PROJECTS = WORK.flatMap((w) => w.projects);
@@ -83,7 +83,7 @@ export const PREP = ['Tell me about a dashboard that changed how a sales team wo
 export const SKILLS = [
   { name: 'AI tools for Salesforce work', why: 'your goal: a GTM Salesforce engineer role', done: 2, of: 5, steps: ['Use Claude Code on one Apex class', 'Build one n8n flow', 'Try Agentforce in a sandbox', 'Automate one weekly dataset check', 'Write it up in your log'] },
   { name: 'Revenue Cloud', why: 'asked for in 2 of your matched jobs', done: 1, of: 4, steps: ['Read how it differs from CPQ', 'Set up products and pricing in a sandbox', 'Rebuild one CPQ insight on its data', 'Write it up in your log'] },
-  { name: 'Apex beyond controllers', why: 'asked for in 1 matched job', done: 0, of: 4, steps: ['Triggers and bulk patterns', 'Write tests for the Analytics Junction controller', 'Build one integration with a callout', 'Review one production class with a developer'] },
+  { name: 'Apex beyond controllers', why: 'asked for in 1 matched job', done: 0, of: 4, steps: ['Triggers and bulk patterns', 'Write tests for the Dashboard Hub controller', 'Build one integration with a callout', 'Review one production class with a developer'] },
 ];
 export const STRONG = [['CRM Analytics dashboards', 7], ['KPI design', 3], ['Work with stakeholders', 3], ['Data preparation', 3], ['SAQL', 4]] as [string, number][];
 
@@ -150,7 +150,7 @@ export const RESUME: ResumeDoc = {
     { id: 's-exp', type: 'Experience', title: 'Experience', text: '', lines: [], items: [
       { id: 'j1', title: 'Salesforce Engineer', org: 'Brightpath Learning', place: 'Lisbon', start: '05/2026', end: 'Present', lines: [
         ln('j1a', 'Led the move from Qlik Sense to Salesforce CRM Analytics, checking every KPI against the old numbers.', 'e7'),
-        ln('j1b', 'Built Analytics Junction, an LWC and Apex hub that embeds CRM Analytics dashboards in one view with standard KPIs, help-desk tabs and in-app requests.', 'e14'),
+        ln('j1b', 'Built Dashboard Hub, an LWC and Apex hub that embeds CRM Analytics dashboards in one view with standard KPIs, help-desk tabs and in-app requests.', 'e14'),
         ln('j1c', 'Delivered dashboards for Sales Performance, Sales Efficiency and Upsell, with exploration tables for detailed analysis.', 'e9'),
         ln('j1d', 'Built marketing and SEO dashboards that link top-of-funnel activity to sales activity.', 'e6'),
         ln('j1e', 'Standardised KPI calculations, fixed data-quality issues and rebuilt recipes and datasets with Sales, Marketing and Service stakeholders.', 'e4'),
@@ -174,7 +174,7 @@ export const RESUME: ResumeDoc = {
     ] },
     { id: 's-skills', type: 'Skills', title: 'Skills', text: '', items: [], lines: tags('k', RESUME_SKILLS) },
     { id: 's-projects', type: 'Projects', title: 'Side projects', text: '', lines: [], items: [
-      { id: 'p1', title: 'CRM Analytics Academy', org: 'analytics-academy.example', place: '', start: '', end: '', lines: [ln('p1a', 'A CRM Analytics learning site with dashboards, lessons and examples.', 'e3')] },
+      { id: 'p1', title: 'Dashboard School', org: 'analytics-academy.example', place: '', start: '', end: '', lines: [ln('p1a', 'A CRM Analytics learning site with dashboards, lessons and examples.', 'e3')] },
       { id: 'p2', title: 'Flexmywork', org: 'flexmywork.com', place: '', start: '', end: '', lines: [ln('p2a', 'A work log you can use to tailor your resume from what you worked on.')] },
     ] },
     { id: 's-ach', type: 'Achievements', title: 'Key achievement', text: '', items: [], lines: [ln('a1', 'Tweek Week project: Unified CPQ Insights.', 'r7')] },
@@ -209,7 +209,7 @@ ${SUMMARY}
 EXPERIENCE
 Salesforce Engineer, Brightpath Learning, Lisbon (05/2026 to present)
 - Led the move from Qlik Sense to Salesforce CRM Analytics
-- Built Analytics Junction, an LWC and Apex hub embedding CRM Analytics dashboards in one view
+- Built Dashboard Hub, an LWC and Apex hub embedding CRM Analytics dashboards in one view
 - Dashboards for Sales Performance, Sales Efficiency and Upsell
 - Marketing and SEO dashboards linking top-of-funnel to sales activity
 - Standardised KPI calculations, fixed data-quality issues, rebuilt recipes and datasets
@@ -257,7 +257,7 @@ export type Stage = { when: string; title: string; why: string; proof?: string; 
 export const ROADMAPS: Record<string, { from: string; ready: number; months: number; stages: Stage[] }> = {
   'GTM Salesforce engineer': { from: 'Salesforce Engineer', ready: 72, months: 6, stages: [
     { when: 'Today', title: 'What your log already proves', why: 'Start from strength. Sales Operations dashboards, CPQ insights and KPI work are the core of a go-to-market role.', proof: 'entries on sales dashboards, KPI definitions, CPQ and work with Sales, Marketing and Service', skills: ['CRM Analytics', 'Sales Operations', 'CPQ', 'KPI design'], steps: ['Keep logging a line a day', 'Tag entries with the project'], done: 2 },
-    { when: 'Months 1 to 2', title: 'Own more of the platform', why: 'GTM roles ask for Apex, LWC and automation, not only analytics. Your log shows one LWC and Apex project.', skills: ['Apex', 'LWC', 'Flows'], project: { name: 'Extend Analytics Junction', what: 'Add a request queue with an Apex trigger and tests, so requests are routed without anyone doing it by hand.', tech: ['Apex', 'LWC', 'Flows'] }, steps: ['Write tests for the controller', 'Build the request queue', 'Have a developer review it', 'Write it up in your log'], done: 1 },
+    { when: 'Months 1 to 2', title: 'Own more of the platform', why: 'GTM roles ask for Apex, LWC and automation, not only analytics. Your log shows one LWC and Apex project.', skills: ['Apex', 'LWC', 'Flows'], project: { name: 'Extend Dashboard Hub', what: 'Add a request queue with an Apex trigger and tests, so requests are routed without anyone doing it by hand.', tech: ['Apex', 'LWC', 'Flows'] }, steps: ['Write tests for the controller', 'Build the request queue', 'Have a developer review it', 'Write it up in your log'], done: 1 },
     { when: 'Months 3 to 4', title: 'Quote-to-cash beyond dashboards', why: 'Two of your matched jobs ask for Revenue Cloud. Your log shows CPQ insight work, not setup.', skills: ['Revenue Cloud', 'CPQ setup', 'Pricing rules'], project: { name: 'Rebuild one CPQ insight on Revenue Cloud', what: 'Set up products and pricing in a sandbox, then rebuild one view from Unified CPQ Insights on its data.', tech: ['Revenue Cloud', 'CRM Analytics'] }, steps: ['Read how Revenue Cloud differs from CPQ', 'Set up a sandbox', 'Rebuild the view'], done: 0 },
     { when: 'Months 5 to 6', title: 'Make the move', why: 'Apply with a log that shows the last year of go-to-market work, dated.', skills: ['Interviewing', 'Telling the story'], steps: ['Tailor a resume for each role', 'Practise the three likely questions', 'Apply to three roles'], done: 1 },
   ] },
@@ -278,7 +278,7 @@ export const ROADMAPS: Record<string, { from: string; ready: number; months: num
 export const PROJECT_TYPES = ['Company project', 'Side project'] as const;
 export type Project = { name: string; company: string; type: (typeof PROJECT_TYPES)[number]; what: string; features: string[]; tech: string[]; skills: string[]; links: string[]; dates: string };
 export const PROJECT_INFO: Project[] = [
-  { name: 'Analytics Junction', company: 'Brightpath Learning', type: 'Company project', what: 'One place in Salesforce for every CRM Analytics dashboard: standard KPIs, help-desk tabs and requests, without leaving the app.', features: ['Dashboards embedded in one view', 'Standard KPIs on top', 'Help-desk tabs', 'In-app requests'], tech: ['LWC', 'Apex', 'CRM Analytics'], skills: ['Apex and LWC', 'UI/UX', 'CRM Analytics'], links: ['Analytics Junction'], dates: 'Aug 2026 to now' },
+  { name: 'Dashboard Hub', company: 'Brightpath Learning', type: 'Company project', what: 'One place in Salesforce for every CRM Analytics dashboard: standard KPIs, help-desk tabs and requests, without leaving the app.', features: ['Dashboards embedded in one view', 'Standard KPIs on top', 'Help-desk tabs', 'In-app requests'], tech: ['LWC', 'Apex', 'CRM Analytics'], skills: ['Apex and LWC', 'UI/UX', 'CRM Analytics'], links: ['Dashboard Hub'], dates: 'Aug 2026 to now' },
   { name: 'Qlik Sense to CRM Analytics', company: 'Brightpath Learning', type: 'Company project', what: 'Moving reporting from Qlik Sense to Salesforce CRM Analytics, with every KPI checked against the old numbers.', features: ['Recipes and datasets rebuilt', 'KPI glossary shared by three teams', 'Old and new numbers compared'], tech: ['CRM Analytics', 'Recipes', 'Qlik Sense'], skills: ['Data preparation', 'KPI design', 'Migration'], links: ['KPI glossary'], dates: 'May 2026 to now' },
   { name: 'Sales dashboards', company: 'Brightpath Learning', type: 'Company project', what: 'Sales Performance, Sales Efficiency and Upsell dashboards, each with an exploration table for the detail behind a total.', features: ['Sales Performance', 'Sales Efficiency', 'Upsell', 'Exploration tables'], tech: ['CRM Analytics', 'SAQL', 'Bindings'], skills: ['SAQL', 'KPI design', 'Sales Operations'], links: ['Upsell dashboard', 'opportunity recipe'], dates: 'Jun 2026 to now' },
   { name: 'Marketing and SEO dashboards', company: 'Brightpath Learning', type: 'Company project', what: 'Dashboards that link top-of-funnel marketing and SEO activity to what Sales does next.', features: ['SEO pages linked to pipeline', 'Funnel from visit to sales activity'], tech: ['CRM Analytics', 'Recipes'], skills: ['Marketing analytics', 'Data modelling'], links: [], dates: 'Sep 2026 to now' },
@@ -288,7 +288,7 @@ export const PROJECT_INFO: Project[] = [
   { name: 'Dashboard redesign', company: 'Northgate Systems', type: 'Company project', what: 'Existing CRM Analytics dashboards redesigned and made faster, from requirement to release.', features: ['Dashboard designs from requirements', 'Enhancements and fixes'], tech: ['SAQL', 'Bindings', 'Dataflows', 'Recipes'], skills: ['SAQL', 'Requirement gathering'], links: [], dates: '2021 to 2022' },
   { name: 'Trade Promotion Management analytics', company: 'Halden Consulting', type: 'Company project', what: 'CRM Analytics for consumer goods clients, built on the Trade Promotion Management packaged apps.', features: ['Datasets and dataflows', 'Dashboards in dashboard JSON'], tech: ['Einstein Analytics', 'SAQL', 'JSON'], skills: ['Data preparation', 'Data modelling'], links: [], dates: '2018 to 2021' },
   { name: 'Telecom Sales Cloud dashboards', company: 'Halden Consulting', type: 'Company project', what: 'Sales Cloud dashboards for a telecom client, with validation of the data behind them.', features: ['Sales Cloud dashboards', 'Data validation'], tech: ['Sales Cloud', 'Einstein Analytics'], skills: ['Sales Cloud', 'Mentoring'], links: [], dates: '2018 to 2021' },
-  { name: 'CRM Analytics Academy', company: 'Personal', type: 'Side project', what: 'A CRM Analytics learning site with dashboards, lessons and examples.', features: ['Lessons', 'Example dashboards', 'SAQL and bindings walkthroughs'], tech: ['CRM Analytics', 'SAQL', 'Bindings'], skills: ['Teaching', 'Writing docs'], links: ['analytics-academy.example'], dates: 'Ongoing' },
+  { name: 'Dashboard School', company: 'Personal', type: 'Side project', what: 'A CRM Analytics learning site with dashboards, lessons and examples.', features: ['Lessons', 'Example dashboards', 'SAQL and bindings walkthroughs'], tech: ['CRM Analytics', 'SAQL', 'Bindings'], skills: ['Teaching', 'Writing docs'], links: ['analytics-academy.example'], dates: 'Ongoing' },
   { name: 'Flexmywork', company: 'Personal', type: 'Side project', what: 'A work log you can use to tailor your resume from what you worked on.', features: ['A line a day', 'Resume tailored from the log', 'Public page of your work'], tech: ['Claude Code', 'AWS', 'Astro', 'Expo'], skills: ['Product', 'AI tools'], links: ['flexmywork.com'], dates: 'Ongoing' },
   { name: 'Learning', company: 'Personal', type: 'Side project', what: 'Courses, reading and experiments. What you are learning outside the day job.', features: ['Claude Code on an Apex class', 'A first n8n flow'], tech: ['Claude Code', 'n8n'], skills: ['AI tools', 'Automation'], links: [], dates: 'Oct 2026 to now' },
 ];
@@ -341,11 +341,11 @@ export const SITE = {
   about: 'Salesforce and CRM Analytics engineer with 7+ years in sales operations, quote-to-cash, marketing and customer service analytics. I take a project from the KPI definition to the dashboard in production, and I am now adding AI tools to that work.',
   stats: [['7+', 'years'], [`${WORK.filter((w) => w.role).length}`, 'companies'], [`${PROJECT_INFO.filter((p) => p.type === 'Company project').length}`, 'projects'], ['2', 'side projects']] as [string, string][],
   certifications: ['Einstein Analytics ANC101, instructor-led', 'Einstein Analytics ANC201, instructor-led', 'Einstein Analytics ANC301, instructor-led', 'Tweek Week project: Unified CPQ Insights'],
-  side: [{ name: 'CRM Analytics Academy', link: 'analytics-academy.example', what: 'A CRM Analytics learning site with dashboards, lessons and examples.' }, { name: 'Flexmywork', link: 'flexmywork.com', what: 'A work log you can use to tailor your resume from what you worked on.' }],
+  side: [{ name: 'Dashboard School', link: 'analytics-academy.example', what: 'A CRM Analytics learning site with dashboards, lessons and examples.' }, { name: 'Flexmywork', link: 'flexmywork.com', what: 'A work log you can use to tailor your resume from what you worked on.' }],
 };
 export const RECRUITER_LIMIT = 3;
 export const RECRUITER_CHAT = [
   { q: 'We need someone to own CRM Analytics for our sales team. Is this person a fit?', a: 'The public log and resume show this as the main thread of the work: CRM Analytics owner for Sales Operations at Relaywave, and at Brightpath Learning the Sales Performance, Sales Efficiency and Upsell dashboards.', from: ['r6', 'e9', 'e4'] },
-  { q: 'Have they built anything beyond dashboards, in Apex or LWC?', a: 'Yes, one project: Analytics Junction, an LWC and Apex hub that embeds dashboards in one view with help-desk tabs and in-app requests. Nothing public shows triggers or integrations.', from: ['e14'] },
+  { q: 'Have they built anything beyond dashboards, in Apex or LWC?', a: 'Yes, one project: Dashboard Hub, an LWC and Apex hub that embeds dashboards in one view with help-desk tabs and in-app requests. Nothing public shows triggers or integrations.', from: ['e14'] },
   { q: 'Do they have Revenue Cloud or Agentforce experience?', a: 'The public log shows neither. It shows CPQ insight work (Unified CPQ Insights) and early AI tooling with Claude Code and n8n. I cannot say more than the log shows.', from: ['r7', 'e11', 'e8'] },
 ];
