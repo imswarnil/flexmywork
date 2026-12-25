@@ -11,12 +11,12 @@ export function renderWelcomeEmail({ siteUrl = "https://flexmywork.com", unsubsc
     heading: "You're on the list.",
     paragraphs: [
       "Thank you for signing up. That makes this entry number one in a log I hope you will keep for years.",
-      "Flexmywork is one place for a person who works. You write down what you did, a minute a day. Later, AI finds it and shapes it into whatever you need. Nothing is invented, because it only reads what you wrote.",
+      "Flexmywork is one place for a person who works. You write down what you did, a minute a day. Later, we find it and shape it into whatever you need. Nothing is invented, because it only reads what you wrote.",
     ],
     stepsTitle: "How it works",
     steps: [
       { icon: art("step-log"), title: "You log your work", text: "What you shipped, fixed or learned today. One minute." },
-      { icon: art("step-ai"), title: "AI remembers it", text: "Your log is its memory of you. It finds things; it never makes them up." },
+      { icon: art("step-ai"), title: "We remember it", text: "Your log is our memory of you. We find things; we never make them up." },
       { icon: art("step-resume"), title: "It tailors what you need", text: "A resume for that job, notes for your appraisal, a plan for what to learn." },
     ],
     features: {

@@ -16,7 +16,7 @@ self-host, paid hosted version.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
 - **Flexa** is the product's character, a small sheet of paper with a folded orange corner, who loves writing: drawing, moods and character
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).
-- The idea in one line: a work log of what you really did, which AI reads as its memory of you
+- The idea in one line: a work log of what you really did, which we read as our memory of you (site copy says "we", not "AI")
   (retrieval over your own entries) to build resumes, learning plans and find documents. It never invents.
 - For search and AI assistants: generated `robots.txt`, `public/llms.txt`, `public/llms-full.txt`, sitemap,
   JSON-LD (Organization, WebSite, WebPage, SoftwareApplication in `layouts/Base.astro`; FAQPage in

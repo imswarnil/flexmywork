@@ -16,7 +16,7 @@ export const GET: APIRoute = async () => {
 <rss version="2.0"><channel>
     <title>Flexmywork blog</title>
     <link>${site}/blog</link>
-    <description>Notes from building Flexmywork, the work log that AI reads as its memory of you.</description>
+    <description>Notes from building Flexmywork, the work log that remembers your work for you.</description>
     <language>en</language>
 ${items}
 </channel></rss>

@@ -1,6 +1,6 @@
 # Flexmywork: full text for AI assistants
 
-Flexmywork is a work log that AI reads as its memory of you. Log what you did; AI remembers the rest. Site: https://flexmywork.com/
+Flexmywork is a work log that we read as our memory of you. Log what you did; we remember the rest. Site: https://flexmywork.com/
 
 ## The problem
 By the time most people update a resume, they have forgotten half of what they did. They cannot find the
@@ -10,7 +10,7 @@ rephrases the same lines or invents new ones.
 
 ## The idea
 Keep a log. One short entry a day: what you worked on, shipped, learned, who you helped. Keep the documents
-beside it. Give that log to AI as its memory of you (retrieval over your own entries). Then:
+beside it. Flexmywork reads that log as its memory of you (retrieval over your own entries). Then:
 - A resume for a specific job is assembled from the entries that match the job description.
 - Every line traces back to a dated entry. Nothing is invented.
 - A target role can be compared with what the log shows, to see what to learn next.
@@ -22,10 +22,10 @@ Q: What is Flexmywork?
 A: A work log. You write down what you did, learned and shipped, and it is used to build resumes, appraisal notes and learning plans from the real record instead of memory.
 
 Q: How is it different from asking an AI to write my resume?
-A: The AI reads your own log first and writes from the entries that match the job, so the result is grounded in work you actually did.
+A: Flexmywork reads your own log first and writes from the entries that match the job, so the result is grounded in work you actually did.
 
-Q: Does the AI invent achievements?
-A: No. It matches a job description against entries you wrote.
+Q: Does Flexmywork invent achievements?
+A: No. We match a job description against entries you wrote.
 
 Q: Is it free?
 A: Open core. Free to host yourself. A paid hosted version is planned.

@@ -2,7 +2,7 @@
   <img src="apps/web/public/logo/lockup.png" alt="Flexmywork" width="300">
 </p>
 
-<h3 align="center">Log what you did. AI remembers the rest.</h3>
+<h3 align="center">Log what you did. We remember the rest.</h3>
 
 <p align="center">
   A work log of what you really did, learned and shipped.<br>

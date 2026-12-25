@@ -34,11 +34,11 @@ const scenes: Scene[] = [
   { tone: 'cream', fx: 'slide', art: 'forget', big: 'A few months later,', hot: 'you forget most of it.' },
   { tone: 'accent', fx: 'slam', art: 'write', big: 'So write one line a day.', hot: 'What you did. What you learned.' },
   { tone: 'cream', fx: 'flip', art: 'log', big: 'Flexmywork keeps it all', hot: 'in one place.' },
-  { tone: 'ink', fx: 'slide', art: 'give', big: 'Need a resume?', hot: 'AI writes it from your real work.' },
+  { tone: 'ink', fx: 'slide', art: 'give', big: 'Need a resume?', hot: 'We write it from your real work.' },
   { tone: 'cream', fx: 'rise', art: 'ask', big: 'Ask it anything about your work.', small: 'It shows you where the answer came from.' },
   { tone: 'ink', fx: 'slam', art: 'match', big: 'It never makes things up.', hot: 'It only uses what you wrote.' },
   { tone: 'teal', fx: 'flip', art: 'lock', big: 'Private notes stay private.' },
-  { tone: 'ink', fx: 'rise', art: 'flexa', big: 'Log what you did.', hot: 'AI remembers the rest.' },
+  { tone: 'ink', fx: 'rise', art: 'flexa', big: 'Log what you did.', hot: 'We remember the rest.' },
 ];
 const words = (t: string, from = 0) => t.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
 const FILL: Record<string, [string, string, string]> = { ink: ['#14161a', '#f6f4ee', '#ff5a1f'], cream: ['#f6f4ee', '#14161a', '#d9450f'], accent: ['#ff5a1f', '#fffdf8', '#14161a'], teal: ['#1fa59c', '#fffdf8', '#14161a'] };

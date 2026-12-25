@@ -11,7 +11,7 @@ interface Props {
 }
 const {
   title = 'Flexmywork: a work log that builds your resume from real work',
-  description = 'Log what you did at work in a minute a day. Flexmywork builds your resume from the real record, matched to each job. The AI never invents. Opens 1 January 2027.',
+  description = 'Log what you did at work in a minute a day. Flexmywork builds your resume from the real record, matched to each job. We never invent. Opens 1 January 2027.',
   path = '',
 } = Astro.props;
 
@@ -32,8 +32,8 @@ const jsonLd = {
       '@type': 'Organization', '@id': `${origin}/#org`, name: 'Flexmywork', url: `${origin}/`, email: 'admin@flexmywork.com',
       logo: { '@type': 'ImageObject', '@id': `${origin}/#logo`, url: `${origin}/icon-512.png`, width: 512, height: 512, caption: 'Flexmywork' },
       image: { '@id': `${origin}/#logo` },
-      description: 'Flexmywork is a work log that AI reads as its memory of you. From what you really did, it builds resumes and learning plans and finds your documents.',
-      foundingDate: '2026', slogan: 'Log what you did. AI remembers the rest.',
+      description: 'Flexmywork is a work log that we read as our memory of you. From what you really did, it builds resumes and learning plans and finds your documents.',
+      foundingDate: '2026', slogan: 'Log what you did. We remember the rest.',
       sameAs: ['https://github.com/imswarnil/flexmywork'],
       contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'admin@flexmywork.com', availableLanguage: 'en' },
     },
@@ -55,7 +55,7 @@ const jsonLd = {
       featureList: [
         'Daily work log in about a minute',
         'Resume built from logged entries and matched to a job description',
-        'AI that retrieves from your own log and never invents achievements',
+        'Answers that come only from your own log, with no invented achievements',
         'Suggestions for what to learn for a target role',
         'A place for offer letters, certificates and appraisals',
         'Open source and self-hostable',
@@ -87,13 +87,13 @@ const jsonLd = {
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Flexmywork: log what you did, AI remembers the rest" />
+    <meta property="og:image:alt" content="Flexmywork: log what you did, we remember the rest" />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
-    <meta name="twitter:image:alt" content="Flexmywork: log what you did, AI remembers the rest" />
+    <meta name="twitter:image:alt" content="Flexmywork: log what you did, we remember the rest" />
 
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
