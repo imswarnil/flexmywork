@@ -9,6 +9,10 @@
 //   node scripts/newsletter.mjs send update --topic tips --yes     only to people who chose that topic
 //   node scripts/newsletter.mjs send update --segment wall --yes   only to people we labelled that way
 //
+//   node scripts/newsletter.mjs count                         how many people per topic and segment (no addresses)
+//   node scripts/newsletter.mjs label paid you@mail.com       put a segment on one person
+//   node scripts/newsletter.mjs unlabel paid you@mail.com     take it off
+//
 // Topics and segments are listed in services/api/src/topics.mjs. Without --topic, an email goes to the
 // topic its file names (`export const topic = "product"`), and the welcome email goes to everyone active.
 //
@@ -23,17 +27,45 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TABLE = 'flexmywork-newsletter', SITE = 'https://www.flexmywork.com', FROM = 'Flexmywork <admin@flexmywork.com>';
 const [cmd, name, ...rest] = process.argv.slice(2);
-if (!['preview', 'test', 'send'].includes(cmd) || !/^[a-z0-9-]+$/.test(name || '')) {
-  console.error('usage: newsletter.mjs preview|test|send <email-file> [address] [--yes]'); process.exit(2);
+if (!['preview', 'test', 'send', 'count', 'label', 'unlabel'].includes(cmd) || (cmd !== 'count' && !/^[a-z0-9-]+$/.test(name || ''))) {
+  console.error('usage: newsletter.mjs preview|test|send <email-file> [address] [--yes]  |  count  |  label|unlabel <segment> <address>'); process.exit(2);
 }
 const aws = (args, input) => JSON.parse(execFileSync('aws', [...args, '--profile', 'flexmywork', '--region', 'ap-south-1', '--output', 'json'], { input, encoding: 'utf8', maxBuffer: 64e6 }) || '{}');
 
+const { ALL_TOPICS, ALL_SEGMENTS } = await import(pathToFileURL(join(ROOT, 'services/api/src/topics.mjs')).href);
+
+if (cmd === 'count') {
+  const tally = { active: 0, unsubscribed: 0 }, by = {};
+  let from;
+  do {
+    const page = aws(['dynamodb', 'scan', '--table-name', TABLE, '--projection-expression', '#s, topics, #g', '--expression-attribute-names', '{"#s":"status","#g":"segments"}',
+      '--filter-expression', 'attribute_exists(#s)', ...(from ? ['--exclusive-start-key', JSON.stringify(from)] : [])]);
+    for (const it of page.Items || []) {
+      tally[it.status.S] = (tally[it.status.S] || 0) + 1;
+      if (it.status.S === 'active') for (const k of [...(it.topics?.SS || []).map((t) => `topic ${t}`), ...(it.segments?.SS || []).map((g) => `segment ${g}`)]) by[k] = (by[k] || 0) + 1;
+    }
+    from = page.LastEvaluatedKey;
+  } while (from);
+  console.log(`active ${tally.active}, unsubscribed ${tally.unsubscribed}`);
+  for (const k of Object.keys(by).sort().reverse()) console.log(`  ${k}: ${by[k]}`);
+  process.exit(0);
+}
+if (cmd === 'label' || cmd === 'unlabel') {
+  const who = (rest[0] || '').trim().toLowerCase();
+  if (!ALL_SEGMENTS.includes(name) || !who.includes('@')) { console.error(`give a segment (${ALL_SEGMENTS.join(', ')}) and an address`); process.exit(2); }
+  try {
+    aws(['dynamodb', 'update-item', '--table-name', TABLE, '--key', JSON.stringify({ email: { S: who } }), '--condition-expression', 'attribute_exists(email)',
+      '--update-expression', `${cmd === 'label' ? 'ADD' : 'DELETE'} #g :g`, '--expression-attribute-names', '{"#g":"segments"}', '--expression-attribute-values', JSON.stringify({ ':g': { SS: [name] } })]);
+    console.log(cmd === 'label' ? 'Labelled.' : 'Label removed.');
+  } catch { console.error('That address is not on the list.'); process.exit(1); }
+  process.exit(0);
+}
+
 const mod = await import(pathToFileURL(join(ROOT, 'services/api/src/emails', `${name}.mjs`)).href);
 const render = Object.values(mod).find((f) => typeof f === 'function');
-const { ALL_TOPICS, SEGMENTS } = await import(pathToFileURL(join(ROOT, 'services/api/src/topics.mjs')).href);
 const flag = (n) => (rest.includes(n) ? rest[rest.indexOf(n) + 1] : undefined);
 const topic = flag('--topic') ?? (name === 'welcome' ? undefined : mod.topic ?? 'product'), segment = flag('--segment');
-if ((topic && !ALL_TOPICS.includes(topic)) || (segment && !SEGMENTS.includes(segment))) { console.error(`unknown topic or segment. Topics: ${ALL_TOPICS.join(', ')}. Segments: ${SEGMENTS.join(', ')}.`); process.exit(2); }
+if ((topic && !ALL_TOPICS.includes(topic)) || (segment && !ALL_SEGMENTS.includes(segment))) { console.error(`unknown topic or segment. Topics: ${ALL_TOPICS.join(', ')}. Segments: ${ALL_SEGMENTS.join(', ')}.`); process.exit(2); }
 const unsubLink = (email, token) => `${SITE}/unsubscribe?e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}`;
 
 const sendOne = (email, token) => {
@@ -79,8 +111,10 @@ if (cmd === 'preview') {
   for (const g of guests) {
     try {
       sendOne(g.email, g.token); ok++;   // addresses are never printed
-      if (name === 'welcome') aws(['dynamodb', 'update-item', '--table-name', TABLE, '--key', JSON.stringify({ email: { S: g.email } }),
-        '--update-expression', 'SET welcomeSentAt = :t', '--expression-attribute-values', JSON.stringify({ ':t': { S: new Date().toISOString() } })]);
+      // remember what each person was last sent: useful later for "has not heard from us in a while"
+      aws(['dynamodb', 'update-item', '--table-name', TABLE, '--key', JSON.stringify({ email: { S: g.email } }),
+        '--update-expression', `SET lastSentAt = :t, lastEmail = :e${name === 'welcome' ? ', welcomeSentAt = :t' : ''} ADD sentCount :one`,
+        '--expression-attribute-values', JSON.stringify({ ':t': { S: new Date().toISOString() }, ':e': { S: name }, ':one': { N: '1' } })]);
     } catch { failed++; }
     await new Promise((r) => setTimeout(r, 1100));
   }

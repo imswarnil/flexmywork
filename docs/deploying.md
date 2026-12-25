@@ -76,7 +76,9 @@ scripts/deploy-api.sh
   | `email` | the key, lower case |
   | `status` | `active` or `unsubscribed` |
   | `topics` | set of the emails the person chose to get: `product`, `launch`, `tips` |
-  | `segments` | set of labels we put on them: `waitlist`, `wall`, `player`, later `user` |
+  | `segments` | set of labels we put on them: `waitlist`, `wall`, `player`, and by hand or later `user`, `github`, `selfhost`, `contributor`, `paid` |
+  | `lastSentAt`, `lastEmail`, `sentCount` | what we last sent them, and how many emails so far |
+  | `userId`, `name`, `role`, `plan` | not used yet: kept free for when accounts exist |
   | `token` | the secret in their email links |
   | `source`, `consentAt`, `createdAt`, `updatedAt`, `unsubscribedAt`, `welcomeSentAt` | where and when |
   | `message`, `gif`, `noteAt`, `wall` | their wall note |
@@ -86,6 +88,8 @@ scripts/deploy-api.sh
   key starts with `#` are counters (the daily welcome-email count) and delete themselves (`expiresAt`).
 - Topics and segments are defined once, in `services/api/src/topics.mjs`. To add a topic, add it there
   and deploy the API: the preferences page and the send script pick it up.
+- `node scripts/newsletter.mjs count` shows how many people are in each topic and segment;
+  `label <segment> <address>` and `unlabel` set a segment by hand.
 - Every email links to `/unsubscribe`, where a person ticks the topics they want or leaves entirely.
 - The welcome email stops after `WELCOME_DAILY_CAP` sends a day (300), so the form cannot be used to
   flood strangers. People past the cap still join: `node scripts/newsletter.mjs send welcome --missing --yes`.
@@ -133,3 +137,18 @@ Nothing here runs or bills while nobody visits.
 
 Set a monthly cost budget with an email alert in the AWS Billing console (the deploy profile has no
 billing access, on purpose).
+
+## Spending limit
+
+One budget, `flexmywork-monthly`, 40 USD a month, on the whole AWS account (us-east-1, where budgets live).
+
+- At **30 USD** spent, and when the forecast for the month passes 40, AWS emails `admin@flexmywork.com`.
+- At **40 USD** spent, AWS attaches `infra/budget-stop-policy.json` to the API's role by itself. From
+  then on the API cannot send email or use the database: signup, the wall and scores answer with an
+  error. These are the parts whose cost grows with use.
+- The website itself stays up. Stopping the CDN needs a small function triggered by the budget, which
+  the deploy user is not allowed to create (no SNS or EventBridge access).
+- AWS counts spending a few hours late, so the stop is not exact to the dollar.
+- To start again: `aws iam detach-role-policy --role-name flexmywork-lambda-subscribe-role
+  --policy-arn arn:aws:iam::<account>:policy/flexmywork-budget-stop`, or "Reset" on the action in the
+  Budgets console. It does not undo itself when the month ends.

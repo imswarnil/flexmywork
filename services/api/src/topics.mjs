@@ -11,6 +11,16 @@ export const ALL_TOPICS = Object.keys(TOPICS);
 export const cleanTopics = (list) => [...new Set((Array.isArray(list) ? list : []).filter((t) => ALL_TOPICS.includes(t)))];
 
 // Segments: labels we put on a person, never chosen by them. They say who someone is, so an email
-// can go to one group only. "waitlist" joined before launch; "wall" pinned a note; "player" saved a
-// score. Later: "user" (has an account), "github" (connected GitHub), and so on.
-export const SEGMENTS = ["waitlist", "wall", "player", "user"];
+// can go to one group only. The API sets the first three by itself; the rest are set by hand
+// (scripts/newsletter.mjs label) or, later, by the product when the thing happens.
+export const SEGMENTS = {
+  waitlist: "joined before launch",
+  wall: "pinned a note on the wall",
+  player: "saved a typing score",
+  user: "has an account",
+  github: "connected GitHub",
+  selfhost: "runs their own copy",
+  contributor: "sent a pull request or a good bug report",
+  paid: "pays for the hosted version",
+};
+export const ALL_SEGMENTS = Object.keys(SEGMENTS);
