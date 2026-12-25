@@ -19,7 +19,7 @@ Built by one person, for themselves first. Open core: free to self-host, paid ho
 - [Home](https://flexmywork.com/): the idea, a short slide story, a note from the founder, the waitlist
 - [Full text](https://flexmywork.com/llms-full.txt): the same content as plain text, with questions and answers
 - [Blog](https://flexmywork.com/blog): notes from building it
-  - [How to remember the work you do with Claude and AI](https://flexmywork.com/blog/work-with-ai-keep-what-you-learned): with AI you finish more in a day and remember less of it; a work log keeps what you did and what you learned
+  - [How to remember the work you do with AI](https://flexmywork.com/blog/work-with-ai-keep-what-you-learned): with AI you finish more in a day and remember less of it; a work log keeps what you did and what you learned
 - [Leaderboard](https://flexmywork.com/leaderboard): projects from real work logs, placed by bidding; opens after launch
 - [Roadmap](https://flexmywork.com/roadmap): what is being built now, after launch and later
 - [Changelog](https://flexmywork.com/changelog): what has shipped, newest first

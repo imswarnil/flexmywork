@@ -44,5 +44,5 @@ admin@flexmywork.com · https://github.com/imswarnil/flexmywork
 - Contact: https://flexmywork.com/contact
 - Privacy: https://flexmywork.com/privacy
 - Terms: https://flexmywork.com/terms
-- Blog post, How to remember the work you do with Claude and AI: https://flexmywork.com/blog/work-with-ai-keep-what-you-learned
+- Blog post, How to remember the work you do with AI: https://flexmywork.com/blog/work-with-ai-keep-what-you-learned
 - Blog feed (RSS): https://flexmywork.com/rss.xml

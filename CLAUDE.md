@@ -33,6 +33,8 @@ self-host, paid hosted version.
   The welcome email is sent by the API at signup. Product updates are sent by hand with
   `scripts/newsletter.mjs`. `scripts/wall.mjs` lists and removes wall notes.
 - The site's one address is `https://flexmywork.com` (no www); `www` redirects to it in `infra/cf-rewrite.js`.
+- `app.flexmywork.com` and `admin.flexmywork.com` exist as placeholders only (own bucket and distribution each,
+  `infra/create-site.sh`). Do not deploy the app or the admin panel to them before sign-in exists.
 - Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). The site
   deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or

@@ -1,9 +1,9 @@
-// Resumes: the editor (components/resume-editor), every saved version, and tailoring one to a job
-// from the log. Nothing is saved yet.
+// Resumes: the builder (components/resume-builder), where you write on the page itself; every saved
+// version; and tailoring one to a job from the log. Nothing is saved yet.
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { ResumeEditor, useEditor } from '@/components/resume-editor';
+import { ResumeBuilder, useBuilder } from '@/components/resume-builder';
 import { Button, Card, Check, Label, Pill, Row, Screen, Segmented, Split, T, useView } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { KIND, VERSIONS, companyOf, shortDay } from '@/data/sample';
@@ -19,7 +19,7 @@ export default function Resume() {
   const [view, setView] = useView(VIEWS);
   const [from, setFrom] = useState<(typeof FROM)[number]>('Job description');
   const [version, setVersion] = useState(VERSIONS[0].id);
-  const ed = useEditor();
+  const b = useBuilder();
   const tabs = <Segmented options={VIEWS} value={view} onChange={setView} />;
 
   if (view === 'All resumes') return (
@@ -58,7 +58,7 @@ export default function Resume() {
           <Card>
             <Label>1 · The job</Label>
             <Segmented options={FROM} value={from} onChange={setFrom} />
-            <TextInput multiline={from === 'Job description'} placeholder={from === 'Job role' ? 'A job title, like "Senior backend engineer"' : from === 'Job description' ? 'Paste the job description here' : 'https://…'} placeholderTextColor={theme.textSecondary} accessibilityLabel={from}
+            <TextInput multiline={from === 'Job description'} placeholder={from === 'Job role' ? 'A job title, like "GTM Salesforce engineer"' : from === 'Job description' ? 'Paste the job description here' : 'https://…'} placeholderTextColor={theme.textSecondary} accessibilityLabel={from}
               style={[styles.input, from === 'Job description' && styles.tall, { borderColor: theme.line, color: theme.text, backgroundColor: theme.background }]} />
           </Card>
           <Card>
@@ -75,16 +75,15 @@ export default function Resume() {
     );
   }
 
-  if (ed.full) return <ResumeEditor ed={ed} version={version} setVersion={setVersion} />;
   return (
-    <Screen title="Resumes" lede="Edit every section, see the page change as you type, and keep each line tied to the entry it came from." action={<Row><Button quiet>Save as a new version</Button><Button>Download PDF</Button></Row>}>
-      <ResumeEditor ed={ed} version={version} setVersion={setVersion} top={tabs} />
-    </Screen>
+    <ResumeBuilder b={b} version={version} setVersion={setVersion} onTailor={() => setView('Tailor for a job')}
+      top={<View style={styles.head}><View style={styles.flex}><T size="xl" bold>Resume builder</T><T size="sm" tone="soft">Write on the page. Change the look from the bar above it.</T></View>{tabs}</View>} />
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, gap: 2 },
+  flex: { flex: 1, gap: 2, minWidth: 200 },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two + 4, paddingHorizontal: Spacing.four },
   between: { justifyContent: 'space-between' },
   input: { borderWidth: 1, borderRadius: 12, padding: Spacing.two + 2, fontSize: 14, ...({ outlineStyle: 'none' } as object) },
   tall: { minHeight: 84, textAlignVertical: 'top' },

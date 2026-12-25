@@ -44,7 +44,7 @@ export default function Jobs() {
         </ScrollView>
         <Card>
           <Label>Prepare for Thursday</Label>
-          <T bold>Senior Backend Engineer · Sample Payments Co</T>
+          <T bold>{JOBS.Interview[0].title} · {JOBS.Interview[0].company}</T>
           <T size="sm" tone="soft">Likely questions, each with entries from your log that answer it.</T>
           {PREP.map((q, i) => <Check key={q} done={i === 0}>{q}</Check>)}
           <Row><Button>Practise answers</Button><Button quiet>Download documents</Button></Row>

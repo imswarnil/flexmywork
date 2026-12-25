@@ -1,5 +1,5 @@
 ---
-title: How to remember the work you do with Claude and AI
+title: How to remember the work you do with AI
 description: With AI you finish more in a day than ever, and remember less of it. A work log keeps what you did and what you learned, so you can come back and understand it.
 date: 2026-12-25T12:00:00Z
 tag: Working with AI

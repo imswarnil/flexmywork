@@ -1,142 +1,200 @@
-// The public profile: the page at flexmywork.com/<handle>, what it shows, and the recruiter chat on
-// it. Private entries and confidential companies never appear. Sample data; nothing is published.
+// The public profile: a one-page personal site at flexmywork.com/<handle> that the person designs.
+// The live page is the main thing; beside it are the theme, the hero and the sections. The handle
+// and the recruiter chat (three questions, answered only from what is public) are small parts.
+// Sample data; nothing is published.
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Check, Divider, Field, Label, Pill, Progress, Row, Screen, Split, T, Toggle } from '@/components/ui';
+import { HEROES, PortfolioSite, SITE_SECTIONS, SITE_THEMES, type Hero, type SiteSection } from '@/components/portfolio-site';
+import { Button, Card, Check, Field, Label, Pill, Row, Screen, Segmented, Split, T, Toggle } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
-import { DRAFT, GOALS, HANDLE, KIND, PERSON, PROFILE, PROJECT_INFO, PUBLIC_PARTS, RECRUITER_CHAT, RECRUITER_LIMIT, TAKEN, WORK, shortDay } from '@/data/sample';
+import { HANDLE, KIND, RECRUITER_CHAT, RECRUITER_LIMIT, TAKEN, shortDay } from '@/data/sample';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
 
-const secret = (company: string) => !!WORK.find((w) => w.name === company)?.confidential;
+const DEVICES = ['Desktop', 'Phone'] as const;
+
+/** A tiny wireframe of each hero, for the picker. */
+function HeroThumb({ hero, color }: { hero: Hero; color: string }) {
+  const bar = (w: number, h = 4, c = color) => <View style={{ width: w, height: h, borderRadius: 2, backgroundColor: c }} />;
+  return (
+    <View style={styles.heroThumb}>
+      {hero === 'Big name' && <View style={styles.thumbCenter}>{bar(18, 3, Brand.orange)}{bar(56, 9)}{bar(38, 3, '#c9c5ba')}</View>}
+      {hero === 'Split with picture' && <View style={styles.thumbRow}><View style={styles.thumbCol}>{bar(40, 8)}{bar(30, 3, '#c9c5ba')}{bar(16, 6, Brand.orange)}</View><View style={styles.thumbPic} /></View>}
+      {hero === 'One line' && <View style={styles.thumbCol}>{bar(74, 7)}{bar(50, 7)}{bar(30, 3, '#c9c5ba')}</View>}
+      {hero === 'Card with stats' && <View style={styles.thumbCol}><View style={styles.thumbCard}><View style={styles.thumbDot} />{bar(36, 6)}</View><View style={styles.thumbRow}>{[0, 1, 2, 3].map((i) => <View key={i} style={styles.thumbStat} />)}</View></View>}
+    </View>
+  );
+}
 
 export default function Profile() {
   const theme = useTheme();
   const { entries } = useStore();
   const [handle, setHandle] = useState(HANDLE);
   const [live, setLive] = useState(false);
-  const [parts, setParts] = useState<Record<string, boolean>>(Object.fromEntries(PUBLIC_PARTS));
-  const [asked, setAsked] = useState(2);
+  const [look, setLook] = useState(SITE_THEMES[0].id);
+  const [hero, setHero] = useState<Hero>('Split with picture');
+  const [parts, setParts] = useState<{ name: SiteSection; on: boolean }[]>(SITE_SECTIONS.map((name) => ({ name, on: true })));
+  const [device, setDevice] = useState<(typeof DEVICES)[number]>('Desktop');
+  const [chat, setChat] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [asked, setAsked] = useState(1);
   const [draft, setDraft] = useState('');
 
+  const site = SITE_THEMES.find((x) => x.id === look) ?? SITE_THEMES[0];
+  const phone = device === 'Phone';
   const okShape = /^[a-z0-9][a-z0-9-]{2,19}$/.test(handle);
   const taken = TAKEN.includes(handle);
-  const open = entries.filter((e) => !e.sensitive && !secret(WORK.find((w) => w.projects.includes(e.project ?? ''))?.name ?? ''));
-  const kept = entries.length - open.length;
-  const highlights = open.filter((e) => e.kind === 'shipped').slice(0, 4);
-  const projects = PROJECT_INFO.filter((p) => !secret(p.company) && p.type === 'Company project').slice(0, 3);
+  const kept = entries.filter((e) => e.sensitive).length;
   const left = RECRUITER_LIMIT - asked;
-  const next = RECRUITER_CHAT[asked];
-  const ask = () => { if (left > 0) { setAsked(asked + 1); setDraft(''); } };
+  const move = (i: number, by: number) => {
+    const to = i + by;
+    if (to < 0 || to >= parts.length) return;
+    const next = [...parts];
+    [next[i], next[to]] = [next[to], next[i]];
+    setParts(next);
+  };
 
   return (
-    <Screen title="Public profile" lede="A page of your work that you choose to share. A recruiter can read it and ask a few questions, answered only from what is public."
+    <Screen title="Public profile" lede="Your own one-page site, built from your log. Pick a theme and a hero, choose the sections, and share the link."
       action={<Row><Pill dot={live ? Brand.teal : Brand.sun}>{live ? 'Published' : 'Not published'}</Pill><Button onPress={() => setLive(!live)}>{live ? 'Take it down' : 'Publish page'}</Button></Row>}>
       <Split sideWidth={360}
         side={<>
           <Card>
-            <Label>Your handle</Label>
+            <Label>Theme</Label>
+            <View style={styles.tiles}>
+              {SITE_THEMES.map((x) => (
+                <Pressable key={x.id} onPress={() => setLook(x.id)} accessibilityRole="button" accessibilityLabel={`Theme ${x.id}`} style={[styles.themeTile, { borderColor: look === x.id ? theme.text : theme.line }]}>
+                  <View style={[styles.themeDemo, { backgroundColor: x.bg, borderColor: x.line }]}>
+                    <T bold style={{ color: x.text, fontFamily: undefined }}>Aa</T>
+                    <View style={[styles.themeCard, { backgroundColor: x.card, borderColor: x.line, borderRadius: Math.min(6, x.radius), borderWidth: x.border }]} />
+                    <View style={[styles.themeDot, { backgroundColor: x.accent }]} />
+                  </View>
+                  <T size="sm" bold>{x.id}</T>
+                  <T size="xs" tone="soft" numberOfLines={1}>{x.note}</T>
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+          <Card>
+            <Label>Hero, the top of the page</Label>
+            <View style={styles.tiles}>
+              {HEROES.map((h) => (
+                <Pressable key={h} onPress={() => setHero(h)} accessibilityRole="button" accessibilityLabel={`Hero ${h}`} style={[styles.heroTile, { borderColor: hero === h ? theme.text : theme.line }]}>
+                  <HeroThumb hero={h} color="#14161a" />
+                  <T size="sm" bold={hero === h}>{h}</T>
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+          <Card>
+            <Row style={styles.between}><Label>Sections</Label><T size="xs" tone="soft">{parts.filter((p) => p.on).length} of {parts.length} shown</T></Row>
+            {parts.map((p, i) => (
+              <Row key={p.name} style={styles.nowrap}>
+                <Pill onPress={() => move(i, -1)}>↑</Pill>
+                <Pill onPress={() => move(i, 1)}>↓</Pill>
+                <View style={styles.flex}><Toggle on={p.on} onChange={(on) => setParts(parts.map((x) => (x.name === p.name ? { ...x, on } : x)))}>{p.name}</Toggle></View>
+              </Row>
+            ))}
+            <T size="xs" tone="soft">Arrows change the order on the page. The text comes from your profile, projects and log.</T>
+          </Card>
+          <Card>
+            <Label>Address</Label>
             <Row style={styles.nowrap}><T size="sm" tone="soft">flexmywork.com/</T><Field accessibilityLabel="Handle" value={handle} onChangeText={(t) => setHandle(t.toLowerCase().replace(/[^a-z0-9-]/g, ''))} autoCapitalize="none" box={styles.flex} /></Row>
             <Row>
               {!okShape ? <Pill dot={Brand.sun}>3 to 20 letters, numbers or dashes</Pill> : taken ? <Pill dot={Brand.orange}>Taken</Pill> : <Pill dot={Brand.teal}>Available</Pill>}
               {okShape && taken && <Pill onPress={() => setHandle(`${handle}-dev`.slice(0, 20))}>Try {`${handle}-dev`.slice(0, 20)}</Pill>}
             </Row>
-            <T size="xs" tone="soft">Sample check. Each handle belongs to one person and can be changed later.</T>
           </Card>
           <Card>
-            <Label>What is shown</Label>
-            {PUBLIC_PARTS.map(([name]) => <Toggle key={name} on={parts[name]} onChange={(on) => setParts({ ...parts, [name]: on })}>{name}</Toggle>)}
-          </Card>
-          <Card>
+            <Toggle on={chat} onChange={(on) => { setChat(on); setChatOpen(false); }}>Recruiter chat on the page</Toggle>
+            <T size="xs" tone="soft">A small button in the corner. A recruiter can ask {RECRUITER_LIMIT} questions, answered only from what is public, with the entries named.</T>
             <Label>Never shown</Label>
-            <Check done>Entries you marked private</Check>
-            <Check done>Entries from a confidential company. The company is written as a description, never by name</Check>
+            <Check done>{`Entries you marked private (${kept} right now)`}</Check>
+            <Check done>Confidential companies by name</Check>
             <Check done>Your documents, email and phone</Check>
-            <Check done>Anything you have not turned on above</Check>
-            <T size="xs" tone="soft">{kept} of your {entries.length} entries are kept back right now.</T>
           </Card>
         </>}>
         <Card pad={false} style={styles.clip}>
           <Row style={[styles.address, { borderColor: theme.line, backgroundColor: theme.backgroundSelected }]}>
             <View style={styles.lights}>{[Brand.orange, Brand.sun, Brand.teal].map((c) => <View key={c} style={[styles.light, { backgroundColor: c }]} />)}</View>
-            <View style={[styles.url, { backgroundColor: theme.backgroundElement }]}><T size="xs" tone="soft">flexmywork.com/{handle || 'your-handle'}</T></View>
-            <Label>Preview</Label>
+            <View style={[styles.url, { backgroundColor: theme.backgroundElement }]}><T size="xs" tone="soft" numberOfLines={1}>flexmywork.com/{handle || 'your-handle'}</T></View>
+            <Segmented options={DEVICES} value={device} onChange={setDevice} />
           </Row>
-          <View style={styles.page}>
-            <Row gap={Spacing.three}>
-              <View style={styles.avatar}><T size="xl" bold style={styles.white}>{PERSON.initials}</T></View>
-              <View style={styles.flex}>
-                <T size="xl" bold>{PERSON.name}</T>
-                {parts['Headline and summary'] && <T size="sm" tone="soft">{PROFILE.headline}</T>}
-              </View>
-              {parts['Resume to download'] && <Button quiet>Resume, PDF</Button>}
-            </Row>
-            {parts['Headline and summary'] && <T size="sm">{DRAFT.summary}</T>}
-            {parts['Work history'] && <>
-              <Divider /><Label>Work</Label>
-              {WORK.filter((w) => w.role).map((w) => <Row key={w.name} style={styles.between}><T size="sm"><T size="sm" bold>{w.role}</T>, {w.confidential ? w.alias : w.name}</T><T size="xs" tone="soft">{w.years}</T></Row>)}
-            </>}
-            {parts.Projects && <>
-              <Divider /><Label>Projects</Label>
-              <View style={styles.grid}>{projects.map((p) => <View key={p.name} style={[styles.tile, { borderColor: theme.line }]}><T size="sm" bold>{p.name}</T><T size="xs" tone="soft" numberOfLines={3}>{p.what}</T><Row>{p.tech.slice(0, 3).map((t) => <Pill key={t}>{t}</Pill>)}</Row></View>)}</View>
-            </>}
-            {parts.Skills && <><Divider /><Label>Skills, each shown in the log</Label><Row>{PROFILE.skills.slice(0, 5).map((s) => <Pill key={s} dot={Brand.orange}>{s}</Pill>)}</Row></>}
-            {parts['Highlights from your log'] && <>
-              <Divider /><Label>From the work log</Label>
-              {highlights.map((e) => <Row key={e.id} style={styles.nowrap}><Pill dot={KIND[e.kind].color}>{shortDay(e.daysAgo)}</Pill><T size="sm" style={styles.flex}>{e.text}</T></Row>)}
-            </>}
-            {parts.Goals && <><Divider /><Label>Working towards</Label><Row>{GOALS.map((g) => <Pill key={g.id}>{g.title}</Pill>)}</Row></>}
-            {parts['Recruiter chat'] && <><Divider /><Row style={styles.between}><T size="sm" tone="soft">Hiring? Ask up to {RECRUITER_LIMIT} questions about this person's work.</T><Button>Ask about this person</Button></Row></>}
+          <View style={[styles.stage, { backgroundColor: theme.backgroundSelected }, phone && styles.stagePhone]}>
+            <View style={[styles.device, { backgroundColor: site.bg }, phone && [styles.phone, { borderColor: theme.text }]]}>
+              <ScrollView>
+                <PortfolioSite theme={site} hero={hero} sections={parts.filter((p) => p.on).map((p) => p.name)} phone={phone} handle={handle} />
+              </ScrollView>
+              {chat && chatOpen && (
+                <View style={[styles.chat, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]}>
+                  <Row style={styles.between}><T size="sm" bold>Ask about this person&apos;s work</T><Pill onPress={() => setChatOpen(false)}>✕</Pill></Row>
+                  <T size="xs" tone="soft">{asked} of {RECRUITER_LIMIT} questions used. Answers come only from the public log.</T>
+                  <ScrollView style={styles.turns} contentContainerStyle={styles.turnsIn}>
+                    {RECRUITER_CHAT.slice(0, asked).map((turn) => (
+                      <View key={turn.q} style={styles.turn}>
+                        <View style={[styles.q, { backgroundColor: theme.text }]}><T size="xs" style={{ color: theme.background }}>{turn.q}</T></View>
+                        <View style={[styles.a, { borderColor: theme.line, backgroundColor: theme.background }]}>
+                          <T size="xs">{turn.a}</T>
+                          <Row gap={4}>{turn.from.map((id) => { const e = entries.find((x) => x.id === id); return e ? <Pill key={id} dot={KIND[e.kind].color}>✎ {shortDay(e.daysAgo)}</Pill> : null; })}</Row>
+                        </View>
+                      </View>
+                    ))}
+                  </ScrollView>
+                  {left > 0 ? (
+                    <Row style={styles.nowrap}>
+                      <Field accessibilityLabel="Recruiter question" value={draft} onChangeText={setDraft} placeholder={RECRUITER_CHAT[asked].q} box={styles.flex} />
+                      <Button onPress={() => { setAsked(asked + 1); setDraft(''); }}>Ask</Button>
+                    </Row>
+                  ) : <Row style={styles.between}><T size="xs" tone="soft" style={styles.flex}>That was the last question. To learn more, write through the page.</T><Pill onPress={() => setAsked(1)}>Reset the sample</Pill></Row>}
+                </View>
+              )}
+              {chat && (
+                <Pressable onPress={() => setChatOpen(!chatOpen)} accessibilityRole="button" accessibilityLabel="Recruiter chat" style={[styles.bubble, { backgroundColor: site.accent }]}>
+                  <T size="sm" bold style={{ color: site.on }}>✦ Ask about my work · {left} left</T>
+                </Pressable>
+              )}
+            </View>
           </View>
         </Card>
-
-        {parts['Recruiter chat'] && (
-          <Card>
-            <Row style={styles.between}>
-              <View style={styles.flex}><Label>Recruiter chat, as a recruiter sees it</Label><T size="sm" tone="soft">Answers come only from your public log and resume. Each one names the entries it used. If the log does not show it, the answer says so.</T></View>
-              <View style={styles.count}><T size="lg" bold>{asked} of {RECRUITER_LIMIT}</T><T size="xs" tone="soft">questions used</T></View>
-            </Row>
-            <Progress value={asked / RECRUITER_LIMIT} color={left === 0 ? Brand.orange : Brand.teal} />
-            {RECRUITER_CHAT.slice(0, asked).map((turn, i) => (
-              <View key={turn.q} style={styles.turn}>
-                <View style={[styles.q, { backgroundColor: theme.text }]}><T size="xs" style={{ color: theme.background, opacity: 0.7 }}>Question {i + 1}</T><T size="sm" style={{ color: theme.background }}>{turn.q}</T></View>
-                <View style={[styles.a, { borderColor: theme.line, backgroundColor: theme.background }]}>
-                  <T size="sm">{turn.a}</T>
-                  <Row>{turn.from.map((id) => { const e = entries.find((x) => x.id === id); return e ? <Pill key={id} dot={KIND[e.kind].color}>✎ entry of {shortDay(e.daysAgo)}</Pill> : null; })}</Row>
-                </View>
-              </View>
-            ))}
-            {left > 0 ? (
-              <Row style={styles.nowrap}>
-                <Field accessibilityLabel="Recruiter question" value={draft} onChangeText={setDraft} placeholder={next.q} box={styles.flex} />
-                <Button onPress={ask}>Ask</Button>
-              </Row>
-            ) : <T size="sm" tone="soft">That was the last question. To learn more, the recruiter can write to you through the page.</T>}
-            <Row style={styles.between}><T size="xs" tone="soft">{left > 0 ? `${left} ${left === 1 ? 'question' : 'questions'} left for this recruiter. Sample answers.` : 'Limit reached for this recruiter.'}</T>{asked > 2 && <Pill onPress={() => setAsked(2)}>Reset the sample</Pill>}</Row>
-          </Card>
-        )}
+        <T size="xs" tone="soft">This is a preview. The pictures are drawn for the sample: on the real page you add your own photo and project pictures.</T>
       </Split>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, gap: 2 },
-  between: { justifyContent: 'space-between', gap: Spacing.three },
-  nowrap: { flexWrap: 'nowrap', alignItems: 'flex-start' },
-  white: { color: '#fff' },
+  flex: { flex: 1, minWidth: 0 },
+  between: { justifyContent: 'space-between', gap: Spacing.two },
+  nowrap: { flexWrap: 'nowrap' },
   clip: { overflow: 'hidden' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  themeTile: { flexGrow: 1, flexBasis: 92, borderWidth: 1.5, borderRadius: 12, padding: 6, gap: 2 },
+  themeDemo: { height: 46, borderRadius: 8, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, marginBottom: 2 },
+  themeCard: { flex: 1, height: 20 },
+  themeDot: { width: 12, height: 12, borderRadius: 6 },
+  heroTile: { flexGrow: 1, flexBasis: 140, borderWidth: 1.5, borderRadius: 12, padding: 6, gap: 4, alignItems: 'center' },
+  heroThumb: { alignSelf: 'stretch', height: 58, borderRadius: 8, backgroundColor: '#f6f4ee', padding: 8, justifyContent: 'center' },
+  thumbCenter: { alignItems: 'center', gap: 4 },
+  thumbRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  thumbCol: { gap: 4 },
+  thumbPic: { width: 34, height: 34, borderRadius: 8, backgroundColor: Brand.orange },
+  thumbCard: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 5, padding: 5 },
+  thumbDot: { width: 12, height: 12, borderRadius: 4, backgroundColor: Brand.orange },
+  thumbStat: { flex: 1, height: 12, borderRadius: 3, backgroundColor: '#fff' },
   address: { flexWrap: 'nowrap', gap: Spacing.three, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderBottomWidth: 1 },
   lights: { flexDirection: 'row', gap: 5 },
   light: { width: 9, height: 9, borderRadius: 5 },
-  url: { flex: 1, borderRadius: 999, paddingVertical: 5, paddingHorizontal: Spacing.three },
-  page: { padding: Spacing.four, gap: Spacing.three },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: Brand.teal, alignItems: 'center', justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 2 },
-  tile: { flexGrow: 1, flexBasis: 190, borderWidth: 1, borderRadius: 12, padding: Spacing.two + 4, gap: 6 },
-  count: { alignItems: 'flex-end' },
-  turn: { gap: 6 },
-  q: { alignSelf: 'flex-end', maxWidth: '85%', borderRadius: 14, borderBottomRightRadius: 4, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 2 },
-  a: { alignSelf: 'flex-start', maxWidth: '92%', borderWidth: 1, borderRadius: 14, borderBottomLeftRadius: 4, padding: Spacing.three, gap: Spacing.two },
+  url: { flex: 1, minWidth: 0, borderRadius: 999, paddingVertical: 5, paddingHorizontal: Spacing.three },
+  stage: { height: 680, alignItems: 'stretch' },
+  stagePhone: { alignItems: 'center', paddingVertical: Spacing.three },
+  device: { flex: 1, overflow: 'hidden' },
+  phone: { width: 390, maxWidth: '100%', borderWidth: 8, borderRadius: 38 },
+  bubble: { position: 'absolute', right: 14, bottom: 14, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  chat: { position: 'absolute', right: 14, bottom: 62, width: 340, maxWidth: '92%', maxHeight: '78%', borderWidth: 1, borderRadius: 16, padding: Spacing.two + 4, gap: Spacing.two, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+  turns: { flexShrink: 1 },
+  turnsIn: { gap: Spacing.two },
+  turn: { gap: 5 },
+  q: { alignSelf: 'flex-end', maxWidth: '88%', borderRadius: 12, borderBottomRightRadius: 3, paddingVertical: 6, paddingHorizontal: 10 },
+  a: { alignSelf: 'flex-start', maxWidth: '94%', borderWidth: 1, borderRadius: 12, borderBottomLeftRadius: 3, padding: 9, gap: 6 },
 });

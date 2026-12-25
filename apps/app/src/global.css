@@ -7,3 +7,60 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+/* Text that is edited where it stands (components/editable): show that it can be clicked. */
+[data-edit] {
+  border-radius: 3px;
+  cursor: text;
+  transition: background-color 0.12s, box-shadow 0.12s;
+}
+[data-edit='light']:hover {
+  background-color: rgba(255, 90, 31, 0.09);
+  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.09);
+}
+[data-edit='light']:focus-within {
+  background-color: rgba(255, 90, 31, 0.07);
+  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.07), 0 0 0 4px rgba(255, 90, 31, 0.6);
+}
+[data-edit='dark']:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+}
+[data-edit='dark']:focus-within {
+  background-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12), 0 0 0 4px rgba(255, 255, 255, 0.8);
+}
+
+/* Download PDF: the resume is drawn once more, alone, in a layer on top of the app (it carries
+   data-printsheet). When printing, only that layer is kept and it flows over as many pages as it needs. */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  #root,
+  body > div:not(#root):not(:has([data-printsheet])),
+  [data-noprint] {
+    display: none !important;
+  }
+  body > div:has([data-printsheet]),
+  body > div:has([data-printsheet]) div {
+    position: static !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    max-height: none !important;
+  }
+  [data-printsheet] [data-sheet] {
+    min-height: 296mm !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

@@ -1,43 +1,48 @@
-// SAMPLE DATA. A made-up person's log, so the screens can be seen as they will look. Nothing here
-// is saved; adding an entry keeps it only until the page is reloaded.
+// SAMPLE DATA. One person's working life, so every screen tells the same story: a Salesforce and
+// CRM Analytics engineer. Work content only, no contact details. Nothing here is saved; what you
+// add or change is kept only until the page is reloaded.
 export type Kind = 'shipped' | 'learned' | 'helped';
 export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string; project?: string; sensitive?: boolean };
 
-export const PERSON = { name: 'Sample Person', role: 'Backend engineer', company: 'Stripe', goal: 'Senior backend engineer', initials: 'SP' };
+export const PERSON = { name: 'Swarnil S.', role: 'Salesforce Engineer', company: 'Education First', goal: 'GTM Salesforce engineer', initials: 'SS' };
+export const SUMMARY = 'Salesforce and CRM Analytics engineer with 7+ years building analytics for sales operations, opportunity management, quote-to-cash, marketing and customer service. Strong in the Salesforce platform, data preparation, automation, SAQL, data modelling and reporting. Delivers analytics projects end to end, from KPI definition to production dashboards. Now expanding into AI tools.';
 
 export const ENTRIES: Entry[] = [
-  { id: 'e14', daysAgo: 0, time: '11:40', kind: 'shipped', text: 'Cut the report export from 40 s to 6 s by moving it to a queue. Support tickets about timeouts should stop.', tags: ['api', 'performance'], link: 'pull request 482' },
-  { id: 'e13', daysAgo: 0, time: '09:15', kind: 'helped', text: 'Paired with the new teammate on their first on-call shift; wrote down the three alerts that confuse everyone.', tags: ['team', 'on-call'] },
-  { id: 'e12', daysAgo: 1, time: '17:05', kind: 'shipped', text: 'Reviewed the billing migration and found a rounding bug before release. It would have overcharged yearly plans.', tags: ['review', 'billing'], link: 'pull request 476' },
-  { id: 'e11', daysAgo: 1, time: '10:30', kind: 'learned', text: 'Read how the queue retries failed jobs. Our dead-letter queue was never being read.', tags: ['queues'] },
-  { id: 'e10', daysAgo: 2, time: '16:20', kind: 'helped', text: 'Wrote the onboarding guide for two new teammates: local setup now takes 20 minutes, not a day.', tags: ['docs', 'team'], link: 'onboarding guide' },
-  { id: 'e9', daysAgo: 3, time: '15:10', kind: 'shipped', text: 'Added rate limits to the public API. Two noisy clients no longer slow everyone down.', tags: ['api', 'reliability'], link: 'pull request 470' },
-  { id: 'e8', daysAgo: 4, time: '12:00', kind: 'learned', text: 'Finished the first two chapters of the Kubernetes course: pods, deployments, services.', tags: ['kubernetes', 'course'] },
-  { id: 'e7', daysAgo: 6, time: '18:30', kind: 'shipped', text: 'Led the incident review for the checkout outage. Root cause: a config change with no rollback.', tags: ['incident', 'reliability'] },
-  { id: 'e6', daysAgo: 7, time: '14:45', kind: 'shipped', text: 'Moved nightly reports to incremental builds. The job went from 50 minutes to 9.', tags: ['performance', 'data'] },
-  { id: 'e5', daysAgo: 8, time: '11:00', kind: 'helped', text: 'Ran a session for the team on reading query plans. Six people came.', tags: ['team', 'database'] },
-  { id: 'e4', daysAgo: 10, time: '16:00', kind: 'shipped', text: 'Replaced the hand-written retry code in three services with one shared library.', tags: ['api', 'cleanup'], link: 'pull request 455' },
-  { id: 'e3', daysAgo: 13, time: '10:10', kind: 'learned', text: 'Sat in on a system design interview as a shadow. Noted how the senior engineers frame trade-offs.', tags: ['interviews'] },
+  { id: 'e14', daysAgo: 0, time: '11:40', kind: 'shipped', text: 'Added the help-desk tab to Analytics Junction, so people can raise a dashboard request without leaving Salesforce.', tags: ['lwc', 'apex', 'crm-analytics'], link: 'Analytics Junction', project: 'Analytics Junction' },
+  { id: 'e13', daysAgo: 0, time: '09:15', kind: 'helped', text: 'Walked the Marketing team through the new SEO dashboard and wrote down the KPI definitions they asked about.', tags: ['stakeholders', 'marketing'], project: 'Marketing and SEO dashboards' },
+  { id: 'e12', daysAgo: 1, time: '17:05', kind: 'shipped', text: 'Rebuilt the opportunity recipe after finding duplicate rows from a join. Sales Performance now agrees with the source reports.', tags: ['data-prep', 'recipes', 'data-quality'], link: 'opportunity recipe', project: 'Sales dashboards' },
+  { id: 'e11', daysAgo: 1, time: '10:30', kind: 'learned', text: 'Read how Claude Code works through a repository, then tried it on the Apex controller behind Analytics Junction.', tags: ['ai', 'claude-code'], project: 'Learning' },
+  { id: 'e10', daysAgo: 2, time: '16:20', kind: 'helped', text: 'Wrote the KPI glossary: one definition for each number that Sales, Marketing and Service all use.', tags: ['docs', 'kpi', 'stakeholders'], link: 'KPI glossary', project: 'Qlik Sense to CRM Analytics' },
+  { id: 'e9', daysAgo: 3, time: '15:10', kind: 'shipped', text: 'Released the Upsell dashboard with an exploration table, so managers can go from a total to the accounts behind it.', tags: ['dashboards', 'saql', 'sales'], link: 'Upsell dashboard', project: 'Sales dashboards' },
+  { id: 'e8', daysAgo: 4, time: '12:00', kind: 'learned', text: 'Built a first n8n flow that posts a note when a dataset refresh fails.', tags: ['n8n', 'automation', 'ai'], project: 'Learning' },
+  { id: 'e7', daysAgo: 6, time: '18:30', kind: 'shipped', text: 'Moved the last Qlik Sense sales app to CRM Analytics and checked every KPI against the old numbers.', tags: ['migration', 'crm-analytics', 'kpi'], project: 'Qlik Sense to CRM Analytics' },
+  { id: 'e6', daysAgo: 7, time: '14:45', kind: 'shipped', text: 'Linked top-of-funnel SEO data to sales activity in one dashboard, so Marketing can see which pages lead to pipeline.', tags: ['dashboards', 'marketing', 'data-modelling'], project: 'Marketing and SEO dashboards' },
+  { id: 'e5', daysAgo: 8, time: '11:00', kind: 'helped', text: 'Went through the regional targets with the Sales Operations lead before the quarterly review.', tags: ['sales', 'stakeholders'], project: 'Sales dashboards', sensitive: true },
+  { id: 'e4', daysAgo: 10, time: '16:00', kind: 'shipped', text: 'Standardised how win rate and pipeline coverage are calculated across the Sales Performance and Sales Efficiency dashboards.', tags: ['kpi', 'saql', 'dashboards'], project: 'Sales dashboards' },
+  { id: 'e3', daysAgo: 13, time: '10:10', kind: 'shipped', text: 'Published a new lesson on bindings, with a working example dashboard, on CRM Analytics Academy.', tags: ['teaching', 'bindings', 'crm-analytics'], link: 'crmanalytics.imswarnil.com', project: 'CRM Analytics Academy' },
+  // Filled in from the plain-text resume (You, Your resume), so the years before the log are not empty.
+  { id: 'r7', daysAgo: 330, time: 'from your resume', kind: 'shipped', text: 'Launched Unified CPQ Insights, which shows configuration and pricing in one view. The whole team adopted it.', tags: ['cpq', 'dashboards', 'sales'], project: 'Unified CPQ Insights' },
+  { id: 'r6', daysAgo: 520, time: 'from your resume', kind: 'shipped', text: 'Built AE productivity dashboards: Account Insight Cards, Performance Trackers and Cross-Sell Views.', tags: ['dashboards', 'sales', 'crm-analytics'], project: 'AE productivity dashboards' },
+  { id: 'r5', daysAgo: 760, time: 'from your resume', kind: 'shipped', text: 'Integrated Snowflake as the single source of truth for the Sales Operations dashboards.', tags: ['snowflake', 'data-modelling'], project: 'Snowflake as one source' },
+  { id: 'r4', daysAgo: 980, time: 'from your resume', kind: 'shipped', text: 'Kept dashboards accurate through org restructures with cleanup and field-deprecation projects.', tags: ['data-quality', 'cleanup'], project: 'Snowflake as one source' },
+  { id: 'r3', daysAgo: 1750, time: 'from your resume', kind: 'shipped', text: 'Redesigned and optimised CRM Analytics dashboards using SAQL, bindings, dataflows and recipes.', tags: ['dashboards', 'saql', 'data-prep'], project: 'Dashboard redesign' },
+  { id: 'r2', daysAgo: 2300, time: 'from your resume', kind: 'shipped', text: 'Built dashboards for Trade Promotion Management packaged apps: datasets, dataflows, SAQL, bindings and dashboard JSON.', tags: ['dashboards', 'saql', 'data-prep'], project: 'Trade Promotion Management analytics' },
+  { id: 'r1', daysAgo: 2900, time: 'from your resume', kind: 'helped', text: 'Built Sales Cloud dashboards for a telecom client and guided junior team members.', tags: ['dashboards', 'sales', 'team'], project: 'Telecom Sales Cloud dashboards' },
 ];
 
 // Where the person has worked, each with its industry and its projects. A confidential company is
 // never named outside the log: resumes and AI answers use `alias` instead.
 export const WORK = [
-  { name: 'Stripe', industry: 'Payments', role: 'Backend engineer', years: '2023 to now', confidential: false, alias: 'a payments company', projects: ['Faster reports', 'Billing migration', 'Public API', 'Team and onboarding'] },
-  { name: 'Accenture', industry: 'IT Services', role: 'Software engineer', years: '2020 to 2023', confidential: true, alias: 'a global IT services firm', projects: ['Retail client migration', 'Support tooling'] },
-  { name: 'Personal', industry: 'Learning and side projects', role: '', years: '', confidential: false, alias: '', projects: ['Learning'] },
+  { name: 'Education First', industry: 'Education', role: 'Salesforce Engineer', years: '05/2026 to now', place: 'Budapest', confidential: false, alias: 'an international education company', projects: ['Qlik Sense to CRM Analytics', 'Analytics Junction', 'Sales dashboards', 'Marketing and SEO dashboards'] },
+  { name: 'Twilio', industry: 'Software', role: 'Salesforce GTM Analytics Engineer', years: '07/2022 to 04/2026', place: 'Bangalore', confidential: false, alias: 'a cloud communications company', projects: ['AE productivity dashboards', 'Unified CPQ Insights', 'Snowflake as one source'] },
+  { name: 'Cognizant', industry: 'IT Services', role: 'Salesforce CRM Analytics Consultant', years: '08/2021 to 06/2022', place: 'Bangalore', confidential: false, alias: 'a global IT services firm', projects: ['Dashboard redesign'] },
+  { name: 'Accenture', industry: 'IT Services', role: 'Salesforce Engineer', years: '03/2018 to 08/2021', place: 'Bangalore', confidential: false, alias: 'a global consulting firm', projects: ['Trade Promotion Management analytics', 'Telecom Sales Cloud dashboards'] },
+  { name: 'Personal', industry: 'Learning and side projects', role: '', years: '', place: '', confidential: false, alias: '', projects: ['CRM Analytics Academy', 'Flexmywork', 'Learning'] },
 ];
-export const INDUSTRIES = ['IT Services', 'Payments', 'Banking', 'Healthcare', 'Retail', 'Education', 'Government', 'Other'];
+export const INDUSTRIES = ['Education', 'Software', 'IT Services', 'Consumer goods', 'Telecom', 'Banking', 'Retail', 'Other'];
 export const PROJECTS = WORK.flatMap((w) => w.projects);
 export const companyOf = (project?: string) => WORK.find((w) => w.projects.includes(project ?? ''))?.name ?? 'Personal';
-const IN: Record<string, string> = { e14: 'Faster reports', e6: 'Faster reports', e12: 'Billing migration', e9: 'Public API', e4: 'Public API', e7: 'Public API', e13: 'Team and onboarding', e10: 'Team and onboarding', e5: 'Team and onboarding', e11: 'Learning', e8: 'Learning', e3: 'Learning' };
-ENTRIES.forEach((e) => { e.project = IN[e.id]; });
-ENTRIES.find((e) => e.id === 'e7')!.sensitive = true;
-// Filled in from the plain-text resume (You, Your resume), so the years before the log are not empty.
-ENTRIES.push(
-  { id: 'r2', daysAgo: 1280, time: 'from your resume', kind: 'shipped', text: 'Moved a retail client\'s order system to the cloud with no downtime during the switch.', tags: ['migration', 'cloud'], project: 'Retail client migration', sensitive: true },
-  { id: 'r1', daysAgo: 1650, time: 'from your resume', kind: 'shipped', text: 'Built internal tools for the support team that cut ticket handling time.', tags: ['tools', 'support'], project: 'Support tooling' },
-);
+
 /** Words that suggest an entry holds something that should not leave the company. */
 export const looksSensitive = (text: string) => /(pass(word|code)|secret|api[ _-]?key|token|sk_live|credential|confidential|\bnda\b|salary|\b\d{12,}\b|customer (name|list|data))/i.test(text);
 
@@ -66,51 +71,33 @@ export function heat(entries: Entry[]) {
   });
 }
 
-export const RESUME_BODY = {
-  summary: 'Backend engineer who makes slow things fast and fragile things dependable, and brings the team along.',
-  sections: [
-    { title: 'What I did', lines: [
-      { text: 'Cut report export time from 40 s to 6 s by moving the work to a queue.', from: 'e14' },
-      { text: 'Caught a rounding bug in a billing migration before release, preventing overcharges on yearly plans.', from: 'e12' },
-      { text: 'Added rate limits to the public API so two heavy clients no longer slowed everyone else.', from: 'e9' },
-      { text: 'Rebuilt nightly reports as incremental builds: 50 minutes down to 9.', from: 'e6' },
-    ] },
-    { title: 'How I work with people', lines: [
-      { text: 'Wrote the onboarding guide that took local setup from a day to 20 minutes.', from: 'e10' },
-      { text: 'Led the incident review for a checkout outage and ran a team session on reading query plans.', from: 'e7' },
-    ] },
-  ],
-  skills: ['APIs', 'Queues', 'Performance', 'Reliability', 'Code review', 'Mentoring'],
-  asked: [['Queues and background jobs', true], ['API design', true], ['Incident response', true], ['Kubernetes', false], ['Go', false]] as [string, boolean][],
-};
-
 export const JOBS: Record<string, { title: string; company: string; match: number; note: string }[]> = {
-  Saved: [{ title: 'Backend Engineer, Data', company: 'Sample Health Co', match: 69, note: 'closes in 9 days' }, { title: 'Staff Engineer, Reliability', company: 'Sample Retail Co', match: 61, note: 'resume drafted' }],
-  Applied: [{ title: 'Platform Engineer', company: 'Sample Cloud Co', match: 74, note: 'applied 4 days ago' }],
-  Interview: [{ title: 'Senior Backend Engineer', company: 'Sample Payments Co', match: 82, note: 'call on Thursday, 3 pm' }],
+  Saved: [{ title: 'Revenue Operations Analyst', company: 'Sample Payments Co', match: 64, note: 'closes in 9 days' }, { title: 'AI Automation Engineer, GTM', company: 'Sample Tools Co', match: 48, note: 'resume drafted' }],
+  Applied: [{ title: 'Senior CRM Analytics Developer', company: 'Sample Cloud Co', match: 86, note: 'applied 4 days ago' }],
+  Interview: [{ title: 'GTM Salesforce Engineer', company: 'Sample SaaS Co', match: 78, note: 'call on Thursday, 3 pm' }],
   Offer: [],
 };
-export const PREP = ['Tell me about a time you made something much faster', 'A bug you caught before it reached customers', 'How you handled an outage'];
+export const PREP = ['Tell me about a dashboard that changed how a sales team works', 'A time the numbers were wrong and you fixed the data behind them', 'How you get several teams to agree on one KPI definition'];
 
 export const SKILLS = [
-  { name: 'Kubernetes', why: 'asked for in 2 of your matched jobs', done: 2, of: 6, steps: ['Pods, deployments, services', 'Config and secrets', 'Deploy one of your services to a test cluster', 'Autoscaling', 'Debugging a failing pod', 'Write it up in your log'] },
-  { name: 'System design interviews', why: 'your goal: a senior role', done: 1, of: 4, steps: ['Shadow one interview', 'Practise: design a rate limiter', 'Practise: design a job queue', 'Mock interview with a teammate'] },
-  { name: 'Go', why: 'asked for in 1 matched job', done: 0, of: 5, steps: ['Tour of the language', 'Rewrite one small script', 'Concurrency basics', 'Build a small service', 'Read one production codebase'] },
+  { name: 'AI tools for Salesforce work', why: 'your goal: a GTM Salesforce engineer role', done: 2, of: 5, steps: ['Use Claude Code on one Apex class', 'Build one n8n flow', 'Try Agentforce in a sandbox', 'Automate one weekly dataset check', 'Write it up in your log'] },
+  { name: 'Revenue Cloud', why: 'asked for in 2 of your matched jobs', done: 1, of: 4, steps: ['Read how it differs from CPQ', 'Set up products and pricing in a sandbox', 'Rebuild one CPQ insight on its data', 'Write it up in your log'] },
+  { name: 'Apex beyond controllers', why: 'asked for in 1 matched job', done: 0, of: 4, steps: ['Triggers and bulk patterns', 'Write tests for the Analytics Junction controller', 'Build one integration with a callout', 'Review one production class with a developer'] },
 ];
-export const STRONG = [['APIs', 5], ['Performance', 4], ['Reliability', 3], ['Team and mentoring', 3], ['Queues', 2]] as [string, number][];
+export const STRONG = [['CRM Analytics dashboards', 7], ['KPI design', 3], ['Work with stakeholders', 3], ['Data preparation', 3], ['SAQL', 4]] as [string, number][];
 
 export const PACK = [['Offer letter', true], ['Last three payslips', false], ['Degree certificate', true], ['Identity document', true]] as [string, boolean][];
 
 export const ASK = {
-  question: 'What did I do this quarter that made something faster?',
-  answer: 'Three things in your log made something measurably faster:',
+  question: 'What did I do this quarter that helped Sales and Marketing trust the same numbers?',
+  answer: 'Three things in your log point at that:',
   points: [
-    { text: 'Report export went from 40 s to 6 s after you moved it to a queue.', from: 'e14' },
-    { text: 'Nightly reports went from 50 minutes to 9 with incremental builds.', from: 'e6' },
-    { text: 'Local setup for new teammates went from a day to 20 minutes with your onboarding guide.', from: 'e10' },
+    { text: 'You wrote a KPI glossary with one definition for each number that Sales, Marketing and Service use.', from: 'e10' },
+    { text: 'You standardised how win rate and pipeline coverage are calculated across two sales dashboards.', from: 'e4' },
+    { text: 'You rebuilt the opportunity recipe after finding duplicate rows, so Sales Performance agrees with the source reports.', from: 'e12' },
   ],
-  none: 'I found nothing in your log about cost savings, so I left that out.',
-  ideas: ['What should I bring to my appraisal?', 'Which entries fit a "leadership" question?', 'What have I learned since October?', 'Summarise last week in three lines'],
+  none: 'I found nothing in your log that puts a number on the result, so I left that out.',
+  ideas: ['What should I bring to my appraisal?', 'Which entries fit a "stakeholder" question?', 'What have I learned about AI tools?', 'Summarise last week in three lines'],
 };
 
 export const IDEAS = [['Log from GitHub', 124, true], ['Weekly summary email', 31, false], ['Share a public page of your work', 58, false]] as [string, number, boolean][];
@@ -118,121 +105,171 @@ export const IDEAS = [['Log from GitHub', 124, true], ['Weekly summary email', 3
 // ---- Documents in folders ----
 export const FOLDERS = ['Offers and contracts', 'Payslips', 'Certificates', 'Identity', 'Resumes'];
 export const FILES = [
-  { name: 'Offer letter', folder: 'Offers and contracts', type: 'PDF', daysAgo: 13, kb: 184 },
-  { name: 'Employment contract', folder: 'Offers and contracts', type: 'PDF', daysAgo: 13, kb: 420 },
+  { name: 'Offer letter, Education First', folder: 'Offers and contracts', type: 'PDF', daysAgo: 230, kb: 184 },
+  { name: 'Employment contract, Education First', folder: 'Offers and contracts', type: 'PDF', daysAgo: 228, kb: 420 },
+  { name: 'Relieving letter, Twilio', folder: 'Offers and contracts', type: 'PDF', daysAgo: 240, kb: 96 },
   { name: 'December payslip', folder: 'Payslips', type: 'PDF', daysAgo: 1, kb: 92 },
   { name: 'November payslip', folder: 'Payslips', type: 'PDF', daysAgo: 25, kb: 91 },
   { name: 'October payslip', folder: 'Payslips', type: 'PDF', daysAgo: 56, kb: 90 },
-  { name: 'Cloud practitioner certificate', folder: 'Certificates', type: 'PDF', daysAgo: 52, kb: 410 },
-  { name: 'Degree certificate', folder: 'Certificates', type: 'Image', daysAgo: 72, kb: 1240 },
+  { name: 'Einstein Analytics ANC301, training certificate', folder: 'Certificates', type: 'PDF', daysAgo: 52, kb: 410 },
+  { name: 'Degree certificate, Bachelor of Engineering', folder: 'Certificates', type: 'Image', daysAgo: 72, kb: 1240 },
   { name: 'Passport', folder: 'Identity', type: 'Image', daysAgo: 72, kb: 2100 },
-  { name: 'Senior Backend Engineer, v3', folder: 'Resumes', type: 'PDF', daysAgo: 1, kb: 68 },
+  { name: 'GTM Salesforce Engineer, v3', folder: 'Resumes', type: 'PDF', daysAgo: 1, kb: 68 },
   { name: 'My old resume', folder: 'Resumes', type: 'Word', daysAgo: 80, kb: 54 },
 ];
 export const size = (kb: number) => (kb >= 1000 ? `${(kb / 1000).toFixed(1)} MB` : `${kb} KB`);
 
 // ---- Resume builder ----
 export const VERSIONS = [
-  { id: 'v3', name: 'Senior Backend Engineer', forJob: 'Sample Payments Co', when: 1, match: 82, note: 'tailored to the job description' },
-  { id: 'v2', name: 'Platform Engineer', forJob: 'Sample Cloud Co', when: 4, match: 74, note: 'tailored to the job role' },
+  { id: 'v3', name: 'GTM Salesforce Engineer', forJob: 'Sample SaaS Co', when: 1, match: 78, note: 'tailored to the job description' },
+  { id: 'v2', name: 'Senior CRM Analytics Developer', forJob: 'Sample Cloud Co', when: 4, match: 86, note: 'tailored to the job role' },
   { id: 'v1', name: 'General resume', forJob: 'no job', when: 12, match: 0, note: 'from your own text, plus the log' },
 ];
-export const THEMES = ['Classic', 'Modern', 'Bold', 'Compact'] as const;
-export const ACCENTS = ['#14161a', '#ff5a1f', '#1fa59c', '#2456c9', '#7a3fb0'];
-export const PAIRS = ['Clean', 'Editorial', 'Typewriter'] as const;
-export const SECTIONS = ['Summary', 'Experience', 'Projects', 'Skills', 'Education', 'Certificates'] as const;
-export type SectionName = (typeof SECTIONS)[number];
-export type Bullet = { text: string; from: string };
-/** One resume as the editor holds it. `work` is the company in WORK, so matching entries can be found. */
-export type Draft = { summary: string; experience: { work: string; title: string; years: string; bullets: Bullet[] }[]; projects: { name: string; what: string }[]; skills: string; education: string; certificates: string };
-export const DRAFT: Draft = {
-  summary: RESUME_BODY.summary,
-  experience: [
-    { work: 'Stripe', title: 'Backend engineer, Stripe', years: '2023 to now', bullets: [
-      { text: 'Cut report export time from 40 s to 6 s by moving the work to a queue.', from: 'e14' },
-      { text: 'Caught a rounding bug in a billing migration before release, preventing overcharges on yearly plans.', from: 'e12' },
-      { text: 'Added rate limits to the public API so two heavy clients no longer slowed everyone else.', from: 'e9' },
-      { text: 'Wrote the onboarding guide that took local setup from a day to 20 minutes.', from: 'e10' },
+export const ACCENTS = ['#14161a', '#ff5a1f', '#1fa59c', '#2456c9', '#7a3fb0', '#b5461c'];
+
+export const SECTION_TYPES = ['Summary', 'Experience', 'Projects', 'Skills', 'Education', 'Certifications', 'Achievements', 'Custom text'] as const;
+export type SectionType = (typeof SECTION_TYPES)[number];
+/** One line on the resume. `from` is the log entry it was written from, when there is one. */
+export type RLine = { id: string; text: string; from?: string };
+/** A job, a project or a degree. Dates are "MM/YYYY" or "YYYY"; `end` can also be "Present". */
+export type RItem = { id: string; title: string; org: string; place: string; start: string; end: string; lines: RLine[] };
+/** A section holds text, items or lines, depending on its type. The other two stay empty. */
+export type RSection = { id: string; type: SectionType; title: string; hidden?: boolean; text: string; items: RItem[]; lines: RLine[] };
+export type ResumeDoc = { name: string; title: string; contact: RLine[]; sections: RSection[] };
+
+const ln = (id: string, text: string, from?: string): RLine => ({ id, text, from });
+const tags = (prefix: string, all: string[]) => all.map((text, i) => ln(`${prefix}${i}`, text));
+export const RESUME_SKILLS = ['Salesforce', 'CRM Analytics', 'SAQL', 'Bindings', 'SQL', 'JSON', 'Claude Code', 'Sales Cloud', 'Service Cloud', 'CPQ', 'Data Modelling', 'n8n', 'Data Preparation', 'Salesforce Admin', 'Automation', 'UI/UX', 'Sales Operations', 'Apex', 'LWC', 'Business Intelligence', 'Pipeline Management', 'Business Analysis', 'Communication', 'Documentation', 'Requirement Gathering', 'User Stories'];
+export const RESUME: ResumeDoc = {
+  name: PERSON.name,
+  title: PERSON.role,
+  contact: [ln('c1', 'Budapest'), ln('c2', 'flexmywork.com/swarnil'), ln('c3', 'crmanalytics.imswarnil.com')],
+  sections: [
+    { id: 's-summary', type: 'Summary', title: 'Summary', text: SUMMARY, items: [], lines: [] },
+    { id: 's-exp', type: 'Experience', title: 'Experience', text: '', lines: [], items: [
+      { id: 'j1', title: 'Salesforce Engineer', org: 'Education First', place: 'Budapest', start: '05/2026', end: 'Present', lines: [
+        ln('j1a', 'Led the move from Qlik Sense to Salesforce CRM Analytics, checking every KPI against the old numbers.', 'e7'),
+        ln('j1b', 'Built Analytics Junction, an LWC and Apex hub that embeds CRM Analytics dashboards in one view with standard KPIs, help-desk tabs and in-app requests.', 'e14'),
+        ln('j1c', 'Delivered dashboards for Sales Performance, Sales Efficiency and Upsell, with exploration tables for detailed analysis.', 'e9'),
+        ln('j1d', 'Built marketing and SEO dashboards that link top-of-funnel activity to sales activity.', 'e6'),
+        ln('j1e', 'Standardised KPI calculations, fixed data-quality issues and rebuilt recipes and datasets with Sales, Marketing and Service stakeholders.', 'e4'),
+      ] },
+      { id: 'j2', title: 'Salesforce GTM Analytics Engineer', org: 'Twilio', place: 'Bangalore', start: '07/2022', end: '04/2026', lines: [
+        ln('j2a', 'Owned CRM Analytics for Sales Operations.'),
+        ln('j2b', 'Built AE productivity dashboards: Account Insight Cards, Performance Trackers and Cross-Sell Views.', 'r6'),
+        ln('j2c', 'Delivered Sales Performance, Customer Service, lead funnel, funnel-velocity, forecast, pipeline and opportunity dashboards, with advanced SAQL drill-downs.'),
+        ln('j2d', 'Launched Unified CPQ Insights, showing configuration and pricing in one view. Adopted team-wide.', 'r7'),
+        ln('j2e', 'Integrated Snowflake as the single source of truth and kept dashboards accurate through org restructures with cleanup and field-deprecation projects.', 'r5'),
+      ] },
+      { id: 'j3', title: 'Salesforce CRM Analytics Consultant', org: 'Cognizant', place: 'Bangalore', start: '08/2021', end: '06/2022', lines: [
+        ln('j3a', 'Redesigned and optimised CRM Analytics dashboards using SAQL, bindings, dataflows and recipes.', 'r3'),
+        ln('j3b', 'Turned requirements into dashboard designs and handled enhancements and fixes independently.'),
+      ] },
+      { id: 'j4', title: 'Salesforce Engineer', org: 'Accenture', place: 'Bangalore', start: '03/2018', end: '08/2021', lines: [
+        ln('j4a', 'Delivered CRM Analytics for Consumer Goods (Trade Promotion Management) and Telecom clients.'),
+        ln('j4b', 'Built dashboards for TPM packaged apps and Sales Cloud: datasets, dataflows, SAQL, bindings and dashboard JSON.', 'r2'),
+        ln('j4c', 'Handled data preparation, modelling and validation, and guided junior team members.', 'r1'),
+      ] },
     ] },
-    { work: 'Accenture', title: 'Software engineer, a global IT services firm', years: '2020 to 2023', bullets: [
-      { text: 'Built internal tools for a support team that cut ticket handling time.', from: 'r1' },
+    { id: 's-skills', type: 'Skills', title: 'Skills', text: '', items: [], lines: tags('k', RESUME_SKILLS) },
+    { id: 's-projects', type: 'Projects', title: 'Side projects', text: '', lines: [], items: [
+      { id: 'p1', title: 'CRM Analytics Academy', org: 'crmanalytics.imswarnil.com', place: '', start: '', end: '', lines: [ln('p1a', 'A CRM Analytics learning site with dashboards, lessons and examples.', 'e3')] },
+      { id: 'p2', title: 'Flexmywork', org: 'flexmywork.com', place: '', start: '', end: '', lines: [ln('p2a', 'A work log you can use to tailor your resume from what you worked on.')] },
     ] },
+    { id: 's-ach', type: 'Achievements', title: 'Key achievement', text: '', items: [], lines: [ln('a1', 'Tweek Week project: Unified CPQ Insights.', 'r7')] },
+    { id: 's-edu', type: 'Education', title: 'Education', text: '', lines: [], items: [
+      { id: 'd1', title: 'Bachelor of Engineering, Computer Science', org: 'LNCT Group of Colleges (RGPV)', place: 'Bhopal', start: '2013', end: '2017', lines: [] },
+    ] },
+    { id: 's-cert', type: 'Certifications', title: 'Training', text: '', items: [], lines: [ln('t1', 'Einstein Analytics ANC101, instructor-led'), ln('t2', 'Einstein Analytics ANC201, instructor-led'), ln('t3', 'Einstein Analytics ANC301, instructor-led')] },
   ],
-  projects: [{ name: 'Faster reports', what: 'Moved slow report jobs to queues and incremental builds.' }],
-  skills: RESUME_BODY.skills.join(', '),
-  education: 'B.Tech, Computer Science · a sample university · 2019',
-  certificates: 'Cloud practitioner certificate · 2026',
 };
-export const EDUCATION = 'B.Tech, Computer Science · a sample university · 2019';
 
 // ---- Jobs: read from a link, and companies to aim for ----
-export const FOUND = { url: 'https://careers.example.com/jobs/senior-backend-engineer', title: 'Senior Backend Engineer', company: 'Sample Payments Co', place: 'Remote, India', match: 82, asks: [['Queues and background jobs', true], ['API design', true], ['Incident response', true], ['Kubernetes', false], ['Go', false]] as [string, boolean][] };
+export const FOUND = { url: 'https://careers.example.com/jobs/gtm-salesforce-engineer', title: 'GTM Salesforce Engineer', company: 'Sample SaaS Co', place: 'Remote, Europe', match: 78, asks: [['CRM Analytics', true], ['Sales Operations dashboards', true], ['CPQ', true], ['Apex and LWC', true], ['Revenue Cloud', false], ['Agentforce', false]] as [string, boolean][] };
 export const COMPANIES = [
-  { name: 'Sample Payments Co', why: 'Payments at scale; strong engineering blog', open: 3, ready: 82, gap: ['Kubernetes', 'Go'], next: 'Interview on Thursday' },
-  { name: 'Sample Cloud Co', why: 'Platform team, remote first', open: 5, ready: 74, gap: ['Kubernetes'], next: 'Applied 4 days ago' },
-  { name: 'Sample Maps Co', why: 'The one you most want to work at', open: 1, ready: 58, gap: ['System design', 'Go', 'Large-scale data'], next: 'Watching for a backend role' },
+  { name: 'Sample SaaS Co', why: 'A go-to-market systems team that owns Salesforce end to end', open: 3, ready: 78, gap: ['Revenue Cloud', 'Agentforce'], next: 'Interview on Thursday' },
+  { name: 'Sample Cloud Co', why: 'A large CRM Analytics practice, hybrid in Budapest', open: 5, ready: 86, gap: ['Einstein Discovery'], next: 'Applied 4 days ago' },
+  { name: 'Sample Tools Co', why: 'The one you most want: AI automation for sales teams', open: 1, ready: 48, gap: ['Agentforce', 'Python', 'Prompt design'], next: 'Watching for a GTM role' },
 ];
 
 // ---- Profile and the resume you already have ----
 export const PROFILE = {
-  headline: 'Backend engineer, 5 years. I make slow things fast.',
-  place: 'city, country', links: ['github', 'linkedin', 'personal site'],
-  work: WORK.filter((w) => w.role).map((w) => [w.role, `${w.name} · ${w.industry}`, w.years]),
-  skills: ['APIs', 'Queues', 'PostgreSQL', 'Python', 'Performance', 'Code review', 'Mentoring'],
+  headline: 'Salesforce and CRM Analytics engineer, 7+ years. I turn sales data into dashboards people use.',
+  place: 'Budapest', links: ['crmanalytics.imswarnil.com', 'flexmywork.com'],
+  work: WORK.filter((w) => w.role).map((w) => [`${w.role}, ${w.name}`, `${w.industry} · ${w.place}`, w.years]),
+  skills: ['CRM Analytics', 'SAQL', 'Data Preparation', 'Sales Operations', 'CPQ', 'Apex', 'LWC', 'Data Modelling', 'Sales Cloud', 'Service Cloud', 'n8n', 'Claude Code'],
 };
-export const BASE_RESUME = `SAMPLE PERSON
-Backend engineer · city, country · email · link
+export const BASE_RESUME = `SWARNIL S.
+Salesforce Engineer
 
 SUMMARY
-Backend engineer with five years of experience building APIs and data pipelines.
+${SUMMARY}
 
 EXPERIENCE
-Backend engineer, Stripe (2023 to now)
-- Own the reporting and billing services
-- On-call for the public API
+Salesforce Engineer, Education First, Budapest (05/2026 to present)
+- Led the move from Qlik Sense to Salesforce CRM Analytics
+- Built Analytics Junction, an LWC and Apex hub embedding CRM Analytics dashboards in one view
+- Dashboards for Sales Performance, Sales Efficiency and Upsell
+- Marketing and SEO dashboards linking top-of-funnel to sales activity
+- Standardised KPI calculations, fixed data-quality issues, rebuilt recipes and datasets
 
-Software engineer, Accenture (2020 to 2023)
-- Moved a retail client's order system to the cloud
-- Built internal tools for the support team
+Salesforce GTM Analytics Engineer, Twilio, Bangalore (07/2022 to 04/2026)
+- CRM Analytics owner for Sales Operations
+- AE productivity dashboards: Account Insight Cards, Performance Trackers, Cross-Sell Views
+- Lead funnel, funnel-velocity, forecast, pipeline and opportunity dashboards
+- Launched Unified CPQ Insights, adopted team-wide
+- Integrated Snowflake as single source of truth
+
+Salesforce CRM Analytics Consultant, Cognizant, Bangalore (08/2021 to 06/2022)
+- Redesigned and optimised CRM Analytics dashboards (SAQL, bindings, dataflows, recipes)
+- Turned requirements into dashboard designs
+
+Salesforce Engineer, Accenture, Bangalore (03/2018 to 08/2021)
+- CRM Analytics for Consumer Goods (Trade Promotion Management) and Telecom
+- Dashboards for TPM packaged apps and Sales Cloud
+- Data preparation, modelling, validation; guided junior team members
 
 EDUCATION
-B.Tech, Computer Science, a sample university, 2019
+Bachelor of Engineering, Computer Science, LNCT Group of Colleges (RGPV), Bhopal, 2013 to 2017
+
+TRAINING AND ACHIEVEMENTS
+Tweek Week project: Unified CPQ Insights
+Einstein Analytics ANC101, ANC201, ANC301 (instructor-led)
 
 SKILLS
-Python, PostgreSQL, queues, APIs`;
+${RESUME_SKILLS.join(', ')}`;
 
 // ---- Ask your log: saved chats. Only the newest CHATS_KEPT are kept; older ones are deleted. ----
 export const CHATS_KEPT = 5;
 export type Chat = { id: string; title: string; daysAgo: number; turns: number };
 export const CHATS: Chat[] = [
-  { id: 'c5', title: 'What made something faster this quarter?', daysAgo: 0, turns: 2 },
+  { id: 'c5', title: 'What helped Sales and Marketing trust the same numbers?', daysAgo: 0, turns: 2 },
   { id: 'c4', title: 'What should I bring to my appraisal?', daysAgo: 2, turns: 6 },
-  { id: 'c3', title: 'Entries that fit a leadership question', daysAgo: 5, turns: 4 },
+  { id: 'c3', title: 'Entries that fit a stakeholder question', daysAgo: 5, turns: 4 },
   { id: 'c2', title: 'Summarise last week in three lines', daysAgo: 8, turns: 2 },
-  { id: 'c1', title: 'What have I learned since October?', daysAgo: 13, turns: 4 },
+  { id: 'c1', title: 'What have I learned about AI tools?', daysAgo: 13, turns: 4 },
 ];
-export const USAGE = [['Questions to your log today', 6, 30, ''], ['Chats kept', 5, 5, 'the oldest is deleted when you start a new one'], ['Resumes tailored this month', 3, 10, ''], ['Storage for documents', 4.7, 200, 'MB']] as [string, number, number, string][];
+export const USAGE = [['Questions to your log today', 6, 30, ''], ['Chats kept', 5, 5, 'the oldest is deleted when you start a new one'], ['Resumes tailored this month', 3, 10, ''], ['Storage for documents', 4.9, 200, 'MB']] as [string, number, number, string][];
 
 // ---- Career roadmap: from what the log shows to the role the person wants ----
 export type Stage = { when: string; title: string; why: string; proof?: string; skills: string[]; project?: { name: string; what: string; tech: string[] }; steps: string[]; done: number };
 export const ROADMAPS: Record<string, { from: string; ready: number; months: number; stages: Stage[] }> = {
-  'Senior backend engineer': { from: 'Backend engineer', ready: 62, months: 9, stages: [
-    { when: 'Today', title: 'What your log already proves', why: 'Start from strength. These are the things you can already show with dates and numbers.', proof: '12 entries: 5 on APIs, 4 on performance, 3 on reliability', skills: ['APIs', 'Performance', 'Reliability', 'Code review'], steps: ['Keep logging a line a day', 'Tag entries with the project'], done: 2 },
-    { when: 'Months 1 to 3', title: 'Run things in production yourself', why: 'Two of your three target jobs ask for Kubernetes, and your log has one entry on it.', skills: ['Kubernetes', 'Docker', 'Observability'], project: { name: 'Ship one of your services to a test cluster', what: 'Take the report export service, containerise it, deploy it, add dashboards and an alert.', tech: ['Docker', 'Kubernetes', 'Grafana'] }, steps: ['Finish the Kubernetes course', 'Deploy the service', 'Break it on purpose and fix it', 'Write it up in your log'], done: 1 },
-    { when: 'Months 4 to 6', title: 'Design systems, not only features', why: 'Senior interviews are mostly system design. You have shadowed one.', skills: ['System design', 'Trade-offs', 'Writing design documents'], project: { name: 'Design and build a rate limiter', what: 'Write the design document first, get it reviewed, then build it as a small service in Go.', tech: ['Go', 'Redis', 'Load testing'] }, steps: ['Write one design document at work', 'Build the rate limiter', 'Two mock design interviews'], done: 0 },
-    { when: 'Months 7 to 9', title: 'Lead beyond your own work', why: 'The step to senior is being trusted with other people\'s outcomes.', proof: 'You already have 3 entries on mentoring and onboarding', skills: ['Leading a project', 'Mentoring', 'Incident command'], project: { name: 'Own one project end to end', what: 'Ask to lead the next billing migration: plan it, split the work, report on it.', tech: ['Planning', 'Stakeholder updates'] }, steps: ['Lead one project', 'Mentor one teammate for a quarter', 'Run one incident review'], done: 1 },
+  'GTM Salesforce engineer': { from: 'Salesforce Engineer', ready: 72, months: 6, stages: [
+    { when: 'Today', title: 'What your log already proves', why: 'Start from strength. Sales Operations dashboards, CPQ insights and KPI work are the core of a go-to-market role.', proof: 'entries on sales dashboards, KPI definitions, CPQ and work with Sales, Marketing and Service', skills: ['CRM Analytics', 'Sales Operations', 'CPQ', 'KPI design'], steps: ['Keep logging a line a day', 'Tag entries with the project'], done: 2 },
+    { when: 'Months 1 to 2', title: 'Own more of the platform', why: 'GTM roles ask for Apex, LWC and automation, not only analytics. Your log shows one LWC and Apex project.', skills: ['Apex', 'LWC', 'Flows'], project: { name: 'Extend Analytics Junction', what: 'Add a request queue with an Apex trigger and tests, so requests are routed without anyone doing it by hand.', tech: ['Apex', 'LWC', 'Flows'] }, steps: ['Write tests for the controller', 'Build the request queue', 'Have a developer review it', 'Write it up in your log'], done: 1 },
+    { when: 'Months 3 to 4', title: 'Quote-to-cash beyond dashboards', why: 'Two of your matched jobs ask for Revenue Cloud. Your log shows CPQ insight work, not setup.', skills: ['Revenue Cloud', 'CPQ setup', 'Pricing rules'], project: { name: 'Rebuild one CPQ insight on Revenue Cloud', what: 'Set up products and pricing in a sandbox, then rebuild one view from Unified CPQ Insights on its data.', tech: ['Revenue Cloud', 'CRM Analytics'] }, steps: ['Read how Revenue Cloud differs from CPQ', 'Set up a sandbox', 'Rebuild the view'], done: 0 },
+    { when: 'Months 5 to 6', title: 'Make the move', why: 'Apply with a log that shows the last year of go-to-market work, dated.', skills: ['Interviewing', 'Telling the story'], steps: ['Tailor a resume for each role', 'Practise the three likely questions', 'Apply to three roles'], done: 1 },
   ] },
-  'Engineering manager': { from: 'Backend engineer', ready: 38, months: 14, stages: [
-    { when: 'Today', title: 'What your log already proves', why: 'Managers are chosen from people who already help the team work better.', proof: '3 entries: onboarding guide, a team session, pairing on on-call', skills: ['Mentoring', 'Onboarding', 'Teaching'], steps: ['Log every time you unblock someone'], done: 1 },
-    { when: 'Months 1 to 4', title: 'Lead work without the title', why: 'Show you can get a result through other people.', skills: ['Planning', 'Delegating', 'Giving feedback'], project: { name: 'Lead a three-person project', what: 'Scope it, split it, run the weekly check-in and write the status notes.', tech: ['Roadmaps', 'Status updates'] }, steps: ['Ask your manager for a project to lead', 'Run the check-ins', 'Collect feedback at the end'], done: 0 },
-    { when: 'Months 5 to 9', title: 'Learn the people side', why: 'Your log shows no hiring or one-to-one experience yet.', skills: ['Interviewing', 'One-to-ones', 'Hard conversations'], project: { name: 'Join the interview panel', what: 'Shadow five interviews, then run five. Mentor an intern for a term.', tech: ['Structured interviews'] }, steps: ['Get interview training', 'Mentor an intern', 'Read two books on managing, log what you try'], done: 0 },
-    { when: 'Months 10 to 14', title: 'Take the team', why: 'Move when a lead role opens, with a log that shows a year of doing the job already.', skills: ['Hiring', 'Team goals', 'Budgets'], steps: ['Tell your manager the goal', 'Act as lead during a leave cover', 'Apply inside first'], done: 0 },
+  'CRM Analytics lead': { from: 'Salesforce Engineer', ready: 64, months: 9, stages: [
+    { when: 'Today', title: 'What your log already proves', why: 'You already deliver analytics projects end to end and have guided junior team members.', proof: 'entries on a KPI glossary, a team walkthrough and standard KPI calculations', skills: ['Delivery', 'KPI design', 'Documentation'], steps: ['Log every time you unblock someone'], done: 1 },
+    { when: 'Months 1 to 4', title: 'Lead work without the title', why: 'Show you can get a result through other people.', skills: ['Planning', 'Reviewing', 'Giving feedback'], project: { name: 'Lead the next dashboard release', what: 'Scope it with stakeholders, split the work, review the recipes and SAQL, write the release note.', tech: ['Roadmaps', 'Reviews'] }, steps: ['Ask for a release to lead', 'Run the reviews', 'Collect feedback at the end'], done: 0 },
+    { when: 'Months 5 to 9', title: 'Set the standards', why: 'A lead decides how the team builds, not only what.', skills: ['Dataset design standards', 'Governance', 'Mentoring'], project: { name: 'Write the team guide', what: 'How datasets are named, how KPIs are defined and how a dashboard is reviewed before release.', tech: ['Documentation'] }, steps: ['Draft the guide', 'Mentor one teammate for a quarter', 'Present it to the team'], done: 0 },
   ] },
-  'Machine learning engineer': { from: 'Backend engineer', ready: 24, months: 16, stages: [
-    { when: 'Today', title: 'What your log already proves', why: 'Data pipelines and fast services are half of this job.', proof: '4 entries on performance and data jobs', skills: ['Python', 'Data pipelines', 'APIs'], steps: ['Tag data work in your log'], done: 1 },
-    { when: 'Months 1 to 5', title: 'The foundations', why: 'Nothing in your log shows statistics or model training yet.', skills: ['Statistics', 'Model training', 'Evaluation'], project: { name: 'Predict slow report exports', what: 'Use your own service logs to train a small model that predicts which exports will be slow.', tech: ['Python', 'scikit-learn', 'Notebooks'] }, steps: ['One course on machine learning basics', 'Build the model', 'Write up what did not work'], done: 0 },
-    { when: 'Months 6 to 11', title: 'Models in production', why: 'This is where your backend experience makes you unusual.', skills: ['Serving models', 'Monitoring drift', 'Feature stores'], project: { name: 'Serve the model behind an API', what: 'Deploy it, watch it, retrain it on a schedule.', tech: ['FastAPI', 'Docker', 'Pipelines'] }, steps: ['Deploy the model', 'Add monitoring', 'Present it to your team'], done: 0 },
-    { when: 'Months 12 to 16', title: 'Make the move', why: 'An internal move is the easiest first step.', skills: ['Language models', 'Retrieval', 'Experiment design'], steps: ['Join a project with the data team', 'Build one retrieval feature', 'Apply with a log that shows a year of it'], done: 0 },
+  'AI automation engineer': { from: 'Salesforce Engineer', ready: 34, months: 12, stages: [
+    { when: 'Today', title: 'What your log already proves', why: 'You know the data and the people who use it. That is the hard half.', proof: '2 entries: Claude Code on an Apex controller, a first n8n flow', skills: ['Claude Code', 'n8n', 'Salesforce data'], steps: ['Tag AI work in your log'], done: 1 },
+    { when: 'Months 1 to 4', title: 'Automate your own work first', why: 'Nothing in your log shows an automation that runs every week yet.', skills: ['n8n', 'APIs', 'Prompt design'], project: { name: 'A weekly dataset check', what: 'A flow that checks each dataset refresh, compares key totals with last week and writes a short note.', tech: ['n8n', 'Salesforce API', 'Claude'] }, steps: ['Build the flow', 'Run it for a month', 'Write up what it caught'], done: 1 },
+    { when: 'Months 5 to 8', title: 'Agents inside Salesforce', why: 'Matched jobs ask for Agentforce. Your log has nothing on it.', skills: ['Agentforce', 'Actions', 'Testing agents'], project: { name: 'An agent that answers dashboard questions', what: 'In a sandbox, an agent that answers "where do I find this number" from the KPI glossary.', tech: ['Agentforce', 'Apex'] }, steps: ['Try Agentforce in a sandbox', 'Build the agent', 'Show it to two stakeholders'], done: 0 },
+    { when: 'Months 9 to 12', title: 'Make the move', why: 'An internal project is the easiest first step.', skills: ['Python basics', 'Evaluation'], steps: ['Join one AI project at work', 'Apply with a log that shows a year of it'], done: 0 },
   ] },
 };
 
@@ -240,27 +277,33 @@ export const ROADMAPS: Record<string, { from: string; ready: number; months: num
 export const PROJECT_TYPES = ['Company project', 'Side project'] as const;
 export type Project = { name: string; company: string; type: (typeof PROJECT_TYPES)[number]; what: string; features: string[]; tech: string[]; skills: string[]; links: string[]; dates: string };
 export const PROJECT_INFO: Project[] = [
-  { name: 'Faster reports', company: 'Stripe', type: 'Company project', what: 'Reports that took minutes now take seconds. Exports run in a queue and nightly jobs build only what changed.', features: ['Report export in a background queue', 'Incremental nightly builds', 'Progress shown while an export runs'], tech: ['Python', 'PostgreSQL', 'Queues'], skills: ['Performance', 'Queues', 'Data pipelines'], links: ['pull request 482'], dates: 'Oct 2026 to now' },
-  { name: 'Billing migration', company: 'Stripe', type: 'Company project', what: 'Moving yearly and monthly plans to the new billing tables without changing what anyone pays.', features: ['Review of the migration scripts', 'Rounding checks for yearly plans'], tech: ['PostgreSQL', 'Python'], skills: ['Code review', 'Data migration'], links: ['pull request 476'], dates: 'Nov 2026 to now' },
-  { name: 'Public API', company: 'Stripe', type: 'Company project', what: 'The API that customers build on. Work here is about keeping it fast and fair for everyone.', features: ['Rate limits per client', 'One shared retry library for three services', 'Incident review after the checkout outage'], tech: ['Python', 'Redis', 'OpenAPI'], skills: ['APIs', 'Reliability', 'Incident response'], links: ['pull request 470', 'pull request 455'], dates: 'Mar 2025 to now' },
-  { name: 'Team and onboarding', company: 'Stripe', type: 'Company project', what: 'Everything that helps the team work better: guides, sessions and pairing.', features: ['Onboarding guide for local setup', 'Session on reading query plans', 'Notes on the three confusing alerts'], tech: ['Docs', 'PostgreSQL'], skills: ['Mentoring', 'Writing docs', 'Teaching'], links: ['onboarding guide'], dates: 'Jun 2024 to now' },
-  { name: 'Retail client migration', company: 'Accenture', type: 'Company project', what: 'A retail client moved its order system to the cloud with no downtime during the switch.', features: ['Cut-over plan with a rollback', 'Data copied and checked in stages'], tech: ['Java', 'Cloud', 'SQL'], skills: ['Cloud migration', 'Planning'], links: [], dates: '2022 to 2023' },
-  { name: 'Support tooling', company: 'Accenture', type: 'Company project', what: 'Internal tools that let a support team answer tickets faster.', features: ['Ticket search across systems', 'Saved replies'], tech: ['Java', 'SQL'], skills: ['Internal tools', 'Working with support'], links: [], dates: '2020 to 2022' },
-  { name: 'Learning', company: 'Personal', type: 'Side project', what: 'Courses, reading and interviews sat in on. What you are learning outside the day job.', features: ['Kubernetes course', 'Notes on queue retries', 'Shadowed a system design interview'], tech: ['Kubernetes', 'Docker'], skills: ['Kubernetes', 'System design'], links: [], dates: 'Sep 2026 to now' },
-  { name: 'Rate limiter in Go', company: 'Personal', type: 'Side project', what: 'A small rate limiter service, built to learn Go and to practise writing a design document first.', features: ['Design document', 'Token bucket per client'], tech: ['Go', 'Redis', 'Load testing'], skills: ['Go', 'System design'], links: ['github'], dates: 'Planned for Jan 2027' },
+  { name: 'Analytics Junction', company: 'Education First', type: 'Company project', what: 'One place in Salesforce for every CRM Analytics dashboard: standard KPIs, help-desk tabs and requests, without leaving the app.', features: ['Dashboards embedded in one view', 'Standard KPIs on top', 'Help-desk tabs', 'In-app requests'], tech: ['LWC', 'Apex', 'CRM Analytics'], skills: ['Apex and LWC', 'UI/UX', 'CRM Analytics'], links: ['Analytics Junction'], dates: 'Aug 2026 to now' },
+  { name: 'Qlik Sense to CRM Analytics', company: 'Education First', type: 'Company project', what: 'Moving reporting from Qlik Sense to Salesforce CRM Analytics, with every KPI checked against the old numbers.', features: ['Recipes and datasets rebuilt', 'KPI glossary shared by three teams', 'Old and new numbers compared'], tech: ['CRM Analytics', 'Recipes', 'Qlik Sense'], skills: ['Data preparation', 'KPI design', 'Migration'], links: ['KPI glossary'], dates: 'May 2026 to now' },
+  { name: 'Sales dashboards', company: 'Education First', type: 'Company project', what: 'Sales Performance, Sales Efficiency and Upsell dashboards, each with an exploration table for the detail behind a total.', features: ['Sales Performance', 'Sales Efficiency', 'Upsell', 'Exploration tables'], tech: ['CRM Analytics', 'SAQL', 'Bindings'], skills: ['SAQL', 'KPI design', 'Sales Operations'], links: ['Upsell dashboard', 'opportunity recipe'], dates: 'Jun 2026 to now' },
+  { name: 'Marketing and SEO dashboards', company: 'Education First', type: 'Company project', what: 'Dashboards that link top-of-funnel marketing and SEO activity to what Sales does next.', features: ['SEO pages linked to pipeline', 'Funnel from visit to sales activity'], tech: ['CRM Analytics', 'Recipes'], skills: ['Marketing analytics', 'Data modelling'], links: [], dates: 'Sep 2026 to now' },
+  { name: 'Unified CPQ Insights', company: 'Twilio', type: 'Company project', what: 'Configuration and pricing in one view for the sales team. A Tweek Week project that the whole team adopted.', features: ['Config and pricing in one view', 'Drill-down by quote'], tech: ['CRM Analytics', 'CPQ', 'SAQL'], skills: ['CPQ', 'SAQL', 'Sales Operations'], links: [], dates: '2025' },
+  { name: 'AE productivity dashboards', company: 'Twilio', type: 'Company project', what: 'What an account executive needs each morning: Account Insight Cards, Performance Trackers and Cross-Sell Views.', features: ['Account Insight Cards', 'Performance Trackers', 'Cross-Sell Views'], tech: ['CRM Analytics', 'SAQL', 'Bindings'], skills: ['Sales Operations', 'UI/UX'], links: [], dates: '2023 to 2025' },
+  { name: 'Snowflake as one source', company: 'Twilio', type: 'Company project', what: 'Snowflake became the single source of truth for Sales Operations dashboards, kept accurate through org restructures.', features: ['Snowflake integration', 'Cleanup projects', 'Field deprecation'], tech: ['Snowflake', 'CRM Analytics', 'SQL'], skills: ['Data modelling', 'Data quality'], links: [], dates: '2022 to 2024' },
+  { name: 'Dashboard redesign', company: 'Cognizant', type: 'Company project', what: 'Existing CRM Analytics dashboards redesigned and made faster, from requirement to release.', features: ['Dashboard designs from requirements', 'Enhancements and fixes'], tech: ['SAQL', 'Bindings', 'Dataflows', 'Recipes'], skills: ['SAQL', 'Requirement gathering'], links: [], dates: '2021 to 2022' },
+  { name: 'Trade Promotion Management analytics', company: 'Accenture', type: 'Company project', what: 'CRM Analytics for consumer goods clients, built on the Trade Promotion Management packaged apps.', features: ['Datasets and dataflows', 'Dashboards in dashboard JSON'], tech: ['Einstein Analytics', 'SAQL', 'JSON'], skills: ['Data preparation', 'Data modelling'], links: [], dates: '2018 to 2021' },
+  { name: 'Telecom Sales Cloud dashboards', company: 'Accenture', type: 'Company project', what: 'Sales Cloud dashboards for a telecom client, with validation of the data behind them.', features: ['Sales Cloud dashboards', 'Data validation'], tech: ['Sales Cloud', 'Einstein Analytics'], skills: ['Sales Cloud', 'Mentoring'], links: [], dates: '2018 to 2021' },
+  { name: 'CRM Analytics Academy', company: 'Personal', type: 'Side project', what: 'A CRM Analytics learning site with dashboards, lessons and examples.', features: ['Lessons', 'Example dashboards', 'SAQL and bindings walkthroughs'], tech: ['CRM Analytics', 'SAQL', 'Bindings'], skills: ['Teaching', 'Writing docs'], links: ['crmanalytics.imswarnil.com'], dates: 'Ongoing' },
+  { name: 'Flexmywork', company: 'Personal', type: 'Side project', what: 'A work log you can use to tailor your resume from what you worked on.', features: ['A line a day', 'Resume tailored from the log', 'Public page of your work'], tech: ['Claude Code', 'AWS', 'Astro', 'Expo'], skills: ['Product', 'AI tools'], links: ['flexmywork.com'], dates: 'Ongoing' },
+  { name: 'Learning', company: 'Personal', type: 'Side project', what: 'Courses, reading and experiments. What you are learning outside the day job.', features: ['Claude Code on an Apex class', 'A first n8n flow'], tech: ['Claude Code', 'n8n'], skills: ['AI tools', 'Automation'], links: [], dates: 'Oct 2026 to now' },
 ];
 
 // ---- Jobs matched to the profile. A skill counts when log entries carry one of its tags. ----
 export const LOG_SKILLS: Record<string, string[]> = {
-  APIs: ['api'], Queues: ['queues'], Performance: ['performance'], Reliability: ['reliability', 'on-call'], 'Incident response': ['incident', 'on-call'],
-  'Code review': ['review'], Mentoring: ['team'], Kubernetes: ['kubernetes'], 'Data pipelines': ['data'], 'Writing docs': ['docs'], 'Cloud migration': ['migration', 'cloud'],
+  'CRM Analytics': ['crm-analytics', 'dashboards'], SAQL: ['saql'], 'Data preparation': ['data-prep', 'recipes'], 'Data modelling': ['data-modelling'],
+  'Sales Operations': ['sales'], 'KPI design': ['kpi'], 'Work with stakeholders': ['stakeholders'], 'Apex and LWC': ['apex', 'lwc'], CPQ: ['cpq'],
+  Snowflake: ['snowflake'], 'Marketing analytics': ['marketing'], Automation: ['automation', 'n8n'], 'AI tools': ['ai', 'claude-code'], 'Data quality': ['data-quality'], Documentation: ['docs'],
 };
 export const OPENINGS = [
-  { title: 'Senior Backend Engineer, Payments', company: 'Sample Payments Co', place: 'Remote, India', posted: 2, asks: ['APIs', 'Queues', 'Reliability', 'Incident response', 'Kubernetes', 'Go'] },
-  { title: 'Backend Engineer, Developer Tools', company: 'Sample Tools Co', place: 'Hybrid', posted: 1, asks: ['APIs', 'Performance', 'Code review', 'Writing docs', 'Mentoring'] },
-  { title: 'Platform Engineer', company: 'Sample Cloud Co', place: 'Remote', posted: 4, asks: ['Kubernetes', 'Reliability', 'Performance', 'Terraform'] },
-  { title: 'Engineering Manager, Billing', company: 'Sample Retail Co', place: 'On site', posted: 6, asks: ['Mentoring', 'Hiring', 'Incident response', 'Planning'] },
-  { title: 'Data Engineer', company: 'Sample Health Co', place: 'Remote', posted: 3, asks: ['Data pipelines', 'Performance', 'Python', 'Spark', 'Airflow'] },
+  { title: 'GTM Salesforce Engineer', company: 'Sample SaaS Co', place: 'Remote, Europe', posted: 2, asks: ['CRM Analytics', 'Sales Operations', 'CPQ', 'Apex and LWC', 'Data modelling', 'Revenue Cloud'] },
+  { title: 'Senior CRM Analytics Developer', company: 'Sample Cloud Co', place: 'Hybrid, Budapest', posted: 1, asks: ['CRM Analytics', 'SAQL', 'Data preparation', 'KPI design', 'Work with stakeholders'] },
+  { title: 'Revenue Operations Analyst', company: 'Sample Payments Co', place: 'Remote', posted: 4, asks: ['Sales Operations', 'KPI design', 'Snowflake', 'Marketing analytics', 'dbt'] },
+  { title: 'Salesforce Developer', company: 'Sample Retail Co', place: 'On site', posted: 6, asks: ['Apex and LWC', 'Automation', 'Data quality', 'Flows', 'Integrations'] },
+  { title: 'AI Automation Engineer, GTM', company: 'Sample Tools Co', place: 'Remote', posted: 3, asks: ['AI tools', 'Automation', 'CRM Analytics', 'Agentforce', 'Python'] },
 ];
 /** How much of a job the log shows. Two or more entries on a skill count in full, one counts half. Private entries are not counted. */
 export function matchJob(asks: string[], entries: Entry[]) {
@@ -268,25 +311,40 @@ export function matchJob(asks: string[], entries: Entry[]) {
   return { rows, percent: Math.round((rows.reduce((sum, r) => sum + Math.min(r.n, 2), 0) / (asks.length * 2)) * 100) };
 }
 
-// ---- Goals ----
-export const GOAL_TYPES = ['Learn a skill', 'Earn a certificate', 'Target a company', 'Reach a role'] as const;
-export type Goal = { id: string; type: (typeof GOAL_TYPES)[number]; title: string; due: string; why: string; steps: { text: string; done: boolean }[] };
-const inDays = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+// ---- Goals: four kinds, each with its own fields ----
+export const GOAL_KINDS = ['Job switch', 'Target company', 'Certification', 'Learn a new skill'] as const;
+export type GoalKind = (typeof GOAL_KINDS)[number];
+/** `due` is "Mon YYYY". `proof` lists log entries that support the goal; `missing` is what the log does not show yet. */
+export type Goal = { id: string; kind: GoalKind; title: string; due: string; why: string; fields: Record<string, string>; steps: { text: string; done: boolean }[]; proof: string[]; missing: string[] };
 const steps = (all: string[], done: number) => all.map((text, i) => ({ text, done: i < done }));
 export const GOALS: Goal[] = [
-  { id: 'g1', type: 'Learn a skill', title: 'Kubernetes', due: inDays(70), why: 'Asked for in 2 of your matched jobs. Your log has one entry on it.', steps: steps(SKILLS[0].steps, 2) },
-  { id: 'g2', type: 'Earn a certificate', title: 'Cloud architect certificate, associate level', due: inDays(120), why: 'Backs up the cloud work from your earlier job, which your log can only describe.', steps: steps(['Book the exam date', 'Finish the official course', 'Two practice exams above 80%', 'Sit the exam', 'Add the certificate to Documents'], 1) },
-  { id: 'g3', type: 'Target a company', title: 'Sample Maps Co', due: inDays(180), why: 'The one you most want to work at. Your log makes you 58% ready today.', steps: steps(['Add it to target companies', 'Close the system design gap', 'Build the rate limiter in Go', 'Tailor a resume for a backend role', 'Apply when a role opens'], 1) },
-  { id: 'g4', type: 'Reach a role', title: 'Senior backend engineer', due: inDays(270), why: 'Your career roadmap puts you 62% of the way there.', steps: steps(['Tell your manager the goal', 'Lead one project end to end', 'Write one design document at work', 'Mentor one teammate for a quarter', 'Ask for the promotion review'], 1) },
+  { id: 'g1', kind: 'Job switch', title: 'GTM Salesforce engineer', due: 'Jun 2027', why: 'Your sales operations, CPQ and KPI work is what a go-to-market team hires for.',
+    fields: { 'Role you want': 'GTM Salesforce Engineer', 'Where': 'Remote in Europe, or Budapest', 'Kind of company': 'A software company with its own sales operations team', 'Notice period': '2 months' },
+    steps: steps(['Bring the general resume up to date from the log', 'Tailor a resume for a GTM role', 'Save five jobs that match', 'Apply to three of them', 'Practise the three likely interview questions', 'First interview'], 3), proof: ['r7', 'r6', 'e4', 'e9', 'e14'], missing: ['Revenue Cloud setup', 'Agentforce', 'Apex beyond controllers'] },
+  { id: 'g2', kind: 'Target company', title: 'Sample Tools Co', due: 'Sep 2027', why: 'The one you most want: AI automation for sales teams. Your log makes you 48% ready today.',
+    fields: { 'Company': 'Sample Tools Co', 'Role there': 'AI Automation Engineer, GTM', 'Why this company': 'They build what I want to learn next, for the people I already work with', 'Someone you know there': 'Nobody yet' },
+    steps: steps(['Add it to target companies', 'Follow their open roles', 'Build one automation that runs every week', 'Try Agentforce in a sandbox', 'Tailor a resume when a GTM role opens', 'Apply'], 2), proof: ['e8', 'e11', 'e6'], missing: ['Agentforce', 'Python', 'Prompt design'] },
+  { id: 'g3', kind: 'Certification', title: 'CRM Analytics and Einstein Discovery Consultant', due: 'Mar 2027', why: 'Puts a name on seven years of CRM Analytics work. Your training so far is instructor-led courses, not a certification.',
+    fields: { 'Certification': 'CRM Analytics and Einstein Discovery Consultant', 'Given by': 'Salesforce', 'Study material': 'Trailhead, and the notes from ANC301', 'Exam booked': 'Not yet' },
+    steps: steps(['Read the exam guide', 'Finish the Trailhead trail', 'Build one Einstein Discovery story', 'Two practice exams', 'Book and sit the exam', 'Add the certificate to Documents'], 2), proof: ['e12', 'e9', 'r3', 'e3'], missing: ['Einstein Discovery stories', 'Security and sharing in depth'] },
+  { id: 'g4', kind: 'Learn a new skill', title: 'AI tooling: Claude Code and n8n', due: 'Feb 2027', why: 'Asked for in your matched jobs, and the fastest way to take routine checks off your week.',
+    fields: { 'Skill': 'AI tooling: Claude Code and n8n', 'Level to reach': 'Used every week at work', 'Hours a week': '3', 'How you will prove it': 'One automated dataset check running for a month' },
+    steps: steps(SKILLS[0].steps, 2), proof: ['e11', 'e8'], missing: ['An automation that runs every week', 'Agentforce'] },
 ];
 
-// ---- Public profile at flexmywork.com/<handle>, and the recruiter chat on it ----
-export const HANDLE = 'sample-person';
-export const TAKEN = ['sample', 'admin', 'backend', 'engineer', 'stripe'];
-export const PUBLIC_PARTS = [['Headline and summary', true], ['Work history', true], ['Projects', true], ['Skills', true], ['Highlights from your log', true], ['Goals', false], ['Resume to download', false], ['Recruiter chat', true]] as [string, boolean][];
+// ---- Public profile at flexmywork.com/<handle>: a one-page site, and the recruiter chat on it ----
+export const HANDLE = 'swarnil';
+export const TAKEN = ['admin', 'salesforce', 'analytics', 'engineer', 'flexmywork'];
+export const SITE = {
+  oneLine: 'I turn sales data into dashboards people use.',
+  about: 'Salesforce and CRM Analytics engineer with 7+ years in sales operations, quote-to-cash, marketing and customer service analytics. I take a project from the KPI definition to the dashboard in production, and I am now adding AI tools to that work.',
+  stats: [['7+', 'years'], [`${WORK.filter((w) => w.role).length}`, 'companies'], [`${PROJECT_INFO.filter((p) => p.type === 'Company project').length}`, 'projects'], ['2', 'side projects']] as [string, string][],
+  certifications: ['Einstein Analytics ANC101, instructor-led', 'Einstein Analytics ANC201, instructor-led', 'Einstein Analytics ANC301, instructor-led', 'Tweek Week project: Unified CPQ Insights'],
+  side: [{ name: 'CRM Analytics Academy', link: 'crmanalytics.imswarnil.com', what: 'A CRM Analytics learning site with dashboards, lessons and examples.' }, { name: 'Flexmywork', link: 'flexmywork.com', what: 'A work log you can use to tailor your resume from what you worked on.' }],
+};
 export const RECRUITER_LIMIT = 3;
 export const RECRUITER_CHAT = [
-  { q: 'We need a senior backend engineer who cares about performance. Is this person a fit?', a: 'The public log shows two pieces of performance work, both with numbers: a report export cut from 40 s to 6 s, and nightly reports cut from 50 minutes to 9. That fits the performance part of the role.', from: ['e14', 'e6'] },
-  { q: 'Have they helped other engineers or led anything?', a: 'Yes, three public entries show it: an onboarding guide for new teammates, a team session on reading query plans, and pairing with a new teammate on their first on-call shift. Nothing public shows a formal lead role.', from: ['e10', 'e5', 'e13'] },
-  { q: 'Do they have Go or Kubernetes experience in production?', a: 'The public log shows no Go. Kubernetes appears once, as a course in progress, not as production work. I cannot say more than the log shows.', from: ['e8'] },
+  { q: 'We need someone to own CRM Analytics for our sales team. Is this person a fit?', a: 'The public log and resume show this as the main thread of the work: CRM Analytics owner for Sales Operations at Twilio, and at Education First the Sales Performance, Sales Efficiency and Upsell dashboards.', from: ['r6', 'e9', 'e4'] },
+  { q: 'Have they built anything beyond dashboards, in Apex or LWC?', a: 'Yes, one project: Analytics Junction, an LWC and Apex hub that embeds dashboards in one view with help-desk tabs and in-app requests. Nothing public shows triggers or integrations.', from: ['e14'] },
+  { q: 'Do they have Revenue Cloud or Agentforce experience?', a: 'The public log shows neither. It shows CPQ insight work (Unified CPQ Insights) and early AI tooling with Claude Code and n8n. I cannot say more than the log shows.', from: ['r7', 'e11', 'e8'] },
 ];

@@ -58,6 +58,14 @@ ALIAS, both to `d3qanum1ftbksl.cloudfront.net`. The certificate is in ACM (us-ea
 long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `flexmywork-rewrite`
 (`infra/cf-rewrite.js`) sends `www.flexmywork.com` to `flexmywork.com`. The MX records carry the mailbox: leave them alone.
 
+## The app and the admin addresses
+
+`app.flexmywork.com` and `admin.flexmywork.com` each have their own private bucket
+(`flexmywork-app-…`, `flexmywork-admin-…`) and their own CloudFront distribution, created once by hand
+with `infra/create-site.sh app|admin`. Each has its own certificate in ACM (us-east-1) and a CNAME at
+Hostinger. Today both serve only a placeholder page (`infra/skeleton/`), marked not to be indexed.
+Nothing from `apps/app` or `apps/admin` is deployed there, and it must not be until sign-in exists.
+
 ## The API (newsletter list, wall, welcome email)
 
 `services/api` is one Lambda function. It is **not** deployed by GitHub Actions, on purpose: the

@@ -79,7 +79,9 @@ const trail = spots.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('');
 </section>
 
 <style is:global>
-  .story { aspect-ratio: 16 / 9; min-height: 21rem; outline: none; background: #0d0e11; }
+  .story { width: 100%; aspect-ratio: 16 / 9; outline: none; background: #0d0e11; }
+  /* on a phone the frame is square, so the drawing and the words both have room and nothing is wider than the screen */
+  @media (max-width: 640px) { .story { aspect-ratio: 1 / 1; } .story-play span { width: 4rem; height: 4rem; } }
   .story:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
   .story-world { position: absolute; inset: 0; width: 100%; height: 100%; }
   .story-caps { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
@@ -147,7 +149,11 @@ const trail = spots.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('');
 
     // the camera: where it looks, how close it is, how it is turned
     const cam = { x: spots[0].x, y: spots[0].y, k: 1, r: spots[0].r };
-    const aim = () => camEl.setAttribute('transform', `translate(800 450) scale(${cam.k}) rotate(${-cam.r}) translate(${-cam.x} ${-cam.y})`);
+    // a narrower frame shows less of the drawing's width, so the camera stands a little further back
+    let fit = 1;
+    const measure = () => { fit = Math.max(0.72, Math.min(1, (root.clientWidth / root.clientHeight) / (16 / 9) * 1.33)); };
+    const aim = () => camEl.setAttribute('transform', `translate(800 450) scale(${cam.k * fit}) rotate(${-cam.r}) translate(${-cam.x} ${-cam.y})`);
+    measure(); addEventListener('resize', () => { measure(); aim(); });
 
     let shown = -1, drawn = -1;
     const mark = (t: number) => {
