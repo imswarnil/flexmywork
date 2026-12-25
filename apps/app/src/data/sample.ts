@@ -179,7 +179,7 @@ export const RESUME: ResumeDoc = {
     ] },
     { id: 's-ach', type: 'Achievements', title: 'Key achievement', text: '', items: [], lines: [ln('a1', 'Tweek Week project: Unified CPQ Insights.', 'r7')] },
     { id: 's-edu', type: 'Education', title: 'Education', text: '', lines: [], items: [
-      { id: 'd1', title: 'Bachelor of Engineering, Computer Science', org: 'LNCT Group of Colleges (RGPV)', place: 'Bhopal', start: '2013', end: '2017', lines: [] },
+      { id: 'd1', title: 'Bachelor of Engineering, Computer Science', org: 'Westfield Institute of Technology', place: 'Jaipur', start: '2012', end: '2016', lines: [] },
     ] },
     { id: 's-cert', type: 'Certifications', title: 'Training', text: '', items: [], lines: [ln('t1', 'Einstein Analytics ANC101, instructor-led'), ln('t2', 'Einstein Analytics ANC201, instructor-led'), ln('t3', 'Einstein Analytics ANC301, instructor-led')] },
   ],
@@ -231,7 +231,7 @@ Salesforce Engineer, Halden Consulting, Pune (03/2018 to 08/2021)
 - Data preparation, modelling, validation; guided junior team members
 
 EDUCATION
-Bachelor of Engineering, Computer Science, LNCT Group of Colleges (RGPV), Bhopal, 2013 to 2017
+Bachelor of Engineering, Computer Science, Westfield Institute of Technology, Jaipur, 2012 to 2016
 
 TRAINING AND ACHIEVEMENTS
 Tweek Week project: Unified CPQ Insights

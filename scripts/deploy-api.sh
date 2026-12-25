@@ -23,8 +23,11 @@ SALT=$(aws lambda get-function-configuration --function-name "$FN" --query "Envi
 if [ -z "$SALT" ] || [ "$SALT" = "None" ]; then SALT=$(openssl rand -hex 24); fi
 # The GIPHY key, if one was set with scripts/set-giphy-key.sh, is carried over.
 GIPHY=$(aws lambda get-function-configuration --function-name "$FN" --query "Environment.Variables.GIPHY_KEY" --output text); [ "$GIPHY" = "None" ] && GIPHY=""
+# The settings go in as a file, so an empty value is fine and no secret is echoed if the call fails.
+SALT="$SALT" GIPHY="$GIPHY" python3 -c 'import json,os; v={"TABLE_NAME":"flexmywork-newsletter","CONTACT_TABLE":"flexmywork-contact","SITE_URL":"https://flexmywork.com","FROM_EMAIL":"Flexmywork <admin@flexmywork.com>","VOTE_SALT":os.environ["SALT"]}; g=os.environ["GIPHY"]; v.update({"GIPHY_KEY":g} if g else {}); print(json.dumps({"Variables":v}))' > "$TMP/env.json"
+chmod 600 "$TMP/env.json"
 aws lambda update-function-configuration --function-name "$FN" --runtime nodejs24.x --handler index.handler --timeout 10 --memory-size 256 \
-  --environment "Variables={TABLE_NAME=flexmywork-newsletter,CONTACT_TABLE=flexmywork-contact,SITE_URL=https://flexmywork.com,FROM_EMAIL=Flexmywork <admin@flexmywork.com>,VOTE_SALT=$SALT,GIPHY_KEY=$GIPHY}" \
+  --environment "file://$TMP/env.json" \
   --query "[Runtime,Handler]" --output text
 aws lambda wait function-updated --function-name "$FN"
 # logs are for debugging, not for keeping: a month is enough
