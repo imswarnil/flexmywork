@@ -9,7 +9,7 @@
 <style>
   html, body { height: 100%; margin: 0; }
   body { display: grid; place-items: center; background: #f6f4ee; color: #14161a; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { width: min(26rem, calc(100vw - 3rem)); border: 1px solid #e4dfd2; border-radius: 1.5rem; background: #fffdf8; padding: 2rem; text-align: center; }
+  main { width: min(26rem, calc(100vw - 3rem)); transition: width 0.2s; border: 1px solid #e4dfd2; border-radius: 1.5rem; background: #fffdf8; padding: 2rem; text-align: center; }
   .mark { display: inline-grid; gap: 5px; margin-bottom: 1rem; }
   .mark i { display: block; height: 9px; border-radius: 9px; background: #14161a; }
   .mark i:nth-child(1) { width: 44px; } .mark i:nth-child(2) { width: 30px; } .mark i:nth-child(3) { width: 9px; background: #ff5a1f; }
@@ -19,6 +19,16 @@
   button:hover { background: #ff5a1f; color: #14161a; }
   button.quiet { background: none; color: #14161a; text-decoration: underline; padding: 0.4rem; font-weight: 600; }
   .who { margin-top: 1rem; border-radius: 1rem; background: #f3efe6; padding: 0.8rem; color: #14161a; word-break: break-all; }
+  main.wide { width: min(46rem, calc(100vw - 2rem)); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 1.2rem; }
+  .tiles div { border: 1px solid #e4dfd2; border-radius: 1rem; padding: 0.9rem 0.5rem; }
+  .tiles b { display: block; font-size: 1.9rem; letter-spacing: -0.04em; line-height: 1; }
+  .tiles span { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: #5d6068; }
+  .links { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; margin-top: 0.8rem; text-align: left; }
+  .links a { display: block; border: 1px solid #e4dfd2; border-radius: 1rem; padding: 0.8rem 0.9rem; color: #14161a; text-decoration: none; }
+  .links a:hover { border-color: #ff5a1f; }
+  .links b { display: block; } .links small { color: #5d6068; }
+  h2 { margin: 1.4rem 0 0; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #5d6068; text-align: left; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -27,7 +37,25 @@
   <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
   <h1>Flexmywork __NAME__</h1>
   <p id="line">__LINE__</p>
-  <div id="in" hidden><p class="who" id="who"></p><p id="note"></p><button class="quiet" id="signout">Sign out</button></div>
+  <div id="in" hidden>
+    <p class="who" id="who"></p><p id="note"></p>
+    <div id="console" hidden>
+      <h2>The site right now</h2>
+      <div class="tiles"><div><b id="n-visits">-</b><span>Visits</span></div><div><b id="n-signups">-</b><span>Signed up</span></div><div><b id="n-live">-</b><span>Here now</span></div></div>
+      <h2>Where to look</h2>
+      <div class="links">
+        <a href="https://us.posthog.com/project/645720" rel="noopener"><b>PostHog</b><small>Pages, buttons, funnels</small></a>
+        <a href="https://analytics.google.com/analytics/web/#/a421941305p571584395/reports/intelligenthome" rel="noopener"><b>Google Analytics</b><small>Where visitors come from</small></a>
+        <a href="https://search.google.com/search-console?resource_id=sc-domain%3Aflexmywork.com" rel="noopener"><b>Search Console</b><small>How Google sees the site</small></a>
+        <a href="https://ap-south-1.console.aws.amazon.com/console/home?region=ap-south-1" rel="noopener"><b>AWS</b><small>Hosting, sign-in, email, cost</small></a>
+        <a href="https://github.com/imswarnil/flexmywork" rel="noopener"><b>GitHub</b><small>Code, pull requests, deploys</small></a>
+        <a href="https://flexmywork.com" rel="noopener"><b>Live site</b><small>flexmywork.com</small></a>
+        <a href="https://staging.flexmywork.com" rel="noopener"><b>Staging site</b><small>The next version</small></a>
+        <a href="https://flexmywork.com/roadmap" rel="noopener"><b>Roadmap</b><small>What is planned and shipped</small></a>
+      </div>
+    </div>
+    <button class="quiet" id="signout">Sign out</button>
+  </div>
   <button id="signin" hidden>Sign in</button>
 </main>
 <script>
@@ -50,6 +78,12 @@ function signOut() {
   sessionStorage.clear();
   location.assign(`${AUTH}/logout?` + new URLSearchParams({ client_id: CLIENT, logout_uri: HERE }));
 }
+async function numbers() {
+  try {
+    const d = await (await fetch('https://flexmywork.com/api/stats')).json();
+    for (const k of ['visits', 'signups', 'live']) $('n-' + k).textContent = new Intl.NumberFormat('en').format(d[k] || 0);
+  } catch { /* the tiles keep their dashes */ }
+}
 function show() {
   const c = claims(sessionStorage.getItem('id') || '');
   const ok = c && c.exp * 1000 > Date.now() && c.aud === CLIENT;
@@ -58,7 +92,10 @@ function show() {
   const groups = c['cognito:groups'] || [];
   const allowed = !NEEDS.length || NEEDS.some((g) => groups.includes(g));
   $('who').textContent = 'Signed in as ' + c.email;
-  $('note').textContent = allowed ? 'You are in. The rest is being built.' : 'This account may not open this page.';
+  const board = NEEDS.length > 0 && allowed;   // only the admin address has a console
+  $('note').textContent = board ? '' : allowed ? 'You are in. The rest is being built.' : 'This account may not open this page.';
+  $('console').hidden = !board; document.querySelector('main').classList.toggle('wide', board); $('line').hidden = board;
+  if (board) numbers();
 }
 (async () => {
   const q = new URLSearchParams(location.search), saved = JSON.parse(sessionStorage.getItem('pkce') || 'null');

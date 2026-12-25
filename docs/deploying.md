@@ -6,7 +6,7 @@ CloudFront. There are two environments.
 | | Staging | Production |
 |---|---|---|
 | Branch | `staging` | `main` |
-| Address | https://d5iuajm8yhbwa.cloudfront.net | https://flexmywork.com |
+| Address | https://staging.flexmywork.com (also https://d5iuajm8yhbwa.cloudfront.net) | https://flexmywork.com |
 | Bucket | `flexmywork-web-staging-424052746059` | `flexmywork-web-424052746059` |
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
@@ -18,6 +18,17 @@ CloudFront. There are two environments.
 2. Open a pull request into `staging`. CI builds the site both ways and runs `scripts/check-site.mjs`.
 3. Merge. The `Deploy site` workflow publishes to staging. Look at it there.
 4. Open a pull request from `staging` into `main`. Merge. The same workflow publishes to production.
+
+The admin page has no staging: it is worked on locally and published straight to
+`admin.flexmywork.com` (`PAGE_ONLY=1 infra/create-site.sh admin`).
+
+## Names in AWS
+
+Names say what the thing is, in plain words, starting with `flexmywork-`: `flexmywork-newsletter`
+(table), `flexmywork-contact` (table), `flexmywork-subscribe` (function). New things follow the same
+pattern, for example `flexmywork-app-entries` or `flexmywork-admin-api`, and roles are named after
+what uses them, for example `flexmywork-admin-api-role`. Only bucket names end in the account number,
+because a bucket name has to be unique across all of AWS.
 
 A fix that cannot wait: branch from `main`, pull request into `main`, then merge `main` back into `staging`.
 
