@@ -109,6 +109,26 @@ const jsonLd = {
   </head>
   <body>
     <slot />
+    {live && (
+      <div class="consent" data-consent hidden role="dialog" aria-label="Analytics">
+        <p>We count visits to make the site better. May we also use Google Analytics, which sets cookies? <a href="/privacy">How it works</a></p>
+        <div><button type="button" data-consent-no>No thanks</button><button type="button" class="yes" data-consent-yes>Allow</button></div>
+      </div>
+    )}
+    {live && (
+      <script>
+        import { start, choice, decide } from '../lib/analytics';
+        const go = () => start().catch(() => {});
+        'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1500);
+        const bar = document.querySelector<HTMLElement>('[data-consent]');
+        if (bar) {
+          if (choice() === null) setTimeout(() => { bar.hidden = false; }, 2500);
+          bar.querySelector('[data-consent-yes]')!.addEventListener('click', () => { decide(true); bar.hidden = true; });
+          bar.querySelector('[data-consent-no]')!.addEventListener('click', () => { decide(false); bar.hidden = true; });
+          document.querySelectorAll('[data-consent-open]').forEach((b) => b.addEventListener('click', () => { bar.hidden = false; }));
+        }
+      </script>
+    )}
     <script>
       // tell our own counter that a page is open: once per visit, then once a minute while it is on screen.
       // Only a count is kept. Nothing about the visitor is sent or stored.

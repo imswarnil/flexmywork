@@ -88,3 +88,12 @@ body {
 .nav-link:hover { color: var(--ink); background: rgb(20 22 26 / 0.05); }
 .nav-link.icon-only { padding: 0.45rem; }
 @media (max-width: 560px) { .nav-link span { display: none; } .nav-link { padding: 0.5rem; } }
+
+/* the one question about analytics cookies: a small card in the corner, never a wall */
+.consent { position: fixed; left: 1rem; bottom: 1rem; z-index: 60; width: min(24rem, calc(100vw - 2rem)); border: 1px solid var(--line); border-radius: 1.25rem; background: #fffdf8; padding: 1rem; box-shadow: 0 24px 50px -24px rgb(20 22 26 / 0.55); font-size: 0.9rem; color: var(--soft); }
+.consent[hidden] { display: none; }
+.consent a { color: var(--ink); text-decoration: underline; }
+.consent div { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
+.consent button { border-radius: 99px; padding: 0.45rem 1rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.consent button.yes { background: var(--ink); color: #fff; }
+.consent button:hover { background: var(--accent); color: #14161a; }

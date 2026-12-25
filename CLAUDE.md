@@ -26,6 +26,9 @@ self-host, paid hosted version.
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
+- Analytics on the public site, production only (`src/lib/analytics.ts`): PostHog without cookies until the visitor
+  allows them, Google Analytics only after Allow. Events are named in one place, `report()` in `src/lib/api.ts`.
+  Never send an email address, name or message to either. If what is collected changes, change `privacy.astro` too.
 - The API never answers 403 or 404 (CloudFront replaces those with the 404 page): it uses 422 and 400.
 - API calls from the page go through `src/lib/api.ts` (`postJson`): a POST to a Lambda URL behind CloudFront
   must carry `x-amz-content-sha256`, or AWS rejects it.
