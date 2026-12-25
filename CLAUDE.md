@@ -33,8 +33,9 @@ self-host, paid hosted version.
   The welcome email is sent by the API at signup. Product updates are sent by hand with
   `scripts/newsletter.mjs`. `scripts/wall.mjs` lists and removes wall notes.
 - The site's one address is `https://flexmywork.com` (no www); `www` redirects to it in `infra/cf-rewrite.js`.
-- `app.flexmywork.com` and `admin.flexmywork.com` exist as placeholders only (own bucket and distribution each,
-  `infra/create-site.sh`). Do not deploy the app or the admin panel to them before sign-in exists.
+- `app.flexmywork.com` and `admin.flexmywork.com` exist with one sign-in page each (own bucket and distribution,
+  `infra/create-site.sh`). Sign-in is a Cognito user pool (`infra/create-signin.sh`): sign-up closed, password plus
+  emailed code. The app and admin panel are not deployed there yet; the admin API must check the group itself.
 - Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). The site
   deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or
@@ -47,7 +48,7 @@ self-host, paid hosted version.
 ## AWS
 - Region **ap-south-1 (Mumbai)**. CloudFront certificates live in us-east-1.
 - In use: S3, CloudFront, Lambda, DynamoDB, SES, IAM, CloudFormation (the GitHub deploy role).
-  Planned: Cognito for sign-in, Bedrock (Claude) for AI.
+  Cognito for sign-in (pool `flexmywork`). Planned: Bedrock (Claude) for AI.
 - Local access is a CLI profile named `flexmywork`:
   `aws <cmd> --profile flexmywork --region ap-south-1`. Its keys live outside the repository.
 

@@ -63,8 +63,21 @@ long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `f
 `app.flexmywork.com` and `admin.flexmywork.com` each have their own private bucket
 (`flexmywork-app-…`, `flexmywork-admin-…`) and their own CloudFront distribution, created once by hand
 with `infra/create-site.sh app|admin`. Each has its own certificate in ACM (us-east-1) and a CNAME at
-Hostinger. Today both serve only a placeholder page (`infra/skeleton/`), marked not to be indexed.
-Nothing from `apps/app` or `apps/admin` is deployed there, and it must not be until sign-in exists.
+Hostinger. Today both serve one page (`infra/skeleton/`): a Sign in button, marked not to be indexed.
+Nothing from `apps/app` or `apps/admin` is deployed there yet. To refresh that page:
+`PAGE_ONLY=1 infra/create-site.sh admin`, then clear that distribution's cache.
+
+## Sign-in
+
+One Cognito user pool, `flexmywork`, in Mumbai, created once with `infra/create-signin.sh`.
+- Nobody can sign up by themselves. Accounts are created by the owner (`admin-create-user`); Cognito
+  emails a temporary password and the person sets their own at first sign-in.
+- Every sign-in needs the password and a code sent by email (sent through SES from our domain).
+- Two clients without a secret, one per site, using the code flow with PKCE. A sign-in on the admin
+  site lasts 8 hours, on the app 30 days.
+- Groups `owner` and `admin`. The admin page only lets those through; the admin API must check the
+  group again on every request, because a page in a browser can always be changed by its visitor.
+- Forgotten password: reset by the owner (`admin-set-user-password` or `admin-reset-user-password`).
 
 ## The API (newsletter list, wall, welcome email)
 

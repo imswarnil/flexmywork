@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <title>Flexmywork __NAME__</title>
 <style>
   html, body { height: 100%; margin: 0; }
@@ -14,15 +15,67 @@
   .mark i:nth-child(1) { width: 44px; } .mark i:nth-child(2) { width: 30px; } .mark i:nth-child(3) { width: 9px; background: #ff5a1f; }
   h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.03em; }
   p { margin: 0.5rem 0 0; color: #5d6068; }
-  small { display: inline-block; margin-top: 1.2rem; border-radius: 99px; background: #14161a; color: #fff; padding: 0.35rem 0.9rem; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  button { margin-top: 1.3rem; border: 0; border-radius: 99px; background: #14161a; color: #fff; padding: 0.8rem 1.6rem; font: inherit; font-weight: 700; cursor: pointer; }
+  button:hover { background: #ff5a1f; color: #14161a; }
+  button.quiet { background: none; color: #14161a; text-decoration: underline; padding: 0.4rem; font-weight: 600; }
+  .who { margin-top: 1rem; border-radius: 1rem; background: #f3efe6; padding: 0.8rem; color: #14161a; word-break: break-all; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
   <h1>Flexmywork __NAME__</h1>
-  <p>__LINE__</p>
-  <small>Sign-in is being set up</small>
+  <p id="line">__LINE__</p>
+  <div id="in" hidden><p class="who" id="who"></p><p id="note"></p><button class="quiet" id="signout">Sign out</button></div>
+  <button id="signin" hidden>Sign in</button>
 </main>
+<script>
+// Sign-in with the Flexmywork user pool: the standard code flow with PKCE, no secret in the page.
+// This page holds nothing private. Real data will come from an API that checks the token again itself.
+const CLIENT = '__CLIENT__', AUTH = '__AUTH__', NEEDS = '__GROUPS__'.split(',').filter(Boolean);
+const HERE = location.origin + '/';
+const $ = (id) => document.getElementById(id);
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+const claims = (jwt) => { try { return JSON.parse(decodeURIComponent(escape(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } };
+
+async function signIn() {
+  const verifier = rand(), state = rand();
+  sessionStorage.setItem('pkce', JSON.stringify({ verifier, state }));
+  const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.assign(`${AUTH}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: HERE, scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256' }));
+}
+function signOut() {
+  sessionStorage.clear();
+  location.assign(`${AUTH}/logout?` + new URLSearchParams({ client_id: CLIENT, logout_uri: HERE }));
+}
+function show() {
+  const c = claims(sessionStorage.getItem('id') || '');
+  const ok = c && c.exp * 1000 > Date.now() && c.aud === CLIENT;
+  $('signin').hidden = !!ok; $('in').hidden = !ok;
+  if (!ok) return;
+  const groups = c['cognito:groups'] || [];
+  const allowed = !NEEDS.length || NEEDS.some((g) => groups.includes(g));
+  $('who').textContent = 'Signed in as ' + c.email;
+  $('note').textContent = allowed ? 'You are in. The rest is being built.' : 'This account may not open this page.';
+}
+(async () => {
+  const q = new URLSearchParams(location.search), saved = JSON.parse(sessionStorage.getItem('pkce') || 'null');
+  if (q.has('code') || q.has('error')) history.replaceState(null, '', '/');
+  if (q.has('code') && saved && q.get('state') === saved.state) {
+    sessionStorage.removeItem('pkce');
+    try {
+      const res = await fetch(`${AUTH}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: CLIENT, code: q.get('code'), redirect_uri: HERE, code_verifier: saved.verifier }) });
+      const t = await res.json();
+      if (res.ok && t.id_token) sessionStorage.setItem('id', t.id_token);
+    } catch { /* stays signed out */ }
+  }
+  show();
+})();
+$('signin').addEventListener('click', signIn);
+$('signout').addEventListener('click', signOut);
+</script>
 </body>
 </html>
