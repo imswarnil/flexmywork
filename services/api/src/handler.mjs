@@ -13,6 +13,8 @@
 //   topics     the kinds of email the person chose to get (a set; see topics.mjs)
 //   segments   labels we put on the person, to send to one group only (a set; see topics.mjs)
 //   token      the secret in their email links; source, consentAt, createdAt, updatedAt, welcomeSentAt
+//   lastSentAt, lastEmail, sentCount   what we last sent them, and how many emails so far
+//   (kept free for accounts, later: userId, name, role, plan)
 // The row also carries that person's wall note and best score. Rows whose key starts with "#" are
 // counters, not people, and delete themselves (expiresAt). Email addresses never leave this function.
 //
@@ -95,7 +97,7 @@ async function sendWelcome(email, token) {
         Headers: [{ Name: "List-Unsubscribe", Value: `<${unsubscribeUrl}>, <mailto:admin@flexmywork.com?subject=unsubscribe>` }],
       } },
     }));
-    await db.send(new UpdateCommand({ TableName: TABLE, Key: { email }, UpdateExpression: "SET welcomeSentAt = :t", ExpressionAttributeValues: { ":t": new Date().toISOString() } }));
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { email }, UpdateExpression: "SET welcomeSentAt = :t, lastSentAt = :t, lastEmail = :e ADD sentCount :one", ExpressionAttributeValues: { ":t": new Date().toISOString(), ":e": "welcome", ":one": 1 } }));
   } catch (err) {
     console.error("welcome email error", err?.name || "error"); // never log the address
   }
