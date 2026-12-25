@@ -7,13 +7,13 @@ import NavIcon from '../components/NavIcon.astro';
 import PageIcon, { ICONS } from '../components/PageIcon.astro';
 import Logo from '../components/Logo.astro';
 import Footer from '../components/Footer.astro';
-interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][]; icon?: string }
-const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs, icon } = Astro.props;
+interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][]; icon?: string; bare?: boolean }
+const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs, icon, bare = false } = Astro.props;
 const hasArt = Astro.slots.has('art');
 // the header's background: the things the product is made of, drawn small and repeated
 const tile = [['blog', 8, 10], ['contact', 70, 22], ['doc', 132, 6], ['check', 38, 70], ['chat', 102, 80], ['folder', 160, 64], ['note', 6, 128], ['idea', 72, 138], ['ai', 136, 124]];
 const crumbLd = crumbs && { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://flexmywork.com${href === '/' ? '' : href}` })) };
-const menu = [['Blog', '/blog', 'blog'], ['Contact', '/contact', 'contact']];
+const menu = [['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
 ---
 <Base title={title} description={description} path={path}>
   <div class="flex min-h-screen flex-col">
@@ -28,6 +28,7 @@ const menu = [['Blog', '/blog', 'blog'], ['Contact', '/contact', 'contact']];
       </div>
     </header>
 
+    {bare ? <h1 class="sr-only">{heading}</h1> : (
     <div class="page-band border-b border-line">
       <svg class="band-pattern" aria-hidden="true">
         <defs><pattern id="band-tile" width="190" height="180" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
@@ -51,6 +52,7 @@ const menu = [['Blog', '/blog', 'blog'], ['Contact', '/contact', 'contact']];
        {hasArt ? <div class="band-art"><slot name="art" /></div> : icon && <div class="band-art"><div class="band-badge"><PageIcon name={icon} size={64} /></div></div>}
       </div>
     </div>
+    )}
 
     <main class="mx-auto w-full max-w-5xl flex-1 px-6 pb-24 pt-10">
       {wide ? <slot /> : (

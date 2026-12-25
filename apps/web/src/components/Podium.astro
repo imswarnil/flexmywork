@@ -1,42 +1,52 @@
 ---
-// The leaderboard: projects people built, placed by bidding. The top three stand on the podium.
-// Until bidding opens there are no projects, so the places are shown open: nothing here is invented.
-import Stats from './Stats.astro';
+// The leaderboard: projects people built, placed by bidding. Each place is a project card: its
+// picture, its name, the idea in a line, who made it and the bid. The top three stand on the podium.
+// Until bidding opens there are no projects, so every place is shown open: nothing here is invented.
 interface Props { full?: boolean }
 const { full = false } = Astro.props;
 const steps = [['2', 'Second bid'], ['1', 'Highest bid'], ['3', 'Third bid']];
 ---
-<div class="podium-wrap">
-  <div class="podium" role="img" aria-label="A podium with three open places: first, second and third">
-    {steps.map(([n, label]) => (
-      <div class={`step s${n}`}>
-        <div class="who"><span>?</span><small>Open place</small></div>
-        <div class="block"><b>{n}</b><em>{label}</em></div>
-      </div>
-    ))}
-  </div>
-  {full && (
-    <ol class="rest">
-      {[4, 5, 6, 7, 8].map((n) => <li><b>{n}</b><span></span><em>open</em></li>)}
-    </ol>
-  )}
-  <Stats class="mt-6" />
+<div class="podium" role="list" aria-label="The podium: three open places">
+  {steps.map(([n, label]) => (
+    <div class={`step s${n}`} role="listitem">
+      <article class="proj">
+        <div class="shot" aria-hidden="true"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><rect width="160" height="100" fill="#f3efe6" /><circle cx="118" cy="30" r="12" fill="#f2b705" opacity=".7" /><path d="M0 100l44 -46l30 28l22 -18l64 36z" fill="#14161a" opacity=".12" /><rect x="14" y="14" width="46" height="8" rx="4" fill="#14161a" opacity=".2" /></svg><span>Project picture</span></div>
+        <h3>Open place</h3>
+        <p>The project, its idea in one line, and who built it.</p>
+        <div class="bid"><span>Bid</span><b>open</b></div>
+      </article>
+      <div class="block"><b>{n}</b><em>{label}</em></div>
+    </div>
+  ))}
 </div>
+{full && (
+  <ol class="rest">
+    {[4, 5, 6, 7, 8, 9].map((n) => <li><b>{n}</b><i aria-hidden="true"></i><div><strong>Open place</strong><span>Project, idea, maker</span></div><em>bid open</em></li>)}
+  </ol>
+)}
 
 <style>
-  .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 0.6rem; max-width: 34rem; margin: 0 auto; }
-  .step { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 0.6rem; text-align: center; }
-  .who { display: grid; justify-items: center; gap: 0.3rem; }
-  .who span { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 1.1rem; border: 2px dashed var(--line); background: #fffdf8; font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; color: var(--muted); }
-  .who small { font-size: 0.78rem; color: var(--muted); }
-  .block { display: grid; align-content: start; gap: 0.2rem; border-radius: 1rem 1rem 0 0; padding: 0.9rem 0.5rem; color: #14161a; }
+  .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 0.75rem; }
+  .step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .proj { border: 1px solid var(--line); border-radius: 1.25rem; background: #fffdf8; padding: 0.7rem; text-align: left; box-shadow: 0 16px 30px -24px rgb(20 22 26 / 0.5); }
+  .s1 .proj { border-color: #ff5a1f; box-shadow: 0 0 0 3px rgb(255 90 31 / 0.18), 0 16px 30px -24px rgb(20 22 26 / 0.5); }
+  .shot { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 0.8rem; }
+  .shot svg { width: 100%; height: 100%; display: block; }
+  .shot span { position: absolute; inset: auto 0.5rem 0.4rem auto; font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .proj h3 { margin-top: 0.6rem; font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; letter-spacing: -0.02em; }
+  .proj p { margin-top: 0.15rem; font-size: 0.82rem; line-height: 1.35; color: var(--soft); }
+  .bid { margin-top: 0.6rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed var(--line); padding-top: 0.5rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .bid b { color: var(--ink); }
+  .block { display: grid; align-content: start; justify-items: center; gap: 0.15rem; border-radius: 1rem 1rem 0 0; padding: 0.8rem 0.5rem; color: #14161a; }
   .block b { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 1; }
-  .block em { font-style: normal; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; }
-  .s1 .block { height: 9.5rem; background: #ff5a1f; } .s2 .block { height: 7rem; background: #f2b705; } .s3 .block { height: 5.2rem; background: #1fa59c; }
-  .s1 .who span { border-color: #ff5a1f; }
-  .rest { max-width: 34rem; margin: 0.75rem auto 0; display: grid; gap: 0.4rem; }
-  .rest li { display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: 0.8rem; border: 1px solid var(--line); border-radius: 0.9rem; background: #fffdf8; padding: 0.6rem 0.9rem; }
+  .block em { font-style: normal; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .s1 .block { height: 8.5rem; background: #ff5a1f; } .s2 .block { height: 6rem; background: #f2b705; } .s3 .block { height: 4.2rem; background: #1fa59c; }
+  .rest { margin-top: 1rem; display: grid; gap: 0.5rem; }
+  @media (min-width: 760px) { .rest { grid-template-columns: 1fr 1fr; } }
+  .rest li { display: grid; grid-template-columns: 1.6rem 3.4rem 1fr auto; align-items: center; gap: 0.8rem; border: 1px solid var(--line); border-radius: 1rem; background: #fffdf8; padding: 0.55rem 0.8rem; }
   .rest b { font-family: var(--font-mono); color: var(--muted); }
-  .rest span { height: 0.55rem; border-radius: 9px; background: rgb(20 22 26 / 0.08); }
-  .rest em { font-style: normal; font-size: 0.78rem; color: var(--muted); }
+  .rest i { height: 2.4rem; border-radius: 0.6rem; background: #f3efe6; }
+  .rest strong { display: block; font-size: 0.95rem; } .rest span { font-size: 0.8rem; color: var(--muted); }
+  .rest em { font-style: normal; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  @media (max-width: 620px) { .podium { gap: 0.4rem; } .proj p, .shot span { display: none; } .proj { padding: 0.45rem; } .proj h3 { font-size: 0.85rem; } }
 </style>

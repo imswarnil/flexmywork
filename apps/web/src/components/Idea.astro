@@ -1,15 +1,16 @@
 ---
 // The idea, as a bento grid: three wide cards carry the main story, small ones fill in around them.
 import CutIcon from './CutIcon.astro';
+import Stats from './Stats.astro';
 
-type Card = { id: 'laptop' | 'notebook' | 'mug' | 'resume' | 'pencil' | 'trophy' | 'folder' | 'plane'; title: string; text: string; wide?: boolean; tone?: 'ink' | 'sun' | 'teal' | 'accent'; chips?: string[] };
+type Card = { id: 'laptop' | 'notebook' | 'mug' | 'resume' | 'pencil' | 'trophy' | 'folder' | 'plane'; title: string; text: string; wide?: boolean; tone?: 'ink' | 'sun' | 'teal' | 'accent'; chips?: string[]; href?: string; more?: string };
 const cards: Card[] = [
   { id: 'notebook', wide: true, tone: 'ink', title: 'Log the work', text: 'One minute a day. What you shipped, learned and fixed. Future you will send a thank-you note.', chips: ['Shipped', 'Learned', 'Helped'] },
   { id: 'mug', title: 'Or let it log itself', text: 'Connect GitHub. Every push becomes an entry while your coffee is still warm.' },
   { id: 'resume', title: 'A resume for each job', text: 'Paste a job description. It pulls the entries that match. Real work only.' },
   { id: 'pencil', title: 'Know what to learn next', text: 'It reads your history, spots the gaps and suggests the next skill.' },
   { id: 'laptop', title: 'Show your work', text: 'One page for your projects and the real work behind them.' },
-  { id: 'trophy', wide: true, tone: 'accent', title: 'Get your side project seen', text: 'Most side projects never find users. Makers bid for the top spot, and rank 1 is featured everywhere.' },
+  { id: 'trophy', wide: true, tone: 'accent', title: 'Get your side project seen', text: 'Most side projects never find users. Makers bid for a place on the podium, and the top three are seen first.', href: '/leaderboard', more: 'See the leaderboard' },
   { id: 'folder', wide: true, tone: 'sun', title: 'Keep the paperwork', text: 'Offer letters, certificates, appraisals. Upload once, find in seconds, never again in a 2021 email thread.' },
   { id: 'plane', wide: true, tone: 'teal', title: 'Apply with the real thing', text: 'Send the resume built for that job. Every line traces back to a day you logged.' },
 ];
@@ -24,12 +25,14 @@ const cards: Card[] = [
         <div class="bento-copy">
           <h3>{c.title}</h3>
           <p>{c.text}</p>
+          {c.href && <a class="bento-more" href={c.href}>{c.more} →</a>}
           {c.chips && <div class="bento-chips">{c.chips.map((t, i) => <span style={`--c:${['#ff5a1f', '#1fa59c', '#f2b705'][i]}`}>{t}</span>)}</div>}
         </div>
         <div class="bento-icon ci-on" data-slot={c.id}><CutIcon id={c.id} /></div>
       </li>
     ))}
   </ul>
+  <Stats class="mt-4" />
 </section>
 
 <style is:global>
@@ -37,6 +40,7 @@ const cards: Card[] = [
   .bento-card { position: relative; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 1.1rem; min-height: 13.5rem; border-radius: 1.75rem; border: 1px solid var(--line); background: var(--card); padding: 1.5rem; overflow: hidden; }
   .bento-card h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.28rem; line-height: 1.12; letter-spacing: -0.025em; }
   .bento-card p { margin-top: 0.45rem; font-size: 0.95rem; line-height: 1.38; color: var(--soft); max-width: 34ch; }
+  .bento-more { display: inline-block; margin-top: 0.9rem; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; font-size: 0.92rem; padding: 0.55rem 1.1rem; } .bento-more:hover { background: var(--accent); color: #14161a; }
   .bento-icon { width: 4.75rem; height: 4.75rem; flex: none; }
   .bento-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
   .bento-chips span { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 99px; background: rgb(255 255 255 / 0.1); padding: 0.28rem 0.7rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; }

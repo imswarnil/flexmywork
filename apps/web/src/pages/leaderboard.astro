@@ -1,6 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import Podium from '../components/Podium.astro';
+import Stats from '../components/Stats.astro';
 import WaitlistForm from '../components/WaitlistForm.astro';
 const rules = [
   ['List a project', 'Pick a project from your work log. Its page shows what it is, what you built and the skills behind it.'],
@@ -9,9 +10,14 @@ const rules = [
   ['Start fresh each week', 'Places reset when the week ends, so a new project always has a chance at the top.'],
 ];
 ---
-<Page icon="check" title="Leaderboard · Flexmywork" description="The Flexmywork leaderboard: projects from real work logs, placed by bidding, with the site's live visitor numbers. It opens after launch." path="/leaderboard" kicker="Leaderboard" heading="Show what you built." lede="Projects from real work logs, placed by bidding. It opens after launch, so every place is still open." wide crumbs={[['Home', '/'], ['Leaderboard', '/leaderboard']]}>
-  <div class="mx-auto max-w-3xl">
+<Page bare title="Leaderboard · Flexmywork" description="The Flexmywork leaderboard: projects from real work logs, placed by bidding, with the site's live visitor numbers. It opens after launch." path="/leaderboard" heading="Leaderboard" wide>
+  <div class="mx-auto max-w-4xl">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div><p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-[#d9450f]">Leaderboard · this week</p><p class="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em]">Projects, placed by bidding.</p></div>
+      <p class="rounded-full border border-line bg-card px-3 py-1.5 text-sm text-soft">Opens after launch · every place is open</p>
+    </div>
     <Podium full />
+    <Stats class="mt-6" />
     <h2 class="mt-16 text-center font-display text-3xl font-extrabold tracking-[-0.03em]">How it works</h2>
     <ol class="mt-6 grid gap-4 sm:grid-cols-2">
       {rules.map(([t, d], i) => (

@@ -1,7 +1,9 @@
 ---
-// The idea as a short film that plays by itself: plain HTML, SVG and CSS, no video file and no sound.
-// Every scene has a small 2D animation and its words arrive one by one (kinetic type). It plays while
-// on screen, like a video: a bar per scene on top, pause, back and forward. Keyboard and swipe work too.
+// The idea as one continuous 2D animation: plain SVG moved by GSAP, no video file and no sound.
+// There is one large drawing. Each scene sits on its own coloured disc along a dotted line; the camera
+// travels the line, pulls back, turns and pushes in until the next disc fills the frame and becomes the
+// background, then that scene draws itself and its words arrive one by one. It plays while on screen
+// and loops; a bar per scene, pause, back and forward sit on top. Keyboard and swipe work too.
 // (The After Effects film lives in video/film-ae and can replace this later.)
 import { flexaSvg, FLEXA_VIEWBOX } from '../flexa/flexa';
 type Scene = { tone: 'ink' | 'cream' | 'accent' | 'teal'; fx: 'rise' | 'slam' | 'slide' | 'flip'; art: string; big: string; hot?: string; small?: string };
@@ -14,7 +16,7 @@ const robot = (x: number, d: number) => `<g class="a-pop" style="--d:${d}s"><g t
 const ART: Record<string, string> = {
   search: `<g class="a-pop"><path d="M40 44a8 8 0 0 1 8-8h22l8 9h44a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8z" fill="${Y}"/></g>${card(150, 30, T, 0.25, 'a-drop', 8)}<g class="a-scan"><circle cx="100" cy="62" r="17" fill="none" stroke="${I}" stroke-width="5"/><path d="M112 75l14 15" stroke="${I}" stroke-width="6" stroke-linecap="round"/></g>`,
   log: `<g class="a-pop"><rect x="60" y="14" width="120" height="96" rx="10" fill="${P}"/><rect x="60" y="14" width="16" height="96" rx="6" fill="${I}"/></g><g style="color:${I}">${line(92, 36, 60, O, 0.3)}${line(92, 58, 44, T, 0.6)}${line(92, 80, 66, Y, 0.9)}</g>`,
-  write: `<g style="color:${I}">${line(40, 34, 120, O, 0.1)}${line(40, 60, 90, T, 0.5)}${line(40, 86, 140, Y, 0.9)}</g><g class="a-pen"><path d="M0 0l10 -26l10 26l-10 14z" fill="${O}"/><path d="M5 12l5 9l5 -9z" fill="${I}"/></g>`,
+  write: `<g>${line(40, 34, 120, O, 0.1)}${line(40, 60, 90, T, 0.5)}${line(40, 86, 140, Y, 0.9)}</g><g class="a-pen"><path d="M0 0l10 -26l10 26l-10 14z" fill="${O}"/><path d="M5 12l5 9l5 -9z" fill="${I}"/></g>`,
   give: `${card(34, 30, O, 0)}<path class="a-draw" style="--d:.4s" pathLength="1" d="M92 60h48m-10 -9l10 9l-10 9" stroke="${O}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>${robot(150, 0.6)}`,
   match: `<g style="color:${P}">${line(44, 34, 80, O, 0.1)}${line(44, 60, 60, T, 0.4)}${line(44, 86, 90, Y, 0.7)}</g>${[34, 60, 86].map((y, i) => `<g class="a-pop" style="--d:${0.5 + i * 0.3}s"><circle cx="186" cy="${y}" r="11" fill="${T}"/><path d="M180 ${y}l4.5 4.5l8 -9" stroke="${P}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`).join('')}`,
   flexa: `<g class="a-pop"><svg x="72" y="6" width="96" height="106" viewBox="${FLEXA_VIEWBOX}">${flexaSvg('happy')}</svg></g>`,
@@ -35,25 +37,40 @@ const scenes: Scene[] = [
   { tone: 'teal', fx: 'flip', art: 'lock', big: 'Private stays private.', hot: 'Mark an entry and AI never sees it.' },
   { tone: 'ink', fx: 'rise', art: 'flexa', big: 'Log what you did.', hot: 'AI remembers the rest.' },
 ];
-const SECONDS = 4.2;
 const words = (t: string, from = 0) => t.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
+const FILL: Record<string, [string, string, string]> = { ink: ['#14161a', '#f6f4ee', '#ff5a1f'], cream: ['#f6f4ee', '#14161a', '#d9450f'], accent: ['#ff5a1f', '#fffdf8', '#14161a'], teal: ['#1fa59c', '#fffdf8', '#14161a'] };
+// where each scene sits in the drawing, and how it is turned
+const spots = scenes.map((_, i) => ({ x: i * 2500, y: [0, -1300, 900, -700, 1400, -200, 1100, -1200, 300, -900][i % 10], r: [0, -14, 10, -8, 16, -12, 9, -15, 12, 0][i % 10] }));
+const trail = spots.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('');
 ---
 <section class="relative" aria-labelledby="film-title">
   <div class="mx-auto w-full max-w-5xl px-6 pb-28">
-    <h2 id="film-title" class="sr-only">Why Flexmywork exists, what you can do with it, in ten short scenes</h2>
-    <div class="story relative z-10 overflow-hidden rounded-[1.6rem] bg-stage shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]"
-      data-explainer-stage data-story role="group" aria-roledescription="carousel" aria-label="The idea behind Flexmywork" tabindex="0" style={`--secs:${SECONDS}s`}>
-      <ol class="story-track">
+    <h2 id="film-title" class="sr-only">What you can do with Flexmywork, a short animation in ten scenes</h2>
+    <div class="story relative z-10 overflow-hidden rounded-[1.6rem] shadow-[0_30px_60px_-30px_rgb(20_22_26/0.55)]"
+      data-explainer-stage data-story role="group" aria-roledescription="animation" aria-label="What you can do with Flexmywork" tabindex="0" data-spots={JSON.stringify(spots)}>
+      <svg class="story-world" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="1600" height="900" fill="#0d0e11" />
+        <g data-cam>
+          <path d={trail} fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 90" />
+          {scenes.map((s, i) => (
+            <g class="st" data-st={i} transform={`translate(${spots[i].x} ${spots[i].y}) rotate(${spots[i].r})`} style={`color:${FILL[s.tone][1]}`}>
+              <circle r="1010" fill={FILL[s.tone][0]} />
+              <g class="st-ring"><circle r="1010" fill="none" stroke={FILL[s.tone][2]} stroke-width="40" stroke-dasharray="6 150" stroke-linecap="round" opacity=".5" /></g>
+              <g transform="translate(-456 -400) scale(3.8)" set:html={ART[s.art]} />
+            </g>
+          ))}
+        </g>
+      </svg>
+      <ol class="story-caps">
         {scenes.map((s, i) => (
-          <li class:list={['story-slide', `story-tone-${s.tone}`, `fx-${s.fx}`, i === 0 && 'on']} aria-roledescription="slide" aria-label={`${i + 1} of ${scenes.length}`} aria-hidden={i === 0 ? 'false' : 'true'}>
-            <svg class="story-art" viewBox="0 0 240 120" aria-hidden="true" set:html={ART[s.art]} />
+          <li class:list={['cap', `fx-${s.fx}`, i === 0 && 'on']} data-cap={i} style={`--ink:${FILL[s.tone][1]};--hot:${FILL[s.tone][2]}`} aria-hidden={i === 0 ? 'false' : 'true'}>
             <p class="story-big" set:html={words(s.big)} />
             {s.hot && <p class="story-big story-hot" set:html={words(s.hot, s.big.split(' ').length + 1)} />}
             {s.small && <p class="story-small">{s.small}</p>}
           </li>
         ))}
       </ol>
-      <div class="story-bars" aria-hidden="true">{scenes.map((_, i) => <button type="button" tabindex="-1" data-go={i} class:list={['story-seg', i === 0 && 'on']}><i></i></button>)}</div>
+      <div class="story-bars" aria-hidden="true">{scenes.map((_, i) => <button type="button" tabindex="-1" data-go={i} class="story-seg"><i></i></button>)}</div>
       <div class="story-bar">
         <button type="button" class="story-btn" data-prev aria-label="Previous scene">←</button>
         <button type="button" class="story-btn" data-toggle aria-label="Pause"><span data-icon>❚❚</span></button>
@@ -64,115 +81,123 @@ const words = (t: string, from = 0) => t.split(' ').map((w, i) => `<span class="
 </section>
 
 <style is:global>
-  .story { aspect-ratio: 16 / 9; min-height: 21rem; outline: none; }
+  .story { aspect-ratio: 16 / 9; min-height: 21rem; outline: none; background: #0d0e11; }
   .story:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
-  .story-track { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-  .story-slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3em;
-    padding: 6% 6% 10%; text-align: center; opacity: 0; visibility: hidden; transition: opacity 0.45s ease, visibility 0s linear 0.45s; }
-  .story-slide.on { opacity: 1; visibility: visible; transition: opacity 0.45s ease; }
-  .story-art { width: min(58%, 27rem); height: auto; overflow: visible; margin-bottom: 0.5em; }
-  .story-big { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.2rem, 3.3vw, 2.4rem); line-height: 1.05; letter-spacing: -0.035em; max-width: 24ch; text-wrap: balance; }
-  .story-small { margin-top: 0.5em; font-size: clamp(0.9rem, 1.6vw, 1.2rem); line-height: 1.4; max-width: 44ch; font-weight: 500; opacity: 0; }
-  .story-slide.on .story-small { animation: k-fade 0.6s ease 1.5s both; }
+  .story-world { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .story-caps { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+  .cap { position: absolute; left: 0; right: 0; bottom: 13%; display: flex; flex-direction: column; align-items: center; gap: 0.25em; padding: 0 6%; text-align: center; color: var(--ink); visibility: hidden; }
+  .cap.on { visibility: visible; }
+  .story-big { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.15rem, 3.3vw, 2.4rem); line-height: 1.05; letter-spacing: -0.035em; max-width: 24ch; text-wrap: balance; }
+  .story-hot { color: var(--hot); }
+  .story-small { margin-top: 0.4em; font-size: clamp(0.85rem, 1.5vw, 1.15rem); line-height: 1.4; max-width: 44ch; font-weight: 500; opacity: 0; }
+  .cap.on .story-small { animation: k-fade 0.6s ease 1.3s both; }
   /* kinetic type: every word arrives on its own beat */
   .story .w { display: inline-block; opacity: 0; will-change: transform; }
-  .story-slide.on .w { animation: var(--k, k-rise) 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15) calc(0.25s + var(--i) * 0.11s) both; }
+  .cap.on .w { animation: var(--k, k-rise) 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15) calc(0.15s + var(--i) * 0.1s) both; }
   .fx-slam { --k: k-slam; } .fx-slide { --k: k-slide; } .fx-flip { --k: k-flip; }
-  .story-slide.on .story-hot .w { animation-duration: 0.65s; }
   @keyframes k-rise { from { opacity: 0; transform: translateY(0.9em) rotate(4deg); } to { opacity: 1; transform: none; } }
   @keyframes k-slam { 0% { opacity: 0; transform: scale(2.4); } 60% { opacity: 1; transform: scale(0.94); } 100% { opacity: 1; transform: none; } }
   @keyframes k-slide { from { opacity: 0; transform: translateX(-1.2em) skewX(-14deg); } to { opacity: 1; transform: none; } }
   @keyframes k-flip { from { opacity: 0; transform: perspective(20em) rotateX(-90deg) translateY(0.4em); } to { opacity: 1; transform: none; } }
   @keyframes k-fade { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
-  /* the drawings */
-  .story-art :is(.a-drop, .a-pop, .a-fall, .a-slam, .a-pen, .a-scan) { transform-box: fill-box; transform-origin: center; }
-  .story-art :is(.a-drop, .a-pop, .a-slam) { opacity: 0; }
-  .story-art .a-draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
-  .story-slide.on .a-drop { animation: a-drop 0.6s cubic-bezier(0.3, 1.3, 0.5, 1) var(--d, 0s) both; }
-  .story-slide.on .a-pop { animation: a-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) var(--d, 0s) both; }
-  .story-slide.on .a-slam { animation: k-slam 0.5s ease var(--d, 0s) both; }
-  .story-slide.on .a-draw { animation: a-draw 0.6s ease var(--d, 0s) both; }
-  .story-slide.on .a-fall { animation: a-fall 2.6s cubic-bezier(0.5, 0, 0.8, 0.4) calc(0.9s + var(--d, 0s)) both; }
-  .story-slide.on .a-shake { animation: a-shake 0.5s ease-in-out 1s infinite alternate; transform-box: fill-box; transform-origin: center; }
-  .story-slide.on .a-float { animation: a-float 1.6s ease-in-out infinite alternate; }
-  .story-slide.on .a-scan { animation: a-scan 2.4s ease-in-out 0.5s infinite alternate; }
-  .story-slide.on .a-look { animation: a-look 1.4s ease-in-out 0.8s infinite alternate; }
-  .story-slide.on .a-pen { animation: a-pen 1.5s ease-in-out 0.1s both; }
+  /* the drawings: they draw themselves when the camera arrives */
+  .st :is(.a-drop, .a-pop, .a-fall, .a-slam, .a-pen, .a-scan, .a-shake) { transform-box: fill-box; transform-origin: center; }
+  .st :is(.a-drop, .a-pop, .a-slam) { opacity: 0; }
+  .st .a-draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .st.on .a-drop { animation: a-drop 0.6s cubic-bezier(0.3, 1.3, 0.5, 1) var(--d, 0s) both; }
+  .st.on .a-pop { animation: a-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) var(--d, 0s) both; }
+  .st.on .a-slam { animation: k-slam 0.5s ease var(--d, 0s) both; }
+  .st.on .a-draw { animation: a-draw 0.7s ease var(--d, 0s) both; }
+  .st.on .a-shake { animation: a-shake 0.5s ease-in-out 1s infinite alternate; }
+  .st.on .a-float { animation: a-float 1.6s ease-in-out infinite alternate; }
+  .st.on .a-scan { animation: a-scan 2.4s ease-in-out 0.5s infinite alternate; }
+  .st.on .a-look { animation: a-look 1.4s ease-in-out 0.8s infinite alternate; }
+  .st.on .a-pen { animation: a-pen 1.5s ease-in-out 0.1s both; }
+  .st-ring { transform-box: fill-box; transform-origin: center; animation: st-turn 60s linear infinite; }
+  @keyframes st-turn { to { transform: rotate(360deg); } }
   @keyframes a-drop { from { opacity: 0; transform: translateY(-40px) rotate(-10deg); } to { opacity: 1; transform: none; } }
-  @keyframes a-pop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+  @keyframes a-pop { from { opacity: 0; transform: scale(0.2) rotate(-12deg); } to { opacity: 1; transform: none; } }
   @keyframes a-draw { to { stroke-dashoffset: 0; } }
-  @keyframes a-fall { 0%, 25% { transform: none; opacity: 1; } 100% { transform: translateY(120px) rotate(24deg); opacity: 0; } }
   @keyframes a-shake { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
   @keyframes a-float { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
   @keyframes a-scan { from { transform: translate(-30px, -6px); } to { transform: translate(52px, 8px); } }
   @keyframes a-look { from { transform: translateX(-2px); } to { transform: translateX(2.5px); } }
   @keyframes a-pen { 0% { transform: translate(52px, 6px); } 30% { transform: translate(172px, 6px); } 36% { transform: translate(52px, 32px); } 60% { transform: translate(142px, 32px); } 66% { transform: translate(52px, 58px); } 100% { transform: translate(192px, 58px); } }
-  .story-tone-ink { background: #14161a; color: #f6f4ee; }
-  .story-tone-ink .story-hot { color: #ff5a1f; }
-  .story-tone-ink .story-small { color: #b9bcc4; }
-  .story-tone-cream { background: #f6f4ee; color: #14161a; }
-  .story-tone-cream .story-hot { color: #d9450f; }
-  .story-tone-cream .story-small { color: #4a4e57; }
-  .story-tone-accent { background: #ff5a1f; color: #fffdf8; }
-  .story-tone-accent .story-small { color: #14161a; }
-  .story-tone-teal { background: #1fa59c; color: #fffdf8; }
-  .story-tone-teal .story-hot { color: #14161a; }
+  .story.paused :is(.st, .cap) * { animation-play-state: paused; }
   /* video furniture: a bar per scene on top, three buttons below */
   .story-bars { position: absolute; left: 0.9rem; right: 0.9rem; top: 0.8rem; display: flex; gap: 0.25rem; mix-blend-mode: difference; }
   .story-seg { flex: 1; height: 1rem; display: grid; align-items: center; cursor: pointer; }
   .story-seg::before { content: ''; grid-area: 1 / 1; height: 3px; border-radius: 9px; background: #fff; opacity: 0.3; }
-  .story-seg i { grid-area: 1 / 1; height: 3px; border-radius: 9px; background: #fff; width: 0; }
-  .story-seg.done i { width: 100%; }
-  .story-seg.on i { animation: seg var(--secs) linear both; }
-  .story.paused .story-seg.on i, .story.paused .story-slide.on * { animation-play-state: paused; }
-  @keyframes seg { from { width: 0; } to { width: 100%; } }
+  .story-seg i { grid-area: 1 / 1; height: 3px; border-radius: 9px; background: #fff; width: 100%; transform-origin: left; transform: scaleX(var(--p, 0)); }
   .story-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.7rem 0.9rem; mix-blend-mode: difference; color: #fff; }
   .story-btn { width: 2.3rem; height: 2.3rem; border-radius: 999px; border: 1.5px solid currentColor; font-size: 0.95rem; line-height: 1; display: grid; place-items: center; cursor: pointer; }
   .story-btn:hover { background: #fff; color: #000; }
-  @media (max-width: 560px) { .story-art { width: 70%; } }
   @media (prefers-reduced-motion: reduce) {
-    .story-slide, .story .w, .story-small, .story-art * { transition: none; animation: none !important; opacity: 1; stroke-dashoffset: 0; }
-    .story-slide:not(.on) { opacity: 0; }
+    .story .w, .story-small, .st * { animation: none !important; opacity: 1; stroke-dashoffset: 0; }
   }
 </style>
 
 <script>
+  import { gsap } from 'gsap';
   const root = document.querySelector<HTMLElement>('[data-story]');
   if (root) {
-    const slides = Array.from(root.querySelectorAll<HTMLElement>('.story-slide'));
+    const spots: { x: number; y: number; r: number }[] = JSON.parse(root.dataset.spots!);
+    const camEl = root.querySelector<SVGGElement>('[data-cam]')!;
+    const sts = Array.from(root.querySelectorAll<SVGGElement>('.st'));
+    const caps = Array.from(root.querySelectorAll<HTMLElement>('.cap'));
     const segs = Array.from(root.querySelectorAll<HTMLElement>('.story-seg'));
     const toggle = root.querySelector<HTMLElement>('[data-toggle]')!;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let at = 0, visible = false, paused = calm;
+    const HOLD = 3.6, TRAVEL = 1.9, STEP = HOLD + TRAVEL, n = spots.length;
 
-    const show = (n: number) => {
-      at = (n + slides.length) % slides.length;
-      slides.forEach((s, i) => { s.classList.toggle('on', i === at); s.setAttribute('aria-hidden', String(i !== at)); });
-      segs.forEach((d, i) => { d.classList.remove('on'); d.classList.toggle('done', i < at); });
-      void root.offsetWidth; // restart the bar's animation
-      segs[at].classList.add('on');
+    // the camera: where it looks, how close it is, how it is turned
+    const cam = { x: spots[0].x, y: spots[0].y, k: 1, r: spots[0].r };
+    const aim = () => camEl.setAttribute('transform', `translate(800 450) scale(${cam.k}) rotate(${-cam.r}) translate(${-cam.x} ${-cam.y})`);
+
+    let shown = -1, drawn = -1;
+    const mark = (t: number) => {
+      const i = Math.min(n - 1, Math.floor(t / STEP)), into = t - i * STEP;
+      // words belong to the hold; the drawing starts a little before the camera lands and stays through the leave
+      const cap = into < HOLD ? i : -1;
+      const st = into < HOLD + TRAVEL * 0.45 ? i : (i + 1) % n;
+      if (cap !== shown) { shown = cap; caps.forEach((c, j) => { c.classList.toggle('on', j === cap); c.setAttribute('aria-hidden', String(j !== cap)); }); }
+      if (st !== drawn) { drawn = st; sts.forEach((g, j) => g.classList.toggle('on', j === st)); }
+      segs.forEach((s, j) => s.style.setProperty('--p', String(j < i ? 1 : j > i ? 0 : Math.min(1, into / HOLD))));
     };
+
+    const tl = gsap.timeline({ paused: true, repeat: -1, onUpdate: () => { aim(); mark(tl.time()); } });
+    spots.forEach((p, i) => {
+      const at = i * STEP, next = spots[(i + 1) % n], leave = at + HOLD;
+      tl.to(cam, { k: 1.07, duration: HOLD, ease: 'none' }, at);                                   // a slow push in while it holds
+      tl.to(cam, { x: next.x, y: next.y, r: next.r, duration: TRAVEL, ease: 'power3.inOut' }, leave); // travel and turn
+      tl.to(cam, { k: 0.3, duration: TRAVEL * 0.5, ease: 'power2.out' }, leave);                    // pull back: the scene becomes a dot on the line
+      tl.to(cam, { k: 1, duration: TRAVEL * 0.5, ease: 'power2.in' }, leave + TRAVEL * 0.5);         // push in: the next disc becomes the background
+    });
+    aim(); mark(0);
+
+    let visible = false, paused = calm;
     const sync = () => {
       const stopped = paused || !visible;
       root.classList.toggle('paused', stopped);
+      stopped ? tl.pause() : tl.play();
       toggle.querySelector('[data-icon]')!.textContent = paused ? '▶' : '❚❚';
       toggle.setAttribute('aria-label', paused ? 'Play' : 'Pause');
     };
-    // the bar on top is the clock: when it fills, the next scene starts
-    segs.forEach((seg) => seg.querySelector('i')!.addEventListener('animationend', () => show(at + 1)));
-    segs.forEach((seg, i) => seg.addEventListener('click', () => show(i)));
-    root.querySelector('[data-prev]')?.addEventListener('click', () => show(at - 1));
-    root.querySelector('[data-next]')?.addEventListener('click', () => show(at + 1));
+    const at = () => Math.min(n - 1, Math.floor(tl.time() / STEP));
+    const go = (i: number) => { drawn = -1; shown = -1; tl.time(((i + n) % n) * STEP); aim(); mark(tl.time()); };
+    segs.forEach((seg, i) => seg.addEventListener('click', () => go(i)));
+    root.querySelector('[data-prev]')?.addEventListener('click', () => go(at() - 1));
+    root.querySelector('[data-next]')?.addEventListener('click', () => go(at() + 1));
     toggle.addEventListener('click', () => { paused = !paused; sync(); });
     root.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') show(at - 1);
-      if (e.key === 'ArrowRight') show(at + 1);
+      if (e.key === 'ArrowLeft') go(at() - 1);
+      if (e.key === 'ArrowRight') go(at() + 1);
       if (e.key === ' ' && e.target === root) { e.preventDefault(); paused = !paused; sync(); }
     });
     let x0 = 0;
     root.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(at + (dx < 0 ? 1 : -1)); }, { passive: true });
+    root.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(at() + (dx < 0 ? 1 : -1)); }, { passive: true });
     new IntersectionObserver((en) => { visible = en[0].isIntersecting; sync(); }, { threshold: 0.4 }).observe(root);
-    show(0); sync();
+    sync();
   }
 </script>
