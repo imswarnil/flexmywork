@@ -88,12 +88,3 @@ body {
 .nav-link:hover { color: var(--ink); background: rgb(20 22 26 / 0.05); }
 .nav-link.icon-only { padding: 0.45rem; }
 @media (max-width: 560px) { .nav-link span { display: none; } .nav-link { padding: 0.5rem; } }
-
-/* the switch for typing sound, bottom left on every page */
-.sound-toggle { position: fixed; left: 0.9rem; bottom: 0.9rem; z-index: 40; display: inline-flex; align-items: center; gap: 0.45rem; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--soft); padding: 0.45rem 0.8rem; font-size: 0.78rem; font-weight: 600; box-shadow: 0 6px 18px -10px rgb(20 22 26 / 0.4); cursor: pointer; }
-.sound-toggle:hover { color: var(--ink); border-color: var(--ink); }
-.sound-toggle .cross { display: none; }
-.sound-toggle[aria-pressed="false"] .waves { display: none; }
-.sound-toggle[aria-pressed="false"] .cross { display: inline; }
-.sound-toggle[aria-pressed="false"] { opacity: 0.75; }
-@media (max-width: 560px) { .sound-toggle span { display: none; } .sound-toggle { padding: 0.55rem; } }

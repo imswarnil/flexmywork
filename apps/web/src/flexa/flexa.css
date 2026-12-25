@@ -45,7 +45,7 @@
   [data-flexa][data-mood="idle"] .fx-body { animation: fx-breathe 3.2s ease-in-out infinite alternate; }
   [data-flexa][data-mood="idle"] .f-open { animation: fx-blink 5.5s infinite; }
   [data-flexa][data-mood="happy"] .fx-arm-r { animation: fx-wave 0.5s ease-in-out infinite alternate; }
-  /* joy: he is writing. He rocks on his point and a line appears under it. */
+  /* joy: he is writing. He rocks from side to side and a line of ink appears under him. */
   [data-flexa][data-mood="joy"] .fx-body { animation: fx-write 0.42s ease-in-out infinite alternate; }
   [data-flexa][data-mood="joy"] .fx-line { animation: fx-scribble 1.6s linear infinite; }
   [data-flexa][data-mood="joy"] .fx-eraser { animation: fx-wiggle 0.42s ease-in-out infinite alternate; }

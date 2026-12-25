@@ -2,17 +2,18 @@
 import Page from '../../layouts/Page.astro';
 import Cover from '../../components/Cover.astro';
 import BlogEnd from '../../components/BlogEnd.astro';
+import PageIcon, { forTag } from '../../components/PageIcon.astro';
 import { posts, day, minutes } from '../../lib/blog';
 const all = await posts();
 const [first, ...rest] = all;
 ---
-<Page title="Blog · Flexmywork" description="Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way." path="/blog" kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide crumbs={[['Home', '/'], ['Blog', '/blog']]}>
+<Page icon="blog" title="Blog · Flexmywork" description="Notes from building Flexmywork: why a work log matters, what shipped, and what was learned along the way." path="/blog" kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide crumbs={[['Home', '/'], ['Blog', '/blog']]}>
   {!first && <p class="text-soft">The first note is being written.</p>}
   {first && (
     <a href={`/blog/${first.id}`} class="post-card group grid overflow-hidden md:grid-cols-[1fr_1.05fr]">
       <div class="relative min-h-60 md:order-2"><Cover seed={first.data.title} class="absolute inset-0 h-full w-full" /></div>
       <div class="flex flex-col justify-center gap-3 p-7 sm:p-10">
-        <p class="post-meta"><span class="tag">{first.data.tag}</span>{day(first.data.date)} · {minutes(first.body ?? '')} min read</p>
+        <p class="post-meta"><span class="tag"><PageIcon name={forTag(first.data.tag)} size={12} />{first.data.tag}</span>{day(first.data.date)} · {minutes(first.body ?? '')} min read</p>
         <h2 class="font-display text-[clamp(1.6rem,3vw,2.2rem)] font-extrabold leading-[1.08] tracking-[-0.03em]">{first.data.title}</h2>
         <p class="text-soft">{first.data.description}</p>
         <p class="font-semibold">Read the note <span class="inline-block transition-transform group-hover:translate-x-1">→</span></p>
@@ -25,7 +26,7 @@ const [first, ...rest] = all;
         <a href={`/blog/${p.id}`} class="post-card group flex flex-col overflow-hidden">
           <Cover seed={p.data.title} class="h-40 w-full" />
           <div class="flex flex-1 flex-col gap-2 p-5">
-            <p class="post-meta"><span class="tag">{p.data.tag}</span>{day(p.data.date)}</p>
+            <p class="post-meta"><span class="tag"><PageIcon name={forTag(p.data.tag)} size={12} />{p.data.tag}</span>{day(p.data.date)}</p>
             <h2 class="font-display text-xl font-bold leading-tight tracking-[-0.02em]">{p.data.title}</h2>
             <p class="text-sm text-soft">{p.data.description}</p>
           </div>
@@ -40,5 +41,5 @@ const [first, ...rest] = all;
   .post-card { border: 1px solid var(--line); border-radius: 1.5rem; background: var(--card); transition: border-color 0.2s, transform 0.2s; }
   .post-card:hover { border-color: var(--ink); transform: translateY(-2px); }
   .post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-  .post-meta .tag { border: 1px solid var(--line); border-radius: 99px; padding: 0.15rem 0.6rem; color: var(--ink); }
+  .post-meta .tag { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--line); border-radius: 99px; padding: 0.15rem 0.6rem; color: var(--ink); }
 </style>

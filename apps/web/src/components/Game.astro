@@ -28,7 +28,7 @@
 
     <canvas class="block w-full" aria-label="Typing game. Type the falling words before they land on the bar."></canvas>
     <!-- takes the typing: keeps phone keyboards open and keeps keystrokes off the page -->
-    <input data-keys data-own-sound type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the falling words" class="absolute bottom-0 left-0 h-px w-px opacity-0" />
+    <input data-keys type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the falling words" class="absolute bottom-0 left-0 h-px w-px opacity-0" />
 
     <div class="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-stage/85 p-6 pt-16 text-center" data-overlay>
       <div class="w-full max-w-md">
@@ -69,7 +69,6 @@
 
 <script>
   import { postJson } from '../lib/api';
-  import { unlock, key, ding } from '../lib/typesound';
 
   type Word = { text: string; x: number; y: number; w: number; typo: boolean };
   type Pop = { x: number; y: number; t: number; text: string };
@@ -218,15 +217,15 @@
       // the lowest matching word is the most urgent one
       const match = words.filter((w) => w.text.startsWith(next)).sort((a, b) => b.y - a.y)[0];
       if (!match) {
-        misses += 1; shake = 0.12; key(true);
+        misses += 1; shake = 0.12;
         const cur = words.find((w) => buf && w.text.startsWith(buf));
         if (cur) cur.typo = true;
         return;
       }
-      hits += 1; buf = next; key(ch);
+      hits += 1; buf = next;
       if (match.text === next) {
         const gain = next.length * 10 + (match.typo ? 0 : next.length * 5);
-        score += gain; logged += 1; buf = ''; ding();
+        score += gain; logged += 1; buf = '';
         words = words.filter((w) => w !== match);
         pops.push({ x: match.x + match.w / 2, y: match.y, t: 0, text: `logged +${gain}` });
       }
@@ -241,7 +240,6 @@
     };
 
     const start = () => {
-      unlock();
       words = []; landed = []; pops = []; buf = '';
       score = 0; hits = 0; misses = 0; logged = 0; elapsed = 0; spawnIn = 0.4;
       overlay.style.display = 'none';

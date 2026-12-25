@@ -4,6 +4,8 @@ import Page from '../../layouts/Page.astro';
 import Cover from '../../components/Cover.astro';
 import BlogEnd from '../../components/BlogEnd.astro';
 import Logo from '../../components/Logo.astro';
+import AppAd from '../../components/AppAd.astro';
+import PageIcon, { forTag } from '../../components/PageIcon.astro';
 import { posts, day, minutes } from '../../lib/blog';
 export async function getStaticPaths() {
   const all = await posts();
@@ -16,13 +18,14 @@ const url = `https://www.flexmywork.com/blog/${post.id}`;
 const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Flexmywork', url: 'https://www.flexmywork.com' }, publisher: { '@type': 'Organization', name: 'Flexmywork' } };
 const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`], ['X', `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`], ['Email', `mailto:?subject=${encodeURIComponent(post.data.title)}&body=${encodeURIComponent(url)}`]];
 ---
-<Page title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide crumbs={[['Home', '/'], ['Blog', '/blog'], [post.data.title, `/blog/${post.id}`]]}>
+<Page icon={forTag(post.data.tag)} title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide crumbs={[['Home', '/'], ['Blog', '/blog'], [post.data.title, `/blog/${post.id}`]]}>
   <p slot="meta" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"><span class="font-semibold text-ink">The maker of Flexmywork</span><span>·</span><time datetime={post.data.date.toISOString()}>{day(post.data.date)}</time><span>·</span><span>{minutes(post.body ?? '')} min read</span></p>
+  <div slot="art" class="thumb"><Cover seed={post.data.title} class="h-full w-full" /><span><PageIcon name={forTag(post.data.tag)} size={26} /></span></div>
   <div class="read-bar" aria-hidden="true"><i data-read-bar></i></div>
   <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
     <article class="min-w-0" data-article>
-      <div class="relative mb-10 aspect-[16/8] overflow-hidden rounded-[1.5rem]"><Cover seed={post.data.title} class="absolute inset-0 h-full w-full" /></div>
       <div class="prose max-w-2xl"><Content /></div>
+      <div class="mt-12 max-w-2xl"><AppAd shape="leaderboard" /></div>
       <div class="author">
         <Logo size={44} wordmark={false} />
         <div>
@@ -31,10 +34,6 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
           <p>Building Flexmywork alone and in the open. These notes are the log of the build.</p>
           <p class="links"><a href="/contact">Write to me</a><a href="https://github.com/imswarnil/flexmywork" rel="noopener">See the code</a><a href="/rss.xml">Follow by RSS</a></p>
         </div>
-      </div>
-      <div class="note-end">
-        <div><b>Get new notes by email</b></div>
-        <a href="#after-note">Sign up ↓</a>
       </div>
       <div class="mt-8 max-w-2xl border-t border-line pt-6 text-sm"><a href="/blog" class="font-semibold hover:text-accent">← All notes</a></div>
       {next && <a href={`/blog/${next.id}`} class="mt-6 block max-w-2xl rounded-[1.25rem] border border-line bg-card p-5 hover:border-ink"><span class="font-mono text-[0.7rem] uppercase tracking-[0.12em] text-muted">Read next</span><strong class="mt-1 block font-display text-xl tracking-[-0.02em]">{next.data.title}</strong></a>}
@@ -62,13 +61,7 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
         <h2>Share this note</h2>
         <div class="flex flex-wrap gap-2">{share.map(([name, href]) => <a class="chip" rel="noopener" href={href}>{name}</a>)}</div>
       </div>
-      <div class="widget try">
-        <h2>Try the app</h2>
-        <b>Your next resume is already half written.</b>
-        <p>Log one line a day. AI builds it from real work.</p>
-        <a href="/" class="btn">Get early access →</a>
-        <small>Opens 1 January 2027</small>
-      </div>
+      <AppAd />
       {others.length > 0 && (
         <div class="widget">
           <h2>More notes</h2>
@@ -115,7 +108,7 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
   .index ol a:hover { color: var(--ink); background: rgb(20 22 26 / 0.04); }
   .index ol a[aria-current] { color: var(--ink); font-weight: 700; background: rgb(255 90 31 / 0.09); }
   .index ol a[aria-current] .no { background: var(--accent); border-color: var(--accent); color: #14161a; }
-  .author { margin-top: 3rem; max-width: 42rem; display: flex; gap: 1.1rem; align-items: flex-start; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); padding: 1.3rem 1.4rem; }
+  .author { margin-top: 1.25rem; max-width: 42rem; display: flex; gap: 1.1rem; align-items: flex-start; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); padding: 1.3rem 1.4rem; }
   .author > :first-child { flex: none; }
   .author span { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
   .author b { display: block; font-family: var(--font-display); font-size: 1.2rem; letter-spacing: -0.02em; color: var(--ink); }
@@ -123,22 +116,19 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
   .author .links { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-weight: 700; font-size: 0.9rem; } .author .links a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
   .read-bar { position: fixed; inset: 0 0 auto 0; z-index: 30; height: 3px; pointer-events: none; }
   .read-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
-  .note-end { margin-top: 1rem; max-width: 42rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 1.5rem; border: 1px dashed var(--line); border-radius: 1.25rem; background: var(--card); padding: 1.1rem 1.3rem; }
-  .note-end b { color: var(--ink); font-family: var(--font-display); font-size: 1.1rem; } .note-end p { font-size: 0.92rem; color: var(--soft); }
-  .note-end a { border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; padding: 0.6rem 1.2rem; } .note-end a:hover { background: var(--accent); }
-  .widget.try { background: #eef7f5; border-color: rgb(18 122 115 / 0.3); }
-  .widget.try .btn { display: inline-block; margin-top: 0.8rem; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; padding: 0.55rem 1.1rem; } .widget.try .btn:hover { background: var(--accent); }
-  .widget.try small { display: block; margin-top: 0.5rem; font-size: 0.78rem; color: var(--muted); }
   .more-notes { display: grid; gap: 0.7rem; } .more-notes b { display: block; color: var(--ink); line-height: 1.25; } .more-notes a:hover b { color: #d9450f; } .more-notes small { color: var(--muted); font-size: 0.78rem; }
   #after-note { scroll-margin-top: 4rem; }
   .widget .chip { border: 1px solid var(--line); border-radius: 99px; padding: 0.3rem 0.8rem; color: var(--ink); font-weight: 600; }
   .widget .chip:hover { border-color: var(--ink); }
   .widget .more { display: inline-block; margin-top: 0.6rem; font-weight: 700; color: var(--ink); }
   .widget.sub { background: #fff6ec; border-color: rgb(255 90 31 / 0.3); }
-  .widget.sub b, .widget.try > b { display: block; margin-bottom: 0.3rem; font-family: var(--font-display); font-size: 1.12rem; line-height: 1.2; letter-spacing: -0.02em; color: var(--ink); }
+  .widget.sub b { display: block; margin-bottom: 0.3rem; font-family: var(--font-display); font-size: 1.12rem; line-height: 1.2; letter-spacing: -0.02em; color: var(--ink); }
   .widget.sub h2 { color: #d9450f; }
   .widget.sub input[type="email"] { width: 100%; border-radius: 0.8rem; border: 1px solid var(--line); background: #fff; padding: 0.65rem 0.85rem; color: var(--ink); outline: none; }
   .widget.sub input[type="email"]:focus { border-color: var(--ink); }
   .widget.sub button { border-radius: 0.8rem; background: var(--ink); color: #fff; font-weight: 700; padding: 0.65rem; } .widget.sub button:hover { background: var(--accent); color: #14161a; }
   .prose h2 { scroll-margin-top: 5.5rem; }
+  .thumb { position: relative; width: 19rem; aspect-ratio: 16 / 11; rotate: 2deg; }
+  .thumb svg:first-child { border-radius: 1.25rem; box-shadow: 0 24px 40px -24px rgb(20 22 26 / 0.6); }
+  .thumb span { position: absolute; left: -1rem; bottom: -1rem; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 1.1rem; background: var(--accent); color: #14161a; rotate: -8deg; box-shadow: 0 8px 16px -8px rgb(20 22 26 / 0.5); }
 </style>

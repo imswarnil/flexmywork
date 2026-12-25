@@ -1,0 +1,66 @@
+---
+// An advert for the app itself, drawn and animated in CSS (no image file). Two shapes:
+// "box" for the side of a blog post, "leaderboard" for the wide strip after it. The whole thing is one link.
+import Logo from './Logo.astro';
+interface Props { shape?: 'box' | 'leaderboard' }
+const { shape = 'box' } = Astro.props;
+const entries = [['#ff5a1f', 'Shipped the export fix'], ['#1fa59c', 'Learned queues'], ['#f2b705', 'Helped the new hire'], ['#ff5a1f', 'Cut build time in half'], ['#1fa59c', 'Read the dependency tree']];
+---
+<a href="/" class:list={['ad', `ad-${shape}`]} aria-label="Flexmywork: your next resume is already half written. Get early access.">
+  <span class="ad-brand"><Logo size={18} wordmark={false} class="text-ink" />flexmywork</span>
+  {shape === 'box' ? (
+    <div class="ad-stage" aria-hidden="true">
+      <div class="ad-log">{entries.slice(0, 3).map(([c, t], i) => <span style={`--i:${i}`}><i style={`background:${c}`}></i>{t}</span>)}</div>
+      <svg class="ad-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6" /></svg>
+      <div class="ad-cv"><b></b><u></u><u></u><u></u><em>✓</em></div>
+    </div>
+  ) : (
+    <div class="ad-ticker" aria-hidden="true"><div>{[...entries, ...entries].map(([c, t]) => <span><i style={`background:${c}`}></i>{t}</span>)}</div></div>
+  )}
+  <strong>Your next resume is <mark>already half written.</mark></strong>
+  <span class="ad-cta">Get early access →</span>
+</a>
+
+<style>
+  .ad { position: relative; display: grid; overflow: hidden; border-radius: 1.25rem; background: #ffe9d6; color: var(--ink); border: 1px solid rgb(255 90 31 / 0.35); transition: translate 0.2s, box-shadow 0.2s; }
+  .ad:hover { translate: 0 -3px; box-shadow: 0 18px 30px -20px rgb(20 22 26 / 0.5); }
+  .ad-brand { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-display); font-weight: 800; font-size: 0.85rem; letter-spacing: -0.02em; }
+  .ad strong { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+  .ad mark { background: none; color: #d9450f; }
+  .ad-cta { justify-self: start; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; font-size: 0.9rem; padding: 0.6rem 1.1rem; white-space: nowrap; transition: background 0.15s; }
+  .ad:hover .ad-cta { background: var(--accent); color: #14161a; }
+  .ad i { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 99px; }
+
+  /* box: log lines are written, then become a resume */
+  .ad-box { gap: 0.9rem; padding: 1.1rem 1.2rem 1.25rem; }
+  .ad-box strong { font-size: 1.5rem; }
+  .ad-stage { display: grid; justify-items: center; gap: 0.35rem; border-radius: 0.9rem; background: #fffdf8; padding: 0.8rem; }
+  .ad-log { display: grid; gap: 0.3rem; width: 100%; }
+  .ad-log span { display: flex; align-items: center; gap: 0.45rem; border-radius: 99px; background: #f3efe6; padding: 0.3rem 0.65rem; font-size: 0.78rem; font-weight: 600; white-space: nowrap; overflow: hidden; animation: ad-line 7s ease calc(var(--i) * 0.5s) infinite both; }
+  .ad-arrow { width: 1.2rem; height: 1.2rem; color: var(--accent); animation: ad-bob 1s ease-in-out infinite alternate; }
+  .ad-cv { position: relative; display: grid; gap: 0.28rem; width: 62%; border: 1.5px solid var(--ink); border-radius: 0.5rem; background: #fff; padding: 0.55rem 0.6rem; animation: ad-cv 7s ease infinite both; }
+  .ad-cv b { height: 0.5rem; width: 45%; border-radius: 9px; background: var(--ink); }
+  .ad-cv u { height: 0.3rem; border-radius: 9px; background: rgb(20 22 26 / 0.3); transform-origin: left; animation: ad-fill 7s ease infinite both; }
+  .ad-cv u:nth-of-type(2) { width: 80%; animation-delay: 0.25s; } .ad-cv u:nth-of-type(3) { width: 60%; animation-delay: 0.5s; }
+  .ad-cv em { position: absolute; right: -0.5rem; bottom: -0.5rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 99px; background: #1fa59c; color: #fff; font-style: normal; font-size: 0.8rem; font-weight: 800; animation: ad-tick 7s ease infinite both; }
+  @keyframes ad-line { 0% { max-width: 0; opacity: 0; padding-inline: 0; } 8%, 88% { max-width: 100%; opacity: 1; padding-inline: 0.65rem; } 96%, 100% { max-width: 100%; opacity: 0; } }
+  @keyframes ad-bob { from { translate: 0 -2px; } to { translate: 0 3px; } }
+  @keyframes ad-cv { 0%, 30% { opacity: 0.25; scale: 0.94; } 40%, 90% { opacity: 1; scale: 1; } 100% { opacity: 0.25; scale: 0.94; } }
+  @keyframes ad-fill { 0%, 35% { scale: 0 1; } 50%, 100% { scale: 1 1; } }
+  @keyframes ad-tick { 0%, 55% { scale: 0; } 62% { scale: 1.3; } 68%, 92% { scale: 1; } 100% { scale: 0; } }
+
+  /* leaderboard: one wide strip, entries passing by */
+  .ad-leaderboard { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1.2rem; padding: 0.9rem 1.2rem; min-height: 5.6rem; }
+  .ad-leaderboard strong { grid-column: 2; grid-row: 1; font-size: clamp(1.05rem, 2.2vw, 1.4rem); }
+  .ad-leaderboard .ad-brand { grid-row: 1 / span 2; }
+  .ad-leaderboard .ad-cta { grid-column: 3; grid-row: 1 / span 2; }
+  .ad-ticker { grid-column: 2; grid-row: 2; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+  .ad-ticker div { display: flex; gap: 0.5rem; width: max-content; animation: ad-run 22s linear infinite; }
+  .ad-ticker span { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 99px; background: #fffdf8; padding: 0.22rem 0.7rem; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+  @keyframes ad-run { to { translate: -50% 0; } }
+  @media (max-width: 640px) {
+    .ad-leaderboard { grid-template-columns: 1fr; }
+    .ad-leaderboard :is(strong, .ad-ticker, .ad-cta, .ad-brand) { grid-column: 1; grid-row: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ad * { animation: none !important; } }
+</style>

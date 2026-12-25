@@ -14,7 +14,7 @@ self-host, paid hosted version.
   deployed and not to be until it has sign-in**. `packages/shared` holds the data shapes. How it all
   fits, and how changes ship: `docs/product.md`. Follow `apps/app/AGENTS.md` for Expo work.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
-- **Flexa** is the product's character, a small round pencil who loves writing: drawing, moods and character
+- **Flexa** is the product's character, a round drop of ink with a curled tip, who loves writing: drawing, moods and character
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).
 - The idea in one line: a work log of what you really did, which AI reads as its memory of you
   (retrieval over your own entries) to build resumes, learning plans and find documents. It never invents.

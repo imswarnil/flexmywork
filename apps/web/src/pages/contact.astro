@@ -1,9 +1,10 @@
 ---
 import Page from '../layouts/Page.astro';
+import PageIcon from '../components/PageIcon.astro';
 const topics = [['question', 'A question'], ['bug', 'Something is broken'], ['idea', 'An idea or request'], ['privacy', 'My data or privacy'], ['press', 'Press or partnership'], ['other', 'Something else']];
 ---
-<Page title="Contact · Flexmywork" description="How to reach Flexmywork: a short form or one email address for questions and ideas, GitHub for bugs, and a private route for security reports." path="/contact" kicker="Contact" heading="Say hello." lede="Flexmywork is built by one person, so every message is read by the person building it." wide>
-  <div class="grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+<Page icon="contact" title="Contact · Flexmywork" description="How to reach Flexmywork: a short form or one email address for questions and ideas, GitHub for bugs, and a private route for security reports." path="/contact" kicker="Contact" heading="Say hello." lede="Flexmywork is built by one person, so every message is read by the person building it." wide>
+  <div class="mx-auto grid max-w-4xl gap-6 lg:grid-cols-2">
     <form class="contact rounded-[1.5rem] border border-line bg-card p-6 sm:p-8" data-contact novalidate>
       <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
       <div class="grid gap-5 sm:grid-cols-2">
@@ -22,11 +23,11 @@ const topics = [['question', 'A question'], ['bug', 'Something is broken'], ['id
       <p class="mt-5 text-xs text-muted">We use what you send only to answer you. See <a href="/privacy" class="underline">Privacy</a>.</p>
     </form>
 
-    <div class="grid content-start gap-4">
-      <div class="side"><h2>Email</h2><p><a href="mailto:admin@flexmywork.com">admin@flexmywork.com</a></p><p>Questions, ideas, press, or anything about your details on the list.</p></div>
-      <div class="side"><h2>Bugs and code problems</h2><p>Found something broken, on the site or in the code? Write to <a href="mailto:admin@flexmywork.com?subject=Bug%20report">admin@flexmywork.com</a> and say what you did and what happened. You do not need a GitHub account. Ideas can also go on the <a href="/#wall">wall</a>.</p></div>
-      <div class="side"><h2>Security</h2><p>Found a security problem? Report it privately, as the <a href="https://github.com/imswarnil/flexmywork/security/policy" rel="noopener">security policy</a> describes, not in a public issue.</p></div>
-      <div class="side"><h2>When to expect a reply</h2><p>Usually within two working days.</p></div>
+    <div class="sides">
+      <div class="side"><span class="ic"><PageIcon name="contact" size={20} /></span><div><h2>Email</h2><p><a href="mailto:admin@flexmywork.com">admin@flexmywork.com</a></p><p>Questions, ideas, press, or anything about your details on the list.</p></div></div>
+      <div class="side"><span class="ic"><PageIcon name="check" size={20} /></span><div><h2>Bugs and code problems</h2><p>Something broken? Write to <a href="mailto:admin@flexmywork.com?subject=Bug%20report">admin@flexmywork.com</a> and say what happened.</p></div></div>
+      <div class="side"><span class="ic"><PageIcon name="legal" size={20} /></span><div><h2>Security</h2><p>Found a security problem? Report it privately, as the <a href="https://github.com/imswarnil/flexmywork/security/policy" rel="noopener">security policy</a> describes, not in a public issue.</p></div></div>
+      <div class="side"><span class="ic"><PageIcon name="chat" size={20} /></span><div><h2>When to expect a reply</h2><p>Usually within two working days.</p></div></div>
     </div>
   </div>
 </Page>
@@ -41,7 +42,9 @@ const topics = [['question', 'A question'], ['bug', 'Something is broken'], ['id
   .contact .check { display: flex; align-items: flex-start; gap: 0.7rem; font-weight: 500; cursor: pointer; }
   .contact .check input { margin-top: 0.2rem; width: 1.1rem; height: 1.1rem; accent-color: var(--ink); }
   .contact .check em { font-style: normal; color: var(--muted); font-weight: 400; }
-  .side { border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); padding: 1.2rem 1.35rem; color: var(--soft); font-size: 0.97rem; }
+  .sides { display: grid; gap: 1rem; grid-auto-rows: 1fr; }
+  .side { display: flex; align-items: center; gap: 1rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); padding: 1.2rem 1.35rem; color: var(--soft); font-size: 0.97rem; }
+  .side .ic { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.9rem; background: var(--ink); color: var(--accent); }
   .side h2 { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.45rem; }
   .side a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent); }
   .side p + p { margin-top: 0.3rem; }
