@@ -1,17 +1,63 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Check, Divider, Label, Pill, Progress, Row, Screen, Segmented, Split, T, useView } from '@/components/ui';
+import { Button, Card, Check, Divider, Field, Label, Pill, Progress, Row, Screen, Segmented, Split, T, initials, useView } from '@/components/ui';
 import { Brand, Fonts, Spacing } from '@/constants/theme';
 import { BASE_RESUME, IDEAS, PERSON, PROFILE, USAGE } from '@/data/sample';
+import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
+import { config } from '@/lib/config';
+import { useSession } from '@/lib/session';
 
 const TABS = ['Profile', 'Your resume', 'Account'] as const;
+
+/** Who is signed in, the name and headline they can change, and the way out. */
+function AccountCard() {
+  const { user, signOut } = useSession();
+  const { profile, saveProfile, error } = useStore();
+  const [name, setName] = useState(profile.name);
+  const [headline, setHeadline] = useState(profile.headline);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const sample = config.mode === 'sample';
+  // The profile can arrive after this card is shown (live mode), so follow it.
+  useEffect(() => { setName(profile.name); setHeadline(profile.headline); }, [profile.name, profile.headline]);
+  const changed = name.trim() !== profile.name || headline.trim() !== profile.headline;
+  const save = async () => {
+    if (!name.trim()) return;
+    setState('saving');
+    setState((await saveProfile({ name: name.trim(), headline: headline.trim() })) ? 'saved' : 'failed');
+  };
+  const edit = (set: (v: string) => void) => (v: string) => { set(v); setState('idle'); };
+  return (
+    <Card>
+      <Label>You</Label>
+      <Row gap={Spacing.three}>
+        <View style={styles.avatar}><T size="lg" bold style={styles.white}>{initials(profile.name)}</T></View>
+        <View style={styles.flex}><T size="lg" bold>{profile.name || 'No name yet'}</T><T size="sm" tone="soft">{profile.headline || 'No headline yet'}</T><T size="xs" tone="soft">{user?.email}</T></View>
+      </Row>
+      <Field label="Name" value={name} onChangeText={edit(setName)} maxLength={80} />
+      <Field label="Headline" value={headline} onChangeText={edit(setHeadline)} maxLength={160} tall placeholder="One line on what you do" />
+      <Row style={styles.between}>
+        <T size="xs" tone="soft" style={styles.flex}>{state === 'failed' ? error ?? 'That did not save. Try again.' : state === 'saved' ? (sample ? 'Changed, until you reload.' : 'Saved.') : state === 'saving' ? 'Saving.' : !name.trim() ? 'A name is needed.' : ''}</T>
+        {changed && name.trim() !== '' && state !== 'saving' && <Button onPress={save}>Save</Button>}
+      </Row>
+      <Divider />
+      <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm">{user?.email}</T></Row>
+      <Row style={styles.between}><T size="sm" tone="soft">Mode</T><T size="sm">{sample ? 'Sample data, nothing is saved' : 'Signed in, saved to your account'}</T></Row>
+      <Row style={styles.between}><T size="sm" tone="soft">Daily reminder</T><T size="sm">6:00 pm, weekdays</T></Row>
+      <Row style={styles.between}>
+        <T size="xs" tone="soft" style={styles.flex}>{sample ? 'There is no account in sample mode, so there is nothing to sign out of.' : 'Signing out removes your sign-in from this browser tab.'}</T>
+        <Button quiet onPress={signOut}>Sign out</Button>
+      </Row>
+    </Card>
+  );
+}
 
 export default function You() {
   const theme = useTheme();
   const [tab, setTab] = useView(TABS);
   const [text, setText] = useState(BASE_RESUME);
+  const { profile } = useStore();
   return (
     <Screen title="You" lede="Who you are, the resume you already have, and your account." action={<Segmented options={TABS} value={tab} onChange={setTab} />}>
       {tab === 'Profile' && (
@@ -22,9 +68,9 @@ export default function You() {
           </>}>
           <Card>
             <Row gap={Spacing.three}>
-              <View style={styles.avatar}><T size="lg" bold style={styles.white}>{PERSON.initials}</T></View>
-              <View style={styles.flex}><T size="lg" bold>{PERSON.name}</T><T size="sm" tone="soft">{PROFILE.headline}</T><T size="xs" tone="soft">{PROFILE.place}</T></View>
-              <Button quiet>Edit profile</Button>
+              <View style={styles.avatar}><T size="lg" bold style={styles.white}>{initials(profile.name)}</T></View>
+              <View style={styles.flex}><T size="lg" bold>{profile.name}</T><T size="sm" tone="soft">{profile.headline}</T><T size="xs" tone="soft">{PROFILE.place}</T></View>
+              <Button quiet onPress={() => setTab('Account')}>Edit profile</Button>
             </Row>
             <Row>{PROFILE.links.map((l) => <Pill key={l}>↗ {l}</Pill>)}</Row>
           </Card>
@@ -68,11 +114,7 @@ export default function You() {
             <Card><Label>Plan</Label><T size="lg" bold>Free</T><T size="sm" tone="soft">The log is free. The paid plan adds AI resumes and the learning plan.</T><Button>See the paid plan</Button></Card>
             <Card><Label>Your data</Label><T size="sm" tone="soft">Kept in your own locked space, encrypted. Take it with you or remove it at any time.</T><Row><Button quiet>Export everything</Button><Button quiet>Delete account</Button></Row></Card>
           </>}>
-          <Card>
-            <Label>Sign-in</Label>
-            <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm">not signed in</T></Row>
-            <Row style={styles.between}><T size="sm" tone="soft">Daily reminder</T><T size="sm">6:00 pm, weekdays</T></Row>
-          </Card>
+          <AccountCard />
           <Card>
             <Label>Your use, free plan</Label>
             {USAGE.map(([what, used, of, note]) => (

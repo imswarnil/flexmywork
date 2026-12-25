@@ -36,6 +36,15 @@ Each address has its own private bucket and its own CloudFront distribution, so 
 change another. A new address is made with `infra/create-site.sh`. The app will get the same two-branch
 flow as the site: `staging` publishes to its staging address, `main` to the live one.
 
+## The admin API and console
+
+Not part of the pipeline. From your own machine:
+
+- `infra/create-admin-api.sh` once: the role, the function, and `/api/*` on `admin.flexmywork.com`.
+- `scripts/deploy-admin-api.sh` after a change in `services/admin`.
+- `PAGE_ONLY=1 infra/create-site.sh admin` after a change in `infra/admin/index.html`, then clear the
+  admin distribution's cache.
+
 ## Names in AWS
 
 Names say what the thing is, in plain words, starting with `flexmywork-`: `flexmywork-newsletter`

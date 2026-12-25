@@ -20,6 +20,13 @@ You will get an answer within a few days.
 - **The API gives nothing back.** No response contains an email address. Unsubscribing needs the
   token from the person's own email. Wall notes are plain text; GIFs are accepted only from GIPHY
   and Tenor over https.
+- **Votes without addresses.** A roadmap vote is counted against a scrambled form of the visitor's
+  network address, made with a secret kept in the function's settings. The address is not stored.
+- **The admin API is separate.** `services/admin` runs as its own function with its own role, behind
+  `admin.flexmywork.com/api/*`. Every call must carry a sign-in token made for the admin page, and the
+  function checks the signature, issuer, audience, expiry and group itself. It returns the list as
+  counts only; the one place an address is returned is a contact message, so it can be answered. Its
+  role cannot send email, delete rows or read anything else. It is deployed by hand too.
 - **The data.** One DynamoDB table, encrypted, with point-in-time recovery and delete protection.
   The API's role can read and write single rows and the two public lists, nothing else.
 

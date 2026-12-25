@@ -106,6 +106,9 @@ if (cmd === 'preview') {
   const room = Math.floor((quota.Max24HourSend ?? 0) - (quota.SentLast24Hours ?? 0));
   console.log(`${guests.length} active guests${topic ? `, topic ${topic}` : ''}${segment ? `, segment ${segment}` : ''}. SES allows ${room} more emails in the next 24 hours.`);
   if (!rest.includes('--yes')) { console.log('Dry run. Add --yes to send.'); process.exit(0); }
+  // the admin console can stop all email (the `#settings` row); a send by hand obeys it too
+  const stopped = aws(['dynamodb', 'get-item', '--table-name', TABLE, '--key', '{"email":{"S":"#settings"}}']).Item?.emailsOff?.BOOL === true;
+  if (stopped) { console.error('Email is stopped in the admin console. Start it there first. Not sending.'); process.exit(1); }
   if (guests.length > room) { console.error('That is more than SES allows today. Not sending.'); process.exit(1); }
   let ok = 0, failed = 0;
   for (const g of guests) {

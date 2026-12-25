@@ -26,6 +26,17 @@ self-host, paid hosted version.
   per email: `status`, `topics` (what the person chose to get) and `segments` (labels we set), plus that
   person's wall note (text + optional GIF) and best score. Topics and segments: `services/api/src/topics.mjs`.
   Tests: `pnpm --filter @flexmywork/api test`. Deploy by hand: `scripts/deploy-api.sh`.
+- Roadmap votes (`GET /votes`, `POST /vote`): one vote per visitor, counted by a scrambled network address,
+  three for a signed-in person (token in the body). The cards that can be voted on are listed in
+  `services/api/src/board.mjs` and must match `apps/web/src/data/board.ts` (a test checks it).
+- `services/admin/` is the admin API, its own Lambda (`flexmywork-admin-api`) and role, behind
+  `admin.flexmywork.com/api/*`: list counts, contact messages, wall notes, the email switches (a `#settings` row
+  the public API obeys), usage and cost. Owner and admin group only, checked on every call
+  (`services/api/src/token.mjs`). Created once with `infra/create-admin-api.sh`, published with
+  `scripts/deploy-admin-api.sh`. The console page that reads it is one file, `infra/admin/index.html`
+  (`PAGE_ONLY=1 infra/create-site.sh admin`). `apps/admin` stays the design reference on sample data.
+- The app's base layer: `apps/app/src/lib/` (`config`, `session`, `api`) and `src/data/repo.ts` (sample or live,
+  chosen by `EXPO_PUBLIC_MODE`; live has no backend yet). Screens read through `useStore()`.
 - Analytics on the public site, production only (`src/lib/analytics.ts`): PostHog without cookies until the visitor
   allows them; Google Analytics only after Allow. Events are named in one place, `report()` in `src/lib/api.ts`.
   Never send an email address, name or message to it. If what is collected changes, change `privacy.astro` too.

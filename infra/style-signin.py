@@ -8,7 +8,7 @@ import base64, json, os, subprocess, sys
 POOL = "ap-south-1_UdlcFcDxy"
 CLIENTS = ["7anptoo7senphlgv70ihs3a2a8", "4qllilp2co4vql63natav7vftp"]  # app, admin
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LOGO = os.path.join(ROOT, "apps/web/public/logo/lockup.png")
+LOGO = os.path.join(ROOT, "infra/signin-logo.png")  # the lockup with its empty margins cut, so it shows large on the form
 BACK = os.path.join(ROOT, "infra/signin-background.svg")  # dots, three circles and a sheet of paper
 ENV = dict(os.environ, AWS_PROFILE=os.environ.get("AWS_PROFILE", "flexmywork"), AWS_REGION="ap-south-1", AWS_PAGER="")
 INK, CREAM, CARD, LINE, HOT, HOT_DARK, MUTED = "14161aff", "f6f4eeff", "fffdf8ff", "e4dfd2ff", "ff5a1fff", "d9450fff", "5d6068ff"

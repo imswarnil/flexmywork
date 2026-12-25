@@ -18,6 +18,8 @@ export function T({ size = 'md', tone = 'text', bold, mono, style, ...rest }: Te
 }
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+/** The letters in a person's round badge: "Ada Lovelace" gives "AL". */
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 
 /** Which view of a screen is open, kept in the address (?view=) so the side menu can link to it. */
 export function useView<V extends string>(options: readonly V[]): [V, (v: V) => void] {

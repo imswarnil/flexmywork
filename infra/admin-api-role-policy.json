@@ -1,0 +1,47 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListAsCountsNotesAndSwitches",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DescribeTable"],
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-newsletter"
+    },
+    {
+      "Sid": "WallList",
+      "Effect": "Allow",
+      "Action": "dynamodb:Query",
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-newsletter/index/wall-index"
+    },
+    {
+      "Sid": "ContactMessages",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Scan", "dynamodb:UpdateItem", "dynamodb:DescribeTable"],
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-contact"
+    },
+    {
+      "Sid": "ReadOnlyNumbers",
+      "Effect": "Allow",
+      "Action": ["ses:GetAccount", "cloudwatch:GetMetricData", "ce:GetCostAndUsage", "ce:GetCostForecast"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "TheBudget",
+      "Effect": "Allow",
+      "Action": "budgets:ViewBudget",
+      "Resource": "arn:aws:budgets::424052746059:budget/flexmywork-monthly"
+    },
+    {
+      "Sid": "AccountCount",
+      "Effect": "Allow",
+      "Action": "cognito-idp:DescribeUserPool",
+      "Resource": "arn:aws:cognito-idp:ap-south-1:424052746059:userpool/ap-south-1_UdlcFcDxy"
+    },
+    {
+      "Sid": "OwnLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:ap-south-1:424052746059:log-group:/aws/lambda/flexmywork-admin-api:*"
+    }
+  ]
+}

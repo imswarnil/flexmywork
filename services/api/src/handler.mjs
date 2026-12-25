@@ -8,6 +8,8 @@
 //   GET  /scores                                           the three best typing scores
 //   POST /scores       { email, name?, score, wpm }        keep a score if it beats the person's best
 //   POST /contact      { name, email, topic, message, newsletter? }   a message from the contact page
+//   GET  /votes                                            how many votes each roadmap card has
+//   POST /vote         { item?, on?, token? }              vote for a card, or take the vote back
 //
 // Storage: ONE DynamoDB table, the newsletter list. One row per email address:
 //   status     active | unsubscribed
@@ -27,10 +29,12 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { renderWelcomeEmail } from "./emails/welcome.mjs";
 import { cleanGif } from "./gif.mjs";
 import { TOPICS, ALL_TOPICS, cleanTopics } from "./topics.mjs";
+import { VOTE_IDS, VOTES_ANYONE, VOTES_SIGNED_IN } from "./board.mjs";
+import { checkToken, APP_CLIENT, ADMIN_CLIENT } from "./token.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const FROM_EMAIL = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
@@ -75,6 +79,18 @@ function readBody(event) {
   return body;
 }
 
+// The switches in the admin console: one row, `#settings`. A missing row or field means "on".
+// Kept for a minute while the function is warm, so a busy day does not read it on every signup.
+const SETTINGS_TTL = Number(process.env.SETTINGS_TTL_MS ?? 60000);
+let switches = null, switchesAt = 0;
+async function emailOn(kind) {
+  if (!switches || Date.now() - switchesAt > SETTINGS_TTL) {
+    try { switches = (await db.send(new GetCommand({ TableName: TABLE, Key: { email: "#settings" } }))).Item || {}; switchesAt = Date.now(); }
+    catch (err) { console.error("settings error", err?.name || "error"); switches = switches || {}; }
+  }
+  return switches.emailsOff !== true && switches[`${kind}Off`] !== true;
+}
+
 // Counts today's welcome emails in a row that deletes itself after two days. False once the cap is reached.
 async function underWelcomeCap() {
   try {
@@ -93,7 +109,7 @@ async function underWelcomeCap() {
 
 // Never let a mail failure fail the signup.
 async function sendWelcome(email, token) {
-  if (!SEND_WELCOME || !(await underWelcomeCap())) return;
+  if (!SEND_WELCOME || !(await emailOn("welcome")) || !(await underWelcomeCap())) return;
   try {
     const unsubscribeUrl = `${SITE_URL}/unsubscribe?e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}`;
     const { subject, html, text } = renderWelcomeEmail({ siteUrl: SITE_URL, unsubscribeUrl });
@@ -310,7 +326,7 @@ async function contact(body) {
     console.error("contact error", err?.name || "error");
     return json(500, { ok: false, error: "Could not send your message. Please email us instead." });
   }
-  try {
+  if (await emailOn("contactNotice")) try {
     await ses.send(new SendEmailCommand({
       FromEmailAddress: FROM_EMAIL, Destination: { ToAddresses: [CONTACT_TO] }, ReplyToAddresses: [email],
       Content: { Simple: {
@@ -360,6 +376,80 @@ async function statsRead() {
   }
 }
 
+// ---- Votes on the roadmap ----
+// A visitor who is not signed in has one vote, counted by network address. A signed-in person has three.
+// The address itself is never stored: only a scrambled form of it, made with a secret that lives in the
+// function's settings, and that row deletes itself after six months.
+const VOTE_SALT = process.env.VOTE_SALT || "";
+// The visitor's address as CloudFront saw it. CloudFront adds it at the end of x-forwarded-for, so
+// anything a visitor typed into that header themselves sits before it and is ignored.
+function visitorAddress(event) {
+  const h = event?.headers || {};
+  const own = event?.requestContext?.http?.sourceIp;
+  const chain = String(h["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (chain.length > 1 && chain[chain.length - 1] === own) chain.pop();
+  const ip = chain[chain.length - 1] || "";
+  if (!ip.includes(":")) return ip;
+  // one home or phone gets a whole block of IPv6 addresses: count the block, not each address
+  const [head, tail = ""] = ip.toLowerCase().split("::");
+  const a = head.split(":").filter(Boolean), b = tail.split(":").filter(Boolean);
+  const full = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return full.slice(0, 4).join(":");
+}
+async function voter(event, body) {
+  if (body.token) {
+    const who = await checkToken(body.token, { clients: [APP_CLIENT, ADMIN_CLIENT] });
+    if (!who) return null;
+    return { key: `#voter#user#${who.sub}`, max: VOTES_SIGNED_IN, keep: false };
+  }
+  const ip = visitorAddress(event);
+  if (!ip || !VOTE_SALT) return null;
+  return { key: `#voter#ip#${createHash("sha256").update(`${VOTE_SALT}|${ip}`).digest("hex").slice(0, 32)}`, max: VOTES_ANYONE, keep: true };
+}
+async function votesRead() {
+  try {
+    const row = (await db.send(new GetCommand({ TableName: TABLE, Key: { email: "#votes" } }))).Item || {};
+    return json(200, { ok: true, votes: Object.fromEntries(VOTE_IDS.map((id) => [id, Math.max(0, row[id] || 0)])) });
+  } catch (err) {
+    console.error("votes read error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not load the votes." });
+  }
+}
+async function vote(event, body) {
+  const who = await voter(event, body);
+  if (!who) return json(422, { ok: false, error: body.token ? "Please sign in again to vote." : "Voting is not open from here." });
+  const mine = async () => [...((await db.send(new GetCommand({ TableName: TABLE, Key: { email: who.key } }))).Item?.items || [])];
+  try {
+    if (body.item === undefined) return json(200, { ok: true, mine: await mine(), max: who.max });
+    const item = String(body.item);
+    if (!VOTE_IDS.includes(item)) return json(400, { ok: false, error: "That card cannot be voted on." });
+    const off = body.on === false;
+    const expires = who.keep ? " SET expiresAt = :x" : "";
+    try {
+      await db.send(new UpdateCommand({
+        TableName: TABLE, Key: { email: who.key },
+        UpdateExpression: off ? "DELETE #i :one" : `ADD #i :one${expires}`,
+        ConditionExpression: off ? "contains(#i, :id)" : "attribute_not_exists(#i) OR (size(#i) < :most AND NOT contains(#i, :id))",
+        ExpressionAttributeNames: { "#i": "items" },
+        ExpressionAttributeValues: { ":one": new Set([item]), ":id": item, ...(off ? {} : { ":most": who.max, ...(who.keep ? { ":x": Math.floor(Date.now() / 1000) + 180 * 86400 } : {}) }) },
+      }));
+    } catch (err) {
+      if (err?.name !== "ConditionalCheckFailedException") throw err;
+      const have = await mine();
+      if (off || have.includes(item)) return json(200, { ok: true, mine: have, max: who.max }); // nothing to change
+      return json(422, { ok: false, mine: have, max: who.max, error: who.max === 1 ? "You have used your vote. Take it back from the other card to move it." : `You have used your ${who.max} votes. Take one back to move it.` });
+    }
+    await db.send(new UpdateCommand({
+      TableName: TABLE, Key: { email: "#votes" },
+      UpdateExpression: "ADD #v :n", ExpressionAttributeNames: { "#v": item }, ExpressionAttributeValues: { ":n": off ? -1 : 1 },
+    }));
+    return json(200, { ok: true, mine: await mine(), max: who.max });
+  } catch (err) {
+    console.error("vote error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not save your vote." });
+  }
+}
+
 // A busy page then costs one function call per 30 seconds per edge, not two per visitor.
 // Browsers are told not to keep them (max-age=0), so a person always asks the CDN.
 const shared = (res) => res.statusCode === 200
@@ -373,8 +463,8 @@ export const handler = async (event) => {
   if (method === "OPTIONS") return json(204, {});
 
   if (method === "GET") {
-    // these three lists are public; the admin console on its own address may read them too
-    const read = { wall: wallRead, scores: scoresRead, stats: statsRead }[route];
+    // these lists are public; the admin console on its own address may read them too
+    const read = { wall: wallRead, scores: scoresRead, stats: statsRead, votes: votesRead }[route];
     if (read) {
       const res = shared(await read());
       return { ...res, headers: { ...res.headers, "access-control-allow-origin": "https://admin.flexmywork.com", vary: "origin" } };
@@ -393,5 +483,6 @@ export const handler = async (event) => {
   if (route === "scores") return scoresWrite(body);
   if (route === "contact") return contact(body);
   if (route === "hit") return hit(body);
+  if (route === "vote") return vote(event, body);
   return json(400, { ok: false, error: "Unknown route." });
 };
