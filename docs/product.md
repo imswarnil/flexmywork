@@ -1,14 +1,14 @@
 # The product: app, admin panel, one database
 
-How the pieces fit, what exists today, and how a change reaches people. Most of this is a skeleton
-with placeholders: the shape is decided, the features are not built.
+How the pieces fit, what exists today, and how a change reaches people. Some parts are
+still a skeleton; the State column says which.
 
 ## The pieces
 
 | Piece | Where | What it is | State |
 | --- | --- | --- | --- |
 | Website | `apps/web` | the public site, flexmywork.com | live |
-| App | `apps/app` | **one** codebase (Expo) that becomes the web app, the iOS app and the Android app | skeleton, four placeholder sections |
+| App | `apps/app` | **one** codebase (Expo) that becomes the web app, the iOS app and the Android app | web app live behind sign-in, by invitation; iOS and Android not built |
 | Admin panel | `apps/admin` | for the team only: users, newsletter, email journeys, cases, roadmap votes, money, releases | skeleton, sample numbers, not deployed |
 | API | `services/api` | one function: newsletter, wall, scores today; accounts and the log later | live (newsletter part) |
 | Data shapes | `packages/shared` | one description of the data that the app, admin and API all use | written, not stored yet |

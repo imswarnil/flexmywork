@@ -58,7 +58,8 @@ A message is a case. Existing fields stay; new ones, all optional:
 `low`, `normal`, `high`), `category` (the form's topic, the owner may change it), `accountAtOpen` (true or false),
 `replies` (list of `{ at, subject, text }`), `closedAt`, `closedBy` (`reply` or `owner`), `caseNote`.
 One answer from the console closes the case. It goes from `admin@flexmywork.com`; the talk goes on in the mailbox.
-In-app support stays a one-to-one chat in `flexmywork-support`.
+In-app support stays a one-to-one chat in `flexmywork-support`. That table also holds one row per account the team switched off
+(`USER#<sub>` / `SHUT`): the app API reads it, so no connection or key of that person works.
 
 ## 4. Roadmap and changelog: the `#content` row, `board`
 A roadmap card may also have: `status` (`idea`, `planned`, `building`, `testing`, `done`), `priority` (`low`, `normal`, `high`),

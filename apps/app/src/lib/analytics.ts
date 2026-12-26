@@ -26,7 +26,7 @@ const KEY = 'fmw-consent', OLD_KEY = 'fmw-analytics';      // 'yes' | 'no'
 const WHO = 'fmw-analytics-id';   // kept only after a yes
 
 /** The pages of the app. A page view carries one of these, never the address itself. */
-export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/plan-billing', '/dream', '/prepare', '/website', '/inbox'] as const;
+export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/integrations', '/plan-billing', '/dream', '/prepare', '/website', '/inbox'] as const;
 export type RouteName = (typeof ROUTES)[number] | 'other';
 type Mode = 'guest' | 'account' | 'sample';
 
