@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   group: { gap: Spacing.two + 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   tile: { flexGrow: 1, flexBasis: 280, maxWidth: 400 },
-  card: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  card: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   cardBody: { padding: Spacing.three, gap: Spacing.two },
   cover: { width: '100%', height: 132 },
   coverTall: { width: '100%', aspectRatio: 16 / 9, maxHeight: 420 },

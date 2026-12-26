@@ -2,7 +2,7 @@
 // the real page (`index.web.tsx`).
 import { View } from 'react-native';
 
-import { Card, Label, T } from '@/components/ui';
+import { Card, Meta, T } from '@/components/ui';
 
 import type { ChatSettings, PublicPage } from './site';
 
@@ -10,7 +10,7 @@ export type PreviewProps = { page: PublicPage; device: 'desktop' | 'phone'; addr
 export function SitePreview({ page, address }: PreviewProps) {
   return (
     <Card>
-      <Label>{address}</Label>
+      <Meta>{address}</Meta>
       <T size="xl" bold>{page.name}</T>
       {!!page.headline && <T tone="soft">{page.headline}</T>}
       {!!page.about && <T size="sm">{page.about}</T>}

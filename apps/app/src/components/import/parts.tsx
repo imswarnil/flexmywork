@@ -61,7 +61,7 @@ export function Act({ children, icon, onPress, label }: { children: ReactNode; i
 }
 
 const styles = StyleSheet.create({
-  sure: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
+  sure: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 1 },
   field: { gap: 4, flexGrow: 1, flexBasis: 240, minWidth: 0 },
   month: { gap: 4, flexGrow: 1, flexBasis: 150, maxWidth: 260 },
   head: { justifyContent: 'space-between', flexWrap: 'nowrap', minHeight: 18 },

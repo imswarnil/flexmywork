@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const APPEARANCES = ['system', 'light', 'dark'] as const;
@@ -13,7 +14,7 @@ export type Scheme = 'light' | 'dark';
 const KEY = 'fmw-theme';
 const Ctx = createContext<{ appearance: Appearance; scheme: Scheme; setAppearance: (a: Appearance) => void }>({ appearance: 'system', scheme: 'light', setAppearance: () => {} });
 
-const PAGE: Record<Scheme, string> = { light: '#f6f4ee', dark: '#14161a' };
+const PAGE: Record<Scheme, string> = { light: Colors.light.background, dark: Colors.dark.background };
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const system: Scheme = useColorScheme() === 'dark' ? 'dark' : 'light';

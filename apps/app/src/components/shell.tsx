@@ -88,7 +88,7 @@ export function NotificationsButton() {
         <View style={styles.panel}>
           <Row style={[styles.panelHead, { borderColor: theme.line }]}>
             <T bold style={styles.flex}>Notifications</T>
-            {inbox.unread > 0 && <Pressable onPress={() => inbox.markRead()} accessibilityRole="button" hitSlop={6}><T size="xs" bold style={styles.accent}>Mark all as read</T></Pressable>}
+            {inbox.unread > 0 && <Pressable onPress={() => inbox.markRead()} accessibilityRole="button" hitSlop={6}><T size="xs" bold style={{ color: theme.accent }}>Mark all as read</T></Pressable>}
           </Row>
           <ScrollView style={styles.panelList} contentContainerStyle={styles.panelInner}>
             {inbox.notesState === 'loading' && inbox.notes.length === 0 && <View style={styles.empty}><ActivityIndicator color={theme.textSecondary} accessibilityLabel="Loading" /></View>}
@@ -101,10 +101,11 @@ export function NotificationsButton() {
   );
 }
 
-export function HelpButton() {
+/** `hidden` leaves only the panel, for when another button opens it. */
+export function HelpButton({ hidden }: { hidden?: boolean }) {
   const inbox = useInbox();
   return <>
-    <IconButton icon="help-circle" label="Help and support" selected={inbox.helpOpen || undefined} onPress={() => { inbox.setHelpOpen(true); track('support_opened'); }} />
+    {!hidden && <IconButton icon="help-circle" label="Help and support" selected={inbox.helpOpen || undefined} onPress={() => { inbox.setHelpOpen(true); track('support_opened'); }} />}
     <HelpPanel />
   </>;
 }
@@ -171,8 +172,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 1 },
   center: { textAlign: 'center' },
   between: { justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'nowrap', alignItems: 'center' },
-  accent: { color: Brand.orange },
-  round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 36, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 1, right: 0, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, backgroundColor: Brand.orange, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 9.5, lineHeight: 12 },
   panel: { maxHeight: 520, flexShrink: 1 },
@@ -190,5 +190,5 @@ const styles = StyleSheet.create({
   theirs: { alignSelf: 'flex-start', alignItems: 'flex-start' },
   bubble: { borderRadius: 14, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 4, gap: 3 },
   teamDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Brand.orange },
-  write: { borderWidth: 1, borderRadius: 12, padding: Spacing.two + 2, minHeight: 76, maxHeight: 160, fontSize: 14, lineHeight: 20, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
+  write: { borderWidth: 1, borderRadius: 9, padding: Spacing.two + 2, minHeight: 76, maxHeight: 160, fontSize: 14, lineHeight: 20, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
 });

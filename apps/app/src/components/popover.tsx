@@ -6,7 +6,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDime
 
 import { Icon, type IconName } from '@/components/icon';
 import { T } from '@/components/ui';
-import { Brand, Spacing } from '@/constants/theme';
+import { Brand, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -34,7 +34,7 @@ export function Popover({ at, onClose, width = 240, children, scroll = true }: {
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close menu" {...({ tabIndex: -1 } as object)} />
-      <View accessibilityRole="menu" style={[styles.pop, { left, width: w, backgroundColor: theme.backgroundElement, borderColor: theme.line, shadowColor: '#000' }, place]}>
+      <View accessibilityRole="menu" style={[styles.pop, { left, width: w, backgroundColor: theme.raised, boxShadow: theme.float }, place]}>
         {scroll ? <ScrollView contentContainerStyle={styles.inner}>{children}</ScrollView> : children}
       </View>
     </Modal>
@@ -53,7 +53,7 @@ export function Drop({ label, menu, width, bare, style, hint, attrs, icon, scrol
   return (
     <>
       <Pressable ref={ref} {...attrs} accessibilityRole="button" accessibilityLabel={hint} accessibilityState={{ expanded: !!at }} onPress={toggle}
-        style={({ pressed }) => [bare ? style : [styles.tool, { borderColor: at ? theme.text : theme.line, backgroundColor: theme.backgroundElement }, style], pressed && styles.pressed]}>
+        style={({ pressed }) => [bare ? style : [styles.tool, { borderColor: at ? theme.text : theme.edge, backgroundColor: theme.raised, boxShadow: theme.lift }, style], pressed && styles.pressed]}>
         {typeof shown === 'string' ? <>{icon && <Icon name={icon} size={14} tone="soft" />}<T size="sm">{shown}</T><Chevron open={!!at} /></> : shown}
       </Pressable>
       <Popover at={at} onClose={close} width={width} scroll={scroll}>{at ? menu(close) : null}</Popover>
@@ -115,8 +115,8 @@ export function IconButton({ icon, label, onPress, size = 36, selected, badge, t
   const theme = useTheme();
   return (
     <Pressable ref={ref} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected === undefined ? undefined : { selected }} hitSlop={4} {...({ title: label } as object)}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.round, { width: size, height: size, borderRadius: size / 2 }, (selected || hovered) && { backgroundColor: theme.backgroundSelected }, pressed && styles.pressed]}>
-      <Icon name={icon} size={Math.round(size / 2)} tone={tone} />
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.round, { width: size, height: size, borderRadius: Radius.control }, (selected || hovered) && { backgroundColor: theme.backgroundSelected }, pressed && styles.pressed]}>
+      <Icon name={icon} size={Math.round(size * 0.48)} tone={tone} />
       {!!badge && <View style={[styles.badge, { borderColor: theme.background }]}><T size="xs" bold style={styles.badgeText}>{badge > 9 ? '9+' : badge}</T></View>}
     </Pressable>
   );
@@ -125,11 +125,11 @@ export function IconButton({ icon, label, onPress, size = 36, selected, badge, t
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
-  pop: { position: 'absolute', borderWidth: 1, borderRadius: 14, overflow: 'hidden', shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 10 } },
+  pop: { position: 'absolute', borderRadius: Radius.card, overflow: 'hidden' },
   inner: { padding: 6, gap: 2 },
-  tool: { borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tool: { minHeight: 36, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 9 },
-  label: { paddingHorizontal: 10, paddingTop: 8, paddingBottom: 2 },
+  label: { fontWeight: 600, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 2 },
   shade: { backgroundColor: 'rgba(10,11,14,0.45)' },
   sheet: { position: 'absolute', top: 0, right: 0, bottom: 0, borderLeftWidth: 1, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 30, shadowOffset: { width: -8, height: 0 } },
   sheetFull: { left: 0, borderLeftWidth: 0 },

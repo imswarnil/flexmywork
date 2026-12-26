@@ -53,9 +53,9 @@ const styles = StyleSheet.create({
   paper: { color: '#f6f4ee' },
   guest: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.three, backgroundColor: Brand.sun, paddingVertical: 6, paddingHorizontal: Spacing.three },
   guestText: { color: '#14161a', flexShrink: 1 },
-  guestButton: { backgroundColor: '#14161a', borderRadius: 999, paddingVertical: 4, paddingHorizontal: Spacing.three },
+  guestButton: { backgroundColor: '#14161a', borderRadius: 9, paddingVertical: 4, paddingHorizontal: Spacing.three },
   consent: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three, maxWidth: 720, marginHorizontal: 'auto', borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two + 2, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
   consentText: { flex: 1, flexBasis: 300 },
   consentButtons: { flexDirection: 'row', gap: Spacing.two },
-  choice: { borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: Spacing.three },
+  choice: { borderWidth: 1, borderRadius: 9, paddingVertical: 6, paddingHorizontal: Spacing.three },
 });

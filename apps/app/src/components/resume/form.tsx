@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Chevron, Drop, IconButton, MenuItem, Sheet as Slide } from '@/components/popover';
-import { Button, Card, Field, Label, Pill, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Field, Meta, Pill, Row, Screen, Segmented, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { adviseLine } from '@/data/resume-advice';
 import { KINDS, SECTION_KINDS, bullet, fromEntry, hasLabel, isBlock, isProject, item as newItem, linesAt, makeSection, plain, shapeOf, showDate, stepEl, toYm, traceDay, type Bullet, type Doc, type Item, type Sec, type Sel } from '@/data/resume-doc';
@@ -105,7 +105,7 @@ function Section({ s, doc, change, on, toggle, fresh, openLog }: { s: Sec; doc: 
       {info.items && <Row><Button quiet icon="plus" onPress={() => { const one = newItem({ bullets: [bullet()] }); change((d) => { mine(d)?.items.push(one); }); setItem(one.id); }}>{`Add ${s.kind === 'experience' ? 'a job' : 'one'}`}</Button></Row>}
       {shape === 'tags' ? <Field tall label="Separate them with commas" value={s.bullets.map((b) => b.text).join(', ')} onChangeText={(t) => change((d) => { const x = mine(d); if (x) x.bullets = t.split(',').map((w, n) => ({ ...(x.bullets[n] ?? bullet()), text: n ? w.replace(/^ /, '') : w })); }, `f:${s.id}:tags`)} />
         : shape && <><Lines all={s.bullets} at={{ sec: s.id }} change={change} label={hasLabel(shape)} /><Row><Button quiet icon="plus" onPress={() => change((d) => { mine(d)?.bullets.push(bullet()); })}>Add a line</Button></Row></>}
-      {!doc.sections.includes(s) && <Label>Gone</Label>}
+      {!doc.sections.includes(s) && <Meta>Gone</Meta>}
     </Fold>
   );
 }
@@ -130,9 +130,9 @@ function Lines({ all, at, change, label, ended, advise }: { all: Bullet[]; at: {
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   dots: { padding: 8 },
-  look: { borderWidth: 1, borderRadius: 18, height: 190, overflow: 'hidden', alignItems: 'center', paddingTop: Spacing.three },
+  look: { borderWidth: 1, borderRadius: 9, height: 190, overflow: 'hidden', alignItems: 'center', paddingTop: Spacing.three },
   small: { width: 250 },
-  cover: { position: 'absolute', bottom: 10, borderRadius: 999, backgroundColor: '#fffdf8' },
+  cover: { position: 'absolute', bottom: 10, borderRadius: 9, backgroundColor: '#fffdf8' },
   fold: { flexWrap: 'nowrap' },
   foldName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, minHeight: 34 },
   body: { gap: Spacing.two + 4, paddingTop: Spacing.one },

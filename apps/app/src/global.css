@@ -1,11 +1,31 @@
+/* The two letters of the product, the same files as the console and the site: Bricolage Grotesque for
+   headings and big numbers, Hanken Grotesk for everything else. One file each holds every weight. */
+@font-face {
+  font-family: 'Fmw Display';
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/bricolage-grotesque.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fmw Text';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/hanken-grotesk.woff2') format('woff2');
+}
+
 :root {
-  --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
+  --font-text: 'Fmw Text', ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji;
+  --font-display: 'Fmw Display', 'Fmw Text', ui-sans-serif, system-ui, sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
+}
+
+/* What a person types is in the same letters as the rest (the boxes come with the system's own). */
+input,
+textarea {
+  font-family: var(--font-text) !important;
 }
 
 /* Text that is edited where it stands (components/editable): show that it can be clicked. */
@@ -106,7 +126,7 @@ textarea:focus-visible {
 
 /* The page's colour before the app draws, so a dark screen does not flash white. The app then sets it
    itself from the person's choice (lib/appearance). */
-html:not([data-theme]) { background: #f6f4ee; }
+html:not([data-theme]) { background: #f7f6f3; }
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme]) { background: #14161a; }
+  html:not([data-theme]) { background: #101113; }
 }

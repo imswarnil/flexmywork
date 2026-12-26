@@ -6,7 +6,7 @@ import { useGlobalSearchParams, usePathname, useRouter, type Href } from 'expo-r
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-import { BACK_KEYS } from '@/lib/session';
+import { BACK_KEYS, takeWanted, useSession } from '@/lib/session';
 
 const inAddress = () => { try { const q = new URLSearchParams(location.search); return BACK_KEYS.some((k) => q.has(k)); } catch { return false; } };
 /** The address as it is, without what the sign-in page added. */
@@ -30,5 +30,14 @@ export function CleanAddress() {
     return () => timers.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `params` is a new object on every draw; the two facts below are what matter
   }, [inRouter, path, router]);
+  // Signed in: on to the page they asked for before.
+  const { status, guest } = useSession();
+  useEffect(() => {
+    if (status !== 'in' || guest) return;
+    const to = takeWanted();
+    if (!to) return;
+    const timer = setTimeout(() => router.replace(to as Href), 50);
+    return () => clearTimeout(timer);
+  }, [status, guest, router]);
   return null;
 }

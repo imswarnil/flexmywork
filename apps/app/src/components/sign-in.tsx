@@ -4,13 +4,14 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { Brand, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 import { config } from '@/lib/config';
 import { useSession } from '@/lib/session';
 
 import { Flexa } from './flexa';
+import { Mark } from './frame/mark';
 import type { FlexaMood } from './flexa-drawing';
 import { Icon, type IconName } from './icon';
 import { ThemeButton } from './shell';
@@ -42,11 +43,7 @@ export function SignIn() {
         </View>
         <Card style={styles.card}>
           <Row gap={Spacing.two} style={styles.brand}>
-            <View style={styles.mark} aria-hidden>
-              <View style={[styles.bar, { width: 22, backgroundColor: theme.text }]} />
-              <View style={[styles.bar, { width: 15, backgroundColor: theme.text }]} />
-              <View style={[styles.bar, { width: 6, backgroundColor: Brand.orange }]} />
-            </View>
+            <Mark />
             <T size="lg" bold>flexmywork</T>
           </Row>
           <T size="xl" bold accessibilityRole="header">Log what you did. We remember the rest.</T>
@@ -97,11 +94,9 @@ const styles = StyleSheet.create({
   pointIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   card: { width: '100%', maxWidth: 420, paddingVertical: Spacing.four, padding: Spacing.four, gap: Spacing.two + 4 },
   brand: { marginBottom: Spacing.one },
-  mark: { gap: 2.5, alignItems: 'flex-start' },
-  bar: { height: 5.5, borderRadius: 3 },
   center: { textAlign: 'center' },
   action: { alignSelf: 'stretch', marginTop: Spacing.two, gap: Spacing.two },
-  google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two + 2, borderWidth: 1, borderRadius: 999, paddingVertical: Spacing.two },
+  google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two + 2, borderWidth: 1, borderRadius: 9, paddingVertical: Spacing.two },
   g: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#dedad0', alignItems: 'center', justifyContent: 'center' },
   gText: { color: '#4285f4', fontSize: 12, lineHeight: 16 },
   or: { flexWrap: 'nowrap', marginTop: Spacing.two },

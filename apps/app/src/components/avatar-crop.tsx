@@ -79,6 +79,6 @@ export function AvatarCrop({ file, onCancel, onDone }: { file: Blob | null; onCa
 
 const styles = StyleSheet.create({
   body: { padding: Spacing.three, gap: Spacing.three, alignItems: 'center' },
-  frame: { width: FRAME, height: FRAME, borderRadius: 18, borderWidth: 2, overflow: 'hidden', ...({ cursor: 'move', touchAction: 'none', outlineStyle: 'none' } as object) },
+  frame: { width: FRAME, height: FRAME, borderRadius: 14, borderWidth: 2, overflow: 'hidden', ...({ cursor: 'move', touchAction: 'none', outlineStyle: 'none' } as object) },
   zoom: { gap: Spacing.two },
 });
