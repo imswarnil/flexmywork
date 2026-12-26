@@ -1,0 +1,45 @@
+/* Blueprint: a technical drawing. Squared paper, thin outlines, measured labels, nothing filled in. */
+.ws-t-blueprint { --ws-bg: #123a86; --ws-ink: #f1f6ff; --ws-soft: #c3d4f5; --ws-line: #5f83c9; --ws-card: #17438f; --ws-accent: #ffffff; --ws-solid: #ffffff; --ws-on: #123a86; --ws-band: #0b2558; --ws-band-on: #ffffff; --grid: rgb(255 255 255 / 0.09); color-scheme: dark;
+  --ws-round: 0px; --ws-btn-round: 0px; --ws-wide: 1240px; --ws-size: 16.5px; --ws-tight: -0.03em; --ws-head-weight: 500; --ws-head: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; --ws-body: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif; --label: 'JetBrains Mono', ui-monospace, monospace; }
+html:has(.ws-t-blueprint) { color-scheme: dark; }
+.ws-t-blueprint.ws-v-white { --ws-bg: #fbfcfe; --ws-ink: #14264a; --ws-soft: #4c5d80; --ws-line: #a9b9d8; --ws-card: #f1f5fb; --ws-accent: #1a4fb8; --ws-solid: #1a4fb8; --ws-on: #ffffff; --ws-band: #1a4fb8; --grid: rgb(26 79 184 / 0.1); color-scheme: light; }
+html:has(.ws-t-blueprint.ws-v-white) { color-scheme: light; }
+.ws-t-blueprint.ws-v-carbon { --ws-bg: #121315; --ws-ink: #eceef0; --ws-soft: #a2a7ad; --ws-line: #474c53; --ws-card: #1b1d20; --ws-accent: #ff9d3c; --ws-solid: #ff9d3c; --ws-on: #14161a; --ws-band: #ff9d3c; --ws-band-on: #14161a; --grid: rgb(255 255 255 / 0.055); }
+.ws-t-blueprint { background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 28px 28px; }
+.ws-t-blueprint .ws-nav { font-family: var(--label); font-size: 14px; }
+.ws-t-blueprint :is(.ws-when, .ws-small, .ws-tech, .ws-place, .ws-skills small, .ws-foot) { font-family: var(--label); font-size: 14px; }
+.ws-t-blueprint .ws-btn { border-width: 1px; font-weight: 500; }
+.ws-t-blueprint .ws-hero-in { padding-top: 72px; padding-bottom: 72px; }
+.ws-t-blueprint .ws-hero h1 { font-size: calc(clamp(50px, 10vw, 140px) * var(--ws-fit, 1)); line-height: 0.9; position: relative; padding-top: 34px; border-top: 1px solid var(--ws-ink); }
+.ws-t-blueprint .ws-hero h1::before, .ws-t-blueprint .ws-hero h1::after { content: ''; position: absolute; top: -7px; height: 13px; border-left: 1px solid var(--ws-ink); }
+.ws-t-blueprint .ws-hero h1::before { left: 0; }
+.ws-t-blueprint .ws-hero h1::after { right: 0; }
+.ws-t-blueprint .ws-photo { border: 1px solid var(--ws-ink); padding: 10px; }
+.ws-t-blueprint .ws-top-picture { border-bottom: 1px solid var(--ws-ink); }
+.ws-t-blueprint .ws-rows { counter-reset: part; }
+.ws-t-blueprint .ws-sec { display: block; border-top: 1px solid var(--ws-line); padding: calc(52px * var(--ws-space, 1)) 0; counter-increment: part; }
+.ws-t-blueprint .ws-sec > h2 { font-size: clamp(27px, 3.2vw, 38px); margin-bottom: 30px; display: flex; align-items: center; gap: 16px; }
+.ws-t-blueprint .ws-sec > h2::before { content: counter(part); font: 500 15px/1 var(--label); letter-spacing: 0; width: 34px; height: 34px; border: 1px solid var(--ws-ink); border-radius: 50%; display: grid; place-items: center; flex: none; }
+.ws-t-blueprint .ws-sec > h2::after { content: ''; flex: 1; border-top: 1px dashed var(--ws-line); }
+.ws-t-blueprint .ws-sec-body { padding-left: 50px; }
+.ws-t-blueprint :is(.ws-card, .ws-log li) { border: 1px solid var(--ws-ink); background: var(--ws-bg); padding: 12px; }
+.ws-t-blueprint .ws-cards { gap: 28px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ws-t-blueprint .ws-cards:not(.ws-bare) .ws-card.ws-card:first-child { grid-column: span 2; }
+.ws-t-blueprint .ws-cover { margin-bottom: 14px; }
+.ws-t-blueprint .ws-card h3 { font-size: 22px; }
+.ws-t-blueprint .ws-cards:not(.ws-bare) .ws-card:first-child h3 { font-size: 30px; }
+.ws-t-blueprint .ws-card-words { padding: 0 6px 8px; }
+.ws-t-blueprint .ws-cover-none.ws-cover-none { background: none; color: var(--ws-ink); border: 1px dashed var(--ws-line); font-size: clamp(24px, 2.6vw, 36px); }
+.ws-t-blueprint .ws-job { grid-template-columns: 150px minmax(0, 1fr); border-top-style: dashed; }
+.ws-t-blueprint .ws-log.ws-log { gap: 16px; }
+.ws-t-blueprint .ws-log li { display: block; padding: 16px 18px; border-color: var(--ws-line); }
+.ws-t-blueprint .ws-skills li { border-bottom-style: dashed; }
+.ws-t-blueprint .ws-contact { border: 1px solid var(--ws-ink); padding: 36px; background: var(--ws-bg); }
+@media (max-width: 760px) {
+  .ws-t-blueprint .ws-hero-in { padding-top: 40px; padding-bottom: 48px; }
+  .ws-t-blueprint .ws-sec-body { padding-left: 0; }
+  .ws-t-blueprint .ws-cards { grid-template-columns: minmax(0, 1fr); }
+  .ws-t-blueprint .ws-cards:not(.ws-bare) .ws-card.ws-card:first-child { grid-column: 1; }
+  .ws-t-blueprint .ws-job { grid-template-columns: minmax(0, 1fr); }
+  .ws-t-blueprint .ws-contact { padding: 22px; }
+}

@@ -23,6 +23,7 @@ export const LIMITS = {
   linksPerDay: 20,          // pages fetched by link
   fetchMs: 8000,            // the whole fetch, redirects included
   fetchBytes: 1.5 * 1024 * 1024,
+  boardBytes: 4 * 1024 * 1024, boardMs: 6000,   // a hiring system's open list of jobs
   redirects: 3,
   pageText: 12000,          // characters of a page given back, and of a saved job
   jobTitle: 160, jobCompany: 120, jobPlace: 120, jobNotes: 2000,
@@ -62,7 +63,7 @@ export const LIMITS = {
 
   // the website: what is on it, and the people who write there (sitechat.mjs). A day is a UTC day.
   siteBytes: 300 * 1024,    // one published page, as JSON (a row may be 400 KB)
-  sitePictures: 24, siteCertificates: 20, siteLooking: 400,
+  sitePictures: 24, siteCertificates: 20, siteLooking: 400, siteAlt: 200,
   siteMediaMs: 8000,        // one picture read or written while publishing
   siteAnswers: 12, siteQuestion: 160, siteAnswer: 600,   // the prepared ones
   visitorBytes: 12 * 1024,  // one request from a visitor
@@ -105,11 +106,12 @@ export const LIMITS = {
   resumeDocs: 20,           // resume documents one person may keep
   resumeDocBytes: 200 * 1024,   // one document, as JSON
   resumeDocDepth: 12, resumeDocNodes: 20000, resumeDocKey: 100,
+  resumePhoto: 60000,       // the photo inside one, as text (the app keeps to the same: data/resume-layout.ts)
   resumeDocSavesPerDay: 1000,
 
   files: 300,               // files one person may keep, pending ones counted
   fileBytes: 200 * 1024 * 1024,   // and their size in all
-  fileBytesFor: { "project-image": 5 * 1024 * 1024, avatar: 2 * 1024 * 1024, document: 10 * 1024 * 1024 },
+  fileBytesFor: { "project-image": 5 * 1024 * 1024, avatar: 2 * 1024 * 1024, "page-cover": 5 * 1024 * 1024, document: 10 * 1024 * 1024 },
   fileName: 120,
   fileStartsPerDay: 100,
   fileUrlSeconds: 300,      // how long a signed address works; the narrowed sign-in behind it lives at least this much longer

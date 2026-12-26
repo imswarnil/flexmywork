@@ -26,7 +26,8 @@ export function Popover({ at, onClose, width = 240, children, scroll = true }: {
   const win = useWindowDimensions();
   useEscape(!!at, onClose);
   if (!at) return null;
-  const w = Math.min(width, win.width - 16);
+  // Never narrower than the button it belongs to, never wider than the window.
+  const w = Math.min(Math.max(width, at.w), win.width - 16);
   // Lined up with the button's left edge, or its right edge when that would run off the window.
   const left = Math.max(8, Math.min(at.x + w > win.width - 8 ? at.x + at.w - w : at.x, win.width - w - 8));
   const down = at.y + at.h < win.height * 0.62;
@@ -54,7 +55,7 @@ export function Drop({ label, menu, width, bare, style, hint, attrs, icon, scrol
     <>
       <Pressable ref={ref} {...attrs} accessibilityRole="button" accessibilityLabel={hint} accessibilityState={{ expanded: !!at }} onPress={toggle}
         style={({ pressed }) => [bare ? style : [styles.tool, { borderColor: at ? theme.text : theme.edge, backgroundColor: theme.raised, boxShadow: theme.lift }, style], pressed && styles.pressed]}>
-        {typeof shown === 'string' ? <>{icon && <Icon name={icon} size={14} tone="soft" />}<T size="sm">{shown}</T><Chevron open={!!at} /></> : shown}
+        {typeof shown === 'string' ? <>{icon && <Icon name={icon} size={14} tone="soft" />}<T size="sm" numberOfLines={1} style={styles.toolText}>{shown}</T><Chevron open={!!at} /></> : shown}
       </Pressable>
       <Popover at={at} onClose={close} width={width} scroll={scroll}>{at ? menu(close) : null}</Popover>
     </>
@@ -127,7 +128,9 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   pop: { position: 'absolute', borderRadius: Radius.card, overflow: 'hidden' },
   inner: { padding: 6, gap: 2 },
-  tool: { minHeight: 36, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // A long name is cut with dots inside the button; the menu under it shows it whole.
+  toolText: { flexShrink: 1, minWidth: 0 },
+  tool: { maxWidth: '100%', minWidth: 0, flexShrink: 1, minHeight: 36, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 9 },
   label: { fontWeight: 600, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 2 },
   shade: { backgroundColor: 'rgba(10,11,14,0.45)' },

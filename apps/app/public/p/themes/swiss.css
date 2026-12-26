@@ -1,0 +1,53 @@
+/* Swiss: a strict grid of twelve, one plain typeface, one colour, one big shape. Nothing is there for show. */
+.ws-t-swiss { --ws-bg: light-dark(#ffffff, #111111); --ws-ink: light-dark(#111111, #f5f5f5); --ws-soft: light-dark(#565656, #a8a8a8); --ws-line: light-dark(#111111, #f5f5f5); --ws-card: light-dark(#f2f2f2, #1d1d1d); --ws-accent: light-dark(#c8102e, #ff8c96); --ws-solid: #d4122f; --ws-on: #ffffff; --ws-band: #d4122f;
+  --ws-round: 0px; --ws-btn-round: 0px; --ws-wide: 1360px; --ws-size: 16.5px; --ws-tight: -0.035em; --ws-head-weight: 700; --ws-head: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif; --ws-body: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.ws-t-swiss.ws-v-blue { --ws-bg: light-dark(#f2f3f0, #0e1116); --ws-card: light-dark(#e5e7e3, #1a1e26); --ws-accent: light-dark(#0a43c4, #93b2ff); --ws-solid: #0a43c4; --ws-band: #0a43c4; }
+.ws-t-swiss.ws-v-black { --ws-bg: light-dark(#f7f4ee, #0c0c0c); --ws-card: light-dark(#ebe7de, #1a1a1a); --ws-accent: light-dark(#111111, #f5f5f5); --ws-solid: light-dark(#111111, #f5f5f5); --ws-on: light-dark(#ffffff, #111111); --ws-band: #111111; --ws-head: 'IBM Plex Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; --ws-body: 'IBM Plex Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.ws-t-swiss .ws-nav { border: 0; font-size: 15px; font-weight: 500; }
+.ws-t-swiss .ws-nav ul a { border: 0; padding: 18px 0; }
+.ws-t-swiss .ws-nav ul a[aria-current] { color: var(--ws-accent); }
+.ws-t-swiss .ws-nav ul { margin-left: calc((100% - 28px) / 3 - 90px); margin-right: auto; }
+.ws-t-swiss .ws-hero { position: relative; overflow: hidden; }
+.ws-t-swiss .ws-hero-in { position: relative; padding-top: 24px; padding-bottom: 72px; min-height: min(80vh, 760px); grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 1fr auto; gap: 40px; align-items: end; }
+.ws-t-swiss .ws-with-photo .ws-hero-in { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto; min-height: 0; gap: 28px 40px; }
+.ws-t-swiss .ws-hero:not([class*='ws-top-']) h1 { grid-column: 1 / -1; grid-row: 2; }
+.ws-t-swiss .ws-hero:not(.ws-with-photo, [class*='ws-top-']) .ws-hero-in { grid-template-rows: minmax(min(26vw, 310px), 1fr) auto auto; gap: 28px 40px; }
+.ws-t-swiss .ws-hero:not([class*='ws-top-']) .ws-hero-words { grid-row: 3; }
+.ws-t-swiss .ws-hero:not(.ws-with-photo, .ws-top-cover)::before { content: ''; position: absolute; right: 6%; top: -30px; width: min(32vw, 380px); aspect-ratio: 1; border-radius: 50%; background: var(--ws-solid); }
+.ws-t-swiss .ws-photo { grid-column: 2 / -1; grid-row: 1; justify-self: end; width: min(100%, 400px); aspect-ratio: 1; border-radius: 50%; filter: grayscale(1) contrast(1.08); }
+.ws-t-swiss .ws-hero h1 { grid-column: 1; grid-row: 1; font-size: calc(clamp(52px, 8.4vw, 132px) * var(--ws-fit, 1)); line-height: 0.88; align-self: end; position: relative; z-index: 1; width: max-content; max-width: 92vw; }
+.ws-t-swiss .ws-hero-words { grid-column: 2 / -1; border-top: 2px solid var(--ws-ink); padding-top: 14px; }
+.ws-t-swiss .ws-lead { font-weight: 600; letter-spacing: -0.02em; font-size: clamp(21px, 2.2vw, 28px); }
+.ws-t-swiss .ws-sec { border-top: 2px solid var(--ws-line); padding: 14px 0 calc(88px * var(--ws-space, 1)); grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; }
+.ws-t-swiss .ws-sec > h2 { font-size: 18px; letter-spacing: -0.01em; }
+.ws-t-swiss .ws-about { font-size: clamp(22px, 2.4vw, 32px); line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; max-width: 28em; }
+.ws-t-swiss .ws-job, .ws-t-swiss .ws-edu li { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); border-top-width: 1px; padding: 14px 0 30px; }
+.ws-t-swiss .ws-when { font-weight: 500; color: var(--ws-ink); }
+.ws-t-swiss .ws-job h3 { font-size: 22px; letter-spacing: -0.02em; }
+.ws-t-swiss .ws-job .ws-at { font-size: 16.5px; }
+.ws-t-swiss .ws-sec-projects { grid-template-columns: minmax(0, 1fr); }
+.ws-t-swiss .ws-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 40px; counter-reset: work; }
+.ws-t-swiss .ws-cards:not(.ws-bare) .ws-card.ws-card:first-child { grid-column: span 2; grid-row: span 2; }
+.ws-t-swiss .ws-card h3::before { counter-increment: work; content: counter(work) '  '; color: var(--ws-accent); white-space: pre; }
+.ws-t-swiss .ws-card h3 { font-size: 19px; letter-spacing: -0.02em; }
+.ws-t-swiss .ws-cards:not(.ws-bare) .ws-card:first-child h3 { font-size: 32px; }
+.ws-t-swiss .ws-cover { margin-bottom: 12px; }
+.ws-t-swiss .ws-cover-1 { background: var(--ws-card); color: var(--ws-ink); }
+.ws-t-swiss .ws-cover-2 { background: var(--ws-ink); color: var(--ws-bg); }
+.ws-t-swiss .ws-log li { display: block; border-top: 1px solid var(--ws-line); padding: 12px 0; }
+.ws-t-swiss .ws-skills { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; }
+.ws-t-swiss .ws-skills li { border-bottom-width: 1px; font-weight: 500; }
+.ws-t-swiss .ws-sec-contact .ws-say { font-size: clamp(36px, 6vw, 88px); line-height: 0.95; }
+@media (max-width: 760px) {
+  .ws-t-swiss .ws-nav ul { margin: 0; }
+  .ws-t-swiss .ws-hero-in, .ws-t-swiss .ws-with-photo .ws-hero-in { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 24px; padding-top: 48px; padding-bottom: 48px; min-height: 0; }
+  .ws-t-swiss .ws-hero:not(.ws-with-photo, .ws-top-cover) .ws-hero-in { padding-top: 220px; }
+  .ws-t-swiss .ws-hero:not(.ws-with-photo, .ws-top-cover)::before { width: 74vw; top: -70px; right: -14%; }
+  .ws-t-swiss .ws-photo { width: 72%; align-self: flex-end; order: -1; }
+  .ws-t-swiss .ws-hero h1 { width: auto; align-self: stretch; }
+  .ws-t-swiss .ws-sec { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-bottom: 56px; }
+  .ws-t-swiss .ws-cards { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .ws-t-swiss .ws-cards:not(.ws-bare) .ws-card.ws-card:first-child { grid-column: 1; grid-row: auto; }
+  .ws-t-swiss :is(.ws-job, .ws-edu li) { grid-template-columns: minmax(0, 1fr); padding-bottom: 20px; }
+  .ws-t-swiss .ws-skills { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+}

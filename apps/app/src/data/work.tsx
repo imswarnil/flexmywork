@@ -8,7 +8,7 @@ import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
 import { useLive, useSession } from '@/lib/session';
 
-import { live, type Company, type Level, type Project, type ProjectDraft, type Skill } from './live';
+import { live, type Company, type Project, type ProjectDraft, type Skill, type SkillPatch } from './live';
 
 type Work = {
   companies: Company[]; projects: Project[]; skills: Skill[];
@@ -22,7 +22,7 @@ type Work = {
   /** The same for a company. */
   putCompany: (c: Partial<Company>) => Promise<Company | string>;
   removeProject: (id: string) => Promise<string | null>;
-  saveSkill: (s: { name: string; level?: Level | ''; wantToLearn?: boolean }) => Promise<string | null>;
+  saveSkill: (s: SkillPatch) => Promise<string | null>;
   removeSkill: (id: string) => Promise<string | null>;
   /** Made from the box you write in: answers the new one, or a plain line that says why not. */
   addCompany: (name: string) => Promise<Company | string>;

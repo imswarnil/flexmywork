@@ -1,108 +1,96 @@
-// Skills: what you can do and how well, and what you want to learn. An entry in the log can name the
-// skills it shows. A signed-in person's are saved to their account; on sample data they are kept
-// until the page is reloaded.
+// Skills: what you can do, how well, when you last did it, and what you are learning. An entry in the
+// log can name the skills it shows. A signed-in person's are saved to their account; on sample data
+// they are kept until the page is reloaded. The parts are in `components/skills/`.
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { Choice, RemoveAsk } from '@/components/forms';
-import { Button, Card, Field, Label, Notice, Pill, Row, Screen, Split, T, Toggle, Warn, liveOr } from '@/components/ui';
-import { Brand, Spacing } from '@/constants/theme';
-import { LEVELS, type Level, type Skill } from '@/data/live';
-import { LOG_SKILLS, PROFILE, SKILLS } from '@/data/sample';
+import { useKept } from '@/components/files/use-kept';
+import { AddSkill } from '@/components/skills/add';
+import { lastOf, monthOf, rankOf, type Seen, type Skill, type Source } from '@/components/skills/model';
+import { SkillCloud, SkillRow } from '@/components/skills/views';
+import { Card, Field, Label, Notice, Pill, Row, Screen, Segmented, Split, T, liveOr } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { LOG_SKILLS, PROFILE, SKILLS, type Entry } from '@/data/sample';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
 
-type Source = {
-  skills: Skill[]; loading?: boolean; failed?: string | null; reload?: () => void;
-  save: (s: { name: string; level?: Level | ''; wantToLearn?: boolean }) => Promise<string | null>;
-  remove: (id: string) => Promise<string | null>;
-  /** How many loaded entries show this skill. */
-  shown: (name: string) => number;
-  note: string;
-};
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-function SkillRow({ skill, src }: { skill: Skill; src: Source }) {
-  const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const change = async (patch: { level?: Level | ''; wantToLearn?: boolean }) => setProblem(await src.save({ name: skill.name, ...patch }));
-  const n = src.shown(skill.name);
-  return (
-    <View style={styles.skill}>
-      <Row style={styles.between}>
-        <Row style={styles.name}><T bold>{skill.name}</T>{skill.level && <Pill dot={Brand.teal}>{cap(skill.level)}</Pill>}{n > 0 && <T size="xs" tone="soft">{n} {n === 1 ? 'entry' : 'entries'}</T>}</Row>
-        <Button quiet label={open ? `Close ${skill.name}` : `Change ${skill.name}`} onPress={() => setOpen(!open)}>{open ? 'Close' : 'Change'}</Button>
-      </Row>
-      {open && <View style={styles.edit}>
-        <Choice label="Level" none="Not set" options={LEVELS} names={cap} value={skill.level ?? ''} onChange={(level) => change({ level })} />
-        <Toggle on={skill.wantToLearn} onChange={(wantToLearn) => change({ wantToLearn })}>I want to learn this, or get better at it</Toggle>
-        <Row><RemoveAsk what={skill.name} onRemove={() => src.remove(skill.id)} /></Row>
-        <T size="xs" tone="soft">A skill is known by its name. To rename it, remove it and add it again.</T>
-      </View>}
-      {problem && <Warn>{problem}</Warn>}
-    </View>
-  );
-}
+const VIEWS = ['List', 'Cloud'] as const;
+const SORTS = ['Strongest', 'Recent', 'Name'] as const;
+const SHOW = ['All', 'Hands-on', 'Learning', 'Not used for a while'] as const;
+type Show = (typeof SHOW)[number];
 
 function SkillsScreen({ src }: { src: Source }) {
-  const [name, setName] = useState('');
-  const [level, setLevel] = useState<Level | ''>('');
-  const [want, setWant] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const have = src.skills.filter((s) => !s.wantToLearn), learn = src.skills.filter((s) => s.wantToLearn);
-  const add = async () => {
-    if (!name.trim()) return setProblem('Write the skill first.');
-    setSaving(true);
-    const said = await src.save({ name: name.trim(), level: level || undefined, wantToLearn: want });
-    setSaving(false);
-    setProblem(said);
-    if (!said) { setName(''); setLevel(''); setWant(false); }
+  const [view, setView] = useKept('fmw-skills-view', VIEWS, 'List');
+  const [sort, setSort] = useKept('fmw-skills-sort', SORTS, 'Strongest');
+  const [show, setShow] = useState<Show>('All');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const old = monthOf(730);
+  const fits: Record<Show, (s: Skill) => boolean> = {
+    All: () => true, 'Hands-on': (s) => !!s.handsOn, Learning: (s) => s.wantToLearn,
+    'Not used for a while': (s) => { const last = lastOf(s, src.seen(s.name)); return !s.wantToLearn && last !== '' && last < old; },
   };
+  const shows = SHOW.filter((k) => k === 'All' || src.skills.some(fits[k])), on = shows.includes(show) ? show : 'All';
+  const words = q.trim().toLowerCase();
+  const shown = src.skills.filter((s) => fits[on](s) && s.name.toLowerCase().includes(words)).sort((a, b) => {
+    const x = src.seen(a.name), y = src.seen(b.name), name = a.name.localeCompare(b.name);
+    if (sort === 'Name') return name;
+    if (sort === 'Recent') return lastOf(b, y).localeCompare(lastOf(a, x)) || name;
+    return Number(a.wantToLearn) - Number(b.wantToLearn) || rankOf(b) - rankOf(a) || y.count - x.count || name;
+  });
   return (
-    <Screen title="Skills" lede="What you can do, how well, and what you want to learn next. Entries in your log can name the skills they show.">
-      <Split
-        side={<>
-          <Card>
-            <Label>Add a skill</Label>
-            <Field label="Skill" value={name} onChangeText={setName} maxLength={40} placeholder="Like: PostgreSQL" onSubmitEditing={add} />
-            <Choice label="Level" none="Not set" options={LEVELS} names={cap} value={level} onChange={setLevel} />
-            <Toggle on={want} onChange={setWant}>I want to learn this</Toggle>
-            {problem && <Warn>{problem}</Warn>}
-            <Row><Button onPress={add} disabled={saving}>{saving ? 'Saving.' : 'Add skill'}</Button></Row>
-            <T size="xs" tone="soft">{src.note}</T>
-          </Card>
-          <Card><Label>How skills are used</Label><T size="sm" tone="soft">Pick skills when you write an entry. Later, resumes and the learning plan count what your log shows for each one, and never claim a skill it does not show.</T></Card>
-        </>}>
+    <Screen title="Skills" lede="What you can do, how well, and what you are learning. Entries in your log show the proof.">
+      <Split side={<>
+        <AddSkill src={src} />
+        <Card><Label>How skills are used</Label><T size="sm" tone="soft">Pick skills when you write an entry. Resumes and the learning plan then count what your log shows for each one, and never claim a skill you did not list.</T></Card>
+      </>}>
         {src.loading ? <Notice loading>Loading your skills.</Notice>
           : src.failed ? <Notice error={src.failed} onRetry={src.reload} />
           : src.skills.length === 0 ? <Notice title="No skills yet.">Add the first one, or import your resume to fill them in.</Notice>
-          : <>
-            <Card>
-              <Row style={styles.between}><Label>What you can do</Label><T size="xs" tone="soft">{have.length}</T></Row>
-              {have.length === 0 && <T size="sm" tone="soft">Nothing here yet.</T>}
-              {have.map((s) => <SkillRow key={s.id} skill={s} src={src} />)}
-            </Card>
-            <Card>
-              <Row style={styles.between}><Label>What you want to learn</Label><T size="xs" tone="soft">{learn.length}</T></Row>
-              {learn.length === 0 && <T size="sm" tone="soft">Nothing here yet. Switch on &quot;I want to learn this&quot; for a skill.</T>}
-              {learn.map((s) => <SkillRow key={s.id} skill={s} src={src} />)}
-            </Card>
-          </>}
+          : <Card>
+            <Row style={styles.top}>
+              <Label>{`${src.skills.length} ${src.skills.length === 1 ? 'skill' : 'skills'}`}</Label>
+              <Segmented options={VIEWS} value={view} onChange={setView} icons={{ List: 'list', Cloud: 'cloud' }} />
+            </Row>
+            {src.skills.length > 5 && <Row style={styles.top}>
+              {shows.length > 1 && <Row gap={6}>{shows.map((k) => <Pill key={k} selected={k === on} onPress={() => setShow(k)}>{k}</Pill>)}</Row>}
+              <Field accessibilityLabel="Find a skill" placeholder="Find a skill" value={q} onChangeText={setQ} maxLength={40} box={styles.find} />
+            </Row>}
+            {view === 'Cloud'
+              ? <><SkillCloud skills={shown} src={src} onPick={(id) => { setView('List'); setOpen(id); }} /><T size="xs" tone="soft" style={styles.center}>Bigger means your log shows it more. A dashed line means you are learning it.</T></>
+              : <>
+                {src.skills.length > 5 && <Row gap={6}><T size="xs" tone="soft">Order</T>{SORTS.map((k) => <Pill key={k} selected={k === sort} onPress={() => setSort(k)}>{k}</Pill>)}</Row>}
+                {shown.map((s) => <SkillRow key={s.id} skill={s} src={src} open={open === s.id} onOpen={(o) => setOpen(o ? s.id : null)} />)}
+              </>}
+            {shown.length === 0 && <T size="sm" tone="soft">Nothing matches that.</T>}
+          </Card>}
       </Split>
     </Screen>
   );
 }
 
+/** Counts once for the whole list: which entries name each skill, and the newest month. */
+function seenIn(entries: Entry[], namesOf: (e: Entry) => string[]) {
+  const all = new Map<string, Seen>();
+  for (const e of entries) {
+    const month = e.span ? e.span.to || monthOf(0) : monthOf(e.daysAgo);
+    for (const name of new Set(namesOf(e).map((n) => n.toLowerCase()))) {
+      const was = all.get(name);
+      all.set(name, { count: (was?.count ?? 0) + 1, last: was && was.last > month ? was.last : month });
+    }
+  }
+  return (name: string): Seen => all.get(name.toLowerCase()) ?? { count: 0, last: '' };
+}
+
 function LiveSkills() {
   const { skills, loading, failed, reload, saveSkill, removeSkill } = useWork();
   const { entries } = useStore();
-  return <SkillsScreen src={{ skills, loading, failed, reload, save: saveSkill, remove: removeSkill, note: 'Saved to your account.', shown: (name) => entries.filter((e) => e.skills?.some((s) => s.toLowerCase() === name.toLowerCase())).length }} />;
+  return <SkillsScreen src={{ skills, loading, failed, reload, save: saveSkill, remove: removeSkill, note: 'Saved to your account.', seen: seenIn(entries, (e) => e.skills ?? []) }} />;
 }
 
 const SAMPLE: Skill[] = [
-  ...PROFILE.skills.map((name, i) => ({ id: `s${i}`, name, level: (['expert', 'advanced', 'advanced', 'advanced', 'advanced', 'intermediate'] as const)[i] ?? ('intermediate' as const), wantToLearn: name === 'Go' })),
-  ...SKILLS.slice(0, 2).map((s, i) => ({ id: `w${i}`, name: s.name, level: 'beginner' as const, wantToLearn: true })),
+  ...PROFILE.skills.map((name, i) => ({ id: `s${i}`, name, level: name === 'Go' ? undefined : (['expert', 'advanced', 'advanced', 'advanced', 'advanced', 'intermediate'] as const)[i] ?? ('intermediate' as const), wantToLearn: name === 'Go', handsOn: name !== 'Go' })),
+  ...SKILLS.slice(0, 2).map((s, i) => ({ id: `w${i}`, name: s.name, wantToLearn: true })),
 ];
 function SampleSkills() {
   const { entries } = useStore();
@@ -111,22 +99,22 @@ function SampleSkills() {
     skills, note: 'Sample data: kept until the page is reloaded.',
     save: async (s) => {
       setSkills((all) => {
-        const old = all.find((x) => x.name.toLowerCase() === s.name.toLowerCase());
-        const next: Skill = { id: old?.id ?? `n${all.length}`, name: old?.name ?? s.name, level: s.level === undefined ? old?.level : s.level || undefined, wantToLearn: s.wantToLearn ?? old?.wantToLearn ?? false };
-        return (old ? all.map((x) => (x === old ? next : x)) : [...all, next]).sort((a, b) => a.name.localeCompare(b.name));
+        const was = all.find((x) => x.name.toLowerCase() === s.name.toLowerCase());
+        const wantToLearn = s.wantToLearn ?? was?.wantToLearn ?? false;
+        const next: Skill = { ...was, ...s, id: was?.id ?? `n${all.length}`, name: was?.name ?? s.name, wantToLearn, level: wantToLearn ? undefined : (s.level === undefined ? was?.level : s.level || undefined) };
+        return was ? all.map((x) => (x === was ? next : x)) : [...all, next];
       });
       return null;
     },
     remove: async (id) => { setSkills((all) => all.filter((x) => x.id !== id)); return null; },
-    shown: (name) => entries.filter((e) => e.tags.some((t) => (LOG_SKILLS[name] ?? []).includes(t))).length,
+    seen: seenIn(entries, (e) => Object.entries(LOG_SKILLS).filter(([, tags]) => e.tags.some((t) => (tags as string[]).includes(t))).map(([name]) => name)),
   }} />;
 }
 
 const styles = StyleSheet.create({
-  between: { justifyContent: 'space-between', gap: Spacing.two },
-  name: { flexShrink: 1 },
-  skill: { gap: Spacing.two, paddingVertical: 4 },
-  edit: { gap: Spacing.two, paddingBottom: Spacing.two },
+  top: { justifyContent: 'space-between', gap: Spacing.two + 2 },
+  find: { width: 190 },
+  center: { textAlign: 'center' },
 });
 
 export default liveOr(LiveSkills, SampleSkills);

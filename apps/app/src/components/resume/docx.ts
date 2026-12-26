@@ -5,7 +5,8 @@
 // for ones every computer has.
 import { strToU8, zipSync } from 'fflate';
 
-import { LEVELS, PAPERS, isEmpty, itemSaid, joint, pairing, plain, runs, safeUrl, shapeOf, showDate, showRange, themeOf, type Doc, type Item, type Sec } from '@/data/resume-doc';
+import { LEVELS, PAPERS, isBlock, isEmpty, itemSaid, joint, pairing, plain, runs, safeUrl, shapeOf, showDate, showRange, themeOf, type Doc, type Item, type Sec } from '@/data/resume-doc';
+import { headerOf, headingOf } from '@/data/resume-layout';
 import { readable } from '@/data/resume-templates';
 
 const esc = (t: string) => t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -47,10 +48,12 @@ export function docxOf(doc: Doc): Uint8Array {
     return out.join('');
   };
   const section = (s: Sec) => {
-    if (s.hidden || isEmpty(s) || s.kind === 'spacer' || s.kind === 'divider') return '';
+    if (s.hidden || isEmpty(s)) return '';
+    if (s.kind === 'divider') return para('', undefined, '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="CFD3DA"/></w:pBdr>');
+    if (s.kind === 'spacer') return para('', undefined, `<w:spacing w:before="0" w:after="0" w:line="${Math.round((s.size ?? 18) * 20)}" w:lineRule="exact"/>`);
     const out: string[] = [], shape = shapeOf(s), rows = s.bullets.filter((b) => !b.hidden && (said(b.text) || said(b.label)));
     if (s.style?.title !== 'none' && said(s.title)) out.push(para(text(s.title), 'Heading1'));
-    for (const t of said(s.text) ? s.text.trim().split(/\n{2,}/) : []) out.push(para(text(t)));
+    for (const t of said(s.text) ? s.text.trim().split(/\n{2,}/) : []) out.push(para(text(t), s.kind === 'quote' ? 'Quote' : undefined));
     for (const it of s.items) if (itemSaid(it)) out.push(entry(s, it));
     if (rows.length && shape === 'tags') out.push(para(rows.map((b) => text(b.text)).join(run(', '))));
     else if (rows.length && shape) for (const b of rows) {
@@ -58,17 +61,21 @@ export function docxOf(doc: Doc): Uint8Array {
       if (shape === 'groups' || shape === 'facts') out.push(para(label ? `${label}${run(': ', { b: true })}${text(b.text)}` : text(b.text)));
       else if (shape === 'links') out.push(para(label ? `${label}${run(': ')}${url(b.text, { color: accent })}` : url(b.text, { color: accent })));
       else if (shape === 'rows') out.push(para(label ? `${text(b.text)}${run(', ')}${text(b.label, { soft: true })}` : text(b.text)));
-      else if (shape === 'bars') out.push(para(b.level ? `${text(b.text)}${run(`, ${LEVELS[b.level - 1]}`, { soft: true })}` : text(b.text)));
+      else if (shape === 'by') out.push(para(text(b.text, { soft: true }), undefined, '<w:ind w:left="284"/>'));
+      else if (shape === 'bars' || shape === 'words') out.push(para(b.level ? `${text(b.text)}${run(`, ${LEVELS[b.level - 1]}`, { soft: true })}` : text(b.text)));
       else if (shape === 'tiles') out.push(point([text(b.text, { b: true }), said(b.label) && text(b.label)].filter(Boolean).join(run(' '))));
       else out.push(point(text(b.text)));
     }
     return out.join('');
   };
-  const middle = theme.word.centre ? '<w:jc w:val="center"/>' : '';
+  const top = headerOf(d), heads = headingOf(d), centred = top === 'theme' ? theme.word.centre : top === 'centre', middle = centred ? '<w:jc w:val="center"/>' : '';
   const contact = doc.header.contact.filter((c) => !c.hidden && said(c.text));
+  // A divider or a spacer with nothing after it is left out, as on the page.
+  let printed = doc.sections.filter((s) => !s.hidden && !isEmpty(s));
+  while (printed.length && isBlock(printed[printed.length - 1].kind)) printed = printed.slice(0, -1);
   const body = [
     said(doc.header.name) && para(text(doc.header.name), 'Title', middle), said(doc.header.title) && para(text(doc.header.title), 'Subtitle', middle),
-    contact.length && para(contact.map((c) => url(c.text, { soft: true })).join(run(' | ', { soft: true })), 'Contact', middle), ...doc.sections.map(section),
+    contact.length && para(contact.map((c) => url(c.text, { soft: true })).join(run(' | ', { soft: true })), 'Contact', middle), ...printed.map(section),
   ].filter(Boolean).join('');
   // The name and the page number at the foot of every page after the first, for the templates that carry one.
   const folio = !!theme.folio && !!said(doc.header.name);
@@ -78,10 +85,14 @@ export function docxOf(doc: Doc): Uint8Array {
   const line = Math.round(240 * Math.min(1.15, d.line - 0.24)), gap = Math.round(d.gap * 20);
   const style = (id: string, name: string, p: string, r: string, based = 'Normal') => `<w:style w:type="paragraph" w:styleId="${id}"${id === 'Normal' ? ' w:default="1"' : ''}><w:name w:val="${name}"/>${id === 'Normal' ? '' : `<w:basedOn w:val="${based}"/>`}<w:qFormat/><w:pPr>${p}</w:pPr><w:rPr>${r}</w:rPr></w:style>`;
   const size = (n: number) => `<w:sz w:val="${n}"/><w:szCs w:val="${n}"/>`;
+  const own = heads === 'theme', caps = own ? theme.word.caps : heads === 'caps', band = own ? theme.word.band : heads === 'band', rule = own ? theme.word.rule : heads === 'rule';
+  const edge = rule ? `<w:bottom w:val="single" w:sz="6" w:space="1" w:color="${accent}"/>` : heads === 'bar' ? `<w:left w:val="single" w:sz="18" w:space="6" w:color="${accent}"/>` : '';
   const styles = `${HEAD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${size(half)}<w:lang w:val="en-GB"/></w:rPr></w:rPrDefault></w:docDefaults>${[
     style('Normal', 'Normal', `<w:spacing w:after="40" w:line="${line}" w:lineRule="auto"/>`, ''),
     style('Title', 'Title', '<w:spacing w:after="20"/>', `<w:b/>${size(half * 2 + 8)}`), style('Subtitle', 'Subtitle', '<w:spacing w:after="40"/>', `<w:color w:val="${accent}"/>${size(half + 4)}`), style('Contact', 'Contact', '<w:spacing w:after="80"/>', ''),
-    style('Heading1', 'heading 1', `<w:keepNext/>${theme.word.rule ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="${accent}"/></w:pBdr>` : ''}${theme.word.band ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF0F3"/>' : ''}<w:spacing w:before="${gap}" w:after="90"/>${middle}<w:outlineLvl w:val="0"/>`, `<w:b/>${theme.word.caps ? '<w:caps/>' : ''}<w:color w:val="${accent}"/>${size(theme.word.caps ? half : half + 4)}`),
+    // The headings as the template sets them, or as they were chosen for the whole page.
+    style('Heading1', 'heading 1', `<w:keepNext/>${edge ? `<w:pBdr>${edge}</w:pBdr>` : ''}${band ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF0F3"/>' : ''}<w:spacing w:before="${gap}" w:after="90"/>${heads === 'theme' && theme.word.centre ? '<w:jc w:val="center"/>' : ''}<w:outlineLvl w:val="0"/>`, `<w:b/>${caps ? '<w:caps/>' : ''}<w:color w:val="${accent}"/>${size(caps ? half : half + 4)}`),
+    style('Quote', 'Quote', `<w:pBdr><w:left w:val="single" w:sz="12" w:space="8" w:color="${accent}"/></w:pBdr><w:spacing w:before="60" w:after="30"/><w:ind w:left="284"/>`, ''),
     style('Entry', 'Entry', '<w:spacing w:before="110" w:after="0"/>', ''), style('EntrySecond', 'Entry second line', '<w:spacing w:after="30"/>', ''),
     style('ListBullet', 'List Bullet', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="30"/><w:ind w:left="284" w:hanging="227"/>', ''),
   ].join('')}</w:styles>`;

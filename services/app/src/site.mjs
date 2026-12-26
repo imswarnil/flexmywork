@@ -24,6 +24,7 @@ import { LIMITS } from "./limits.mjs";
 import { Refused, siteFields, THEMES, SITE_FONTS, SITE_ACCENTS, SITE_ORDER, RESERVED, NOT_FREE } from "./check.mjs";
 import { TABLE, HANDLE, handleKey, mediaBucket } from "./scope.mjs";
 import { USES, suggest } from "./siteask.mjs";
+import { checkDesign, STYLES } from "./sitefile.mjs";
 import { wanted, settle, clear } from "./sitemedia.mjs";
 import { readyFile, urlOf } from "./files.mjs";
 import { projectWire } from "./wires.mjs";
@@ -36,11 +37,17 @@ const FRESH = (r) => ({ about: { show: true }, links: { show: true }, experience
   skills: { show: true, items: "all" }, log: { show: false, items: [] },
   education: { show: false }, certificates: { show: false, items: [] }, contact: { show: true }, open: { show: false, looking: "" },
   // a page that was public before project pages existed keeps showing what it showed, until its person says otherwise
-  cases: { show: r.published !== true }, photo: { show: false }, pictures: { show: false, items: [] }, resume: { show: false, fileId: "" } });
+  cases: { show: r.published !== true }, photo: { show: false }, cover: { show: false, fileId: "" }, pictures: { show: false, items: [] }, resume: { show: false, fileId: "" } });
 const one = (v, list) => (list.includes(v) ? v : list[0]);
 /** The chat's settings. Off until the person switches it on. */
 export const chatWire = (c = {}) => ({ ask: c.ask === true, write: c.write === true, use: Array.isArray(c.use) ? c.use.filter((x) => USES.includes(x)) : [...USES], answers: Array.isArray(c.answers) ? c.answers : [] });
-export const siteWire = (r = {}) => ({ handle: r.handle || "", published: r.published === true && !!r.handle, publishedAt: r.publishedAt || "", theme: one(r.theme, THEMES), font: one(r.font, SITE_FONTS), accent: one(r.accent, SITE_ACCENTS),
+/** The rest of how it looks (sitefile.mjs). Read again by the same check, so a row never holds more than this version knows. */
+function designOf(r) {
+  if (!r.design) return {};
+  const theme = one(r.theme, THEMES), { variation, ...rest } = r.design;   // a variation belongs to one theme: with another theme it falls away
+  return checkDesign(STYLES[theme].includes(variation) ? r.design : rest, theme).design || {};
+}
+export const siteWire = (r = {}) => ({ handle: r.handle || "", published: r.published === true && !!r.handle, publishedAt: r.publishedAt || "", theme: one(r.theme, THEMES), font: one(r.font, SITE_FONTS), accent: one(r.accent, SITE_ACCENTS), design: designOf(r),
   order: [...new Set([...(r.order || []).filter((x) => SITE_ORDER.includes(x)), ...SITE_ORDER])], find: r.find === true,
   sections: { ...FRESH(r), ...(r.sections || {}) }, chat: chatWire(r.chat), updatedAt: r.updatedAt || "" });
 
@@ -69,9 +76,19 @@ const chosen = (part, rows) => {
 const slugOf = (name) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "project";
 const given = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)));
 
+/**
+ * What is shown, in the end: what the person chose, less what the design hides. A section hidden by a site file is left
+ * out of the public copy altogether, not only out of sight. A design can never show what the person switched off.
+ */
+function shownParts(site) {
+  const s = { ...site.sections }, parts = site.design?.sections || {};
+  for (const key of SITE_ORDER) if (parts[key]?.show === false) { s[key] = { ...s[key], show: false }; if (key === "education") s.certificates = { ...s.certificates, show: false }; }
+  return s;
+}
+
 /** What the page is made from: the person's rows as they are now, and which of them are shown. */
 async function gather(ctx, site) {
-  const { db, sub } = ctx, s = site.sections;
+  const { db, sub } = ctx, s = shownParts(site);
   const [profile = {}, w, skills, picked, papers] = await Promise.all([get(db, sub, "PROFILE"), work(ctx), all(db, sub, "SKILL#"),
     Promise.all((s.log.show ? s.log.items : []).slice(0, LIMITS.siteEntries).map((id) => get(db, sub, `ENTRY#${id}`))),
     Promise.all((s.certificates.show ? s.certificates.items : []).slice(0, LIMITS.siteCertificates).map((id) => get(db, sub, `DOC#${id}`)))]);
@@ -85,7 +102,7 @@ async function gather(ctx, site) {
 
 /** The public page for these choices. `media` says where each picked picture is: file id -> address. */
 export async function build(ctx, site, { media = new Map(), have } = {}) {
-  const s = site.sections, { profile, w, skills, picked, papers, companies: shownCompanies, projects: shownProjects, company, cases } = have || await gather(ctx, site);
+  const s = shownParts(site), { profile, w, skills, picked, papers, companies: shownCompanies, projects: shownProjects, company, cases } = have || await gather(ctx, site);
   const { clean, web } = cleaner(w);
   const alias = (c) => c.alias || "a confidential company";
   const slugs = new Map(), used = new Set();
@@ -94,7 +111,7 @@ export async function build(ctx, site, { media = new Map(), have } = {}) {
     const c = company.get(row.companyId), hidden = c?.confidential === true, p = projectWire(row);
     const base = { name: hidden ? `a project at ${alias(c)}` : clean(p.name), about: clean(p.about), tech: p.tech.map(clean).filter(Boolean), links: hidden ? [] : web(p.links) };
     if (!slugs.has(p.id)) return base;
-    const images = p.images.filter((i) => media.has(i.fileId)).map((i) => ({ src: media.get(i.fileId), caption: clean(i.caption) }));
+    const images = p.images.filter((i) => media.has(i.fileId)).map((i) => ({ src: media.get(i.fileId), caption: clean(i.caption), ...given({ alt: clean(s.pictures.alts?.[i.fileId]) }) }));
     const names = base.links.map((url) => clean(p.linkList.find((l) => clean(l.url) === url)?.label));
     return { ...base, slug: slugs.get(p.id), ...given({ role: clean(p.role), summary: clean(p.summary), highlights: p.highlights.map(clean).filter(Boolean), outcome: clean(p.outcome), start: p.start, end: p.end, status: p.status,
       teamSize: p.teamSize ?? undefined, linkNames: names.some(Boolean) ? names : undefined, cover: media.get(p.cover) || images[0]?.src, images }) };
@@ -102,9 +119,11 @@ export async function build(ctx, site, { media = new Map(), have } = {}) {
   const under = new Set(shownCompanies.map((c) => c.id));
   const named = new Map(w.projects.map((p) => [p.id, p.name]));
   return fit({
-    handle: site.handle, theme: site.theme, font: site.font, accent: site.accent, order: site.order, find: site.find,
+    handle: site.handle, theme: site.theme, font: site.font, accent: site.accent, order: site.order, find: site.find, ...(Object.keys(site.design).length ? { design: site.design } : {}),
     name: clean(profile.name), headline: clean(profile.headline), place: clean(profile.place),
-    ...given({ photo: s.photo.show ? media.get(profile.avatar) : undefined, resume: s.resume.show ? media.get(s.resume.fileId) : undefined }),
+    ...given({ photo: s.photo.show ? media.get(profile.avatar) : undefined, photoAlt: s.photo.show && media.has(profile.avatar) ? clean(s.photo.alt) : undefined,
+      top: s.cover?.show ? media.get(s.cover.fileId) : undefined, topAlt: s.cover?.show && media.has(s.cover.fileId) ? clean(s.cover.alt) : undefined,
+      resume: s.resume.show ? media.get(s.resume.fileId) : undefined }),
     ...(s.open.show ? { open: { looking: clean(s.open.looking) } } : {}),
     about: s.about.show ? clean(profile.about) : "",
     links: s.links.show ? web(profile.links) : [], contact: s.contact.show,
@@ -180,6 +199,7 @@ async function own(ctx, sections) {
     const found = await Promise.all(out.certificates.items.map((id) => get(db, sub, `DOC#${id}`)));
     out.certificates = { ...out.certificates, items: out.certificates.items.filter((_, i) => found[i]?.kind === "certificate") };
   }
+  if (out.cover?.fileId && !(await readyFile(ctx, out.cover.fileId, "page-cover"))) throw new Refused("That picture is no longer here.");
   if (out.pictures) out.pictures = keep(out.pictures, new Set(w.projects.flatMap((p) => (p.images || []).map((i) => i.fileId))));
   if (out.resume?.fileId) {
     const file = await readyFile(ctx, out.resume.fileId, "document");
@@ -191,7 +211,7 @@ async function own(ctx, sections) {
 export async function siteWrite(ctx, body) {
   const { db, sub } = ctx, f = siteFields(body);
   const old = (await get(db, sub, "SITE")) || {}, was = old.handle || "";
-  const next = { theme: f.theme, font: f.font, accent: f.accent, order: f.order, find: f.find, chat: f.chat && { ...chatWire(old.chat), ...f.chat } };
+  const next = { theme: f.theme, font: f.font, accent: f.accent, order: f.order, design: f.design, find: f.find, chat: f.chat && { ...chatWire(old.chat), ...f.chat } };
   if (f.sections) next.sections = { ...siteWire(old).sections, ...(await own(ctx, f.sections)) };
   const moved = f.handle !== undefined && f.handle !== was;
   if (moved) {

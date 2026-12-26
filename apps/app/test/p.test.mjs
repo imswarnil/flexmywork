@@ -8,7 +8,8 @@ import vm from 'node:vm';
 
 const box = { URL };
 const read = (file) => readFileSync(new URL(`../public/p/${file}`, import.meta.url), 'utf8');
-for (const file of ['model.js', 'window.js', 'p.js', 'chat.js']) vm.runInNewContext(read(file), box);
+for (const file of ['design.js', 'model.js', 'window.js', 'p.js', 'chat.js']) vm.runInNewContext(read(file), box);
+const { FIRST } = box.FmwDesign;
 const { handleFrom, keyFrom, talkFrom, safeLink, media, when, between, day, toModel, find, sayFor, THEMES, ACCENTS, VERSION } = box.FmwPage;
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
@@ -85,6 +86,11 @@ test('the answer becomes a page with only safe parts', () => {
 });
 
 const OURS = '/p/media/0123456789abcdef/0123456789abcdef01234567.png';
+test('the drawn sample pictures show in the preview only', () => {
+  const drawn = 'data:image/svg+xml;utf8,%3Csvg%3E';
+  assert.equal(media(drawn), '');
+  assert.equal(media(drawn, true), drawn);
+});
 test('a picture is one of ours, and the preview may also show the person their own file', () => {
   assert.equal(media(OURS), OURS);
   assert.equal(media(OURS.replace('.png', '.pdf')), '', 'a file to download is not a picture');
@@ -101,7 +107,7 @@ test('projects that open in full', () => {
   assert.deepEqual(m.cards.map((c) => c.name), ['Tracking API', 'Side', 'Small'], 'each once: the ones from a job, then the rest');
   const f = find(m, 'project-tracking-api'), c = f.item;
   assert.deepEqual([f.kind, f.at, f.all.length], ['project', 0, 2]);
-  assert.deepEqual([c.at, c.role, c.when, c.dates, c.status, c.team, c.cover, c.highlights, c.images], ['Quillmate', 'Lead', '2025 to now', 'Jan 2025 to now', 'Being built', '4 people', OURS, ['Webhooks'], [{ src: OURS, caption: 'A screen' }]]);
+  assert.deepEqual([c.at, c.role, c.when, c.dates, c.status, c.team, c.cover, c.highlights, c.images], ['Quillmate', 'Lead', '2025 to now', 'Jan 2025 to now', 'Being built', '4 people', OURS, ['Webhooks'], [{ src: OURS, caption: 'A screen', alt: '' }]]);
   assert.deepEqual(c.links.map((l) => l.label), ['Code', 'Site']);
   for (const none of ['project-nope', '', 'ask', 'constructor-x', 'project-small']) assert.equal(find(m, none), null, none);
   assert.equal('key' in m.cards[2], false);
@@ -129,7 +135,7 @@ test('sections come in the chosen order, and only the ones with something in the
 
 test('every look the page can be given is in the style sheet, and nothing in the page is inline', () => {
   const css = read('themes.css');
-  for (const t of THEMES.filter((x) => x !== 'paper')) assert.ok(css.includes(`.ws-t-${t} {`), t);
+  for (const t of FIRST.filter((x) => x !== 'paper')) assert.ok(css.includes(`.ws-t-${t} {`), t);   // the others: design.test.mjs
   for (const file of ['index.html', 'preview.html']) {
     const html = read(file);
     assert.equal(/<script(?![^>]*src=)|<style|\sstyle=|\son\w+=/i.test(html), false, file);
@@ -137,15 +143,15 @@ test('every look the page can be given is in the style sheet, and nothing in the
     assert.deepEqual([...new Set([...html.matchAll(/\/p\/[\w.]+(\?v=\d+)?/g)].map((m) => m[1]))], [`?v=${VERSION}`], `${file}: the numbers move together`);
   }
   assert.equal(/unsafe|amazonaws|data:|blob:|robots/.test(read('index.html')), false, 'the public one allows nothing but our own files');
-  for (const file of ['model.js', 'window.js', 'p.js', 'chat.js']) assert.equal(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|document\.cookie|\.style\b|setAttribute\('style'/.test(read(file)), false, file);
-  for (const file of ['p.css', 'themes.css', 'window.css', 'chat.css']) assert.equal(/gradient\(|@import|https?:/.test(read(file)), false, file);
+  for (const file of ['design.js', 'model.js', 'window.js', 'p.js', 'chat.js']) assert.equal(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|document\.cookie|\.style\b|setAttribute\('style'/.test(read(file).replace('sheet.cssRules[0].style;', '')), false, file);   // that one is a rule of a sheet made in design.js, not an element's
+  for (const file of ['p.css', 'themes.css', 'window.css', 'chat.css', 'layout.css']) assert.equal(/gradient\(|@import|https?:/.test(read(file)), false, file);
 });
 
-test('every theme with every colour can be read, in the light and in the dark', () => {
+test('each of the first eight themes with every named colour can be read, in the light and in the dark', () => {
   const css = read('themes.css'), vars = (sel) => [...css.matchAll(/^([^\n{}]+)\{([^}]*)\}/gm)].filter((m) => m[1].trim() === sel).flatMap((m) => [...m[2].matchAll(/(--ws-[\w-]+):\s*([^;]+);/g)].map((v) => [v[1], v[2]]));
   const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  for (const t of THEMES) for (const a of ACCENTS) for (const dark of [false, true]) {
+  for (const t of FIRST) for (const a of ACCENTS) for (const dark of [false, true]) {
     if ((t === 'ink' && !dark) || (t === 'poster' && dark)) continue;
     const all = Object.fromEntries([...vars('.ws'), ...vars(`.ws-t-${t}`), ...vars(`.ws-a-${a}`), ...(t === 'poster' ? [...vars(".ws-t-poster[class*='ws-a-']"), ...vars(`.ws-t-poster.ws-a-${a}`)] : [])]);
     const c = (k) => { const m = /^light-dark\((#\w{6}), (#\w{6})\)$/.exec(all[k]); return m ? m[dark ? 2 : 1] : all[k]; };
@@ -156,7 +162,7 @@ test('every theme with every colour can be read, in the light and in the dark', 
   }
 });
 
-const { parts, sourceOf, clock, wrong } = box.FmwChat;
+const { parts, sourceOf, clock, wrong, sectionOf, asText } = box.FmwChat;
 test('in a talk only plain web addresses become links', () => {
   const cut = (t) => plain(parts(t, safeLink));
   assert.deepEqual(cut('See https://example.com/a. Thanks'), [{ text: 'See ' }, { text: 'example.com/a', href: 'https://example.com/a' }, { text: '. Thanks' }]);
@@ -169,6 +175,10 @@ test('an answer says where it is from', () => {
   assert.equal(sourceOf({ kind: 'skill' }, day), 'Skill');
   assert.equal(clock('nope', day), '');
   assert.match(clock('2026-03-03T10:05:00Z', day), /^\d{1,2} Mar 2026, \d\d:\d\d$/);
+});
+test('a quote leads to its section, and is copied with where it is from', () => {
+  assert.deepEqual(['entry', 'project', 'job', 'skill', 'prepared', 'constructor'].map((k) => sectionOf(k)).slice(0, 5), ['log', 'projects', 'experience', 'skills', '']);
+  assert.equal(asText([{ kind: 'project', title: 'Tracking API', where: 'Quillmate', text: 'What customers use.' }, { kind: 'prepared', text: 'Thirty days.' }], day, 'https://flexmywork.com/asha'), 'What customers use.\n(Tracking API · Quillmate)\n\nThirty days.\n\nFrom https://flexmywork.com/asha');
 });
 test('the form says what is missing', () => {
   const f = { name: 'Rae', email: 'rae@example.com', text: 'Hello' };

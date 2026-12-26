@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeHandler } from "../src/handler.mjs";
 import { LIMITS } from "../src/limits.mjs";
-import { RESERVED } from "../src/check.mjs";
+import { RESERVED, THEMES } from "../src/check.mjs";
 import { handleKey } from "../src/scope.mjs";
 import { rows, asked, fakeTable, fakePublic, jwks, ADA, BOB, bob, rowsOf, caller, logged, measured } from "./fake.mjs";
 
@@ -33,7 +33,7 @@ test("a person who never saved a site has sensible choices and a preview", async
   const got = await call("GET", "/api/site");
   assert.equal(got.status, 200);
   assert.deepEqual([got.site.handle, got.site.published, got.site.theme, got.site.sections.experience, got.site.sections.log], ["", false, "paper", { show: true, items: "all" }, { show: false, items: [] }]);
-  assert.deepEqual(got.themes, ["paper", "ink", "mono", "serif", "bold", "grid", "side", "poster"]);
+  assert.deepEqual(got.themes, THEMES);
   assert.deepEqual([got.preview.name, got.preview.experience.length, got.preview.entries], ["Ada L.", 2, []]);
   assert.equal((await call("POST", "/api/site-publish", { published: true })).status, 422, "no handle yet");
 });

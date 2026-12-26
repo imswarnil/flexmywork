@@ -10,6 +10,7 @@ import { DateField, dateLabel } from '@/components/date-field';
 import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/forms';
 import { Icon, type IconName } from '@/components/icon';
 import { Drop, IconButton, MenuItem } from '@/components/popover';
+import { Select } from '@/components/picker';
 import { SkillIcon } from '@/components/skill-icon';
 import { Button, Card, Check, Field, Label, Notice, Pill, Progress, Row, Screen, Segmented, Split, T, Warn, useWide } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
@@ -75,19 +76,9 @@ function GoalForm({ goal, jobs, watches, onSave, onCancel }: { goal?: Goal; jobs
         {f.steps.length < 20 && <Row><Pill icon="plus" onPress={() => set({ steps: [...f.steps, { text: '' }] })}>Add a step</Pill></Row>}
       </View>
       <View style={styles.steps}>
-        <T size="xs" tone="soft">What it is for (optional)</T>
-        <Row>
-          <Drop icon="briefcase" hint="A saved job" width={300} label={jobs.find((j) => j.id === f.jobId)?.label ?? 'No saved job'} menu={(close) => <>
-            <MenuItem selected={!f.jobId} onPress={() => { set({ jobId: '' }); close(); }}>No saved job</MenuItem>
-            {jobs.map((j) => <MenuItem key={j.id} selected={f.jobId === j.id} onPress={() => { set({ jobId: j.id }); close(); }}>{j.label}</MenuItem>)}
-            {jobs.length === 0 && <T size="xs" tone="soft" style={styles.menuNote}>You have no saved jobs yet. Save one in Jobs.</T>}
-          </>} />
-          <Drop icon="star" hint="A dream role" width={300} label={watches.find((w) => w.id === f.watchId)?.label ?? 'No dream role'} menu={(close) => <>
-            <MenuItem selected={!f.watchId} onPress={() => { set({ watchId: '' }); close(); }}>No dream role</MenuItem>
-            {watches.map((w) => <MenuItem key={w.id} selected={f.watchId === w.id} onPress={() => { set({ watchId: w.id }); close(); }}>{w.label}</MenuItem>)}
-            {watches.length === 0 && <T size="xs" tone="soft" style={styles.menuNote}>You have no dream roles yet. Add one in Dream roles.</T>}
-          </>} />
-        </Row>
+        <T size="sm" bold>What it is for, if you like</T>
+        <Select label="A saved job" icon="briefcase" none="No saved job" value={f.jobId ?? ''} options={jobs} onChange={(jobId) => set({ jobId })} />
+        <Select label="A dream role" icon="star" none="No dream role" value={f.watchId ?? ''} options={watches} onChange={(watchId) => set({ watchId })} />
       </View>
       <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={goal ? 'Save' : 'Add goal'} note={!live ? <T size="xs" tone="soft">Guest mode: kept until the page is reloaded.</T> : undefined} />
     </Card>
@@ -229,7 +220,6 @@ const styles = StyleSheet.create({
   nowrap: { flexWrap: 'nowrap' },
   num: { width: 18, textAlign: 'right' },
   steps: { gap: Spacing.two },
-  menuNote: { padding: Spacing.two + 2 },
   badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
   grow: { flexGrow: 1, flexBasis: 280 },

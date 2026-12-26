@@ -100,7 +100,7 @@ export type ProjectDetail = {
 
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
 /** `icon` is a slug the app maps to a picture: the person's choice, else the built-in one for the name (SKILL_ICONS), else none. */
-export type Skill = { id: Id; name: string; level?: SkillLevel; wantToLearn: boolean; icon?: string; createdAt: IsoTime; updatedAt: IsoTime };
+export type Skill = { id: Id; name: string; level?: SkillLevel; wantToLearn: boolean; handsOn: boolean; lastUsed: string; icon?: string; createdAt: IsoTime; updatedAt: IsoTime };
 
 export type JobStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'closed';
 /** A job the person saved. `text` comes only when one job is read, not in the list. */
@@ -166,7 +166,7 @@ export type PublicPage = {
 };
 
 // ---- Dream roles and careers pages ----
-export type Finding = { title: string; url: string; score: number; match: boolean; matched: string[]; firstSeen: IsoDate; lastSeen: IsoDate };
+export type Finding = { title: string; url: string; place?: string; score: number; match: boolean; matched: string[]; firstSeen: IsoDate; lastSeen: IsoDate };
 export type Watch = {
   id: Id; company: string; url: string; titles: string[]; keywords: string[]; findings: Finding[];
   lastChecked: IsoTime | ''; lastResult: '' | 'ok' | 'empty'; createdAt: IsoTime; updatedAt: IsoTime;

@@ -12,7 +12,8 @@ import './resume.css';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 
 import { initials } from '@/components/ui';
-import { KINDS, PAPERS, bullet, contactKind, fontsOf, isBlock, isEmpty, isProject, item as newItem, itemSaid, joint, linesAt, plain, runs, safeUrl, shapeOf, showDate, themeOf, toYm, type Bullet, type Column, type Design, type Doc, type Item, type ListShape, type Sec, type Sel } from '@/data/resume-doc';
+import { KINDS, LEVELS, PAPERS, bullet, contactKind, fontsOf, isBlock, isEmpty, isProject, item as newItem, itemSaid, joint, linesAt, plain, runs, safeUrl, shapeOf, showDate, themeOf, toYm, type Bullet, type Column, type Design, type Doc, type Item, type ListShape, type Sec, type Sel } from '@/data/resume-doc';
+import { headerOf, headingOf, layoutOf } from '@/data/resume-layout';
 import { readable } from '@/data/resume-templates';
 
 import { paginate, type Measure } from './paginate';
@@ -130,7 +131,7 @@ const CONTACT: Record<ReturnType<typeof contactKind>, ReactNode> = {
 const ContactIcon = ({ text }: { text: string }) => <svg className="rz-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{CONTACT[contactKind(plain(text))]}</svg>;
 
 const PROMPT: Record<ListShape, [string, string]> = {
-  lines: ['What did you do, and what came of it?', ''], tags: ['Skill', ''], groups: ['Skill, skill, skill', 'Group'], bars: ['Skill', ''], rows: ['Language', 'How well'],
+  lines: ['What did you do, and what came of it?', ''], tags: ['Skill', ''], groups: ['Skill, skill, skill', 'Group'], bars: ['Skill', ''], words: ['Skill', ''], by: ['Who said it, and what they do', ''], rows: ['Language', 'How well'],
   links: ['yoursite.example', 'Name'], tiles: ['Number', 'What it counts'], facts: ['Answer', 'Fact'],
 };
 const promptOf = (s: Sec | null, shape: ListShape) => (s?.kind === 'certificates' ? 'Certificate, who gave it, year' : s?.kind === 'interests' ? 'Interest' : s?.kind === 'achievements' && shape === 'lines' ? 'What you are proud of, in one line' : PROMPT[shape][0]);
@@ -151,7 +152,7 @@ type Props = {
 export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Props) {
   const root = useRef<HTMLElement>(null), seen = useRef('');
   const theme = themeOf(design.theme), paper = PAPERS[design.paper], fonts = fontsOf(design.fonts);
-  const two = theme.columns === 2, can = !!edit, [count, setCount] = useState(1);
+  const layout = layoutOf(design), two = layout.two, can = !!edit, [count, setCount] = useState(1);
 
   const lay = () => {
     const el = root.current;
@@ -208,7 +209,7 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
     if (b.hidden || (!can && !plain(b.text).trim() && !plain(b.label ?? '').trim())) return null;
     const text = <Edit can={can} id={b.id} value={b.text} on={set('text')} prompt={promptOf(s, shape)} enter={enter} back={back} paste={paste} className="rz-v" />;
     const label = <Edit can={can} id={`${b.id}:l`} value={b.label ?? ''} on={set('label')} prompt={PROMPT[shape][1] || 'Name'} className="rz-l" />;
-    const cls = { lines: 'rz-b', tags: 'rz-tag', groups: 'rz-group', bars: 'rz-skill', rows: 'rz-row', links: 'rz-link', tiles: 'rz-tile', facts: 'rz-fact' }[shape];
+    const cls = { lines: 'rz-b', tags: 'rz-tag', groups: 'rz-group', bars: 'rz-skill', words: 'rz-word', by: 'rz-by', rows: 'rz-row', links: 'rz-link', tiles: 'rz-tile', facts: 'rz-fact' }[shape];
     const link = shape === 'links' && !can ? safeUrl(plain(b.text)) : '';
     const empty = can && !plain(b.text).trim() && !plain(b.label ?? '').trim();
     return (
@@ -218,8 +219,12 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
         {shape === 'facts' && <>{label}{text}</>}
         {shape === 'links' && <>{label}{link ? <a className="rz-v" href={link}>{plain(b.text)}</a> : text}</>}
         {(shape === 'rows' || shape === 'tiles') && <>{text}{label}</>}
-        {shape === 'lines' && text}
+        {(shape === 'lines' || shape === 'by') && text}
         {shape === 'tags' && <>{text}{!last && <span className="rz-sep">, </span>}</>}
+        {shape === 'words' && <>
+          {text}{!can && b.level && <span className="rz-level">{plain(b.text).trim() ? ', ' : ''}{LEVELS[b.level - 1]}</span>}
+          {can && <select className={`rz-pick${b.level ? '' : ' is-none'}`} contentEditable={false} aria-label="How well" value={b.level ?? 0} onChange={(e) => change((d) => { const { all, at } = mine(d); if (at >= 0) all[at].level = Number(e.target.value) || undefined; })}><option value={0}>Choose a level</option>{LEVELS.map((l, n) => <option key={l} value={n + 1}>{l}</option>)}</select>}
+        </>}
         {shape === 'bars' && <>
           {text}
           {(can || b.level) && (
@@ -238,7 +243,7 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
     const shown = all.filter((b) => !b.hidden && (can || plain(b.text).trim() || plain(b.label ?? '').trim()));
     if (!shown.length && !(can && it)) return null;
     const wrap = shape === 'tags' || shape === 'tiles' || shape === 'facts', group = shape === 'lines' ? 'lines' : `${shape}:${s.id}`;
-    const cls = { lines: 'rz-bullets', tags: 'rz-tags', groups: 'rz-groups', bars: 'rz-skills', rows: 'rz-rows', links: 'rz-links', tiles: 'rz-tiles', facts: 'rz-facts' }[shape];
+    const cls = { lines: 'rz-bullets', tags: 'rz-tags', groups: 'rz-groups', bars: 'rz-skills', words: 'rz-words', by: 'rz-bys', rows: 'rz-rows', links: 'rz-links', tiles: 'rz-tiles', facts: 'rz-facts' }[shape];
     return <ul className={cls} data-keep={wrap ? '' : undefined} {...(can ? sortList(group, `${s.id}|${it?.id ?? ''}`, { wrap }) : {})}>{shown.map((b, n) => row(s, it, b, shape, n === shown.length - 1))}</ul>;
   };
 
@@ -266,7 +271,8 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
     const href = !can ? safeUrl(plain(it.link ?? '')) : '';
     const extra = isProject(s.kind) && (can || has(it.tech) || has(it.link));
     // Company over title is for jobs and schools. A project or an award is known by its own name.
-    const how = theme.head === 'org' && !['experience', 'education', 'volunteering'].includes(s.kind) ? 'stack' : theme.head;
+    // Dates in a column of their own need the whole width: beside another column they go back over the text.
+    const how = s.kind === 'timeline' ? 'left' : (theme.head === 'org' && !['experience', 'education', 'volunteering'].includes(s.kind)) || (theme.head === 'left' && two) ? 'stack' : theme.head;
     // The order here is the order a reader hears them, so it follows how each look sets them.
     const head = {
       stack: <>{Title}{When}{Org}{Place}</>,
@@ -293,10 +299,11 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
   const block = (s: Sec) => {
     if (s.hidden || (!can && isEmpty(s))) return null;
     const info = KINDS[s.kind], shape = shapeOf(s), st = s.style ?? {}, on = sel?.sec === s.id;
-    const cls = `rz-sec rz-k-${s.kind}${on ? ' is-on' : ''}${can && isEmpty(s) ? ' is-bare' : ''}${st.title && st.title !== 'theme' ? ` rz-ts-${st.title}` : ''}${st.space && st.space !== 'normal' ? ` rz-sp-${st.space}` : ''}${st.compact ? ' rz-compact' : ''}`;
+    const heads = headingOf(design);
+    const cls = `rz-sec rz-k-${s.kind}${heads !== 'theme' && (!st.title || st.title === 'theme') ? ` rz-hs-${heads}` : ''}${on ? ' is-on' : ''}${can && isEmpty(s) ? ' is-bare' : ''}${st.title && st.title !== 'theme' ? ` rz-ts-${st.title}` : ''}${st.space && st.space !== 'normal' ? ` rz-sp-${st.space}` : ''}${st.compact ? ' rz-compact' : ''}`;
     const attrs = can ? { ...sortRow('sections', s.id), 'data-sec': s.id, 'data-el': s.id } : {};
     if (isBlock(s.kind)) return <section key={s.id} className={cls} {...attrs}>{s.kind === 'divider' ? <div className="rz-rule" data-keep="" role="separator" /> : <div className="rz-space" data-keep="" style={{ height: `${s.size ?? 18}pt` }} />}</section>;
-    const lines = s.bullets.some((b) => !b.hidden), textOn = info.text && (plain(s.text).trim() || (can && (!shape || !lines)));
+    const lines = s.bullets.some((b) => !b.hidden), textOn = info.text && (plain(s.text).trim() || (can && (!shape || !lines || s.kind === 'quote')));
     const addFirst = () => { const b = bullet(), one = newItem({ bullets: [bullet()] }); focus(info.items ? `${one.id}:t` : b.id); change((d) => { const x = sec(d, s.id); if (x) { if (info.items) x.items.push(one); else x.bullets.push(b); } }); };
     return (
       <section key={s.id} className={cls} {...attrs}>
@@ -315,7 +322,7 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
   const contact = h.contact.filter((c) => !c.hidden && (can || plain(c.text).trim()));
   const contactMine = (d: Doc, id: string) => d.header.contact.findIndex((y) => y.id === id);
   const reach = contact.length > 0 && (
-    <ul className={`rz-contact${contact.every((c) => !plain(c.text).trim()) ? ' is-bare' : ''}`} data-keep={theme.details ? '' : undefined}>
+    <ul className={`rz-contact${contact.every((c) => !plain(c.text).trim()) ? ' is-bare' : ''}`} data-keep={layout.beside ? '' : undefined}>
       {contact.map((c, n) => (
         <li key={c.id} className={!plain(c.text).trim() ? 'is-empty' : undefined} {...(can ? { 'data-line': c.id } : {})}>
           {design.icons && <ContactIcon text={c.text} />}
@@ -324,20 +331,23 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
               enter={(before, after) => { const next = bullet(after); focus(next.id, 0); change((d) => { const at = contactMine(d, c.id); if (at >= 0) { d.header.contact[at].text = before; d.header.contact.splice(at + 1, 0, next); } }); }}
               back={(text) => { if (plain(text).trim() || h.contact.length < 2) return false; const prev = h.contact[h.contact.findIndex((y) => y.id === c.id) - 1]; focus(prev?.id ?? 'h:t'); change((d) => { d.header.contact = d.header.contact.filter((y) => y.id !== c.id); }); return true; }} />
           )}
-          {n < contact.length - 1 && !theme.details && <span className="rz-sep"> | </span>}
+          {n < contact.length - 1 && !layout.beside && <span className="rz-sep"> | </span>}
         </li>
       ))}
     </ul>
   );
   const onHead = sel?.sec === 'header' ? ' is-on' : '', headAttrs = can ? { 'data-sec': 'header' } : {};
+  const photo = design.photo ? h.photo : undefined;
   const head = (
     <header className={`rz-header${onHead}`} data-head="" {...headAttrs}>
-      {design.monogram && plain(h.name).trim() && <span className="rz-monogram" aria-hidden>{initials(plain(h.name))}</span>}
+      {/* A picture says nothing a program could use, so it is passed over when the page is read aloud. */}
+      {photo && <img className="rz-photo" src={photo} alt="" draggable={false} />}
+      {!photo && design.monogram && plain(h.name).trim() && <span className="rz-monogram" aria-hidden>{initials(plain(h.name))}</span>}
       <div className="rz-id">
         <h1 className="rz-name"><Edit can={can} id="h:n" value={h.name} on={(text) => change((d) => { d.header.name = text; }, 't:h:n')} prompt="Your name" /></h1>
         {(can || plain(h.title).trim()) && <p className="rz-title"><Edit can={can} id="h:t" value={h.title} on={(text) => change((d) => { d.header.title = text; }, 't:h:t')} prompt="What you do, in a few words" /></p>}
       </div>
-      {!theme.details && reach}
+      {!layout.beside && reach}
     </header>
   );
 
@@ -347,10 +357,10 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
     // On paper, a divider or a spacer with nothing after it in its column is left out: it would only add a page.
     if (!can) { mine = mine.filter((s) => !isEmpty(s)); while (mine.length && isBlock(mine[mine.length - 1].kind)) mine = mine.slice(0, -1); }
     return (
-      <div key={which} className={`rz-col rz-${which === 'side' ? 'side' : 'main'}`} data-flow="" {...(can ? sortList('sections', which) : {})}>
-        {which === 'side' && theme.details && reach && <div className={`rz-details${onHead}`} {...headAttrs}>{reach}</div>}
+      <div key={which} className={`rz-col ${which !== 'side' ? 'rz-main' : layout.plan === 'equal' ? 'rz-main rz-second' : 'rz-side'}`} data-flow="" {...(can ? sortList('sections', which, { accepts: 'section' }) : {})}>
+        {which === 'side' && layout.beside && reach && <div className={`rz-details${onHead}`} {...headAttrs}>{reach}</div>}
         {mine.map(block)}
-        {can && mine.length === 0 && <p className="rz-hint" contentEditable={false}>Drag a section here</p>}
+        {can && mine.length === 0 && <p className="rz-hint" contentEditable={false}>{two ? 'Drag a section or a widget here' : 'Drag a widget here'}</p>}
       </div>
     );
   };
@@ -366,13 +376,13 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
 
   const style = {
     '--rz-accent': readable(design.accent), '--rz-mark': design.accent, '--rz-left': DATE_ROOM[design.dates], '--rz-head': fonts.head, '--rz-body': fonts.body, '--rz-size': design.size * fonts.scale, '--rz-line': design.line,
-    '--rz-margin': `${design.margin}mm`, '--rz-gap': `${design.gap}pt`, '--rz-w': `${paper.w}mm`, '--rz-h': `${paper.h}mm`,
+    '--rz-margin': `${design.margin}mm`, '--rz-gap': `${design.gap}pt`, '--rz-w': `${paper.w}mm`, '--rz-h': `${paper.h}mm`, ...(design.split !== undefined && { '--rz-split': layout.split }),
   } as CSSProperties;
   // With the details at the side, the short facts are read right after who the person is; otherwise the work comes first.
-  const cols = !two ? column('all') : theme.details ? <>{column('side')}{column('main')}</> : <>{column('main')}{column('side')}</>;
+  const cols = !two ? column('all') : layout.beside ? <>{column('side')}{column('main')}</> : <>{column('main')}{column('side')}</>;
   return (
-    <article ref={root} lang="en" style={style} onInput={can ? lay : undefined} data-sort-root={can ? '' : undefined} onFocus={can ? (e) => pick(e.target) : undefined}
-      className={`rz rz-t-${theme.id} rz-cols-${theme.columns}${theme.side ? ` rz-side-${theme.side}` : ''} rz-bul-${design.bullets}${can ? ' rz-editing' : ''}${thumb ? ' rz-thumb' : ''}${count > 1 ? ' is-long' : ''}`}>
+    <article ref={root} lang="en" style={style} onInput={can ? lay : undefined} data-sort-root={can ? '' : undefined} data-drop-root={can ? '' : undefined} onFocus={can ? (e) => pick(e.target) : undefined}
+      className={`rz rz-t-${theme.id} rz-cols-${two ? 2 : 1}${two ? ` rz-side-${layout.plan}` : ''}${layout.beside ? ' rz-beside' : ''}${layout.own ? '' : ' rz-recut'}${theme.set.fonts === design.fonts ? '' : ' rz-other-letters'}${headerOf(design) === 'theme' ? '' : ` rz-hd-${headerOf(design)}`}${photo ? ' rz-has-photo' : ''} rz-bul-${design.bullets}${can ? ' rz-editing' : ''}${thumb ? ' rz-thumb' : ''}${count > 1 ? ' is-long' : ''}`}>
       {head}
       <div className="rz-body">{cols}</div>
       {theme.folio && !thumb && plain(h.name).trim() && Array.from({ length: count - 1 }, (_, n) => <p key={n} className="rz-folio" contentEditable={false} style={{ top: `${(n + 2) * paper.h - design.margin * 0.62}mm` }}>{plain(h.name).trim()}, page {n + 2} of {count}</p>)}

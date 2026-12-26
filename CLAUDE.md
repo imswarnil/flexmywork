@@ -64,8 +64,8 @@ self-host, paid hosted version.
   secret check: `src/check.mjs`. Never log entry text, names or ids. Tests: `pnpm --filter @flexmywork/app-api test`.
   Created once with `infra/create-app-api.sh`, published with `scripts/deploy-app-api.sh`.
   It also holds companies, projects, skills, saved jobs, an imported resume, search and export; every route is in
-  `services/app/API.md`. The app asks for a page's reads in one call (`POST read`, up to 12): add new reads there, not as extra calls. It reads one public page when a person pastes a job link (`src/fetch.mjs`: https only, public
-  addresses only, checked again on every redirect; do not loosen it). Entries get an embedding from one Bedrock model
+  `services/app/API.md`. The app asks for a page's reads in one call (`POST read`, up to 12): add new reads there, not as extra calls. It reads one public page when a person pastes a job link, and the open job list of six hiring systems for dream roles (`src/boards.mjs`). `src/fetch.mjs`: https only, public
+  addresses only, checked again on every redirect; do not loosen it. Entries get an embedding from one Bedrock model
   when that is switched on (`src/embed.mjs`); private entries and confidential companies are never sent. Counts of
   routes used go to CloudWatch (`Flexmywork/App`), names only. Settings: `scripts/set-app-key.sh`.
 - **Read `services/DATA.md` before touching people, signals, cases, the roadmap, journeys or plans.** One row per person in
@@ -74,6 +74,8 @@ self-host, paid hosted version.
 - A person's public page is `flexmywork.com/<handle>`: one page, everything else a window over it (`apps/app/public/p/`, plain files, copied into the
   site by `apps/web/src/lib/public-page.mjs`). Names nobody can have: `services/app/src/names.mjs`; **add a new site page's name there first**, then
   `infra/publish-rewrite.sh`. The app's preview is `p/preview.html`. No inline code or styles there, and what a person wrote is only ever set as text.
+- The look of a public page is data: the choices and checks are in `services/app/src/sitefile.mjs`, drawn by `apps/app/public/p/design.js`, `layout.css` and `themes/`.
+  Read `docs/site-file.md` before adding one. The resume journey, layouts and widgets: `apps/app/src/components/resume/`, `src/data/resume-{layout,widgets}.ts`.
 - The chat of public pages (`services/app/src/{siteask,sitechat,sitemedia}.mjs`, table `flexmywork-sitechat`): answers are quotes from the
   published page only; a stranger's message goes to a door the function can put into and never read. Published pictures are cleaned copies
   in a bucket of their own (`infra/create-site-media.sh`), never the private one.
@@ -83,6 +85,8 @@ self-host, paid hosted version.
   Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Pro used in full would leave less than 75% of its price.
   Never put reading, editing, exporting or deleting a
   person's own things behind a plan, and never give Pro from a return address. Tests: `pnpm --filter @flexmywork/billing-api test`.
+- Skills: `apps/app/src/data/skill-list.{ts,json}` and the logos in `apps/app/public/skills` are made by `scripts/skill-icons.mjs` (Devicon, Simple Icons); do not edit the
+  JSON by hand. A skill being learned has no level, on the server too. Any list to pick from: `Select` in `apps/app/src/components/picker.tsx`.
 - Files (`services/app/src/{files,bucket,sign}.mjs`): each person's pictures and documents sit in their own folder,
   `users/<sub>/`, of the private bucket `flexmywork-app-files-<account>` (`infra/create-app-files.sh`). The browser
   uploads and reads with a five-minute signed address made as that one person; the function's own role cannot reach

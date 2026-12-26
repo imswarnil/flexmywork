@@ -1,0 +1,59 @@
+/* Newspaper: a masthead, ruled columns, and stories set small and close. */
+.ws-t-newspaper { --ws-bg: light-dark(#f7f4ea, #161512); --ws-ink: light-dark(#1b1a16, #ece8dc); --ws-soft: light-dark(#57534a, #aaa598); --ws-line: light-dark(#1b1a16, #ece8dc); --ws-card: light-dark(#eeeadc, #211f1b); --ws-accent: light-dark(#1b1a16, #ece8dc); --ws-solid: light-dark(#1b1a16, #ece8dc); --ws-on: light-dark(#ffffff, #14161a); --ws-band: #1b1a16;
+  --rule: light-dark(#bdb7a4, #45413a); --ws-round: 0px; --ws-btn-round: 0px; --ws-wide: 1240px; --ws-size: 16.5px; --ws-tight: -0.025em; --ws-head-weight: 700; --ws-head: 'Source Serif 4', 'Times New Roman', serif; --ws-body: 'Source Serif 4', 'Times New Roman', serif; }
+.ws-t-newspaper.ws-v-salmon { --ws-bg: light-dark(#fff0e3, #1b1512); --ws-card: light-dark(#f8e2d0, #271e1a); --ws-accent: light-dark(#8a1f45, #ffa9c4); --ws-solid: light-dark(#8a1f45, #ffa9c4); --ws-band: #8a1f45; --rule: light-dark(#dfc0a8, #4d3d34); --ws-soft: light-dark(#61503f, #b8a596); --ws-head: 'Lora', Georgia, serif; }
+.ws-t-newspaper.ws-v-evening { --ws-bg: #14161b; --ws-ink: #eceae4; --ws-soft: #a8a9ac; --ws-line: #eceae4; --ws-card: #1f2229; --ws-accent: #ffc46b; --ws-solid: #ffc46b; --ws-on: #14161a; --ws-band: #ffc46b; --ws-band-on: #14161a; --rule: #3e424b; --ws-head: 'Fraunces', Georgia, serif; --ws-head-weight: 600; color-scheme: dark; }
+html:has(.ws-v-evening) { color-scheme: dark; }
+.ws-t-newspaper .ws-nav { border-bottom: 1px solid var(--ws-line); font-size: 15.5px; }
+.ws-t-newspaper .ws-nav-in { min-height: 48px; }
+.ws-t-newspaper .ws-me { display: none; }
+.ws-t-newspaper .ws-nav ul { margin: 0 auto; }
+.ws-t-newspaper .ws-nav ul a { padding: 12px 0; border: 0; }
+.ws-t-newspaper .ws-nav ul a[aria-current] { font-weight: 700; }
+.ws-t-newspaper .ws-hero-in, .ws-t-newspaper .ws-with-photo .ws-hero-in { padding-top: 26px; padding-bottom: 34px; grid-template-columns: minmax(0, 1fr); gap: 26px 36px; }
+.ws-t-newspaper .ws-hero h1 { text-align: center; font-size: calc(clamp(46px, 10.4vw, 146px) * var(--ws-fit, 1)); line-height: 0.95; padding-bottom: 18px; border-bottom: 5px double var(--ws-line); }
+.ws-t-newspaper .ws-with-photo .ws-hero-in { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.ws-t-newspaper .ws-photo { aspect-ratio: 5 / 4; filter: grayscale(1) contrast(1.05); }
+.ws-t-newspaper .ws-lead { font-family: var(--ws-head); font-weight: var(--ws-head-weight); letter-spacing: var(--ws-tight); font-size: clamp(32px, 5vw, 66px); line-height: 1; max-width: 13em; }
+.ws-t-newspaper .ws-hero:not(.ws-with-photo) .ws-hero-words { align-items: center; text-align: center; }
+.ws-t-newspaper .ws-hero:not(.ws-with-photo) :is(.ws-actions, .ws-links) { justify-content: center; }
+.ws-t-newspaper .ws-sec { display: block; border-top: 5px double var(--ws-line); padding: 20px 0 calc(44px * var(--ws-space, 1)); }
+.ws-t-newspaper .ws-sec > h2 { font-size: clamp(28px, 3.4vw, 42px); text-align: center; margin-bottom: 24px; line-height: 1; }
+.ws-t-newspaper .ws-about { font-size: 17.5px; line-height: 1.5; max-width: none; columns: 3; column-gap: 40px; column-rule: 1px solid var(--rule); hyphens: auto; text-align: justify; }
+.ws-t-newspaper .ws-row-two .ws-about { columns: 1; }
+.ws-t-newspaper .ws-about::first-line { font-weight: 700; }
+.ws-t-newspaper .ws-jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px 41px; }
+.ws-t-newspaper .ws-job.ws-job { display: block; border: 0; padding: 0; position: relative; }
+.ws-t-newspaper .ws-job + .ws-job::before { content: ''; position: absolute; left: -21px; top: 0; bottom: 0; border-left: 1px solid var(--rule); }
+.ws-t-newspaper .ws-job h3 { font-size: 28px; line-height: 1.05; margin: 4px 0 6px; }
+.ws-t-newspaper .ws-job .ws-at { font-style: italic; }
+.ws-t-newspaper .ws-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 36px; }
+.ws-t-newspaper .ws-cards:not(.ws-bare) .ws-card.ws-card:first-child { grid-column: span 2; grid-row: span 2; }
+.ws-t-newspaper .ws-card { border-top: 1px solid var(--ws-line); padding-top: 12px; }
+.ws-t-newspaper .ws-cover { margin-bottom: 12px; }
+.ws-t-newspaper .ws-cover img { filter: grayscale(1) contrast(1.05); }
+.ws-t-newspaper .ws-card h3 { font-size: 24px; line-height: 1.05; }
+.ws-t-newspaper .ws-cards:not(.ws-bare) .ws-card:first-child h3 { font-size: clamp(32px, 4vw, 50px); line-height: 1; }
+.ws-t-newspaper .ws-cover-none { font-size: 27px; background: var(--ws-card); color: var(--ws-ink); align-items: center; text-align: center; justify-content: center; }
+.ws-t-newspaper .ws-card:first-child .ws-cover-none { font-size: 48px; }
+.ws-t-newspaper .ws-log.ws-log { gap: 22px 36px; }
+.ws-t-newspaper .ws-log li { display: block; border-top: 1px solid var(--rule); padding: 12px 0 0; }
+.ws-t-newspaper .ws-log .ws-when { font-weight: 700; color: var(--ws-ink); }
+.ws-t-newspaper .ws-edu li { grid-template-columns: minmax(0, 1fr); border-color: var(--rule); padding: 14px 0; }
+.ws-t-newspaper .ws-skills li { border-color: var(--rule); border-bottom-style: dotted; }
+.ws-t-newspaper .ws-contact { align-items: center; text-align: center; border: 1px solid var(--ws-line); outline: 3px solid var(--ws-line); outline-offset: 4px; margin: 8px; padding: 36px; }
+.ws-t-newspaper .ws-contact :is(.ws-actions, .ws-links) { justify-content: center; }
+.ws-t-newspaper .ws-row-two .ws-cell + .ws-cell { border-left: 1px solid var(--rule); padding-left: 32px; margin-left: -32px; }
+@media (max-width: 900px) { .ws-t-newspaper .ws-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ws-t-newspaper .ws-about { columns: 2; } }
+@media (max-width: 760px) {
+  .ws-t-newspaper .ws-nav ul { margin: 0; }
+  .ws-t-newspaper .ws-hero-in, .ws-t-newspaper .ws-with-photo .ws-hero-in { grid-template-columns: minmax(0, 1fr); padding-top: 18px; }
+  .ws-t-newspaper .ws-photo { width: 100%; order: 0; }
+  .ws-t-newspaper .ws-about { columns: auto; text-align: left; }
+  .ws-t-newspaper .ws-cards { grid-template-columns: minmax(0, 1fr); }
+  .ws-t-newspaper .ws-cards:not(.ws-bare) .ws-card.ws-card:first-child { grid-column: 1; grid-row: auto; }
+  .ws-t-newspaper .ws-job + .ws-job::before { display: none; }
+  .ws-t-newspaper .ws-job + .ws-job { border-top: 1px solid var(--rule); padding-top: 18px; }
+  .ws-t-newspaper .ws-row-two .ws-cell + .ws-cell { border: 0; padding: 0; margin: 0; }
+  .ws-t-newspaper .ws-contact { padding: 24px 16px; }
+}

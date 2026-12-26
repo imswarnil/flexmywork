@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   if (typeof document === 'undefined') return;
-  var doc = document, P = root.FmwPage, W = root.FmwWindow, el = W.el, button = W.button, firstName = P.firstName;
+  var doc = document, P = root.FmwPage, D = root.FmwDesign, W = root.FmwWindow, el = W.el, button = W.button, firstName = P.firstName;
   // key: what is open over the page. about: the project a question is about. from: what was pressed to open it.
   var here = { handle: '', model: null, chat: null, preview: doc.body.hasAttribute('data-preview'), key: '', about: '', from: null };
 
@@ -19,6 +19,7 @@
     if (here.preview) a.target = '_blank';
     return a;
   }
+  /** One picture. Its place is kept by the style sheet (every kind has a shape of its own), so nothing jumps when it arrives. */
   function picture(src, words, cls, eager) {
     var img = el('img', cls);
     img.alt = words;
@@ -85,14 +86,18 @@
     return nav;
   }
   function hero(model) {
-    var h1 = el('h1', '', model.name), words = el('div', 'ws-hero-words'), who = firstName(model.name);
+    // a name with one very long word is set smaller where a theme sets names very large (layout.css)
+    var longest = Math.max.apply(null, model.name.split(/\s+/).map(function (w) { return w.length; })), fit = longest > 17 ? 3 : longest > 13 ? 2 : longest > 9 ? 1 : 0;
+    var h1 = el('h1', fit ? 'ws-fit-' + fit : '', model.name), words = el('div', 'ws-hero-words'), who = firstName(model.name);
     if (model.headline) words.appendChild(el('p', 'ws-lead', model.headline));
     if (model.place) words.appendChild(el('p', 'ws-place', model.place));
     if (model.open) words.appendChild(el('div', 'ws-open', '', el('b', '', 'Open to work'), model.open.looking ? el('p', '', model.open.looking) : null));
     var acts = row('ws-actions', [chatButton('ask', 'Ask about ' + who, 'ws-btn ws-btn-main'), chatButton('write', 'Write to ' + who, 'ws-btn'), resumeLink(model)]), ul = linkList(model);
     if (acts) words.appendChild(acts);
     if (ul) words.appendChild(ul);
-    var top = el('header', 'ws-hero' + (model.photo ? ' ws-with-photo' : ''), '', el('div', 'ws-wrap ws-hero-in', '', h1, words, model.photo ? picture(model.photo, model.name, 'ws-photo', true) : null));
+    var look = model.design.top, cls = 'ws-hero' + (model.photo ? ' ws-with-photo' : '') + (model.top ? ' ws-with-top' : '') + (look.layout ? ' ws-top-' + look.layout : '') + (look.picture ? ' ws-pic-' + look.picture : '');
+    var top = el('header', cls, '', model.top ? picture(model.top, model.topAlt, 'ws-top-picture', true) : null,
+      el('div', 'ws-wrap ws-hero-in', '', h1, words, model.photo ? picture(model.photo, model.photoAlt || model.name, 'ws-photo', true) : null));
     top.id = 'top';
     return top;
   }
@@ -106,8 +111,9 @@
   function card(p, i, pictures) {
     var li = el('li', 'ws-card' + (p.key ? ' ws-opens' : ''));
     if (p.key && pictures) {
-      var box = el('div', 'ws-cover' + (p.cover ? '' : ' ws-cover-none ws-cover-' + (i % 3)), p.cover ? '' : p.name, p.cover ? picture(p.cover, '') : null);
-      box.setAttribute('aria-hidden', 'true');
+      var box = el('div', 'ws-cover' + (p.cover ? '' : ' ws-cover-none ws-cover-' + (i % 3)), p.cover ? '' : p.name, p.cover ? picture(p.cover, p.coverAlt) : null);
+      if (!p.coverAlt) box.setAttribute('aria-hidden', 'true');   // it says nothing the name beside it does not
+      if (here.model.design.rows && p.images.length > 1) box.appendChild(el('span', 'ws-more', p.images.length + ' pictures'));
       li.appendChild(box);
     }
     var words = el('div', 'ws-card-words');
@@ -203,11 +209,44 @@
     link.href = address;
     robots(model.find);
   }
+  /** One row of the page: a section, or two side by side, as wide and on the ground the person chose for the first. */
+  function rowOf(cells, model) {
+    var looks = cells.map(function (ids) { return model.design.sections[ids[0] === 'certificates' ? 'education' : ids[0]] || {}; }), first = looks[0];
+    var inside = el('div', 'ws-row-in');
+    cells.forEach(function (ids, i) {
+      var cell = el('div', 'ws-cell ws-cell-' + ids[0]), s = looks[i];
+      ids.forEach(function (id) {
+        var sec = DRAW[id](model);
+        if (s.title) sec.classList.add('ws-title-' + s.title);
+        if (s.columns) sec.classList.add('ws-cols', 'ws-cols-' + s.columns);
+        cell.appendChild(sec);
+      });
+      inside.appendChild(cell);
+    });
+    return el('div', 'ws-row' + (cells.length > 1 ? ' ws-row-two' : '') + (first.width ? ' ws-row-' + first.width : '') + (first.background ? ' ws-ground ws-ground-' + first.background : ''), '', inside);
+  }
+  // The style sheets of the look: only the ones this page wears, and the page waits for them, so it is never seen half dressed.
+  var sheets = {};
+  function dress(look, theme, then) {
+    var need = D.files(look, theme).filter(function (f) { return sheets[f] !== true; }), left = need.length, done = false;
+    var ready = function () { if (!done && --left <= 0) { done = true; then(); } };
+    if (!need.length) { then(); return; }
+    need.forEach(function (f) {
+      var css = doc.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = '/p/' + f + '?v=' + P.VERSION;
+      css.onload = function () { sheets[f] = true; ready(); };
+      css.onerror = function () { css.remove(); ready(); };   // the page is readable without it
+      doc.head.appendChild(css);
+    });
+  }
   function draw() {
-    var model = here.model, page = doc.getElementById('page'), main = el('main', 'ws-wrap');
+    var model = here.model, page = doc.getElementById('page'), look = model.design, main = el('main', look.rows ? 'ws-rows' : 'ws-wrap');
     describe(model);
-    doc.body.className = 'ws ws-t-' + model.theme + ' ws-f-' + model.font + ' ws-a-' + model.accent;
-    model.nav.forEach(function (n) { main.appendChild(DRAW[n.id](model)); });
+    doc.body.className = ('ws ws-t-' + model.theme + ' ws-f-' + model.font + ' ws-a-' + model.accent + ' ' + D.classes(look)).trim();
+    D.apply(look);
+    if (look.rows) model.rows.forEach(function (cells) { main.appendChild(rowOf(cells, model)); });
+    else model.nav.forEach(function (n) { main.appendChild(DRAW[n.id](model)); });
     if (!model.nav.length) main.appendChild(el('p', 'ws-empty', 'Nothing is on this page yet.'));
     page.textContent = '';
     page.appendChild(el('div', 'ws-shell', '', menu(model), hero(model), main, foot(model)));
@@ -271,12 +310,21 @@
     here.key = found || chatty ? key : '';
     doc.title = found ? (found.item.name || found.item.title) + ' · ' + here.model.name : here.model.title;
     if (found) {
-      win = win || W.make({ anchor: anchor, opener: opener, shut: shut, go: instead, who: function () { return firstName(here.model.name); }, name: function () { return here.model.name; },
+      win = win || W.make({ anchor: anchor, opener: opener, shut: shut, go: instead, thumbs: function () { return here.model.design.rows; }, who: function () { return firstName(here.model.name); }, name: function () { return here.model.name; },
         ask: function (name) { return chatButton('ask', 'Ask about this project', 'ws-btn', name); } });
       win.show(found, again);
     } else if (win) win.hide();
     if (chatty) { if (!again) withChat(function (c) { if (here.key === key) c.open(key, here.about); }); } else if (chat && was !== here.key) chat.hide();
-    if (was && !here.key) backTo(was);
+    if (was && !here.key) { if (afterShut) toPlace(); else backTo(was); }
+  }
+  /** To the section a quote in the chat came from, once the chat is shut. */
+  var afterShut = '';
+  function toPlace() {
+    var node = doc.getElementById(afterShut), title = doc.getElementById(afterShut + '-title');
+    afterShut = '';
+    if (!node) return;
+    node.scrollIntoView();
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
   }
   /** Where the reader was before the window opened: what they pressed, or the last thing they looked at. */
   function backTo(key) {
@@ -310,6 +358,12 @@
     return { handle: here.handle, name: here.model ? here.model.name : '', settings: here.chat || {}, preview: here.preview, send: here.preview ? fromApp : send, safeLink: P.safeLink, day: P.day,
       home: location.hostname === 'app.flexmywork.com' ? P.HOME : location.origin,
       dialog: W.dialog, shut: function () { if (here.key) shut(); else if (chat) chat.hide(); },
+      photo: here.model ? here.model.photo : '',
+      /** Where on the page a quote stands: `{ name, go }`, or null when that part is not shown. */
+      place: function (id) {
+        var part = here.model && here.model.nav.filter(function (n) { return n.id === id; })[0];
+        return part || id === 'top' ? { name: part ? part.label : 'Top of the page', go: function () { afterShut = id; if (here.key) shut(); else if (chat) { chat.hide(); toPlace(); } } } : null;
+      },
       project: function (slug) { return here.model && P.find(here.model, 'project-' + slug) ? function () { open('project-' + slug, null); } : null; } };
   }
   /** One call to the app API. CloudFront needs the SHA-256 of the body beside it. */
@@ -323,7 +377,7 @@
   }
 
   // ---- In the app: the Website tab hands us the page, and answers the questions we pass on ----
-  var asked = {}, count = 0;
+  var asked = {}, count = 0, turns = 0;
   function fromApp(route, body) {
     if (route !== 'public-ask') return Promise.resolve({ ok: false, error: 'This is a preview, so nothing is sent. On your published page this reaches your inbox.' });
     return new Promise(function (done) { var id = ++count; asked[id] = done; window.parent.postMessage({ fmw: 'ask', q: body.q, id: id }, location.origin); });
@@ -333,15 +387,20 @@
       if (e.origin !== location.origin || e.source !== window.parent || !e.data) return;
       if (e.data.fmw === 'answer' && asked[e.data.id]) { asked[e.data.id]({ ok: true, answer: e.data.answer, write: e.data.write === true }); delete asked[e.data.id]; return; }
       if (e.data.fmw !== 'page') return;
-      var page = P.obj(e.data.page), y = window.scrollY, first = !here.model;
+      var page = P.obj(e.data.page), turn = ++turns, model;
       here.handle = P.text(page.handle, 40) || 'your-handle';
       here.chat = e.data.chat && (e.data.chat.ask || e.data.chat.write) ? e.data.chat : null;
       if (!P.text(page.name, 200)) page.name = 'Your name';
-      here.model = P.toModel(page, true);
-      draw();
-      if (!first) window.scrollTo({ top: y, behavior: 'instant' });
-      show(here.key, true);
-      if (chat) chat.update(chatWith());
+      model = P.toModel(page, true);
+      dress(model.design, model.theme, function () {
+        if (turn !== turns) return;   // something newer is on its way
+        var y = window.scrollY, first = !here.model;
+        here.model = model;
+        draw();
+        if (!first) window.scrollTo({ top: y, behavior: 'instant' });
+        show(here.key, true);
+        if (chat) chat.update(chatWith());
+      });
     });
     window.parent.postMessage({ fmw: 'ready' }, location.origin);
   }
@@ -364,12 +423,14 @@
         if (!P.text(body.page.name, 200)) body.page.name = P.text(body.page.handle, 40);   // a page published before its name was filled in
         here.model = P.toModel(body.page);
         here.chat = body.chat && typeof body.chat === 'object' ? body.chat : null;
-        draw();
-        window.addEventListener('popstate', function () { leaving = false; show(P.keyFrom(location.hash)); });
-        show(P.keyFrom(location.hash));
-        openTalk();
-        var at = /^#[a-z]+$/.test(location.hash) && doc.getElementById(location.hash.slice(1));
-        if (at && !here.key) at.scrollIntoView({ behavior: 'instant' });
+        dress(here.model.design, here.model.theme, function () {
+          draw();
+          window.addEventListener('popstate', function () { leaving = false; show(P.keyFrom(location.hash)); });
+          show(P.keyFrom(location.hash));
+          openTalk();
+          var at = /^#[a-z]+$/.test(location.hash) && doc.getElementById(location.hash.slice(1));
+          if (at && !here.key) at.scrollIntoView({ behavior: 'instant' });
+        });
       });
     }).catch(function () { say(P.sayFor(0)); openTalk(); });
   }

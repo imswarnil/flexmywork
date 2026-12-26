@@ -55,6 +55,7 @@ export async function mediaFor(sub) {
 export function wanted(site, profile, projects) {
   const s = site.sections, out = new Map();
   if (s.photo.show && profile?.avatar) out.set(profile.avatar, "avatar");
+  if (s.cover?.show && s.cover.fileId) out.set(s.cover.fileId, "page-cover");
   // only pictures the person ticked, and only of projects that have their own page here
   const picked = new Set(s.pictures.show ? s.pictures.items : []);
   for (const p of projects) for (const i of p.images || []) if (picked.has(i.fileId) && out.size < LIMITS.sitePictures) out.set(i.fileId, "project-image");

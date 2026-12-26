@@ -19,7 +19,7 @@ import { useWork } from './work';
 
 // ---- Files ----
 
-export type FileKind = 'project-image' | 'document' | 'avatar';
+export type FileKind = 'project-image' | 'document' | 'avatar' | 'page-cover';
 export type FileRow = { id: string; kind: FileKind; name: string; type: string; size: number; status: 'pending' | 'ready'; createdAt: string };
 export type Files = { on: boolean; files: FileRow[]; used: { count: number; bytes: number }; max: { count: number; bytes: number; perKind: Record<FileKind, number> } };
 
@@ -30,6 +30,7 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 export const FILE_RULES: Record<FileKind, { types: string[]; max: number; says: string }> = {
   'project-image': { types: IMAGES, max: 5 * MB, says: 'PNG, JPEG, WebP or GIF, up to 5 MB' },
   avatar: { types: IMAGES, max: 2 * MB, says: 'PNG, JPEG, WebP or GIF, up to 2 MB' },
+  'page-cover': { types: IMAGES, max: 5 * MB, says: 'PNG, JPEG, WebP or GIF, up to 5 MB' },
   document: { types: ['application/pdf', DOCX, 'image/png', 'image/jpeg'], max: 10 * MB, says: 'PDF, DOCX, PNG or JPEG, up to 10 MB' },
 };
 const BY_END: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf', docx: DOCX };
@@ -118,7 +119,7 @@ type WireFull = { project: Omit<Project, 'images'> & { images?: FullImage[] }; c
 export const liveNext: Next = {
   files: async (kind) => {
     const out = await api.get<Partial<Files>>(`/files${kind ? `?kind=${kind}` : ''}`);
-    return { on: out.on !== false, files: out.files ?? [], used: out.used ?? { count: 0, bytes: 0 }, max: out.max ?? { count: 300, bytes: 200 * MB, perKind: { 'project-image': FILE_RULES['project-image'].max, avatar: FILE_RULES.avatar.max, document: FILE_RULES.document.max } } };
+    return { on: out.on !== false, files: out.files ?? [], used: out.used ?? { count: 0, bytes: 0 }, max: out.max ?? { count: 300, bytes: 200 * MB, perKind: { 'project-image': FILE_RULES['project-image'].max, avatar: FILE_RULES.avatar.max, 'page-cover': FILE_RULES['page-cover'].max, document: FILE_RULES.document.max } } };
   },
   upload: async (kind, blob, name, onProgress) => {
     const type = typeOf({ type: blob.type, name });
@@ -254,7 +255,7 @@ export function makeSampleNext(): Next {
     createdAt: new Date(Date.now() - (40 + i) * DAY).toISOString(), updatedAt: new Date(Date.now() - i * DAY).toISOString(),
   }));
   return {
-    files: async (kind) => { const files = [...sampleFiles.values()].map((f) => f.row).filter((f) => !kind || f.kind === kind); return { on: true, files, used: { count: files.length, bytes: files.reduce((a, f) => a + f.size, 0) }, max: { count: 300, bytes: 200 * MB, perKind: { 'project-image': FILE_RULES['project-image'].max, avatar: FILE_RULES.avatar.max, document: FILE_RULES.document.max } } }; },
+    files: async (kind) => { const files = [...sampleFiles.values()].map((f) => f.row).filter((f) => !kind || f.kind === kind); return { on: true, files, used: { count: files.length, bytes: files.reduce((a, f) => a + f.size, 0) }, max: { count: 300, bytes: 200 * MB, perKind: { 'project-image': FILE_RULES['project-image'].max, avatar: FILE_RULES.avatar.max, 'page-cover': FILE_RULES['page-cover'].max, document: FILE_RULES.document.max } } }; },
     upload: async (kind, blob, name, onProgress) => {
       // A guest's file stays in this browser tab: it is shown from memory and sent nowhere.
       for (const part of [0.3, 0.7, 1]) { await new Promise((r) => setTimeout(r, 120)); onProgress?.(part); }

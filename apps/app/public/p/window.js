@@ -43,13 +43,14 @@
   function part(title, body) { return el('section', 'win-part', '', el('h3', '', title), body); }
 
   /** The pictures, one at a time, with what each shows. */
-  function gallery(images, name) {
-    var at = 0, img = el('img'), says = el('figcaption'), count = el('span'), fig = el('figure', 'win-pictures', '', el('div', 'win-stage', '', img));
+  function gallery(images, name, thumbs) {
+    var small = [], at = 0, img = el('img'), says = el('figcaption'), count = el('span'), fig = el('figure', 'win-pictures', '', el('div', 'win-stage', '', img));
     function show(step) {
       at = (at + step + images.length) % images.length;
       img.src = images[at].src;
-      img.alt = images[at].caption || 'A picture of ' + name;
+      img.alt = images[at].alt || images[at].caption || 'A picture of ' + name;
       says.textContent = images[at].caption;
+      small.forEach(function (b, i) { if (i === at) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
       count.textContent = 'Picture ' + (at + 1) + ' of ' + images.length;
     }
     if (images.length > 1) {
@@ -60,6 +61,19 @@
       fig.appendChild(el('div', 'win-turn', '', back, on, count));
     }
     fig.appendChild(says);
+    if (thumbs && images.length > 1) {
+      var strip = el('div', 'win-strip');
+      images.forEach(function (one, i) {
+        var pic = el('img'), b = button('', '', function () { show(i - at); });
+        pic.src = one.src; pic.alt = ''; pic.loading = 'lazy';
+        b.setAttribute('aria-label', 'Picture ' + (i + 1) + (one.alt || one.caption ? ': ' + (one.alt || one.caption) : ''));
+        b.appendChild(pic);
+        small.push(b);
+        strip.appendChild(b);
+      });
+      fig.appendChild(strip);
+      fig.className += ' win-sized';
+    }
     show(0);
     return fig;
   }
@@ -75,7 +89,7 @@
     var DRAW = {
       project: function (p, body) {
         if (p.summary) body.appendChild(el('p', 'win-lead', p.summary));
-        if (p.images.length) body.appendChild(gallery(p.images, p.name));
+        if (p.images.length) body.appendChild(gallery(p.images, p.name, it.thumbs()));
         var story = el('div', 'win-story'), side = el('div', 'win-side');
         if (p.about) story.appendChild(part('What it is', el('p', 'win-text', p.about)));
         if (p.highlights.length) {

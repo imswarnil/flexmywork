@@ -107,6 +107,13 @@ folder and read one private one. The type is checked by the bytes, notes in the 
 pictures, and the name is random. A PDF is copied as it is, so the app says to check it first. What is out there is written down before a
 copy is made and crossed out only after it is gone. It is kept at the edge for five minutes at most.
 
+## A site file from a stranger
+The look of a page can be kept, shared and read back as a small file (`docs/site-file.md`). It is data and nothing else: names from a fixed
+list, small whole numbers, yes or no, and colours of six hex digits. There is no place in it for a text, an address, a style or code. It is
+read by two small readers of our own (`services/app/src/sitefile.mjs`, no package): 8 KB and three levels at most, no lists, anchors or tags, and
+nothing from the file ever becomes the name of a property. The API checks the same things again, and the page checks them a third time before it
+draws. Hostile files are in `services/app/test/sitefile.test.mjs`: **a new setting needs a fixed list of values, and a line there**.
+
 ## A person's page on our own address
 A page lives at `flexmywork.com/<handle>`, next to our own pages, so it is held tighter than they are.
 - **Our names win.** `services/app/src/names.mjs` lists every name a handle may not be. The API and the CloudFront function use that one list,

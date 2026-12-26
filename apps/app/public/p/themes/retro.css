@@ -1,0 +1,87 @@
+/* Retro: a desktop from the nineties. Every section is a window with a title bar, and the menu is the bar at the bottom.
+   The third variation is a home page from the same years. Letters are the reader's own system letters, as they were. */
+.ws-t-retro { --ws-bg: light-dark(#0b7a7a, #0a2f33); --ws-ink: light-dark(#101010, #f1f1ea); --ws-soft: light-dark(#3f3f3f, #c4c6c0); --ws-line: light-dark(#7d7d7d, #6b7072); --ws-card: light-dark(#cfcfca, #33383a); --ws-accent: light-dark(#0a1a8f, #b3c4ff); --ws-solid: #12239e; --ws-on: #ffffff; --ws-band: #12239e;
+  --bar: #12239e; --bar2: #2a72be; --light: light-dark(#ffffff, #5d6467); --shade: light-dark(#5a5a5a, #15181a); --well: light-dark(#ffffff, #1f2325); --ws-round: 0px; --ws-btn-round: 0px; --ws-wide: 1100px; --ws-size: 15.5px; --ws-tight: 0; --ws-head-weight: 700; --ws-head: Tahoma, Verdana, 'DejaVu Sans', 'Segoe UI', sans-serif; --ws-body: Tahoma, Verdana, 'DejaVu Sans', 'Segoe UI', sans-serif; }
+.ws-t-retro.ws-v-plum { --ws-bg: light-dark(#5e3a6e, #24142c); --ws-card: light-dark(#d8cdda, #3b3040); --ws-accent: light-dark(#5b1470, #ecc0ff); --ws-solid: #6a1b7d; --ws-band: #6a1b7d; --bar: #6a1b7d; --bar2: #b1487e; }
+.ws-t-retro { background-color: var(--ws-bg); padding-bottom: 58px; }
+.ws-t-retro:not(.ws-v-homepage) { --desk: 1; }
+.ws-t-retro:not(.ws-v-homepage) .ws-nav { position: fixed; inset: auto 0 0 0; background: var(--ws-card); border: 0; border-top: 2px solid var(--light); font-size: 14.5px; }
+.ws-t-retro:not(.ws-v-homepage) .ws-nav .ws-nav-in { max-width: none; min-height: 50px; padding: 0 10px; gap: 8px; }
+.ws-t-retro:not(.ws-v-homepage) .ws-nav ul { margin-left: 0; margin-right: auto; gap: 6px; color: var(--ws-ink); }
+.ws-t-retro .ws-nav :is(ul a, .ws-me), .ws-t-retro .ws-btn { background: var(--ws-card); color: var(--ws-ink); border: 2px solid; border-color: var(--light) var(--shade) var(--shade) var(--light); border-radius: 0; padding: 6px 12px; }
+.ws-t-retro .ws-nav ul a[aria-current], .ws-t-retro .ws-btn:active { border-color: var(--shade) var(--light) var(--light) var(--shade); font-weight: 700; }
+.ws-t-retro .ws-btn, .ws-t-retro .ws-btn:hover { font-size: 15.5px; font-weight: 400; background: var(--ws-card); color: var(--ws-ink); border-color: var(--light) var(--shade) var(--shade) var(--light); padding: 8px 18px; }
+.ws-t-retro .ws-btn-main, .ws-t-retro .ws-btn-main:hover { font-weight: 700; outline: 1px solid var(--ws-ink); background: var(--ws-card); color: var(--ws-ink); }
+.ws-t-retro .ws-hero { padding-top: 28px; }
+.ws-t-retro .ws-hero-in { padding-top: 0; padding-bottom: 0; gap: 0; grid-template-columns: minmax(0, 1fr); }
+.ws-t-retro .ws-hero-in, .ws-t-retro .ws-sec.ws-sec { max-width: none; border: 2px solid; border-color: var(--light) var(--shade) var(--shade) var(--light); background: var(--ws-card); box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35); padding: 3px; }
+.ws-t-retro .ws-hero-in.ws-hero-in { width: calc(100% - 2 * var(--ws-edge)); max-width: calc(var(--ws-wide) - 2 * var(--ws-edge)); padding: 3px; }
+.ws-t-retro .ws-with-photo .ws-hero-in { grid-template-columns: minmax(0, 1fr) minmax(150px, 260px); }
+.ws-t-retro .ws-hero h1, .ws-t-retro .ws-sec > h2 { background: linear-gradient(90deg, var(--bar), var(--bar) 45%, var(--bar2)); color: #ffffff; font-size: 16px; line-height: 1.3; padding: 6px 10px; margin: 0; display: flex; justify-content: space-between; align-items: center; }
+.ws-t-retro .ws-hero h1 { font-size: 20px; padding: 8px 12px; }
+.ws-t-retro .ws-hero h1::after, .ws-t-retro .ws-sec > h2::after { content: '\00d7'; background: var(--ws-card); color: var(--ws-ink); font-size: 15px; line-height: 17px; width: 20px; text-align: center; border: 1.5px solid; border-color: var(--light) var(--shade) var(--shade) var(--light); }
+.ws-t-retro .ws-hero-words { padding: 28px 28px 32px; }
+.ws-t-retro .ws-lead { font-size: 25px; line-height: 1.3; }
+.ws-t-retro .ws-photo { margin: 24px 24px 24px 0; width: calc(100% - 24px); border: 2px solid; border-color: var(--shade) var(--light) var(--light) var(--shade); }
+.ws-t-retro .ws-rows { display: grid; gap: calc(26px * var(--ws-space, 1)); padding-top: 26px; }
+.ws-t-retro .ws-row-two > .ws-row-in { gap: 26px; align-items: start; }
+.ws-t-retro .ws-cell { display: grid; gap: 26px; }
+.ws-t-retro .ws-ground { padding: 26px 0; }
+.ws-t-retro .ws-sec.ws-sec { display: block; }
+.ws-t-retro .ws-sec-body { background: var(--well); margin: 8px; padding: 22px 24px; border: 2px solid; border-color: var(--shade) var(--light) var(--light) var(--shade); }
+.ws-t-retro .ws-ground { --well: var(--ws-bg); }
+/* the desk is a middle colour, so what stands on a ground is made from the windows' colour instead */
+.ws-t-retro:not(.ws-v-homepage, .ws-own) .ws-ground-tint { --ws-bg: color-mix(in srgb, var(--ws-solid) 11%, var(--ws-card0)); --ws-soft: var(--ws-ink0); }
+.ws-t-retro:not(.ws-v-homepage, .ws-own) .ws-ground-contrast { --ws-ink: var(--ws-card0); --ws-soft: var(--ws-card0); --ws-accent: var(--ws-card0); --ws-solid: var(--ws-card0); }
+.ws-t-retro .ws-about { font-size: 17px; line-height: 1.6; }
+.ws-t-retro .ws-job h3 { font-size: 18px; }
+.ws-t-retro :is(.ws-job, .ws-edu li, .ws-log li) { border-top: 1px dotted var(--ws-line); padding: 14px 0; }
+.ws-t-retro .ws-job .ws-at { font-size: 15.5px; }
+.ws-t-retro .ws-edu h3 { font-size: 16.5px; }
+.ws-t-retro .ws-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.ws-t-retro .ws-cards .ws-card.ws-card { grid-column: auto; background: var(--ws-card); border: 2px solid; border-color: var(--light) var(--shade) var(--shade) var(--light); padding: 8px; }
+.ws-t-retro .ws-cards .ws-card.ws-card:nth-child(n) .ws-cover { aspect-ratio: 4 / 3; margin-bottom: 8px; border: 2px solid; border-color: var(--shade) var(--light) var(--light) var(--shade); }
+.ws-t-retro .ws-cards .ws-card:nth-child(n) h3 { font-size: 16.5px; line-height: 1.3; }
+.ws-t-retro .ws-cover-none { font-size: 20px; line-height: 1.2; }
+.ws-t-retro .ws-card-words { padding: 2px 4px 6px; }
+.ws-t-retro .ws-skills { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 20px; }
+.ws-t-retro .ws-skills li { border: 0; padding: 5px 0; font-size: 15.5px; justify-content: flex-start; }
+.ws-t-retro .ws-skills li::before { content: '\2713'; width: 17px; height: 17px; line-height: 15px; font-size: 13px; text-align: center; background: var(--well); border: 1.5px solid; border-color: var(--shade) var(--light) var(--light) var(--shade); flex: none; }
+.ws-t-retro .ws-skills small { margin-left: auto; }
+.ws-t-retro .ws-say { font-size: 20px; line-height: 1.4; font-weight: 400; }
+.ws-t-retro:not(.ws-v-homepage) .ws-foot { color: #ffffff; }
+.ws-t-retro.ws-own .ws-foot.ws-foot { color: var(--ws-ink); }
+/* a home page of the time: one table down the middle, ruled lines, links that look like links */
+.ws-t-retro.ws-v-homepage { --ws-bg: #f3ecd2; --ws-ink: #1c1a14; --ws-soft: #544f3f; --ws-line: #b9ac80; --ws-card: #fffbe9; --ws-accent: #0000c4; --ws-solid: #0000c4; --ws-band: #0000c4; --well: #fffbe9; --light: #ffffff; --shade: #8d8259; --ws-size: 17px; --ws-wide: 900px; color-scheme: light; padding-bottom: 0; --ws-head: 'Times New Roman', Times, 'Liberation Serif', serif; --ws-body: 'Times New Roman', Times, 'Liberation Serif', serif; }
+html:has(.ws-v-homepage) { color-scheme: light; }
+.ws-v-homepage .ws-nav { position: static; background: none; border: 0; }
+.ws-v-homepage .ws-nav .ws-nav-in { justify-content: center; flex-wrap: wrap; padding-top: 14px; }
+.ws-v-homepage .ws-nav .ws-me { display: none; }
+.ws-v-homepage .ws-nav ul { margin: 0; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
+.ws-v-homepage .ws-nav ul a.ws-nav ul a, .ws-v-homepage .ws-nav ul a, .ws-v-homepage .ws-nav ul a[aria-current] { background: none; border: 0; padding: 4px 0; font-weight: 400; font-size: 17px; }
+.ws-v-homepage :is(.ws-nav ul a, .ws-links a, .ws-over, .ws-foot a) { color: var(--ws-accent); text-decoration: underline !important; text-decoration-color: currentColor !important; text-decoration-thickness: 1px !important; }
+.ws-v-homepage .ws-hero-in.ws-hero-in, .ws-v-homepage .ws-sec.ws-sec { background: none; border: 0; box-shadow: none; }
+.ws-v-homepage .ws-hero-in.ws-hero-in { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px 0; }
+.ws-v-homepage .ws-hero h1 { background: none; color: var(--ws-ink); font-size: calc(clamp(40px, 8vw, 68px) * var(--ws-fit, 1)); line-height: 1; padding: 0; display: block; }
+.ws-v-homepage :is(.ws-hero h1, .ws-sec > h2)::after { display: none; }
+.ws-v-homepage .ws-hero-words { align-items: center; padding: 16px 0 24px; }
+.ws-v-homepage .ws-hero :is(.ws-actions, .ws-links) { justify-content: center; }
+.ws-v-homepage .ws-photo { width: 220px; margin: 18px 0 0; border: 6px ridge var(--ws-line); }
+.ws-v-homepage .ws-sec > h2 { background: none; color: var(--ws-ink); font-size: 30px; justify-content: center; border-top: 5px ridge var(--ws-line); padding: 18px 0 4px; }
+.ws-v-homepage .ws-sec-body { border: 0; background: none; padding: 10px 0; margin: 0; }
+.ws-v-homepage :is(.ws-job h3, .ws-edu h3, .ws-cards .ws-card:nth-child(n) h3) { font-size: 20px; }
+.ws-v-homepage .ws-cards .ws-card.ws-card { background: var(--ws-card); border: 3px ridge var(--ws-line); }
+.ws-v-homepage .ws-skills li { font-size: 18px; }
+@media (max-width: 760px) {
+  .ws-t-retro { --ws-edge: 10px; }
+  .ws-t-retro .ws-hero { padding-top: 12px; }
+  .ws-t-retro .ws-hero-in, .ws-t-retro .ws-with-photo .ws-hero-in { grid-template-columns: minmax(0, 1fr); }
+  .ws-t-retro .ws-hero-words { padding: 18px 16px 20px; }
+  .ws-t-retro .ws-lead { font-size: 21px; }
+  .ws-t-retro .ws-photo { order: 0; margin: 16px 16px 0; width: 150px; }
+  .ws-t-retro .ws-sec-body { margin: 4px; padding: 14px; }
+  .ws-t-retro .ws-cards { grid-template-columns: minmax(0, 1fr); }
+  .ws-t-retro .ws-nav .ws-btn { margin-right: 0; padding: 5px 12px; }
+  .ws-v-homepage .ws-nav .ws-nav-in { flex-direction: column; }
+  .ws-v-homepage .ws-photo { order: 0; margin: 12px auto 0; width: 180px; }
+}

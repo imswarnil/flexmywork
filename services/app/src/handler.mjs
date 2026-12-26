@@ -46,7 +46,7 @@ import { LIMITS } from "./limits.mjs";
 import { Refused } from "./check.mjs";
 import * as scope from "./scope.mjs";
 import { makeEmbed } from "./embed.mjs";
-import { makeFetchPage, makeFetchDocument } from "./fetch.mjs";
+import { makeFetchPage, makeFetchDocument, makeFetchBoard } from "./fetch.mjs";
 import * as log from "./log.mjs";
 import * as people from "./people.mjs";
 import * as work from "./work.mjs";
@@ -129,11 +129,11 @@ async function readMany(ctx, body, route) {
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Everything but `jwks` has a real default; tests pass their own. */
-export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), fetchDocument = makeFetchDocument(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
+export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), fetchDocument = makeFetchDocument(), fetchBoard = makeFetchBoard(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
-  const deps = { embed, gifSearch, fetchPage, fetchDocument, letter, captcha };
+  const deps = { embed, gifSearch, fetchPage, fetchDocument, fetchBoard, letter, captcha };
 
   // The connector's own way in (infra/create-connector.sh): CloudFront adds a header only it knows.
   const edge = process.env.EDGE_SECRET;

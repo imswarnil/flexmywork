@@ -41,7 +41,7 @@ export function buildSample(site: Site, parts: Parts, media: ReadonlyMap<string,
     const links = p.linkList.filter((l) => web(l.url));
     const base = { name: p.name, about: noMail(p.about), tech: p.tech, links: links.map((l) => l.url) };
     if (!s.cases.show) return base;
-    const images = p.images.flatMap((i) => { const at = src(i.fileId); return at ? [{ src: at, caption: noMail(i.caption) }] : []; });
+    const images = p.images.flatMap((i) => { const at = src(i.fileId); return at ? [{ src: at, caption: noMail(i.caption), alt: noMail(s.pictures.alts?.[i.fileId]) || undefined }] : []; });
     return {
       ...base, slug: slugOf(p.name), role: noMail(p.role), summary: noMail(p.summary), highlights: p.highlights.map((h) => noMail(h)), outcome: noMail(p.outcome), start: p.start, end: p.end, status: p.status || undefined,
       teamSize: p.teamSize ?? undefined, linkNames: links.some((l) => l.label) ? links.map((l) => l.label) : undefined, cover: src(p.cover) ?? images[0]?.src, images: images.length > 1 ? images : undefined,
@@ -49,8 +49,8 @@ export function buildSample(site: Site, parts: Parts, media: ReadonlyMap<string,
   };
   const named = (id?: string) => { const p = parts.projects.find((x) => x.id === id); return p ? project(p).name : undefined; };
   return {
-    handle: site.handle, theme: site.theme, font: site.font, accent: site.accent, order: site.order, find: site.find,
-    name: profile.name, headline: noMail(profile.headline), place: profile.place ?? '', photo: s.photo.show ? profile.avatarUrl || undefined : undefined, resume: s.resume.show ? media.get(s.resume.fileId) : undefined,
+    handle: site.handle, theme: site.theme, font: site.font, accent: site.accent, order: site.order, design: site.design, find: site.find,
+    name: profile.name, headline: noMail(profile.headline), place: profile.place ?? '', photo: s.photo.show ? profile.avatarUrl || undefined : undefined, photoAlt: s.photo.alt, top: s.cover.show ? media.get(s.cover.fileId) : undefined, topAlt: s.cover.alt, resume: s.resume.show ? media.get(s.resume.fileId) : undefined,
     open: s.open.show ? { looking: noMail(s.open.looking) } : undefined,
     about: s.about.show ? noMail(profile.about) : '', links: s.links.show ? (profile.links ?? []).filter(web) : [], contact: s.contact.show,
     experience: jobs.flatMap((id) => { const c = company(id); return c ? [{ company: publicName(c), role: c.role, industry: c.industry, place: c.place, start: c.start, end: c.end, projects: shown.filter((p) => p.companyId === id).map(project) }] : []; }),

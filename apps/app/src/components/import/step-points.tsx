@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Drop, MenuItem, MenuLabel } from '@/components/popover';
-import { Field, Pill, Row, T, Tick } from '@/components/ui';
+import { Card, Field, Pill, Row, T, Tick, Toggle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { JobRead, Point, Proposal, Saved } from '@/data/import-api';
 import { monthLabel } from '@/data/live';
@@ -15,7 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { addProject, fileUnder, halves, mergeNext, setPoint, splitPoint, toAll } from './model';
 import { Act, Group, count, useLook } from './parts';
 
-type Props = { p: Proposal; change: (p: Proposal) => void; saved: Saved };
+type Props = { p: Proposal; change: (p: Proposal) => void; saved: Saved; /** Sort points into projects too? */ byProject: boolean };
 const KINDS = Object.keys(KIND) as Kind[];
 const KIND_ICON = { shipped: 'package', learned: 'book-open', helped: 'users' } as const;
 const WHY: Record<Point['projectWhy'], string> = { heading: 'its heading in the resume', saved: 'you have this project', named: 'it is named in the point', repeated: 'the name comes back', '': '' };
@@ -28,13 +28,18 @@ export function between(j: JobRead) {
   return a === b && !j.current ? `In ${monthLabel(a)}` : `Between ${monthLabel(a)} and ${j.current || !b ? 'now' : monthLabel(b)}`;
 }
 
-export function StepPoints({ p, change, saved }: Props) {
+export function StepPoints({ p, change, saved, byProject, setByProject }: Props & { setByProject: (on: boolean) => void }) {
   const jobs = p.jobs.filter((j) => j.on && j.points.length);
   if (!jobs.length) return <Group title="No work points" note="There were no points under the jobs you chose. Go on to the rest.">{null}</Group>;
-  return <>{jobs.map((j) => <Job key={j.id} j={j} p={p} change={change} saved={saved} />)}</>;
+  return (
+    <>
+      <Card><Toggle icon="folder" on={byProject} onChange={setByProject}>Sort these points into projects too</Toggle><T size="sm" tone="soft">{byProject ? 'Each point shows the project we think it belongs to. Press it to change it.' : 'Each point goes under its company, and that is enough. You can add projects at any time later.'}</T></Card>
+      {jobs.map((j) => <Job key={j.id} j={j} p={p} change={change} saved={saved} byProject={byProject} />)}
+    </>
+  );
 }
 
-function Job({ j, p, change, saved }: Props & { j: JobRead }) {
+function Job({ j, p, change, saved, byProject }: Props & { j: JobRead }) {
   const on = j.points.filter((x) => x.on).length, twins = j.points.filter((x) => x.twin).length;
   const [tag, setTag] = useState('');
   return (
@@ -48,18 +53,18 @@ function Job({ j, p, change, saved }: Props & { j: JobRead }) {
             {KINDS.map((k) => <MenuItem key={k} icon={KIND_ICON[k]} onPress={() => { change(toAll(p, j.id, { kind: k })); close(); }}>{KIND[k].label}</MenuItem>)}
             <MenuLabel>Add a tag to them</MenuLabel>
             <View style={styles.inMenu}><Field placeholder="Write a tag, then Enter" value={tag} onChangeText={setTag} onSubmitEditing={() => { const t = tag.trim().toLowerCase().replace(/^#/, '').slice(0, 24); if (t) change(toAll(p, j.id, { tag: t })); setTag(''); close(); }} accessibilityLabel="Tag for all" /></View>
-            <MenuLabel>Project</MenuLabel>
-            <Projects p={p} saved={saved} job={j} value="" pick={(next, id) => { change(toAll(next, j.id, { project: id })); close(); }} />
+            {byProject && <><MenuLabel>Project</MenuLabel>
+            <Projects p={p} saved={saved} job={j} value="" pick={(next, id) => { change(toAll(next, j.id, { project: id })); close(); }} /></>}
           </>
         )} />
       </Row>}>
       {twins > 0 && <T size="sm" tone="soft">{count(twins, 'point')} {twins === 1 ? 'is' : 'are'} already in your log, so {twins === 1 ? 'it is' : 'they are'} not ticked.</T>}
-      <View>{j.points.map((x, i) => <PointRow key={x.id} x={x} last={i === j.points.length - 1} j={j} p={p} change={change} saved={saved} />)}</View>
+      <View>{j.points.map((x, i) => <PointRow key={x.id} x={x} last={i === j.points.length - 1} j={j} p={p} change={change} saved={saved} byProject={byProject} />)}</View>
     </Group>
   );
 }
 
-function PointRow({ x, last, j, p, change, saved }: Props & { x: Point; last: boolean; j: JobRead }) {
+function PointRow({ x, last, j, p, change, saved, byProject }: Props & { x: Point; last: boolean; j: JobRead }) {
   const theme = useTheme(), look = useLook();
   const [draft, setDraft] = useState<string | null>(null), [tag, setTag] = useState<string | null>(null);
   const project = p.projects.find((r) => r.id === x.project), parts = halves(x.text);
@@ -76,12 +81,12 @@ function PointRow({ x, last, j, p, change, saved }: Props & { x: Point; last: bo
         {x.on && (
           <Row gap={6}>
             <Drop bare hint={`Kind: ${KIND[x.kind].label}`} width={220} label={<Pill dot={KIND[x.kind].color}>{KIND[x.kind].label}</Pill>} menu={(close) => KINDS.map((k) => <MenuItem key={k} icon={KIND_ICON[k]} selected={k === x.kind} onPress={() => { change(setPoint(p, x.id, { kind: k })); close(); }}>{KIND[k].label}</MenuItem>)} />
-            <Drop bare hint={project ? `Project: ${project.name}` : 'Pick a project'} width={280} label={<Pill icon="folder">{project ? project.name : 'Project'}</Pill>} menu={(close) => (
+            {byProject && <Drop bare hint={project ? `Project: ${project.name}` : 'Pick a project'} width={280} label={<Pill icon="folder">{project ? project.name : 'Project'}</Pill>} menu={(close) => (
               <>
                 {project && WHY[x.projectWhy] !== '' && <MenuLabel>{`Guessed: ${WHY[x.projectWhy]}`}</MenuLabel>}
                 <Projects p={p} saved={saved} job={j} value={x.project} pick={(next, id) => { change(fileUnder(next, [x.id], id)); close(); }} />
               </>
-            )} />
+            )} />}
             {x.tags.map((t) => <Pill key={t} onRemove={() => change(setPoint(p, x.id, { tags: x.tags.filter((o) => o !== t) }))}>{t}</Pill>)}
             {x.skills.filter((s) => !x.tags.some((t) => t.toLowerCase() === s.toLowerCase())).map((s) => <Pill key={s} icon="tool" onRemove={() => change(setPoint(p, x.id, { skills: x.skills.filter((o) => o !== s) }))}>{s}</Pill>)}
             {tag === null ? <Pill icon="plus" label="Add a tag" onPress={() => setTag('')}>tag</Pill>

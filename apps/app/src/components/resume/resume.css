@@ -105,11 +105,20 @@
 .rz-groups > li + li { margin-top: 0.22em; } .rz-groups .rz-l { font-weight: 700; color: #14161a; } .rz-groups .rz-sep { font-weight: 700; white-space: pre; }
 .rz-rows > li { display: flex; flex-wrap: wrap; column-gap: 0.6em; } .rz-rows .rz-l { color: var(--rz-soft); }
 .rz-links > li { display: flex; flex-wrap: wrap; column-gap: 0.6em; } .rz-links .rz-l { font-weight: 600; } .rz-links .rz-v { color: var(--rz-accent); }
-.rz-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); column-gap: 2em; } .rz-skills > li { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+.rz-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); column-gap: 2em; } .rz-skills > li { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
 .rz-bar { display: inline-flex; gap: 3px; flex: none; } .rz-bar i, .rz-bar button { width: 1.1em; height: 0.36em; border: 0; padding: 0; border-radius: 2px; background: var(--rz-hair); } .rz-bar .is-full { background: var(--rz-accent); } .rz-bar button { cursor: pointer; }
 .rz-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8em, 1fr)); gap: 0.8em; } .rz-tiles > li { display: flex; flex-direction: column; border-left: 2px solid var(--rz-accent); padding-left: 0.7em; } .rz-tiles .rz-v { font: 700 1.35em/1.2 var(--rz-head); } .rz-tiles .rz-l { color: var(--rz-soft); font-size: 0.93em; }
 .rz-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4em 2em; } .rz-facts > li { display: flex; flex-direction: column; } .rz-facts .rz-l { color: var(--rz-soft); font-size: 0.9em; } .rz-side .rz-facts { grid-template-columns: 1fr; }
 .rz-rule { height: 1px; background: var(--rz-hair); }
+.rz-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); column-gap: 2em; } .rz-words .rz-v { font-weight: 600; } .rz-level { color: var(--rz-soft); }
+.rz-k-quote .rz-sb { border-left: 2pt solid var(--rz-accent); padding: 0.1em 0 0.1em 1.1em; } .rz-k-quote .rz-p { font-family: var(--rz-head); font-size: 1.12em; line-height: 1.4; color: #14161a; } .rz-by { margin-top: 0.3em; color: var(--rz-soft); }
+.rz-photo { display: block; flex: none; width: 25mm; height: 33.3mm; border-radius: 1.2mm; object-fit: cover; }
+.rz-has-photo .rz-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: 7mm; align-items: end; } .rz-has-photo .rz-photo { grid-area: 1 / 2 / span 2; align-self: start; } .rz-has-photo .rz-id { grid-area: 1 / 1; } .rz-has-photo .rz-contact { grid-area: 2 / 1; align-self: start; }
+/* The steps of a timeline: a thin line down the side with a mark at each. Nothing here is positioned: a browser
+   writes positioned words last into a PDF, and a program would read them after the next section. In a narrow column the date stands over the step. */
+.rz-k-timeline .rz-item { display: flow-root; margin: 0; padding: 0 0 0.75em 1.3em; border-left: 1pt solid var(--rz-hair); } .rz-k-timeline .rz-item:last-child { padding-bottom: 0; } .rz-k-timeline .rz-item + .rz-item { margin-top: 0; }
+.rz-k-timeline .rz-item::before { content: ''; display: block; margin: 0.42em 0 -1em calc(-1.59em - 0.5pt); width: 0.58em; height: 0.58em; border-radius: 50%; background: var(--rz-accent); }
+.rz-k-timeline .rz-item > :is(.rz-bullets, .rz-more) { margin-left: var(--rz-left); } :is(.rz-side, .rz-side-equal) .rz-k-timeline .rz-ih { display: flex; flex-direction: column; align-items: flex-start; } :is(.rz-side, .rz-side-equal) .rz-k-timeline .rz-item > :is(.rz-bullets, .rz-more) { margin-left: 0; }
 
 /* A job in the narrow column: everything under each other */
 .rz-side .rz-ih { display: flex; flex-direction: column; align-items: flex-start; } .rz-side .rz-ih > * { text-align: left; }
@@ -122,10 +131,13 @@
 .rz-sp-tight.rz-sec { margin-top: calc(var(--rz-gap) * 0.55); } .rz-sp-loose.rz-sec { margin-top: calc(var(--rz-gap) * 1.6); }
 .rz-compact { font-size: 0.93em; } .rz-compact .rz-item + .rz-item { margin-top: 0.45em; }
 
-/* ---- Two columns ---- */
+/* ---- Two columns. Any template can take them: `rz-recut` is one drawn in other columns than its own. ---- */
 .rz-cols-2 .rz-body { display: grid; align-items: start; }
-.rz-side-right .rz-body { grid-template-columns: minmax(0, 1fr) 30%; column-gap: 8mm; } .rz-side-right .rz-main { grid-area: 1 / 1; } .rz-side-right .rz-side { grid-area: 1 / 2; }
-.rz-side-left .rz-main { grid-area: 1 / 2; } .rz-side-left .rz-side { grid-area: 1 / 1; }
+.rz-side-right .rz-body { grid-template-columns: minmax(0, 1fr) calc(var(--rz-split, 30) * 1%); column-gap: 8mm; } .rz-side-right .rz-main { grid-area: 1 / 1; } .rz-side-right .rz-side { grid-area: 1 / 2; }
+.rz-side-left .rz-body { grid-template-columns: calc(var(--rz-split, 30) * 1%) minmax(0, 1fr); column-gap: 8mm; } .rz-side-left .rz-main { grid-area: 1 / 2; } .rz-side-left .rz-side { grid-area: 1 / 1; }
+.rz-side-equal .rz-body { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 9mm; }
+.rz-recut .rz-col { min-width: 0; } .rz-recut .rz-side { overflow-wrap: anywhere; }
+.rz-recut .rz-side .rz-contact, .rz-recut .rz-side .rz-ih-line { white-space: normal; }
 .rz-folio { position: absolute; right: var(--rz-margin); font-size: 0.86em; line-height: 1; color: var(--rz-soft); font-variant-numeric: tabular-nums; }
 
 /* ---- Wove: one sans column. The name and the headings carry the only colour. ---- */
@@ -153,6 +165,7 @@
 .rz-t-imprimatur .rz-name { font-weight: 600; font-size: 2.7em; letter-spacing: 0; color: var(--rz-accent); } .rz-t-imprimatur .rz-title { font-size: 1.2em; margin-top: 0.2em; }
 .rz-t-imprimatur .rz-body { margin-top: calc(var(--rz-gap) * 1.2); } .rz-t-imprimatur .rz-h { display: flex; align-items: center; justify-content: center; gap: 1.1em; font-weight: 600; font-size: 1.28em; margin-bottom: 0.6em; } .rz-t-imprimatur .rz-h::before, .rz-t-imprimatur .rz-h::after { content: ''; flex: 1; height: 0.5pt; background: #a9b0bd; }
 .rz-t-imprimatur .rz-item + .rz-item { margin-top: 1.05em; } .rz-t-imprimatur .rz-k-skills .rz-tags { text-align: center; }
+.rz-t-imprimatur .rz-side .rz-h { justify-content: flex-start; } .rz-t-imprimatur .rz-side .rz-h::before { display: none; } .rz-t-imprimatur .rz-side .rz-k-skills .rz-tags { text-align: left; }
 
 /* ---- First Proof: a warm serif for the name and headings, a sans to read ---- */
 .rz-t-firstproof .rz-header { border-bottom: 1.5pt solid var(--rz-accent); padding-bottom: 0.95em; } .rz-t-firstproof .rz-name { font-weight: 600; font-size: 2.65em; letter-spacing: -0.015em; } .rz-t-firstproof .rz-title { color: var(--rz-accent); font-weight: 600; } .rz-t-firstproof .rz-contact { margin-top: 0.5em; }
@@ -164,21 +177,25 @@
 
 /* ---- Offprint: an academic record, the years in a column of their own ---- */
 .rz-ih-left { display: grid; grid-template-columns: var(--rz-left) minmax(0, 1fr); align-items: baseline; } .rz-ih-left .rz-id-dates { grid-column: 1; text-align: left; white-space: normal; padding-right: 0.8em; } .rz-ih-left .rz-ihl { grid-column: 2; }
-.rz-t-offprint :is(.rz-item > .rz-bullets, .rz-item > .rz-more, .rz-p, .rz-sb > ul:not(.rz-items)) { margin-left: var(--rz-left); }
+.rz-t-offprint.rz-cols-1 :is(.rz-item > .rz-bullets, .rz-item > .rz-more, .rz-p, .rz-sb > ul:not(.rz-items)) { margin-left: var(--rz-left); }
 .rz-t-offprint .rz-more { font-size: 1em; } .rz-t-offprint .rz-more .rz-url { color: #1d2026; }
 .rz-t-offprint .rz-name { font-weight: 600; font-size: 2.3em; letter-spacing: 0; } .rz-t-offprint .rz-title { font-style: italic; } .rz-t-offprint .rz-contact { margin-top: 0.35em; font-size: 1em; } .rz-t-offprint .rz-it { font-weight: 600; }
 .rz-t-offprint .rz-h { font-weight: 600; font-size: 1.2em; border-top: 0.5pt solid var(--rz-accent); padding-top: 0.3em; margin-bottom: 0.4em; } .rz-t-offprint .rz-item + .rz-item { margin-top: 0.5em; } .rz-t-offprint .rz-ih { margin-bottom: 0; } .rz-t-offprint .rz-k-publications .rz-it, .rz-t-offprint .rz-k-talks .rz-it { font-weight: 400; } .rz-t-offprint .rz-k-publications .rz-io, .rz-t-offprint .rz-k-talks .rz-io { font-style: italic; }
 
 /* ---- Octavo: a tinted column from the top of the page with the details, the work beside it ---- */
-.rz-t-octavo { --rz-tint: color-mix(in srgb, var(--rz-accent) 7%, #fff); --rz-aside: calc(var(--rz-w) * 0.345); background: linear-gradient(to right, var(--rz-tint) 0 var(--rz-aside), #fff var(--rz-aside)); padding-left: 0; display: grid; grid-template: auto minmax(0, 1fr) / var(--rz-aside) minmax(0, 1fr); column-gap: 9mm; }
-.rz-t-octavo .rz-body { display: contents; } .rz-t-octavo .rz-header { grid-area: 1 / 2; } .rz-t-octavo .rz-main { grid-area: 2 / 2; margin-top: calc(var(--rz-gap) * 1.2); } .rz-t-octavo .rz-side { grid-area: 1 / 1 / span 2; padding: 0.85em 6mm 0 var(--rz-margin); }
+.rz-t-octavo { --rz-tint: color-mix(in srgb, var(--rz-accent) 7%, #fff); --rz-aside: calc(var(--rz-w) * var(--rz-split, 34.5) / 100); }
+.rz-t-octavo.rz-beside { background: linear-gradient(to right, var(--rz-tint) 0 var(--rz-aside), #fff var(--rz-aside)); padding-left: 0; display: grid; grid-template: auto minmax(0, 1fr) / var(--rz-aside) minmax(0, 1fr); column-gap: 9mm; }
+.rz-t-octavo.rz-beside .rz-body { display: contents; } .rz-t-octavo.rz-beside .rz-header { grid-area: 1 / 2; } .rz-t-octavo.rz-beside .rz-main { grid-area: 2 / 2; margin-top: calc(var(--rz-gap) * 1.2); } .rz-t-octavo.rz-beside .rz-side { grid-area: 1 / 1 / span 2; padding: 0.85em 6mm 0 var(--rz-margin); }
+.rz-t-octavo.rz-beside.rz-side-right { background: linear-gradient(to left, var(--rz-tint) 0 var(--rz-aside), #fff var(--rz-aside)); padding-left: var(--rz-margin); padding-right: 0; grid-template-columns: minmax(0, 1fr) var(--rz-aside); } .rz-t-octavo.rz-beside.rz-side-right .rz-header { grid-area: 1 / 1; } .rz-t-octavo.rz-beside.rz-side-right .rz-main { grid-area: 2 / 1; } .rz-t-octavo.rz-beside.rz-side-right .rz-side { grid-area: 1 / 2 / span 2; padding: 0.85em var(--rz-margin) 0 6mm; }
 .rz-t-octavo .rz-name { font-size: 2.6em; letter-spacing: -0.02em; color: var(--rz-accent); } .rz-t-octavo .rz-title { font-size: 1.2em; } .rz-t-octavo .rz-details { margin-bottom: calc(var(--rz-gap) * 1.2); }
-.rz-t-octavo .rz-contact { flex-direction: column; row-gap: 0.3em; margin: 0; font-size: 0.96em; color: #1d2026; overflow-wrap: anywhere; } .rz-t-octavo .rz-h { font-size: 1.12em; margin-bottom: 0.4em; } .rz-t-octavo .rz-main .rz-h { border-bottom: 0.75pt solid var(--rz-accent); padding-bottom: 0.18em; margin-bottom: 0.55em; font-size: 1.18em; }
+.rz-t-octavo.rz-beside .rz-contact { flex-direction: column; row-gap: 0.3em; margin: 0; font-size: 0.96em; color: #1d2026; overflow-wrap: anywhere; } .rz-t-octavo .rz-h { font-size: 1.12em; margin-bottom: 0.4em; } .rz-t-octavo .rz-main .rz-h { border-bottom: 0.75pt solid var(--rz-accent); padding-bottom: 0.18em; margin-bottom: 0.55em; font-size: 1.18em; }
 .rz-t-octavo .rz-side .rz-tags > li { display: block; } .rz-t-octavo .rz-side .rz-tags .rz-sep { display: none; } .rz-t-octavo .rz-side li + li { margin-top: 0.18em; } .rz-t-octavo .rz-side .rz-bullets > li { padding-left: 0; } .rz-t-octavo .rz-side .rz-bullets > li::before { content: none; }
 
 /* ---- Bifolium: two quiet columns with a hairline between them ---- */
 .rz-t-bifolium .rz-name { font-weight: 600; font-size: 2.9em; letter-spacing: -0.02em; } .rz-t-bifolium .rz-title { font-size: 1.22em; } .rz-t-bifolium .rz-contact { margin-top: 0.5em; }
-.rz-t-bifolium .rz-body { grid-template-columns: minmax(0, 1fr) 29%; column-gap: 6mm; align-items: stretch; margin-top: calc(var(--rz-gap) * 1.2); } .rz-t-bifolium .rz-side { border-left: 0.5pt solid #b9bec7; padding-left: 6mm; } .rz-t-bifolium.is-long .rz-side { border-left-color: transparent; }
+.rz-t-bifolium .rz-body { margin-top: calc(var(--rz-gap) * 1.2); } .rz-t-bifolium.rz-cols-2 .rz-body { column-gap: 6mm; align-items: stretch; }
+.rz-t-bifolium.rz-side-right .rz-body { grid-template-columns: minmax(0, 1fr) calc(var(--rz-split, 29) * 1%); } .rz-t-bifolium.rz-side-left .rz-body { grid-template-columns: calc(var(--rz-split, 29) * 1%) minmax(0, 1fr); }
+.rz-t-bifolium.rz-side-right .rz-side, .rz-t-bifolium .rz-second { border-left: 0.5pt solid #b9bec7; padding-left: 6mm; } .rz-t-bifolium.rz-side-left .rz-side { border-right: 0.5pt solid #b9bec7; padding-right: 6mm; } .rz-t-bifolium.is-long :is(.rz-side, .rz-second) { border-color: transparent; }
 .rz-t-bifolium .rz-h { font-weight: 600; font-size: 1.28em; color: #14161a; margin-bottom: 0.4em; } .rz-t-bifolium .rz-side .rz-h { font-size: 1.14em; } .rz-t-bifolium .rz-ih-stack .rz-io { color: var(--rz-accent); font-weight: 600; }
 
 /* ---- Specimen: a large name, headings standing in the margin ---- */
@@ -188,8 +205,30 @@
 
 /* ---- Docket: each part under a clear band, each role apart from the next ---- */
 .rz-t-docket .rz-name { font-size: 2.2em; letter-spacing: -0.022em; } .rz-t-docket .rz-title { font-size: 1.12em; margin-top: 0.2em; } .rz-t-docket .rz-contact { color: #1d2026; font-size: 1em; margin-top: 0.45em; }
+/* The space inside a name must be wide enough for the programs that read a PDF: they take a tight one for no space at all. */
+:is(.rz-t-wove, .rz-t-octavo) .rz-name { word-spacing: 0.07em; } .rz-other-letters .rz-name { word-spacing: 0.12em; }
 .rz-t-docket .rz-h { background: var(--rz-tint); color: #14161a; border-left: 2.5pt solid var(--rz-accent); padding: 0.3em 0.7em; font-size: 1.04em; font-weight: 600; margin-bottom: 0.6em; } .rz-t-docket .rz-it { font-weight: 600; }
 .rz-t-docket .rz-item + .rz-item { border-top: 0.5pt solid #b9bec7; padding-top: 0.65em; margin-top: 0.7em; } .rz-t-docket .rz-item[data-pushed] { border-top-color: transparent; }
+
+/* Beside another column there is no margin left for headings to stand in. */
+.rz-t-specimen.rz-cols-2 .rz-sec { display: block; } .rz-t-specimen.rz-cols-2 .rz-h { margin-bottom: 0.4em; font-size: 1.08em; }
+
+/* ---- The head of the page, when another one was chosen ---- */
+.rz.rz-hd-left .rz-header { text-align: left; } .rz.rz-hd-left .rz-contact { justify-content: flex-start; }
+.rz.rz-hd-centre .rz-header { text-align: center; } .rz.rz-hd-centre .rz-header .rz-contact { justify-content: center; } .rz.rz-hd-centre .rz-monogram { margin-bottom: 0.7em; }
+.rz.rz-hd-centre .rz-header:is(:has(.rz-photo), :has(.rz-monogram)) { display: block; } .rz.rz-hd-centre .rz-photo { margin: 0 auto 0.9em; }
+.rz.rz-hd-split:not(.rz-beside) .rz-header { display: flex; align-items: flex-start; gap: 1.6em; text-align: left; } .rz.rz-hd-split:not(.rz-beside) .rz-id { flex: 1; min-width: 0; } .rz.rz-hd-split .rz-header .rz-contact { flex: 0 1 auto; max-width: 46%; flex-direction: column; align-items: flex-end; text-align: right; margin: 0.35em 0 0; overflow-wrap: anywhere; } .rz.rz-hd-split .rz-header .rz-contact .rz-sep { display: none; }
+.rz.rz-hd-band .rz-header { margin: calc(var(--rz-margin) * -1) calc(var(--rz-margin) * -1) 0; padding: calc(var(--rz-margin) * 0.85) var(--rz-margin) calc(var(--rz-margin) * 0.7); border: 0; background: var(--rz-accent); text-align: left; }
+.rz.rz-hd-band .rz-header :is(.rz-name, .rz-title, .rz-contact, .rz-contact a, .rz-sep, .rz-ico) { color: #fff; } .rz.rz-hd-band .rz-contact { justify-content: flex-start; } .rz.rz-hd-band .rz-monogram { background: #fff; color: var(--rz-accent); } .rz.rz-hd-band .rz-body { border-top: 0; padding-top: 0; margin-top: calc(var(--rz-gap) * 1.3); }
+.rz.rz-hd-band.rz-beside .rz-header { margin-left: -9mm; padding-left: 9mm; } .rz.rz-hd-band.rz-beside.rz-side-right .rz-header { margin-left: calc(var(--rz-margin) * -1); padding-left: var(--rz-margin); margin-right: -9mm; padding-right: 9mm; }
+
+/* ---- The headings, when another kind was chosen for the whole page ---- */
+.rz .rz-body .rz-sec[class*='rz-hs-'] .rz-h { display: block; align-self: start; padding: 0; border: 0; background: none; text-transform: none; letter-spacing: 0; text-align: left; }
+.rz .rz-sec[class*='rz-hs-'] .rz-h::before, .rz .rz-sec[class*='rz-hs-'] .rz-h::after { content: none; }
+.rz .rz-body .rz-sec.rz-hs-caps .rz-h { text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.98em; }
+.rz .rz-body .rz-sec.rz-hs-rule .rz-h { border-bottom: 0.75pt solid var(--rz-accent); padding-bottom: 0.18em; }
+.rz .rz-body .rz-sec.rz-hs-band .rz-h { background: var(--rz-tint); padding: 0.28em 0.65em; } .rz.rz-beside .rz-side .rz-sec.rz-hs-band .rz-h { background: color-mix(in srgb, var(--rz-accent) 14%, #fff); }
+.rz .rz-body .rz-sec.rz-hs-bar .rz-h { border-left: 2.5pt solid var(--rz-accent); padding-left: 0.6em; line-height: 1.15; }
 
 /* ---- While editing. Nothing below ever prints. ---- */
 .rz-edit { outline: none; cursor: text; border-radius: 3px; min-width: 2px; }
@@ -199,9 +238,11 @@
 .rz-editing :is(.rz-item.is-on, .rz-item.is-empty, .rz-sec.is-bare, .rz-header.is-on, .rz-details.is-on, li.is-on, .rz-h, .rz-name) .is-blank { display: inline; }
 .rz-editing :is(.rz-item.is-on, .rz-sec.is-bare, .rz-item.is-empty) li.is-empty, .rz-editing .rz-sec.is-on li.is-empty { display: revert; } .rz-editing .rz-bullets > li.is-on.is-empty { display: block !important; }
 .rz-editing :is(.rz-item.is-on, .rz-sec.is-bare, .rz-item.is-empty, .rz-sec.is-on) .rz-bullets > li.is-empty { display: block; } .rz-editing .rz-sec:is(.is-on, .is-bare) .rz-tags > li.is-empty { display: inline; }
+.rz-editing .rz-sec:is(.is-on, .is-bare) :is(.rz-tiles, .rz-facts, .rz-skills, .rz-rows) > li.is-empty { display: flex; }
 .rz-editing .rz-sec.is-on .rz-sb > ul > li.is-empty .is-blank { display: inline; } .rz-editing :is(.rz-header, .rz-details).is-on .rz-contact { display: flex; } .rz-editing :is(.rz-header, .rz-details).is-on .rz-contact li.is-empty { display: inline-flex; }
 .rz-edit.is-blank::before { content: attr(data-prompt); color: #a7abb3; font-weight: 400; font-style: normal; }
-.rz-first { border: 1px dashed #b9bec7; border-radius: 8px; background: none; color: #565c67; font: 500 12px/1 ui-sans-serif, system-ui, sans-serif; padding: 8px 12px; cursor: pointer; } .rz-hint { border: 1px dashed #c4c8d0; border-radius: 8px; padding: 14px !important; color: #7a808b; font: 500 12px/1.3 ui-sans-serif, system-ui, sans-serif !important; text-align: center; }
+.rz-pick { margin-left: 0.6em; padding: 0; border: 0; border-bottom: 1px dotted #a7abb3; background: none; color: var(--rz-soft); font: inherit; cursor: pointer; } .rz-pick.is-none { color: #8b8f98; }
+.rz-first { border: 1px dashed #b9bec7; border-radius: 8px; background: none; color: #565c67; font: 500 13px/1 ui-sans-serif, system-ui, sans-serif; padding: 8px 12px; cursor: pointer; } .rz-hint { border: 1px dashed #c4c8d0; border-radius: 8px; padding: 14px !important; color: #7a808b; font: 500 13px/1.3 ui-sans-serif, system-ui, sans-serif !important; text-align: center; }
 .rz-editing .rz-space { background: repeating-linear-gradient(135deg, #f3f4f6 0 6px, transparent 6px 12px); }
 .rz .is-dragging { opacity: 0.35; position: relative; z-index: 5; }
 

@@ -38,7 +38,7 @@ export function keyOf(sub, sk) {
   return { pk: `USER#${sub}`, sk };
 }
 
-export const FILE_KINDS = ["project-image", "document", "avatar"];
+export const FILE_KINDS = ["project-image", "document", "avatar", "page-cover"];
 /** The files bucket, or "" while files are not switched on (the function's setting FILES_BUCKET). */
 export const filesBucket = () => process.env.FILES_BUCKET || "";
 /** The ONLY place the name of a stored object is made. Every part is checked, so nothing sent can step out of the person's folder. */

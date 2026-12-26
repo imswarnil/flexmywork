@@ -9,7 +9,9 @@ import { Chevron, Drop, IconButton, MenuItem, Sheet as Slide } from '@/component
 import { Button, Card, Field, Meta, Pill, Row, Screen, Segmented, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { adviseLine } from '@/data/resume-advice';
-import { KINDS, SECTION_KINDS, bullet, fromEntry, hasLabel, isBlock, isProject, item as newItem, linesAt, makeSection, plain, shapeOf, showDate, stepEl, toYm, traceDay, type Bullet, type Doc, type Item, type Sec, type Sel } from '@/data/resume-doc';
+import { KINDS, LEVELS, bullet, fromEntry, hasLabel, isBlock, isProject, item as newItem, linesAt, moveSection, plain, shapeOf, showDate, stepEl, toYm, traceDay, type Bullet, type Doc, type Item, type Sec, type Sel } from '@/data/resume-doc';
+import { layoutOf } from '@/data/resume-layout';
+import { WIDGETS, WIDGET_GROUPS, addAfter, makeWidget, type Widget } from '@/data/resume-widgets';
 import { useTheme } from '@/hooks/use-theme';
 
 import { HAS_PAGE, PhonePanel, PhonePrint, Preview, WholePage, printNow, saveText, saveWord } from './index';
@@ -22,7 +24,8 @@ type Change = (fn: (d: Doc) => void, key?: string) => void;
 
 export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; open: (id: string) => void }) {
   const doc = r.doc as Doc, { store, state, live, source } = r, change = store.change, saved = savedLine(live, state), theme = useTheme();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Write'), [shown, setShown] = useState<string | null>('header'), [page, setPage] = useState(false), [pages, setPages] = useState(1), [log, setLog] = useState<{ sec: string; item: string } | null>(null);
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Write'), [shown, setShown] = useState<string | null>('header'), [page, setPage] = useState(false), [adding, setAdding] = useState(false), [pages, setPages] = useState(1), [log, setLog] = useState<{ sec: string; item: string } | null>(null);
+  const add = (w: Widget) => { const s = makeWidget(w, doc, source); change((d) => addAfter(d, s, shown && shown !== 'header' ? shown : null)); setShown(s.id); setAdding(false); setTimeout(() => globalThis.document?.getElementById(`section-${s.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); };
   const goTo = (sel: Sel) => { setTab('Write'); setShown(sel.sec); };
   const target = log && doc.sections.find((s) => s.id === log.sec)?.items.find((i) => i.id === log.item);
   return (
@@ -44,11 +47,24 @@ export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; op
             {doc.header.contact.map((c, n) => <Row key={c.id} style={styles.line}><Field box={styles.flex} label={n ? undefined : 'City, email, phone, links'} accessibilityLabel="Contact" value={plain(c.text)} onChangeText={(t) => change((d) => { const x = d.header.contact.find((y) => y.id === c.id); if (x) x.text = t; }, `f:${c.id}`)} /><IconButton icon="x" size={32} tone="soft" label="Remove" onPress={() => change((d) => { d.header.contact = d.header.contact.filter((y) => y.id !== c.id); })} /></Row>)}
             <Row><Button quiet icon="plus" onPress={() => change((d) => { d.header.contact.push(bullet()); })}>Add a contact line</Button></Row>
           </Fold>
-          {doc.sections.filter((s) => !isBlock(s.kind)).map((s) => <Section key={s.id} s={s} doc={doc} change={change} on={shown === s.id} toggle={() => setShown(shown === s.id ? null : s.id)} fresh={(it) => freshFor(doc, it, source).length} openLog={(item) => setLog({ sec: s.id, item })} />)}
-          <Row><Drop label="Add a section" icon="plus" width={270} menu={(close) => SECTION_KINDS.filter((k) => !isBlock(k)).map((k) => <MenuItem key={k} icon={KINDS[k].icon as IconName} note={KINDS[k].says} onPress={() => { const s = makeSection(k, source); change((d) => { d.sections.push(s); }); setShown(s.id); close(); }}>{KINDS[k].title}</MenuItem>)} /></Row>
+          {doc.sections.map((s) => <View key={s.id} nativeID={`section-${s.id}`}><Section s={s} doc={doc} change={change} on={shown === s.id} toggle={() => setShown(shown === s.id ? null : s.id)} fresh={(it) => freshFor(doc, it, source).length} openLog={(item) => setLog({ sec: s.id, item })} /></View>)}
+          <Row><Button quiet icon="plus" onPress={() => setAdding(true)}>Add to the page</Button></Row>
         </>
       )}
       <Slide open={page} onClose={() => setPage(false)} title={doc.name} icon="file-text"><View style={styles.scroll}>{WholePage && <WholePage doc={doc} />}</View></Slide>
+      <Slide open={adding} onClose={() => setAdding(false)} title="Add to the page" icon="plus-square">
+        <View style={styles.list}>
+          <T size="sm" tone="soft">Press one to put it after the section that is open. Prompts never print.</T>
+          {WIDGET_GROUPS.map((g) => (
+            <View key={g} style={styles.group}>
+              <T bold size="sm">{g}</T>
+              <View style={styles.tiles}>
+                {WIDGETS.filter((w) => w.group === g).map((w) => <Pressable key={w.id} onPress={() => add(w)} accessibilityRole="button" accessibilityLabel={`Add ${w.name}. ${w.says}`} style={({ pressed }) => [styles.tile, { borderColor: theme.line, backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement }]}><Icon name={w.icon as IconName} size={16} tone="soft" /><T size="sm" style={styles.flex}>{w.name}</T></Pressable>)}
+              </View>
+            </View>
+          ))}
+        </View>
+      </Slide>
       <Slide open={!!target} onClose={() => setLog(null)} title="From your log" icon="book-open">
         <View style={styles.list}>
           {target && freshFor(doc, target, source).map((e) => <Card key={e.id}><T size="sm">{e.text}</T><Row style={styles.between}><T size="xs" tone="soft">{traceDay(e.date) || 'From your resume'}</T><Button quiet icon="plus" onPress={() => change((d) => { const x = d.sections.find((s) => s.id === log!.sec)?.items.find((i) => i.id === log!.item); if (x) { x.bullets = x.bullets.filter((b) => plain(b.text).trim()); x.bullets.push(fromEntry(e)); } })}>Add</Button></Row></Card>)}
@@ -76,14 +92,19 @@ function Section({ s, doc, change, on, toggle, fresh, openLog }: { s: Sec; doc: 
   const info = KINDS[s.kind], shape = shapeOf(s), mine = (d: Doc) => d.sections.find((x) => x.id === s.id);
   const [item, setItem] = useState<string | null>(null);
   const note = s.items.length ? s.items.map((i) => plain(i.org) || plain(i.title)).filter(Boolean).join(', ') : plain(s.text) || s.bullets.map((b) => plain(b.text)).filter(Boolean).join(', ');
+  const layout = layoutOf(doc.design), other = s.column === 'side' ? 'main' : 'side', block = isBlock(s.kind);
   return (
-    <Fold title={plain(s.title) || info.title} note={s.hidden ? 'Hidden' : note} icon={info.icon as IconName} on={on} toggle={toggle} off={s.hidden}
+    <Fold title={plain(s.title) || info.title} note={s.hidden ? 'Hidden' : block ? info.says : note} icon={info.icon as IconName} on={on} toggle={toggle} off={s.hidden}
       tools={<Drop bare hint={`More for ${plain(s.title) || info.title}`} width={210} label={<View style={styles.dots}><Icon name="more-vertical" size={16} tone="soft" /></View>} menu={(close) => <>
-        <MenuItem icon="arrow-up" onPress={() => { change((d) => stepEl(d, { sec: s.id }, -1, false)); close(); }}>Move up</MenuItem>
-        <MenuItem icon="arrow-down" onPress={() => { change((d) => stepEl(d, { sec: s.id }, 1, false)); close(); }}>Move down</MenuItem>
+        <MenuItem icon="arrow-up" onPress={() => { change((d) => stepEl(d, { sec: s.id }, -1, layout.two)); close(); }}>Move up</MenuItem>
+        <MenuItem icon="arrow-down" onPress={() => { change((d) => stepEl(d, { sec: s.id }, 1, layout.two)); close(); }}>Move down</MenuItem>
+        {layout.two && <MenuItem icon="columns" onPress={() => { change((d) => moveSection(d, s.id, other, null)); close(); }}>{`Move to the ${layout.names[other].toLowerCase()}`}</MenuItem>}
         <MenuItem icon={s.hidden ? 'eye' : 'eye-off'} onPress={() => { change((d) => { const x = mine(d); if (x) x.hidden = !x.hidden; }); close(); }}>{s.hidden ? 'Show' : 'Hide'}</MenuItem>
         <MenuItem icon="trash-2" danger onPress={() => { change((d) => { d.sections = d.sections.filter((x) => x.id !== s.id); }); close(); }}>Remove</MenuItem>
       </>} />}>
+      {s.kind === 'custom' && <Field label="Heading" value={s.title} onChangeText={(t) => change((d) => { const x = mine(d); if (x) x.title = t; }, `f:${s.id}:t`)} />}
+      {s.kind === 'spacer' && <Row><Button quiet icon="minimize-2" onPress={() => change((d) => { const x = mine(d); if (x) x.size = Math.max(6, (x.size ?? 18) - 6); })}>Shorter</Button><Button quiet icon="maximize-2" onPress={() => change((d) => { const x = mine(d); if (x) x.size = Math.min(120, (x.size ?? 18) + 6); })}>Taller</Button></Row>}
+      {s.kind === 'divider' && <T size="sm" tone="soft">A fine line. Nothing to fill in.</T>}
       {info.text && <Field tall accessibilityLabel={info.title} placeholder={info.ph.text} value={s.text} onChangeText={(t) => change((d) => { const x = mine(d); if (x) x.text = t; }, `f:${s.id}:x`)} />}
       {info.items && s.items.map((it) => {
         const open = item === it.id || s.items.length === 1, set = (key: 'title' | 'org' | 'place' | 'start' | 'end' | 'tech' | 'link') => (t: string) => change((d) => { const x = mine(d)?.items.find((i) => i.id === it.id); if (x) x[key] = t; }, `f:${it.id}:${key}`), done = (key: 'start' | 'end') => () => change((d) => { const x = mine(d)?.items.find((i) => i.id === it.id); if (x) x[key] = toYm(x[key]); }, `f:${it.id}:${key}`);
@@ -104,13 +125,13 @@ function Section({ s, doc, change, on, toggle, fresh, openLog }: { s: Sec; doc: 
       })}
       {info.items && <Row><Button quiet icon="plus" onPress={() => { const one = newItem({ bullets: [bullet()] }); change((d) => { mine(d)?.items.push(one); }); setItem(one.id); }}>{`Add ${s.kind === 'experience' ? 'a job' : 'one'}`}</Button></Row>}
       {shape === 'tags' ? <Field tall label="Separate them with commas" value={s.bullets.map((b) => b.text).join(', ')} onChangeText={(t) => change((d) => { const x = mine(d); if (x) x.bullets = t.split(',').map((w, n) => ({ ...(x.bullets[n] ?? bullet()), text: n ? w.replace(/^ /, '') : w })); }, `f:${s.id}:tags`)} />
-        : shape && <><Lines all={s.bullets} at={{ sec: s.id }} change={change} label={hasLabel(shape)} /><Row><Button quiet icon="plus" onPress={() => change((d) => { mine(d)?.bullets.push(bullet()); })}>Add a line</Button></Row></>}
+        : shape && <><Lines all={s.bullets} at={{ sec: s.id }} change={change} label={hasLabel(shape)} levels={shape === 'bars' || shape === 'words'} hint={shape === 'by' ? 'Who said it, and what they do' : undefined} /><Row><Button quiet icon="plus" onPress={() => change((d) => { mine(d)?.bullets.push(bullet()); })}>Add a line</Button></Row></>}
       {!doc.sections.includes(s) && <Meta>Gone</Meta>}
     </Fold>
   );
 }
 
-function Lines({ all, at, change, label, ended, advise }: { all: Bullet[]; at: { sec: string; item?: string }; change: Change; label?: boolean; ended?: boolean; advise?: boolean }) {
+function Lines({ all, at, change, label, levels, hint, ended, advise }: { all: Bullet[]; at: { sec: string; item?: string }; change: Change; label?: boolean; levels?: boolean; hint?: string; ended?: boolean; advise?: boolean }) {
   const [on, setOn] = useState<string | null>(null);
   return <>{all.map((b, n) => {
     const edit = (key: 'text' | 'label') => (t: string) => change((d) => { const x = linesAt(d, at.sec, at.item)?.find((y) => y.id === b.id); if (x) x[key] = t; }, `f:${b.id}:${key}`), tips = advise && on === b.id ? adviseLine(b.text, { ended }) : [];
@@ -118,7 +139,8 @@ function Lines({ all, at, change, label, ended, advise }: { all: Bullet[]; at: {
       <View key={b.id} style={styles.gap}>
         <Row style={styles.line}>
           {label && <Field box={styles.label} accessibilityLabel="Name" value={b.label ?? ''} onChangeText={edit('label')} placeholder="Name" />}
-          <Field tall={!label} style={!label && styles.words} box={styles.flex} accessibilityLabel={`Line ${n + 1}`} value={b.text} onChangeText={edit('text')} onFocus={() => setOn(b.id)} placeholder={advise ? 'What did you do, and what came of it?' : ''} />
+          <Field tall={!label && !levels} style={!label && !levels && styles.words} box={styles.flex} accessibilityLabel={`Line ${n + 1}`} value={b.text} onChangeText={edit('text')} onFocus={() => setOn(b.id)} placeholder={advise ? 'What did you do, and what came of it?' : levels ? 'A skill' : hint ?? ''} />
+          {levels && <Drop label={b.level ? LEVELS[b.level - 1] : 'Level'} width={180} menu={(close) => LEVELS.map((l, i) => <MenuItem key={l} selected={b.level === i + 1} onPress={() => { change((d) => { const x = linesAt(d, at.sec, at.item)?.find((y) => y.id === b.id); if (x) x.level = b.level === i + 1 ? undefined : i + 1; }); close(); }}>{l}</MenuItem>)} />}
           <IconButton icon="x" size={32} tone="soft" label={`Remove line ${n + 1}`} onPress={() => change((d) => { const l = linesAt(d, at.sec, at.item), i = l?.findIndex((y) => y.id === b.id) ?? -1; if (l && i >= 0) l.splice(i, 1); })} />
         </Row>
         {tips.map((a) => <T key={a.id} size="xs" tone="soft"><T size="xs" bold>{a.say}. </T>{a.how}</T>)}
@@ -128,6 +150,9 @@ function Lines({ all, at, change, label, ended, advise }: { all: Bullet[]; at: {
 }
 
 const styles = StyleSheet.create({
+  group: { gap: Spacing.two },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tile: { flexDirection: 'row', alignItems: 'center', gap: 9, width: '48%', minHeight: 46, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 9 },
   flex: { flex: 1, minWidth: 0 },
   dots: { padding: 8 },
   look: { borderWidth: 1, borderRadius: 9, height: 190, overflow: 'hidden', alignItems: 'center', paddingTop: Spacing.three },

@@ -23,6 +23,14 @@
 .win-pictures figcaption { margin-top: 10px; font-size: 16px; max-width: 40em; }
 .win-pictures figcaption:empty { display: none; }
 
+/* the small pictures under it, on pages with a look of their own; there the big one keeps its place too */
+.win-sized .win-stage { aspect-ratio: 3 / 2; max-height: min(66vh, 620px); width: 100%; align-items: center; }
+.win-sized .win-stage img { max-height: 100%; max-width: 100%; }
+.win-strip { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; padding: 3px; }
+.win-strip button { flex: none; width: 84px; height: 60px; padding: 0; border: 0; border-radius: calc(var(--ws-round) * 0.4); overflow: hidden; background: var(--ws-card); cursor: pointer; opacity: 0.7; }
+.win-strip button[aria-current], .win-strip button:hover { opacity: 1; box-shadow: 0 0 0 2px var(--ws-ink); }
+.win-strip img { width: 100%; height: 100%; object-fit: cover; }
+
 .win-cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 36px 56px; margin-top: 8px; }
 .win-alone { grid-template-columns: minmax(0, 1fr); }
 .win-story { display: flex; flex-direction: column; gap: 36px; }

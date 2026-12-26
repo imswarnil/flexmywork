@@ -1,0 +1,36 @@
+/* The other variations of the first eight themes: new colours, and letters, corners or shapes to go with them.
+   Loaded only by a page that wears one. Contrast is checked by test/design.test.mjs. */
+.ws-t-paper.ws-v-sage { --ws-bg: light-dark(#eef1e8, #141813); --ws-ink: light-dark(#1c2a20, #e9efe4); --ws-soft: light-dark(#4f5f53, #a7b3a6); --ws-line: light-dark(#cdd6c6, #323b31); --ws-card: light-dark(#fafcf6, #1d231c); --ws-accent: light-dark(#2f6f3a, #9ad6a8); --ws-solid: light-dark(#2f6f3a, #9ad6a8); --ws-on: light-dark(#ffffff, #14161a); --ws-band: #2f6f3a;
+  --ws-round: 26px; --ws-btn-round: 999px; --ws-head: 'Fraunces', Georgia, serif; --ws-head-weight: 500; --ws-tight: -0.025em; }
+.ws-t-paper.ws-v-sky { --ws-bg: light-dark(#eef3f9, #10151c); --ws-ink: light-dark(#0f1c2e, #e8eef7); --ws-soft: light-dark(#4b596c, #a2aebf); --ws-line: light-dark(#cad6e4, #2a3542); --ws-card: light-dark(#ffffff, #18202a); --ws-accent: light-dark(#1f56c4, #93b8ff); --ws-solid: light-dark(#1f56c4, #93b8ff); --ws-on: light-dark(#ffffff, #14161a); --ws-band: #1f56c4;
+  --ws-round: 6px; --ws-btn-round: 6px; --ws-head: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; --ws-tight: -0.045em; }
+
+.ws-t-ink.ws-v-violet { --ws-bg: #110e1a; --ws-ink: #f0ecfa; --ws-soft: #aca4c2; --ws-line: #2e2840; --ws-card: #1d182b; --ws-accent: #c3a6ff; --ws-solid: #a583ff; --ws-on: #14161a; --ws-band: #6d3fc0; --ws-round: 18px; --ws-head: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; }
+.ws-t-ink.ws-v-forest { --ws-bg: #0c1411; --ws-ink: #eaf3ed; --ws-soft: #9db0a5; --ws-line: #24332c; --ws-card: #15211c; --ws-accent: #8fe0b0; --ws-solid: #62c98d; --ws-on: #14161a; --ws-band: #1f6b45; --ws-round: 0px; --ws-btn-round: 0px; --ws-head: 'Fraunces', Georgia, serif; --ws-tight: -0.02em; }
+
+.ws-t-mono.ws-v-blue { --ws-bg: light-dark(#f7f9fc, #0f141b); --ws-ink: light-dark(#17202c, #dfe7f2); --ws-soft: light-dark(#526072, #94a3b8); --ws-line: light-dark(#c3cddb, #334052); --ws-card: light-dark(#edf1f7, #18202b); --ws-accent: light-dark(#1d5fc2, #8ab8ff); --ws-solid: light-dark(#1d5fc2, #8ab8ff); }
+.ws-t-mono.ws-v-plum { --ws-bg: light-dark(#fdf8fb, #1a1219); --ws-ink: light-dark(#2a1826, #f0e2ec); --ws-soft: light-dark(#6d5566, #b79fb0); --ws-line: light-dark(#dcc8d5, #46343f); --ws-card: light-dark(#f6ebf2, #261b24); --ws-accent: light-dark(#9a2a72, #f49fd0); --ws-solid: light-dark(#9a2a72, #f49fd0); }
+.ws-t-mono:is(.ws-v-blue, .ws-v-plum) .ws-hero h1::before { content: '> '; }
+.ws-t-mono:is(.ws-v-blue, .ws-v-plum) .ws-sec > h2::before { content: '[ '; }
+.ws-t-mono:is(.ws-v-blue, .ws-v-plum) .ws-sec > h2::after { content: ' ]'; color: var(--ws-accent); }
+
+.ws-t-serif.ws-v-navy { --ws-bg: light-dark(#f6f8fb, #10141c); --ws-ink: light-dark(#16203a, #e6ebf5); --ws-soft: light-dark(#4f5a73, #a3aec2); --ws-line: light-dark(#c9d2e2, #2f394b); --ws-card: light-dark(#e9eef6, #1a2130); --ws-accent: light-dark(#1f3f8f, #a9c0ff); --ws-solid: light-dark(#1f3f8f, #a9c0ff); --ws-head: 'EB Garamond', Georgia, serif; --ws-body: 'EB Garamond', Georgia, serif; --ws-size: 20px; }
+.ws-t-serif.ws-v-moss { --ws-bg: light-dark(#f4f4ea, #14170f); --ws-ink: light-dark(#262a18, #eaeddb); --ws-soft: light-dark(#5c6146, #adb397); --ws-line: light-dark(#d0d3b8, #373c29); --ws-card: light-dark(#eaebd8, #1f2418); --ws-accent: light-dark(#56621c, #ccdb87); --ws-solid: light-dark(#56621c, #ccdb87); --ws-head: 'Lora', Georgia, serif; --ws-body: 'Lora', Georgia, serif; --ws-size: 17.5px; --ws-head-weight: 500; }
+
+.ws-t-bold.ws-v-tomato { --ws-accent: light-dark(#bf2f12, #ff9a80); --ws-solid: light-dark(#bf2f12, #ff9a80); --ws-band: #bf2f12; --ws-card: light-dark(#fbf0ec, #231a18); --ws-line: light-dark(#ecd9d2, #3a2c28); --ws-round: 0px; --ws-btn-round: 0px; --ws-head: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif; --ws-head-weight: 800; }
+.ws-t-bold.ws-v-pine { --ws-bg: light-dark(#fbfaf4, #101512); --ws-card: light-dark(#eef0e4, #1a211d); --ws-line: light-dark(#d8dccb, #2c362f); --ws-soft: light-dark(#4f584f, #a5b0a8); --ws-accent: light-dark(#17573f, #93dcbc); --ws-solid: light-dark(#17573f, #93dcbc); --ws-band: #17573f; --ws-band-on: #f6f0d8; --ws-head: 'Fraunces', Georgia, serif; --ws-head-weight: 500; --ws-tight: -0.035em; }
+
+.ws-t-grid.ws-v-peach { --ws-bg: light-dark(#fbe9df, #1a1310); --ws-ink: light-dark(#2b1a13, #f7ebe4); --ws-soft: light-dark(#6d5247, #c2aca1); --ws-line: light-dark(#f0d6c8, #3c2d26); --ws-card: light-dark(#fffaf6, #261c18); --ws-accent: light-dark(#ad3d10, #ffae8a); --ws-solid: light-dark(#ad3d10, #ffae8a); --ws-round: 34px; --ws-btn-round: 999px; --ws-head: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif; }
+.ws-t-grid.ws-v-night { --ws-bg: #0b0d14; --ws-ink: #eef1fa; --ws-soft: #a0a8bd; --ws-line: #272d3d; --ws-card: #161a26; --ws-accent: #9db8ff; --ws-solid: #9db8ff; --ws-on: #14161a; --ws-band: #2f4fae; --ws-round: 10px; --ws-btn-round: 6px; --ws-head: 'Inter', ui-sans-serif, system-ui, sans-serif; color-scheme: dark; }
+html:has(.ws-t-grid.ws-v-night) { color-scheme: dark; }
+
+.ws-t-side.ws-v-sand { --ws-bg: light-dark(#fffdf9, #171410); --ws-ink: light-dark(#2a241b, #f0eadf); --ws-soft: light-dark(#665c4c, #b5aa98); --ws-line: light-dark(#e6dccb, #3a332a); --ws-card: light-dark(#f3ebdd, #221d17); --ws-accent: light-dark(#8a4b12, #f0b982); --ws-solid: light-dark(#8a4b12, #f0b982); --ws-band: #8a4b12; --ws-round: 0px; --ws-btn-round: 0px; --ws-head: 'Fraunces', Georgia, serif; --ws-head-weight: 500; }
+.ws-t-side.ws-v-navy { --ws-accent: light-dark(#1d4fa8, #9bbcff); --ws-solid: light-dark(#1d4fa8, #9bbcff); --ws-band: #16305c; --ws-head: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; }
+@media (min-width: 1000px) {
+  .ws-t-side.ws-v-navy .ws-hero { --ws-card: #16305c; --ws-ink: #f4f7fd; --ws-soft: #c3cfe4; --ws-accent: #c3d6ff; --ws-solid: #ffffff; --ws-on: #16305c; color: #f4f7fd; }
+}
+
+.ws-t-poster.ws-v-coral { --ws-bg: #ff7f6b; --ws-soft: #2b0f0a; --ws-card: #ffb0a3; --ws-on: #ffffff; --ws-head: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; --ws-head-weight: 700; }
+.ws-t-poster.ws-v-mint { --ws-bg: #7fe3bd; --ws-soft: #14332a; --ws-card: #b8f0dc; --ws-on: #ffffff; --ws-head: 'Fraunces', Georgia, serif; --ws-head-weight: 700; --ws-tight: -0.05em; }
+
+.ws-t-poster.ws-v-mint .ws-hero h1 { padding-bottom: 0.17em; }

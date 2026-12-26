@@ -54,7 +54,7 @@ test("a skill is known by its name, whatever the capitals", async () => {
   const one = (await call("POST", "/api/skill", { name: "TypeScript", level: "advanced" })).skill;
   assert.match(one.id, /^[0-9a-f]{16}$/);
   const again = (await call("POST", "/api/skill", { name: "typescript", wantToLearn: true })).skill;
-  assert.deepEqual([again.id, again.name, again.level, again.wantToLearn], [one.id, "typescript", "advanced", true]);
+  assert.deepEqual([again.id, again.name, again.level, again.wantToLearn], [one.id, "typescript", undefined, true]);   // learning takes the level off
   await call("POST", "/api/skill", { name: "Go" });
   assert.deepEqual((await call("GET", "/api/skills")).skills.map((s) => s.name), ["Go", "Postgres", "typescript"], "with the tech of the project made above, which joined the list");
   assert.equal((await call("POST", "/api/skill", { name: "Go", level: "" })).skill.level, undefined);
@@ -165,4 +165,19 @@ test("each kind stops at its limit", async () => {
     assert.equal((await call("POST", `/api/${route}`, body, bob)).status, 200, `Bob is not held back (${route})`);
   }
   assert.equal((await call("POST", "/api/skill", { name: "f3", level: "expert" })).status, 422, "still a new name");
+});
+
+test("a skill: last used, hands-on, and no level while it is being learned", async () => {
+  const save = (b) => call("POST", "/api/skill", { name: "Terraform", ...b });
+  for (const k of [...rows.keys()]) if (k.includes("SKILL#")) rows.delete(k);   // an earlier test fills the list
+  const one = (await save({ level: "advanced", handsOn: true, lastUsed: "2024-03" })).skill;
+  assert.deepEqual([one.level, one.handsOn, one.lastUsed, one.wantToLearn], ["advanced", true, "2024-03", false]);
+  const learning = (await save({ wantToLearn: true })).skill;
+  assert.deepEqual([learning.level, learning.handsOn, learning.lastUsed], [undefined, true, "2024-03"]);
+  assert.equal((await save({ level: "expert" })).status, 422);
+  assert.equal((await save({ level: "expert", wantToLearn: true })).status, 422);
+  assert.equal((await save({ level: "expert", wantToLearn: false })).skill.level, "expert");
+  assert.equal((await save({ lastUsed: "" })).skill.lastUsed, "");
+  for (const lastUsed of ["2999", "1200", "2024-13", "yesterday", 2024, "2024-03-01", `${new Date().getFullYear() + 1}-06`]) assert.equal((await save({ lastUsed })).status, 422, String(lastUsed));
+  assert.equal((await save({ handsOn: "yes" })).status, 422);
 });

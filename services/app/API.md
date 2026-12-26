@@ -103,7 +103,7 @@ subscription would go on charging. Buying and managing are the billing function'
 | Imports / resumes read for one, a day | 10 / 40 | 429 |
 | Resume documents | 20, each up to 200 KB as JSON, 12 levels deep | 422 |
 | Saves of resume documents a day | 1,000 | 429 |
-| Files | 300 and 200 MB in all; a project picture 5 MB, an avatar 2 MB, a document 10 MB | 422 |
+| Files | 300 and 200 MB in all; a project picture or a page's top picture 5 MB, an avatar 2 MB, a document 10 MB | 422 |
 | Uploads started a day | 100 | 429 |
 | A signed address for a file | works for 5 minutes | ask for a new one |
 | Goals | 30, each with up to 20 steps | 422 |
@@ -244,7 +244,8 @@ type Company = { id: string; name: string; industry: string; role: string;
   start: string /* yyyy-mm or yyyy, or "" */; end: string /* same; "" means still there */;
   place: string; confidential: boolean; alias: string; createdAt: string; updatedAt: string };
 type Skill = { id: string; name: string; level?: "beginner" | "intermediate" | "advanced" | "expert";
-  wantToLearn: boolean; icon?: string; createdAt: string; updatedAt: string };
+  wantToLearn: boolean; handsOn: boolean; lastUsed: string /* yyyy-mm or yyyy, or "" */; icon?: string;
+  createdAt: string; updatedAt: string };
 ```
 
 ### `GET companies` → `{ ok, companies: Company[] }` (latest start first)
@@ -319,8 +320,10 @@ The free-text `project` on an entry is never touched.
 
 ### `GET skills` → `{ ok, skills: Skill[] }` (by name)
 ### `POST skill`
-`{ name (40), level?, wantToLearn?, icon? }`. A skill is known by its name, whatever the capitals: sending a name that
+`{ name (40), level?, wantToLearn?, handsOn?, lastUsed?, icon? }`. A skill is known by its name, whatever the capitals: sending a name that
 exists changes that skill. `level: ""` takes the level off. Answer `{ ok, skill }`.
+`wantToLearn` means they are learning it, and such a skill has no level: switching it on takes the level off, and a level sent for one is
+422 `"A skill you are learning has no level yet. Take it off learning first."`. `handsOn`: used in real work.
 
 `icon` is a slug (`^[a-z0-9-]{1,32}$`) the app maps to a picture; `icon: ""` takes the person's choice off. When
 the person chose none, the answer carries the slug from the built-in map when the skill's name is in it
@@ -353,6 +356,7 @@ type Job = { id: string; title: string; company: string; place: string; url: str
   "job": { "title": "Senior Engineer", "company": "Example", "place": "Pune, India", "type": "Full-time",
            "description": "...", "requirements": ["Five years of ..."] } } }
 ```
+A link to one job on Greenhouse, Lever or Ashby is read from that system's open data (`jobAt` in `src/boards.mjs`), and from the page when that fails.
 `text` is plain text with Markdown-like marks: `# ` to `###### ` headings, blank lines between paragraphs,
 `- ` and `1. ` list items (nested ones indented by two spaces), ` | ` between the cells of a table row. Up to 12 000 characters (`truncated` says if it was cut). `job` is `null` when the
 page does not look like a job posting; any of its fields may be `""`.
@@ -524,13 +528,15 @@ One page per person, `https://flexmywork.com/<handle>`, at a handle they choose.
 `src/names.mjs`. Nothing is public until they publish, and only what they chose.
 
 ```ts
-type Theme = "paper" | "ink" | "mono" | "serif" | "bold" | "grid" | "side" | "poster";
+type Theme = "paper" | "ink" | "mono" | "serif" | "bold" | "grid" | "side" | "poster" | "brutal" | "magazine" | "swiss" | "bento" | "terminal"
+  | "glass" | "studio" | "retro" | "newspaper" | "play" | "atelier" | "gradient" | "blueprint" | "card";   // `STYLES` in src/sitefile.mjs, with three variations each
+type Design = object;   // the rest of how it looks: docs/site-file.md. {} is the theme as it comes
 type Font = "theme" | "grotesk" | "sans" | "space" | "serif" | "book" | "mono";
 type Accent = "theme" | "orange" | "teal" | "blue" | "violet" | "rose" | "green" | "gold";
 type Part = "about" | "experience" | "projects" | "log" | "skills" | "education" | "contact";
 type Pick = { show: boolean; items: "all" | string[] /* ids, in the order to show */ };
 type Site = {
-  handle: string /* "" until chosen */; published: boolean; publishedAt: string /* "" */; theme: Theme; font: Font; accent: Accent;
+  handle: string /* "" until chosen */; published: boolean; publishedAt: string /* "" */; theme: Theme; font: Font; accent: Accent; design: Design;
   order: Part[] /* every part once */; find: boolean /* search engines may list it; off by default */;
   sections: {
     about: { show: boolean };          // the about text. Name, headline and place are always shown
@@ -544,8 +550,9 @@ type Site = {
     contact: { show: boolean };
     open: { show: boolean; looking: string /* up to 400 */ };   // open to work
     cases: { show: boolean };          // each project opens in a window over the page, flexmywork.com/<handle>#project-<slug>
-    photo: { show: boolean };          // the profile's picture
-    pictures: { show: boolean; items: string[] };   // file ids of project pictures, up to 24
+    photo: { show: boolean; alt?: string };   // the profile's picture; `alt` says what it shows, up to 200
+    cover: { show: boolean; fileId: string; alt?: string };   // a wide picture at the top, a ready file of kind `page-cover`
+    pictures: { show: boolean; items: string[]; alts?: { [fileId: string]: string } };   // file ids of project pictures, up to 24
     resume: { show: boolean; fileId: string };      // one PDF from the documents
   };
   chat: { ask: boolean; write: boolean; use: ("about" | "experience" | "projects" | "skills" | "log" | "education")[];
@@ -561,12 +568,14 @@ projects and skills shown with `"all"`, log not shown with no entries.
 `preview` is the page exactly as it would be published now (see `PublicPage` below), published or not.
 
 ### `POST site`
-Any of `handle`, `theme`, `font`, `accent`, `order`, `find`, `sections` (any of its parts; a part sent replaces that part whole) and `chat` (any of its fields).
+Any of `handle`, `theme`, `font`, `accent`, `design`, `order`, `find`, `sections` (any of its parts; a part sent replaces that part whole) and `chat` (any of its fields).
 - `handle`: lower-cased; 3 to 30 of `a-z 0-9 -`, starting and ending with a letter or a number, no `--`.
   Reserved words (`admin`, `api`, `app`, `blog`, `help`, `login`, `support`, `www`, `flexmywork`, `flexa` and
   the like): 422 `"That handle is not available."`. Taken by someone else: 422, the same line. Changing the
   handle gives the old one up at once (anyone may then take it). `""` gives the handle up and unpublishes.
 - An id in `items` that is not one of the person's is dropped without an error (a malformed one is 422).
+- `design` replaces the whole design. It is checked by the same code as a site file (`checkDesign`): one name or value we do not know is 422
+  and nothing is saved. A section with `show: false` in it is left out of the public copy; a design can never show what `sections` hides.
 Answer `{ ok, site, preview }`. When the site is published, the public page is rewritten in the same call.
 
 ### `POST site-publish`
@@ -589,10 +598,10 @@ More than 120 reads a minute on one warm function: 429 `"Too many readers just n
 type PublicProject = { name: string; about: string; tech: string[]; links: string[];
   // only when projects have pages, and never for a confidential company's:
   slug?: string; role?: string; summary?: string; highlights?: string[]; outcome?: string; start?: string; end?: string;
-  status?: string; teamSize?: number; linkNames?: string[]; cover?: string; images?: { src: string; caption: string }[] };
+  status?: string; teamSize?: number; linkNames?: string[]; cover?: string; images?: { src: string; caption: string; alt?: string }[] };
 type PublicPage = {
-  handle: string; theme: Theme; font: Font; accent: Accent; order: Part[]; find: boolean; name: string; headline: string; place: string;
-  photo?: string; resume?: string;     // addresses under /p/media/
+  handle: string; theme: Theme; font: Font; accent: Accent; order: Part[]; design?: Design /* only when there is one */; find: boolean; name: string; headline: string; place: string;
+  photo?: string; photoAlt?: string; top?: string; topAlt?: string; resume?: string;     // addresses under /p/media/
   open?: { looking: string }; contact: boolean;
   education: { school: string; degree: string; start: string; end: string }[]; certificates: { name: string; date: string }[];
   about: string;                       // "" when not shown
@@ -670,9 +679,12 @@ Answer `{ ok, watch }`. Unknown `id`: 400 `"That watch is no longer here."`.
 { "ok": true, "watch": Watch, "result": "ok", "found": 14, "matches": 3, "fresh": [Finding],
   "message": "14 openings listed, 3 match what you want, 1 of them new." }
 ```
+- When the link is one of Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee, or the page points at one, the list is read
+  from that system's own open JSON (`src/boards.mjs`: fixed hosts, only the company's short name comes from outside), with a `place` for
+  each opening. At most two addresses are read: the page and that list. When the list fails, the page's own links are used.
 - Job titles and their links are taken from the page's links and from JSON-LD `JobPosting` blocks. A link is
   kept only when it is `https` and on the page's own site or a well-known applicant system (Greenhouse, Lever,
-  Ashby, Workable, Workday, SmartRecruiters and the like). **No link is followed**: one page is read, once.
+  Ashby, Workable, Workday, SmartRecruiters and the like). **No other link is followed.**
 - Score: the best share of a wanted title's words found in the job's title, as 0 to 100, plus 10 for each
   keyword found (100 at most). `match` is `score >= 50`; with no titles and no keywords every opening matches.
 - `fresh`: the matches that were not in the findings before this check. An opening is known by its title
@@ -877,7 +889,8 @@ else works.
 
 The editor's document (`apps/app/src/data/resume-doc.ts`, type `Doc`) saved to the account. The API keeps the
 document **as it is given**: it does not read its sections or change them. It checks only that it is a JSON
-object, not too large (200 KB as JSON), not too deep (12 levels), and that no text in it holds a real key.
+object, not too large (200 KB as JSON), not too deep (12 levels), and that no text in it holds a real key. One field is read: `header.photo`, when it is there, must be a small whole
+JPEG as `data:image/jpeg;base64,...` (60,000 characters at most), else 422. A picture anywhere else in the document is refused.
 
 ```
 ResumeMeta { id, name, rev, bytes, createdAt, updatedAt }   // id is made by the server; updatedAt is ISO text

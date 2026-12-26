@@ -12,7 +12,8 @@ import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/for
 import { GalleryEditor, type Picture } from '@/components/gallery';
 import { Icon } from '@/components/icon';
 import { EntryRow } from '@/components/log';
-import { Drop, IconButton, MenuItem } from '@/components/popover';
+import { IconButton } from '@/components/popover';
+import { Select } from '@/components/picker';
 import { SkillIcon } from '@/components/skill-icon';
 import { Button, Card, Check, Done, Field, Label, More, Notice, Pill, Row, Screen, Segmented, Split, Stat, T, Warn } from '@/components/ui';
 import { siteApi, type Site } from '@/components/website/site';
@@ -104,11 +105,7 @@ function ProjectEditor({ full, companyId, canUpload, onDone, onCancel }: { full?
       </View>
       <Row gap={Spacing.three} style={styles.top}>
         <View style={styles.pick}>
-          <T size="xs" tone="soft">Where it belongs</T>
-          <Drop icon={company ? 'briefcase' : 'coffee'} hint="Where it belongs" width={280} label={company?.name ?? 'Side project'} menu={(close) => <>
-            <MenuItem icon="coffee" selected={!f.companyId} note="Your own, not a company's" onPress={() => { set({ companyId: '' }); close(); }}>Side project</MenuItem>
-            {work.companies.map((c) => <MenuItem key={c.id} icon={c.confidential ? 'lock' : 'briefcase'} selected={f.companyId === c.id} onPress={() => { set({ companyId: c.id }); close(); }}>{c.name}</MenuItem>)}
-          </>} />
+          <Select label="Where it belongs" icon={company ? 'briefcase' : 'coffee'} none="Side project, your own" value={f.companyId} options={work.companies.map((c) => ({ id: c.id, label: c.name, note: c.role }))} onChange={(companyId) => set({ companyId })} />
         </View>
         <Choice label="Status" none="Not said" options={PROJECT_STATUS} names={(s) => STATUS_NAME[s]} value={f.status} onChange={(status) => set({ status })} />
       </Row>

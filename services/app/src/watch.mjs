@@ -9,10 +9,11 @@ import { room } from "./plan-gate.mjs";
 import { kind, idOf } from "./work.mjs";
 import { checkUrl } from "./fetch.mjs";
 import { openings, fit } from "./careers.mjs";
+import { boardOf, boardIn, boardOpenings } from "./boards.mjs";
 import { note } from "./notes.mjs";
 
 const GONE = "That watch is no longer here.";
-const EMPTY = "We could not read any openings on that page. Some careers pages draw their list with scripts, which we do not run. Try the link of the list itself.";
+const EMPTY = "We could not read any openings on that page. Some careers pages draw their list with scripts, which we do not run. If their job pages are on Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee, paste that link here instead.";
 const order = (a, b) => Number(b.match) - Number(a.match) || b.score - a.score || a.title.localeCompare(b.title);
 export const watchWire = (r) => ({ id: r.id, company: r.company, url: r.url || "", titles: r.titles || [], keywords: r.keywords || [], findings: [...(r.findings || [])].sort(order),
   lastChecked: r.lastChecked || "", lastResult: r.lastResult || "", createdAt: r.createdAt, updatedAt: r.updatedAt });
@@ -38,6 +39,17 @@ export const watchRemove = async (ctx, body) => { await watches.remove(ctx, body
 
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** The openings behind a careers link: from the hiring system's own list when there is one, else from the page itself. */
+export async function readOpenings(deps, url) {
+  const list = async (board) => boardOpenings(board, (await deps.fetchBoard(board.list)).text, url);
+  const direct = boardOf(url);
+  if (direct) { const found = await list(direct).catch(() => []); if (found.length) return found; }
+  const page = await deps.fetchPage(url), own = openings(page.html, page.url), board = direct ? null : boardIn(page.html);
+  if (!board) return own;
+  const found = await list(board).catch(() => []);   // the page's own links are still good when the list is not
+  return found.length >= own.length ? found : own;
+}
+
 export async function watchCheck(ctx, body) {
   const { db, sub, deps } = ctx, id = idOf(body, GONE);
   const row = await get(db, sub, `WATCH#${id}`);
@@ -45,13 +57,13 @@ export async function watchCheck(ctx, body) {
   if (!row.url) throw new Refused("Add the careers page link first.");
   checkUrl(row.url);
   if (!(await bump(db, sub, "checks", LIMITS.watchChecksPerDay))) throw new Refused(`That is ${LIMITS.watchChecksPerDay} checks today, which is the limit. Check again tomorrow.`, 429);
-  let page;
-  try { page = await deps.fetchPage(row.url); }
+  let listed;
+  try { listed = await readOpenings(deps, row.url); }
   catch (err) {
     if (err instanceof Refused) throw new Refused(err.message.replace(" Paste the job text instead.", ""), err.status);   // that advice is for a pasted job link
     throw err;
   }
-  const listed = openings(page.html, page.url), now = new Date().toISOString(), day = now.slice(0, 10);
+  const now = new Date().toISOString(), day = now.slice(0, 10);
   if (!listed.length) {
     const saved = await patch(db, sub, `WATCH#${id}`, { lastChecked: now, lastResult: "empty" }, { mustExist: true });
     if (!saved) throw new Refused(GONE, 400);
@@ -59,7 +71,7 @@ export async function watchCheck(ctx, body) {
   }
   const key = (f) => f.title.toLowerCase();   // an opening is known by its title: a link may be used again for another role
   const before = new Map((row.findings || []).map((f) => [key(f), f]));
-  const all = listed.map((o) => scored({ title: o.title, url: o.url, firstSeen: before.get(key(o))?.firstSeen || day, lastSeen: day }, row)).sort(order);
+  const all = listed.map((o) => scored({ title: o.title, url: o.url, ...(o.place ? { place: o.place } : {}), firstSeen: before.get(key(o))?.firstSeen || day, lastSeen: day }, row)).sort(order);
   const fresh = all.filter((f) => f.match && !before.has(key(f)));
   const saved = await patch(db, sub, `WATCH#${id}`, { findings: all.slice(0, LIMITS.watchFindings), lastChecked: now, lastResult: "ok" }, { mustExist: true });
   if (!saved) throw new Refused(GONE, 400);
