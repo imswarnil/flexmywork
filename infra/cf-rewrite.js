@@ -36,7 +36,7 @@ function handler(event) {
   var taken = NAMES.length === 0;
 
   // Not permanent (302), so a browser never keeps it for good.
-  if (parts[0] === 'p' && parts.length > 1 && parts.length < 4 && isHandle(parts[1]) && parts[1] !== 'media' && !taken && (site || host === 'app.flexmywork.com')) {
+  if (parts[0] === 'p' && parts.length > 1 && parts.length < 4 && isHandle(parts[1]) && parts[1] !== 'media' && uri.indexOf('.') === -1 && !taken && (site || host === 'app.flexmywork.com')) {
     return goTo('https://' + (site ? host : 'flexmywork.com') + '/' + parts[1] + (parts.length === 3 && /^[a-z0-9-]+$/.test(parts[2]) ? '#project-' + parts[2] : ''), 302, 'Found');
   }
   if (site && !taken && parts.length === 1 && isHandle(parts[0]) && NAMES.indexOf(parts[0]) === -1) {
