@@ -64,7 +64,7 @@ self-host, paid hosted version.
   secret check: `src/check.mjs`. Never log entry text, names or ids. Tests: `pnpm --filter @flexmywork/app-api test`.
   Created once with `infra/create-app-api.sh`, published with `scripts/deploy-app-api.sh`.
   It also holds companies, projects, skills, saved jobs, an imported resume, search and export; every route is in
-  `services/app/API.md`. It reads one public page when a person pastes a job link (`src/fetch.mjs`: https only, public
+  `services/app/API.md`. The app asks for a page's reads in one call (`POST read`, up to 12): add new reads there, not as extra calls. It reads one public page when a person pastes a job link (`src/fetch.mjs`: https only, public
   addresses only, checked again on every redirect; do not loosen it). Entries get an embedding from one Bedrock model
   when that is switched on (`src/embed.mjs`); private entries and confidential companies are never sent. Counts of
   routes used go to CloudWatch (`Flexmywork/App`), names only. Settings: `scripts/set-app-key.sh`.
