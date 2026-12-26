@@ -29,7 +29,7 @@ export default function Connect() {
       <Label>Good to know</Label>
       {used && <T size="sm">{used.lastUsed ? `Last used ${new Date(used.lastUsed).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. ${used.today} ${used.today === 1 ? 'request' : 'requests'} today.` : 'Claude has not used your Flexmywork yet.'}</T>}
       <T size="sm" tone="soft">What Claude receives is kept and handled by Anthropic under your own Claude account and its settings. We keep the time of the last use and the number of requests a day, not what was asked.</T>
-      <T size="sm" tone="soft">To disconnect, open Connectors in Claude, choose Flexmywork and disconnect. Your log does not change. With every part switched off here, Claude gets your profile and nothing else.</T>
+      <T size="sm" tone="soft">To disconnect, press Disconnect under Connections, or do it in Claude. Your log does not change. With every part switched off here, Claude gets your profile and nothing else.</T>
       <Outside href={`${config.site}/privacy`}>Privacy</Outside>
     </Card>
   );
@@ -45,7 +45,7 @@ export default function Connect() {
           <CopyLine main text={CONNECTOR_URL} what="the address" />
           <Step n={1}>Press Open Claude. Your browser goes to Claude with the name and the address filled in.</Step>
           <Step n={2}>Press Add there, then Connect.</Step>
-          <Step n={3}>Sign in to Flexmywork as usual, with your password and the emailed code.</Step>
+          <Step n={3}>Sign in to Flexmywork if you are asked to, then press Allow.</Step>
           <Row><Button icon="external-link" onPress={() => { Linking.openURL(OPEN_CLAUDE).catch(() => {}); }}>Open Claude</Button></Row>
           {!c.live && <T size="sm" tone="soft">You are looking around as a guest, so there is no account to connect yet. Sign in first.</T>}
           <T size="xs" tone="soft">Button not working? In Claude open Customize, Connectors, Add, Add custom connector, and paste the address. On a Team or Enterprise plan an owner adds it first.</T>
@@ -53,12 +53,6 @@ export default function Connect() {
             <T size="sm" tone="soft">Run this once, then type /mcp in Claude Code and choose flexmywork to sign in.</T>
             <CopyLine text={CLAUDE_CODE} what="the Claude Code command" />
           </Fold>
-          {!!config.connectorClient && (
-            <Fold title="If Claude asks for a client id">
-              <T size="sm" tone="soft">Usually it does not. If it does, open Advanced settings, paste this as the OAuth Client ID and leave the secret empty. It is an identifier, not a password.</T>
-              <CopyLine text={config.connectorClient} what="the client id" />
-            </Fold>
-          )}
         </Card>
         {c.failed ? <Notice error={c.failed} onRetry={c.reload} /> : !c.state ? <Notice loading>Loading what Claude can see.</Notice> : <Preview info={c.state} entries={c.state.entries} />}
         <Card>

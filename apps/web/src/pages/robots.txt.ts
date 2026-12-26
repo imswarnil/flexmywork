@@ -4,6 +4,8 @@ import type { APIRoute } from 'astro';
 
 const live = (import.meta.env.PUBLIC_SITE_ENV ?? 'production') === 'production';
 
+// /api/public? is what draws a person's page (flexmywork.com/<handle>). A search engine must be able to read it to see
+// whether that person wants to be found: the page itself says so, noindex unless they said yes.
 const production = `# Flexmywork: everyone is welcome, search engines and AI assistants alike.
 # A short description of the site for assistants: https://flexmywork.com/llms.txt
 User-agent: *
@@ -11,6 +13,7 @@ Allow: /
 Disallow: /brand/
 Disallow: /unsubscribe
 Disallow: /api/
+Allow: /api/public?
 
 # Named so there is no doubt: search engines, AI crawlers and assistants may read and quote this site.
 User-agent: Googlebot
@@ -35,6 +38,7 @@ Allow: /
 Disallow: /brand/
 Disallow: /unsubscribe
 Disallow: /api/
+Allow: /api/public?
 
 Sitemap: https://flexmywork.com/sitemap-index.xml
 `;

@@ -61,7 +61,7 @@ export default [
     input: { text: text("What was done, in one to three plain sentences.", LIMITS.entryText), kind: KIND, date: text(`The day it happened, ${DAY}. Default: today.`), project: text("The project's name.", LIMITS.project),
       tags: texts("Short tags: letters, numbers and dashes.", LIMITS.tags), skills: texts("Skills it shows.", LIMITS.entrySkills), links: texts("Web addresses.", LIMITS.links), private: yes("true: only the person sees it.") }, required: ["text"],
     async run(ctx, a) {
-      const { entry } = await entryWrite(ctx.full, { ...sent(a, ["text", "kind", "date", "skills", "links"]), tags: tagsIn(a.tags), ...(a.project ? await projectFields(ctx, a.project) : {}), ...ownPrivate(a) }, "claude");
+      const { entry } = await entryWrite(ctx.full, { ...sent(a, ["text", "kind", "date", "skills", "links"]), tags: tagsIn(a.tags), ...(a.project ? await projectFields(ctx, a.project) : {}), ...ownPrivate(a) }, ctx.source);
       return { added: entryOut(entry, await work(ctx.full)) };
     },
     route: () => ["entry", {}],
@@ -82,12 +82,12 @@ export default [
   },
   {
     name: "remove_entry", title: "Take back an entry", area: "log", writes: true, destructive: true,
-    description: "Removes an entry that was added from Claude in the last 24 hours, for example one added by mistake. Any other entry is removed in the app.",
+    description: "Removes an entry that was added from Claude or another connected app in the last 24 hours, for example one added by mistake. Any other entry is removed in the app.",
     input: { id: text("The entry's id.") }, required: ["id"],
     async run(ctx, a) {
       const row = typeof a.id === "string" && ID.test(a.id) ? await get(ctx.db, ctx.sub, `ENTRY#${a.id}`) : null;
       if (!row) throw new Refused(GONE);
-      if (row.source !== "claude" || !(Date.now() - Date.parse(row.createdAt) < 86400000)) throw new Refused("Only an entry added from Claude in the last 24 hours can be removed here. Remove others in the app.");
+      if (!["claude", "api"].includes(row.source) || !(Date.now() - Date.parse(row.createdAt) < 86400000)) throw new Refused("Only an entry added from Claude or another connected app in the last 24 hours can be removed here. Remove others in the app.");
       await entryRemove(ctx.full, { id: a.id });
       return { removed: a.id };
     },

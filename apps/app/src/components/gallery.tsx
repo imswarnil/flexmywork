@@ -96,6 +96,6 @@ const styles = StyleSheet.create({
   lifted: { opacity: 0.45 },
   img: { width: '100%', height: 116 },
   badge: { position: 'absolute', top: 8, left: 8 },
-  caption: { borderTopWidth: 1, paddingVertical: 7, paddingHorizontal: Spacing.two + 2, fontSize: 13, ...({ outlineStyle: 'none' } as object) },
+  caption: { borderTopWidth: 1, paddingVertical: 7, paddingHorizontal: Spacing.two + 2, fontSize: 14.5, ...({ outlineStyle: 'none' } as object) },
   tools: { paddingHorizontal: 4, paddingBottom: 4, flexWrap: 'nowrap' },
 });

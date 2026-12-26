@@ -69,17 +69,17 @@ export function Key({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  side: { width: 248, height: '100%', borderRightWidth: 1, padding: 12, gap: 8 },
+  side: { width: 256, height: '100%', borderRightWidth: 1, padding: 12, gap: 8 },
   sideSmall: { width: 64 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 11, height: 32, paddingHorizontal: 9 },
-  brandText: { fontFamily: Fonts?.display, fontSize: 16.5, fontWeight: 700, letterSpacing: -0.35 },
+  brandText: { fontFamily: Fonts?.display, fontSize: 18, lineHeight: 24, fontWeight: 700, letterSpacing: -0.35 },
   middle: { justifyContent: 'center', paddingHorizontal: 0 },
-  find: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 36, marginVertical: 4, borderWidth: 1, borderRadius: 10, paddingHorizontal: 9 },
+  find: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 38, marginVertical: 4, borderWidth: 1, borderRadius: 10, paddingHorizontal: 9 },
   nav: { flex: 1, marginHorizontal: -12 },
   navInner: { gap: 1, paddingHorizontal: 12, paddingBottom: 12 },
   group: { marginTop: 10, paddingTop: 6, paddingBottom: 6, paddingHorizontal: 10, fontWeight: 500 },
   rule: { height: 1, marginVertical: 8, marginHorizontal: 8 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 11, height: 34, borderRadius: Radius.control, paddingHorizontal: 10 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 11, height: 36, borderRadius: Radius.control, paddingHorizontal: 10 },
   itemSmall: { justifyContent: 'center', paddingHorizontal: 0 },
   over: { borderRadius: Radius.control },
   word: { flex: 1, fontWeight: 500 },
@@ -87,5 +87,5 @@ const styles = StyleSheet.create({
   count: { minWidth: 21, height: 19, borderRadius: 7, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   spot: { position: 'absolute', top: 5, right: 8, width: 8, height: 8, borderRadius: 4 },
   key: { minWidth: 20, height: 20, borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  keyText: { fontSize: 11, lineHeight: 14, fontWeight: 600 },
+  keyText: { fontSize: 12, lineHeight: 15, fontWeight: 600 },
 });

@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 
 import { BACK_KEYS, takeWanted, useSession } from '@/lib/session';
 
-const inAddress = () => { try { const q = new URLSearchParams(location.search); return BACK_KEYS.some((k) => q.has(k)); } catch { return false; } };
+const inAddress = () => { try { if (location.pathname.startsWith('/authorize')) return false; const q = new URLSearchParams(location.search); return BACK_KEYS.some((k) => q.has(k)); } catch { return false; } };
 /** The address as it is, without what the sign-in page added. */
 function cleaned() {
   const q = new URLSearchParams(location.search);
@@ -20,7 +20,8 @@ export function CleanAddress() {
   const params = useGlobalSearchParams();
   const path = usePathname();
   const router = useRouter();
-  const inRouter = BACK_KEYS.some((k) => params[k] !== undefined);
+  // A tool's request to connect carries a `state` of its own, which must stay (components/door/authorize).
+  const inRouter = path !== '/authorize' && BACK_KEYS.some((k) => params[k] !== undefined);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const rest = Object.fromEntries(Object.entries(params).filter(([k]) => !(BACK_KEYS as readonly string[]).includes(k)));

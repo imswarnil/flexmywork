@@ -7,6 +7,7 @@ import AppTabs from '@/components/app-tabs';
 import { CleanAddress } from '@/components/clean-address';
 import { LinkKeys } from '@/components/link-keys';
 import { SignIn } from '@/components/sign-in';
+import { Authorize } from '@/components/door/authorize';
 import { ConsentStrip, GuestStrip } from '@/components/strips';
 import { Welcome } from '@/components/welcome';
 import { InboxProvider } from '@/data/inbox';
@@ -53,6 +54,7 @@ function Counting() {
 const never = () => () => {};
 function Gate() {
   const { status, guest } = useSession();
+  const asking = usePathname() === '/authorize';   // a tool asks to connect: only a signed-in person can answer
   const theme = useTheme();
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   if (!inBrowser) return <View style={{ flex: 1 }} />;
@@ -62,7 +64,7 @@ function Gate() {
       <InboxProvider>
       <Counting />
       <CleanAddress /><LinkKeys />
-      {status === 'in' ? <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={guest ? ['top'] : []}><GuestStrip /><View style={{ flex: 1, minHeight: 0 }}><AppTabs /></View><Welcome /></SafeAreaView> : <SignIn />}
+      {asking ? (status === 'in' && !guest ? <Authorize /> : <SignIn asked />) : status === 'in' ? <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={guest ? ['top'] : []}><GuestStrip /><View style={{ flex: 1, minHeight: 0 }}><AppTabs /></View><Welcome /></SafeAreaView> : <SignIn />}
       <ConsentStrip />
       </InboxProvider>
       </WorkProvider>

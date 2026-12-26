@@ -12,6 +12,8 @@ export function paginate(root: HTMLElement, pageMm: number, marginMm: number): M
   const H = pageMm * MM, margin = marginMm * MM;
   root.style.height = '';
   root.querySelectorAll<HTMLElement>('[data-pushed]').forEach((el) => { el.style.marginTop = ''; el.removeAttribute('data-pushed'); });
+  // Between two contact details stands a small line, but not at the end of a row of them.
+  root.querySelectorAll<HTMLElement>('.rz-contact > li').forEach((li) => { const next = li.nextElementSibling as HTMLElement | null; li.classList.toggle('is-end', !!next && next.offsetTop > li.offsetTop + 2); });
   const box = root.getBoundingClientRect();
   const scale = root.offsetWidth ? box.width / root.offsetWidth || 1 : 1;
   const top = (el: Element) => (el.getBoundingClientRect().top - root.getBoundingClientRect().top) / scale;
@@ -32,8 +34,9 @@ export function paginate(root: HTMLElement, pageMm: number, marginMm: number): M
         while (j > 0 && blocks[j - 1].dataset.keep === 'next' && !blocks[j - 1].hasAttribute('data-pushed') && !blocks[j - 1].closest('[data-pushed]') && Math.floor((top(blocks[j - 1]) + 0.5) / H) === page) j--;
         const first = blocks[j];
         // When it is the first thing in its section, the whole section goes: its box, and a heading that stands beside it.
-        const box = first.closest<HTMLElement>('.rz-sec');
-        const moved = box && flow.contains(box) && box.querySelector('[data-keep]') === first ? box : first;
+        // When it is the first thing in a job, the whole job goes, with the line some templates draw above it.
+        const box = [first.closest<HTMLElement>('.rz-sec'), first.closest<HTMLElement>('.rz-item')].find((x) => x && flow.contains(x) && x.querySelector('[data-keep]') === first);
+        const moved = box ?? first;
         const own = parseFloat(getComputedStyle(moved).marginTop) || 0;
         // On paper the page is ended here for real, and a margin after that end is kept (see "Printing" in resume.css).
         moved.style.setProperty('--rz-from-top', `${margin - (top(first) - top(moved))}px`);

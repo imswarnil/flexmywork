@@ -66,7 +66,7 @@ function NextJob({ glance }: { glance: Glance }) {
   const any = stages.some(([, n]) => n > 0);
   return (
     <Panel icon="target" title="Next job" note={any ? undefined : 'Save a job from its link and keep track of where it stands.'} action={any ? <Link href="/jobs"><More>Jobs</More></Link> : undefined}>
-      {any && <View style={styles.stages}>{stages.map(([name, n]) => <View key={name} style={[styles.stage, { backgroundColor: theme.sunken }]}><T size="xl" bold mono style={n === 0 && { color: theme.faint }}>{n}</T><T size="xs" tone="soft">{name}</T></View>)}</View>}
+      {any && <View style={styles.stages}>{stages.map(([name, n]) => <View key={name} style={[styles.stage, { backgroundColor: theme.sunken }]}><T size="xl" bold mono style={n === 0 && { color: theme.faint }}>{n}</T><T size="xs" tone="soft" numberOfLines={1} style={styles.stageName}>{name}</T></View>)}</View>}
       <Row><Link href={{ pathname: '/jobs', params: { view: 'find-by-link' } }} asChild><Button quiet icon="link">Add a job by link</Button></Link><Link href="/roadmap" asChild><Button quiet icon="map">Your plan</Button></Link></Row>
     </Panel>
   );
@@ -113,6 +113,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   stats: { alignItems: 'stretch' },
   go: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: Radius.control },
+  stageName: { fontSize: 12.5 },
   stages: { flexDirection: 'row', gap: 6 },
-  stage: { flex: 1, minWidth: 0, borderRadius: Radius.control, paddingVertical: 8, paddingHorizontal: 10 },
+  stage: { flex: 1, minWidth: 0, borderRadius: Radius.control, paddingVertical: 8, paddingHorizontal: 7 },
 });

@@ -5,7 +5,10 @@
 // typed by them, or it is one of their own log entries, word for word, with the day it was logged.
 import { track } from '@/lib/analytics';
 
+import { arranged, themeId, themeOf, type ThemeId } from './resume-templates';
 import type { Kind } from './sample';
+
+export { THEMES, arranged, inOrder, themeOf, type Theme, type ThemeId } from './resume-templates';
 
 // ---- What we know about the person (from the profile, companies, projects, skills and the log) ----
 
@@ -48,7 +51,6 @@ export type SecStyle = { title?: TitleStyle; space?: Spacing; dates?: boolean; c
 export type Sec = { id: string; kind: SectionKind; title: string; hidden?: boolean; column: Column; text: string; items: Item[]; bullets: Bullet[]; variant?: string; style?: SecStyle; size?: number };
 export type Header = { name: string; title: string; contact: Bullet[] };
 
-export type ThemeId = 'classic' | 'modern' | 'sidebar' | 'compact' | 'editorial' | 'mono' | 'bold' | 'minimal' | 'timeline' | 'executive' | 'duo' | 'cards' | 'swiss';
 export type Paper = 'a4' | 'letter';
 export type DateFormat = 'short' | 'long' | 'numbers' | 'year';
 export type BulletStyle = 'dot' | 'dash' | 'square' | 'arrow' | 'none';
@@ -60,7 +62,7 @@ export type Design = {
 };
 /** The job a version was made for. Its words are kept so the match can be seen again. */
 export type ForJob = { id?: string; title: string; company: string; text: string; asks?: string[] };
-/** `v` is the shape: 2 since the looks were redrawn. An older one is brought up to date when it is read. */
+/** `v` is the shape: 2 since the looks were redrawn, 3 since they became the templates (resume-templates.ts). An older one is brought up to date when it is read. */
 export type Doc = { id: string; name: string; updatedAt: number; header: Header; sections: Sec[]; design: Design; job?: ForJob; v?: number };
 /** What is picked on the page: a section (`sec` is "header" for the top of the page), a job in it, or one line. */
 export type Sel = { sec: string; item?: string; line?: string };
@@ -102,37 +104,22 @@ export const PAIRINGS: Pairing[] = [
   { id: 'mono', name: 'JetBrains Mono', head: 'jetbrains', body: 'jetbrains', says: 'Plain text, for people who live in a terminal.', scale: 0.88 },
   { id: 'bold', name: 'Space Grotesk and Inter', head: 'space', body: 'inter', says: 'Confident headings, quiet text.', scale: 0.97 },
   { id: 'warm', name: 'Lora and Hanken', head: 'lora', body: 'hanken', says: 'Warm and personal.', scale: 1 },
+  { id: 'serif', name: 'Source Serif', head: 'source-serif', body: 'source-serif', says: 'Formal and easy to read. One serif throughout.', scale: 1 },
+  { id: 'sans', name: 'Source Sans', head: 'source-sans', body: 'source-sans', says: 'Open and quiet. One sans throughout.', scale: 1.04 },
   { id: 'classic', name: 'EB Garamond', head: 'garamond', body: 'garamond', says: 'Traditional. Law, research, teaching.', scale: 1.12 },
 ];
 export const pairing = (id: string) => PAIRINGS.find((p) => p.id === id) ?? PAIRINGS[0];
 export const fontsOf = (id: string) => { const p = pairing(id); return { head: family(p.head).css, body: family(p.body).css, scale: p.scale }; };
 
-// ---- Looks ----
+// ---- Templates (what each one is: resume-templates.ts) ----
 
 /** How the head of a job is set: title over company, company over title, all on one line, or dates in a column of their own. */
 export type HeadStyle = 'stack' | 'org' | 'line' | 'left';
-export type Theme = { id: ThemeId; name: string; says: string; columns: 1 | 2; side?: 'left' | 'right'; head: HeadStyle; set: Partial<Design> };
-export const THEMES: Theme[] = [
-  { id: 'classic', name: 'Classic', says: 'Centred serif with ruled headings. Law, finance, teaching.', columns: 1, head: 'org', set: { fonts: 'classic', accent: '#14161a', bullets: 'dot', size: 10.5, line: 1.36, margin: 19, gap: 14 } },
-  { id: 'modern', name: 'Modern', says: 'Work on the left, the short facts beside it.', columns: 2, side: 'right', head: 'stack', set: { fonts: 'studio', accent: '#c2410c', bullets: 'dot', size: 10, line: 1.42, margin: 16, gap: 16 } },
-  { id: 'swiss', name: 'Margin', says: 'A large name, headings standing in the margin.', columns: 1, head: 'stack', set: { fonts: 'bold', accent: '#c2410c', bullets: 'dash', size: 10, line: 1.42, margin: 18, gap: 16 } },
-  { id: 'minimal', name: 'Minimal', says: 'No rules, no colour. Only good spacing.', columns: 1, head: 'line', set: { fonts: 'plain', accent: '#475569', bullets: 'dot', size: 10, line: 1.5, margin: 22, gap: 18 } },
-  { id: 'sidebar', name: 'Sidebar', says: 'A dark band holds who you are and what you know.', columns: 2, side: 'left', head: 'stack', set: { fonts: 'plain', accent: '#1d3a4a', bullets: 'dot', size: 10, line: 1.42, margin: 14, gap: 16 } },
-  { id: 'executive', name: 'Executive', says: 'Centred small capitals between fine rules.', columns: 1, head: 'org', set: { fonts: 'calm', accent: '#1e2a5a', bullets: 'dot', size: 10.5, line: 1.4, margin: 20, gap: 16 } },
-  { id: 'timeline', name: 'Timeline', says: 'Dates down the left, joined by a line.', columns: 1, head: 'left', set: { fonts: 'technical', accent: '#0f766e', bullets: 'dot', size: 10, line: 1.42, margin: 17, gap: 16 } },
-  { id: 'bold', name: 'Bold header', says: 'Your name on a full band of colour.', columns: 2, side: 'right', head: 'stack', set: { fonts: 'bold', accent: '#2456c9', bullets: 'square', size: 10, line: 1.42, margin: 16, gap: 16 } },
-  { id: 'editorial', name: 'Editorial', says: 'A large serif name and roomy text, like a printed page.', columns: 1, head: 'stack', set: { fonts: 'editorial', accent: '#8a1c3c', bullets: 'dash', size: 10.5, line: 1.46, margin: 22, gap: 18 } },
-  { id: 'compact', name: 'Compact', says: 'Dense and tidy. A long career on one page.', columns: 1, head: 'line', set: { fonts: 'calm', accent: '#2456c9', bullets: 'dot', size: 9.5, line: 1.3, margin: 14, gap: 10 } },
-  { id: 'duo', name: 'Duo', says: 'Your name across the top, a soft tinted column below.', columns: 2, side: 'left', head: 'stack', set: { fonts: 'warm', accent: '#2f6b3a', bullets: 'dot', size: 10, line: 1.44, margin: 16, gap: 16 } },
-  { id: 'cards', name: 'Banded', says: 'Each heading on a soft strip across the page.', columns: 1, head: 'stack', set: { fonts: 'calm', accent: '#6d3fb0', bullets: 'dot', size: 10, line: 1.42, margin: 17, gap: 14 } },
-  { id: 'mono', name: 'Technical', says: 'One typewriter face, dates in their own column.', columns: 1, head: 'left', set: { fonts: 'mono', accent: '#0f766e', bullets: 'dash', size: 10, line: 1.45, margin: 17, gap: 15 } },
-];
 /** The size, line height, margin and gap each look had before it was redrawn: a resume still on these takes the new ones. */
-const FIRST_SETS: Record<ThemeId, [number, number, number, number]> = {
+const FIRST_SETS: Record<string, [number, number, number, number]> = {
   classic: [10.5, 1.38, 18, 13], modern: [9.5, 1.42, 14, 13], sidebar: [9.5, 1.42, 14, 13], compact: [9, 1.32, 13, 9], editorial: [10, 1.46, 20, 15], mono: [10, 1.45, 16, 13], bold: [9.5, 1.42, 14, 13],
   minimal: [10, 1.5, 22, 16], timeline: [9.5, 1.42, 16, 14], executive: [10, 1.4, 19, 14], duo: [9.5, 1.44, 14, 13], cards: [9.3, 1.4, 12, 9], swiss: [9.5, 1.4, 16, 14],
 };
-export const themeOf = (id: ThemeId) => THEMES.find((t) => t.id === id) ?? THEMES[0];
 export const ACCENT_PRESETS = [
   { name: 'Ink', color: '#14161a' }, { name: 'Graphite', color: '#2f3640' }, { name: 'Slate', color: '#475569' }, { name: 'Navy', color: '#1e2a5a' },
   { name: 'Deep sea', color: '#1d3a4a' }, { name: 'Cobalt', color: '#2456c9' }, { name: 'Teal', color: '#0f766e' }, { name: 'Forest', color: '#2f6b3a' },
@@ -157,9 +144,18 @@ export const DATE_FORMATS: { id: DateFormat; label: string }[] = [{ id: 'short',
 export const BULLET_STYLES: { id: BulletStyle; label: string }[] = [{ id: 'dot', label: 'Dot' }, { id: 'dash', label: 'Dash' }, { id: 'square', label: 'Square' }, { id: 'arrow', label: 'Arrow' }, { id: 'none', label: 'None' }];
 export const LIMITS = { size: [8, 12, 0.5], line: [1.15, 1.7, 0.01], margin: [8, 26, 1], gap: [6, 22, 1] } as const;
 
-const BASE: Design = { theme: 'classic', paper: 'a4', accent: '#14161a', fonts: 'classic', size: 10.5, line: 1.38, margin: 18, gap: 13, dates: 'short', bullets: 'dot', icons: false, monogram: false };
-/** A look with everything its theme sets. The paper, the date format and the two switches are kept. */
-export const designFor = (theme: ThemeId, keep?: Design): Design => ({ ...BASE, ...(keep && { paper: keep.paper, dates: keep.dates, icons: keep.icons, monogram: keep.monogram }), ...themeOf(theme).set, theme });
+const BASE: Design = { theme: 'wove', paper: 'a4', accent: '#14161a', fonts: 'classic', size: 10.5, line: 1.38, margin: 18, gap: 13, dates: 'short', bullets: 'dot', icons: false, monogram: false };
+/** A template's own look. The paper and the two switches are the person's and are kept, and so is the way
+ *  dates are written once they chose one themselves. */
+export function designFor(theme: ThemeId, keep?: Design): Design {
+  const own = !!keep && keep.dates !== themeOf(keep.theme).set.dates;
+  return { ...BASE, ...themeOf(theme).set, ...(keep && { paper: keep.paper, icons: keep.icons, monogram: keep.monogram }), ...(own && { dates: keep.dates }), theme };
+}
+/** Puts a resume in a template. The words stay as they are, and so does their order unless it is asked for. */
+export function takeTemplate(doc: Doc, theme: ThemeId, order = false) {
+  doc.design = designFor(theme, doc.design);
+  if (order) doc.sections = arranged(doc.sections, theme);
+}
 
 // ---- Small helpers ----
 
@@ -238,6 +234,8 @@ export function runs(text: string, base: Omit<Run, 't'> = {}): Run[] {
 }
 /** The words alone, for the text file and for telling whether anything was written. */
 export const plain = (text: string) => (/[*[]/.test(text) ? runs(text).map((r) => r.t).join('') : text);
+/** What stands between a title and what follows it on one line: nothing more after a title that ends its own sentence. */
+export const joint = (before: string) => (/[.?!:;,]$/.test(plain(before).trim()) ? ' ' : ', ');
 const said = (text: string | undefined) => !!text && plain(text).trim() !== '';
 
 // ---- The kinds of section ----
@@ -388,15 +386,18 @@ export function numbersIn(doc: Doc): { number: string; line: string }[] {
 const role = (source: Source) => { const own = source.headline.trim(); return own && own.length <= 60 ? own : source.companies.find((c) => !c.end)?.role || source.companies[0]?.role || own; };
 const header = (source: Source): Header => ({ name: source.name, title: role(source), contact: [source.place, ...source.links].filter((t) => t.trim()).map((t) => bullet(t)) });
 
-/** An empty resume with the usual sections, ready to be typed into. Only who the person is comes filled in. */
-export function blankDoc(source: Source, theme: ThemeId = 'classic', name = 'Untitled resume'): Doc {
-  const exp = section('experience');
-  exp.items = [item({ bullets: [bullet(), bullet()] })];
-  const skills = section('skills');
-  skills.bullets = [bullet(), bullet(), bullet()];
-  const edu = section('education');
-  edu.items = [item()];
-  return { id: newId('r'), name, updatedAt: Date.now(), design: designFor(theme), header: { ...header(source), contact: source.place || source.links.length ? header(source).contact : [bullet()] }, sections: [section('summary'), exp, skills, edu], v: 2 };
+/** An empty resume with the sections its template starts with, ready to be typed into. Only who the person is comes filled in. */
+export function blankDoc(source: Source, theme: ThemeId = 'wove', name = 'Untitled resume', paper: Paper = 'a4'): Doc {
+  const t = themeOf(theme), empties = (n: number) => Array.from({ length: n }, () => bullet());
+  const sections = t.starts.map((kind) => {
+    const s = section(kind, t.titles?.[kind]);
+    if (kind === 'achievements') s.variant = 'lines';
+    if (kind === 'skills' && (theme === 'plumbline' || theme === 'gatefold')) s.variant = 'groups';
+    if (KINDS[kind].items) s.items = [item(kind === 'education' ? {} : { bullets: empties(kind === 'experience' ? 2 : 1) })];
+    else if (KINDS[kind].list && !KINDS[kind].text) s.bullets = empties(kind === 'skills' || kind === 'achievements' ? 3 : 2);
+    return s;
+  });
+  return { id: newId('r'), name, updatedAt: Date.now(), design: { ...designFor(theme), paper }, header: { ...header(source), contact: source.place || source.links.length ? header(source).contact : [bullet()] }, sections: arranged(sections, theme), v: 3 };
 }
 
 /** The entries that say the most, in the order they were given: those with a number first, then those of a readable length. */
@@ -408,7 +409,7 @@ function bestOf(entries: SrcEntry[], n: number): SrcEntry[] {
 
 /** A resume filled from what the person has saved: their profile, companies, projects, skills, and for
  *  each job the log entries that say the most, word for word. `perJob` is how many entries each job starts with. */
-export function docFromLog(source: Source, theme: ThemeId = 'modern', name = 'From my log', perJob = 4): Doc {
+export function docFromLog(source: Source, theme: ThemeId = 'wove', name = 'From my log', perJob = 4, paper: Paper = 'a4'): Doc {
   const summary = section('summary');
   summary.text = source.about.trim();
   const work = section('experience');
@@ -427,7 +428,7 @@ export function docFromLog(source: Source, theme: ThemeId = 'modern', name = 'Fr
   skills.bullets = source.skills.map((s) => bullet(s));
   const edu = makeSection('education', source);
   const sections = [summary, work, side, skills, edu, makeSection('certificates', source), makeSection('languages', source)].filter((s) => s.kind === 'education' || s.kind === 'experience' || !isEmpty(s));
-  return { id: newId('r'), name, updatedAt: Date.now(), design: designFor(theme), header: header(source), sections, v: 2 };
+  return { id: newId('r'), name, updatedAt: Date.now(), design: { ...designFor(theme), paper }, header: header(source), sections: arranged(sections, theme), v: 3 };
 }
 /** A version of a resume for one job, named after it. */
 export function versionFor(doc: Doc, job: ForJob): Doc {
@@ -572,7 +573,7 @@ export function toText(doc: Doc): string {
     if (hasText(s.kind) && p(s.text)) out.push(p(s.text));
     if (hasItems(s.kind)) {
       s.items.filter(itemSaid).forEach((it, n) => {
-        const head = [p(it.title), p(it.org)].filter(Boolean).join(', ');
+        const head = [p(it.title), p(it.org)].filter(Boolean).join(joint(it.title));
         const meta = [p(it.place), showDates ? showRange(it, doc.design.dates) : ''].filter(Boolean).join(' | ');
         if (n) out.push('');
         if (head) out.push(head);
@@ -595,7 +596,7 @@ export function toText(doc: Doc): string {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 /** What the file is called: whose it is, then which one. "Asha Rao, Staff Engineer". */
-export const printName = (doc: Doc) => [plain(doc.header.name).trim(), /^(untitled|from my log|general)\b/i.test(doc.name) ? 'resume' : doc.name.trim()].filter(Boolean).join(', ').replace(/[\\/:*?"<>|]+/g, ' ') || 'Resume';
+export const printName = (doc: Doc) => [plain(doc.header.name).trim(), /^(untitled|from my log|general|my resume)\b/i.test(doc.name) ? 'resume' : doc.name.trim()].filter(Boolean).join(', ').replace(/[\\/:*?"<>|]+/g, ' ') || 'Resume';
 export const fileName = (doc: Doc) => (doc.name.trim() || 'resume').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'resume';
 
 // ---- Where a person's resumes live, with undo ----
@@ -650,12 +651,13 @@ type Kept = { list: Doc[]; openId: string | null; remote: Record<string, Link>; 
 export function wholeDoc(d: unknown): Doc | null {
   const x = d as Partial<Doc> | null;
   if (!x || typeof x !== 'object' || !x.header || !Array.isArray(x.sections)) return null;
-  const kinds = new Set<string>(SECTION_KINDS), theme = THEMES.some((t) => t.id === x.design?.theme) ? x.design!.theme : 'classic', was = { ...x.design } as Partial<Design>;
+  const kinds = new Set<string>(SECTION_KINDS), old: unknown = x.design?.theme, theme = themeId(old), was = { ...x.design } as Partial<Design>;
   // The looks were redrawn at new sizes. Whatever the person had not changed moves with its look.
-  if (!x.v) { const [size, line, margin, gap] = FIRST_SETS[theme]; if (was.size === size) delete was.size; if (was.line === line) delete was.line; if (was.margin === margin) delete was.margin; if (was.gap === gap) delete was.gap; }
+  const first = !x.v && typeof old === 'string' && Object.hasOwn(FIRST_SETS, old) ? FIRST_SETS[old] : null;
+  if (first) { const [size, line, margin, gap] = first; if (was.size === size) delete was.size; if (was.line === line) delete was.line; if (was.margin === margin) delete was.margin; if (was.gap === gap) delete was.gap; }
   const job = x.job && typeof x.job === 'object' ? { id: x.job.id, title: x.job.title ?? '', company: x.job.company ?? '', text: x.job.text ?? '', asks: Array.isArray(x.job.asks) ? x.job.asks : undefined } : undefined;
   return {
-    v: 2, ...(job && { job }),
+    v: 3, ...(job && { job }),
     id: typeof x.id === 'string' && x.id ? x.id : newId('r'), name: typeof x.name === 'string' ? x.name : 'Resume', updatedAt: Number(x.updatedAt) || Date.now(),
     header: { name: x.header.name ?? '', title: x.header.title ?? '', contact: Array.isArray(x.header.contact) ? x.header.contact : [] },
     sections: x.sections.filter((s) => s && kinds.has(s.kind)).map((s) => ({ ...s, title: s.title ?? '', text: s.text ?? '', items: (s.items ?? []).map((i) => ({ ...i, bullets: i.bullets ?? [] })), bullets: s.bullets ?? [], column: s.column === 'side' ? 'side' : 'main' })),

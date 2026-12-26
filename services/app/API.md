@@ -25,6 +25,10 @@ This file is the contract. If the code and this file disagree, that is a bug: fi
 
 Never 403 or 404 (CloudFront turns those into a page).
 
+- **Several GETs at once:** `POST read` with `{ "get": ["me", "jobs", "resume-doc?id=..."] }`, up to 12, answers
+  `{ ok, answers: [{ status, body }] }` in the same order; each `body` is what that GET would have answered. Everything but `export`.
+  The app does this by itself (`apps/app/src/lib/api.ts`): what is asked for in the same moment goes as one call, because all people
+  together share a set number of calls at one instant.
 - **Ids** are made by the server. Entries, companies, projects and jobs: `20261225T101500123Z-1a2b3c4d5e6f`
   (the time it was made, then random), so they sort by time. A skill's id is 16 hex characters made from its name.
 - **Text** is trimmed, unseen characters are dropped, and anything that holds a real key (AWS, Stripe, GitHub,
@@ -37,6 +41,7 @@ Never 403 or 404 (CloudFront turns those into a page).
   the interview preparation, the careers check, the resume reader and `ask` are plain rules over the person's own
   rows: every count, date and line they answer comes from something the person wrote or saved.
 - **Two routes need no sign-in:** `GET public` (a published page) and `POST forget-visitor`. Every other route does.
+- **`oauth/*` and `v1/*`** are for other tools and follow their own rules: see "Other tools" at the end.
 
 Routes at a glance:
 
@@ -61,12 +66,13 @@ Routes at a glance:
 | Notifications | `notifications` | `notifications-read` |
 | Support | `support` | `support`, `support-read` |
 | Steps of a visit | | `signal`, `forget-visitor` (no sign-in) |
+| Other tools | `connections` | `consent-look`, `consent-answer`, `connection-remove`, `key`, `key-remove`, `dev-app`, `dev-app-secret`, `dev-app-remove` |
 
 ## Plans
 `GET billing` → `{ ok, plan: "free" | "pro", by: "" | "owner" | "dodo", state, period, periodEnd, until, renews, canManage, limitsOn, limits: [{ id, what, bytes, used, max, free, pro }] }`.
 `state`: `none`, `given`, `active`, `cancelling`, `cancelled`, `late`, `paused`, `expired`, `failed`, `refunded`, `disputed`, `ended`. Never an id.
 The numbers are in `src/plan-limits.mjs`, the check in `src/plan-gate.mjs`, the row in `services/DATA.md` section 6. They count only when the
-function's setting `PLAN_LIMITS` is `on`; until then the fixed limits below hold alone.
+function's setting `PLAN_LIMITS` is `on`; until then the fixed limits below hold alone. `test/cost.test.mjs` fails when a plan could cost more than a quarter of its price.
 
 When adding one more would pass the plan's limit: 422 with `code: "plan"`, `limit` (`resumes`, `imports`, `fileBytes`, `dreamRoles`,
 `siteQuestions`, `claudeCalls`), `plan`, `max` and `pro`, beside the line to show. Only adding is refused: what is there can always be read,
@@ -140,6 +146,7 @@ Everything the person has, as one object. No vectors, no keys.
   "planDone": { "<step id>": "<time>" }, "prepare": [{ "jobId": "", "notes": {}, "checks": {} }],
   "support": [SupportMessage],
   "files": [File], "goals": [Goal], "claude": ClaudeSettings | null, "resumes": [Resume],
+  "access": { "connections": [Connection], "keys": [Key], "apps": [App] },
   "next": null }
 ```
 If the log is very large the answer stops near 4 MB of entries and `next` is an entry id: call
@@ -147,15 +154,15 @@ If the log is very large the answer stops near 4 MB of entries and `next` is an 
 The export is the person's own copy, so confidential company names are in it as they typed them.
 `files` says what each file is, never its bytes or an address: read one with `GET file`. `resumes` hold their
 documents while they fit in about 2 MB of the answer; one that does not fit has `doc: null` and is read with
-`GET resume-doc`.
+`GET resume-doc`. `access` says which tools, API keys and apps there are, never a secret or its hash.
 
 ### `POST account-remove`
 Body: `{ "confirm": "delete my account" }` exactly; anything else is 422.
-Deletes every row of this person: profile, entries, companies, projects, skills, jobs, resume, counters,
+First every connection, API key and app of theirs, so no tool can call any more. Then every row of this person: profile, entries, companies, projects, skills, jobs, resume, counters,
 documents, watches, notifications, notes, goals, resume documents, the site (the public page comes down and the
-handle is free again), their support chat in the support table, and first of all every file's bytes in the
+handle is free again), their support chat in the support table, and before the other rows every file's bytes in the
 files bucket (a file's row goes only after its bytes; when storage cannot be reached the answer is
-`done: false, next: "again"` and nothing else has been removed yet).
+`done: false, next: "again"` and nothing else but the connections has been removed yet).
 Before that it takes the app's fields off the person's row in the master table and deletes the steps of the
 browsers tied to it. The row itself stays (they may be on the list, or have written to us).
 Answer: `{ ok: true, done: true, next: "sign-out" }`. With a very large log one call may run out of time and
@@ -187,7 +194,7 @@ Answer: `{ ok: true, done }`; with `done: false`, call it again.
 type Entry = {
   id: string; date: string /* yyyy-mm-dd */; text: string; kind: "shipped" | "learned" | "helped";
   tags: string[]; links: string[]; project?: string /* free text */; projectId?: string; skills: string[];
-  gif?: string; private: boolean; source: "app" | "claude" | "resume"; createdAt: string; updatedAt: string;
+  gif?: string; private: boolean; source: "app" | "claude" | "api" | "resume"; createdAt: string; updatedAt: string;
   companyId?: string;                      // set on an entry read from a resume, which may have a company and no project
   dateFrom?: string; dateTo?: string;      // months ("2019-08" or "2019") an entry read from a resume lies between; dateTo "" is now. When dateFrom is there,
                                            // `date` is only a place to sort by: never show it as a day or count it as one
@@ -513,7 +520,8 @@ that is not theirs: 422 `"That folder is no longer here."` / `"That company is n
 
 ## Website (the public profile)
 
-One page per person at a handle they choose. Nothing is public until they publish, and only what they chose.
+One page per person, `https://flexmywork.com/<handle>`, at a handle they choose. The names nobody can have are the list in
+`src/names.mjs`. Nothing is public until they publish, and only what they chose.
 
 ```ts
 type Theme = "paper" | "ink" | "mono" | "serif" | "bold" | "grid" | "side" | "poster";
@@ -535,7 +543,7 @@ type Site = {
     certificates: { show: boolean; items: string[] };   // documents of kind "certificate", up to 20: name and year only
     contact: { show: boolean };
     open: { show: boolean; looking: string /* up to 400 */ };   // open to work
-    cases: { show: boolean };          // each project has a page of its own, /p/<handle>/<slug>
+    cases: { show: boolean };          // each project opens in a window over the page, flexmywork.com/<handle>#project-<slug>
     photo: { show: boolean };          // the profile's picture
     pictures: { show: boolean; items: string[] };   // file ids of project pictures, up to 24
     resume: { show: boolean; fileId: string };      // one PDF from the documents
@@ -572,7 +580,8 @@ company confidential, takes effect on the page at once. If that copy cannot be m
 (`published` becomes `false`) rather than left as it was: publish again.
 
 ### `GET public?handle=<handle>` (no sign-in)
-`{ ok: true, page: PublicPage }` with `cache-control: public, max-age=300`. No token is read. A handle that is
+`{ ok: true, page: PublicPage }` with `cache-control: public, max-age=300`. No token is read. On flexmywork.com the answer is kept at the edge for up to a minute
+(`infra/create-public-pages.sh`), so a change shows there within one, and visits inside that minute count once. A handle that is
 unknown, reserved, malformed or not published: 400 `"There is no page here."` (one answer for all of them).
 More than 120 reads a minute on one warm function: 429 `"Too many readers just now. Try again in a minute."`.
 
@@ -620,7 +629,7 @@ Off until `SITECHAT_KEY` is set (`infra/create-sitechat-table.sh`). One request 
 - `public-ask { handle, q }` → `{ ok, answer: { kind: "prepared" | "quotes" | "none", items: { kind, text, title?, when?, date?, where?, with?, slug? }[], more }, write }`.
   Matched by `src/siteask.mjs` over the published copy and nothing else: word for word, never made up. The app's preview and try-it box run the same file.
 - `public-write { handle, name, email, company?, text, website, captcha? }` → `{ ok, sent, secret, talk }`. `website` is a trap: filled in, the answer is
-  `{ ok, sent }` and nothing is kept. `secret` opens the talk at `/p/<handle>#talk=<secret>`; it is given once and kept only as a hash.
+  `{ ok, sent }` and nothing is kept. `secret` opens the talk at `https://flexmywork.com/<handle>#talk=<secret>`; it is given once and kept only as a hash.
 - `public-talk { secret }`, `public-say { secret, text }`, `public-quiet { secret, quiet }` → `{ ok, talk: { name, handle, state: "open" | "closed", quiet, full, messages: { at, from: "person" | "visitor", text }[] } }`.
   An unknown secret: 400. A blocked sender sees "closed", like anyone else whose talk is closed.
 
@@ -1053,19 +1062,18 @@ person. No ids and no text.
 connects, what is replaced and every tool: `docs/connector.md`. Protocol 2026-07-28 (`server/discover`) and 2025-11-25,
 2025-06-18, 2025-03-26, 2024-11-05 (`initialize`). Methods: `tools/list`, `tools/call`, `prompts/list`, `prompts/get`. A body may be 64 KB.
 
-- **Sign-in:** `Authorization: Bearer <token>` from the user pool, made for the connector's client (`CONNECTOR_CLIENT`) or for one
-  of Claude's two client documents (`src/oauth.mjs`). `CONNECTOR_CLIENT` unset: every call is 401. The app's own token is not accepted here, nor
-  a connector token by the app routes.
-- **`GET /.well-known/oauth-protected-resource/api/mcp`**: RFC 9728 metadata naming the user pool.
+- **Sign-in:** `Authorization: Bearer <token>`, an access token or a personal API key of ours ("Other tools", below). The app's own token is not
+  accepted here, nor one of these by the app routes. `OAUTH_SECRET` unset: every call is 401.
+- **Scopes:** `read`, and `write` for tools that change something. Without `write` those are not listed, and refused when called.
 - An answer is one text: JSON with names already replaced. A refusal is `isError: true` with the plain line the app would show.
-- At most 2,000 calls per person per day, or what the person's plan gives while plan limits are on (`usage.perDay`), on top of the limits of each thing written.
+- At most 200 calls per person per day, or what the person's plan gives while plan limits are on (`usage.perDay`), on top of the limits of each thing written.
 
 ### `GET claude-settings`
 
 ```json
 { "ok": true, "settings": { "areas": { "log": true, "projects": true, "learning": true, "jobs": true, "resumes": true },
     "write": true, "private": false, "money": false, "hide": [{ "word": "Northwind", "as": "Client 1", "kind": "client" }] },
-  "confidential": [{ "kind": "company", "name": "...", "as": "Company A" }], "usage": { "lastUsed": "", "today": 0, "perDay": 2000 } }
+  "confidential": [{ "kind": "company", "name": "...", "as": "Company A" }], "usage": { "lastUsed": "", "today": 0, "perDay": 200 } }
 ```
 
 Never saved: everything on, private entries and money as above. `confidential` is worked out from the person's companies. `lastUsed` is right to
@@ -1081,3 +1089,43 @@ word: 422. Answer: the same as `GET`.
 
 Up to five of the person's own entries as Claude gets them, made by the connector's own code:
 `{ ok, entries: [{ id, date, private, leftOut, changed, own: { text, project, tags }, seen: { text, project, tags } | null }] }`. `seen` is null when the entry is left out.
+
+---
+
+## Other tools
+
+How it works and why: `docs/connector.md` ("How sign-in works"). For people who build something: `docs/integrations.md`. Everything here is off while the setting
+`OAUTH_SECRET` is not there (`infra/create-oauth.sh`): the routes that make something answer 422, and `GET connections` says `on: false`.
+
+### For the app's pages (the app's sign-in, as every route above)
+
+**`POST consent-look`** with what the tool put in the address: `{ client_id, redirect_uri, response_type, scope?, state?, code_challenge, code_challenge_method, resource? }`.
+Answer: `{ ok, client: { name, host, kind: "claude" | "app" | "other", known }, scopes: ["read", "write"] }`. `known` is true only for Claude. `host` is where the person is
+sent back to (for a client document: where the document is; `localhost` for an app on this computer; `cursor` or `vscode` for those). No `scope` asks for both. A scope that names neither gives `read`.
+
+**`POST consent-answer`** with the same fields and `allow` (true or false), and `scopes` if the person allows less than was asked. Answer: `{ ok, to }`, the address to send the browser to: with `code`,
+`state` and `iss`, or `error=access_denied`. Anything wrong with the request is a 422 with a line and no `to`, in both routes: never send the person on by yourself then.
+
+**`GET connections`** → `{ ok, on, connections: [{ id, name, kind, scopes, createdAt, lastUsedAt }], keys: [{ id, name, scopes, createdAt, lastUsedAt?, expiresAt?, end }],
+apps: [{ clientId, name, redirectUris, createdAt, end }], limits: { keys, apps } }`. `end` is the last four characters of the secret. `lastUsedAt` is right to about an hour. A key that ran out stays in the list for a week.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST connection-remove` | `{ id }` | `{ ok }`. It stops at once |
+| `POST key` | `{ name, scopes, days? }`, 1 to 3650 days, none for no end | `{ ok, key, secret }`. The secret is never given again |
+| `POST key-remove` | `{ id }` | `{ ok }` |
+| `POST dev-app` | `{ name, redirectUris }`, up to 8 addresses, none for an app that only reads its owner's data | `{ ok, app, secret }` |
+| `POST dev-app-secret` | `{ clientId }` | `{ ok, secret }`. The old one stops at once |
+| `POST dev-app-remove` | `{ clientId }` | `{ ok }`. Other people's connections to it end within the hour |
+
+A day: 60 connections, 20 keys, 20 apps or secrets, 100 client documents looked at (429). At once: 40 connections, 10 keys, 5 apps (422).
+
+### For the tools (no `x-fmw-token`, no `x-amz-content-sha256`)
+
+- **`GET /.well-known/oauth-protected-resource`** (also with `/api/mcp` after it): RFC 9728, naming us.
+- **`GET /.well-known/oauth-authorization-server`** (the same): RFC 8414. `openid-configuration` is not served.
+- **`POST oauth/token`**, form-encoded: `authorization_code` (with `code_verifier`), `refresh_token`, `client_credentials`. Errors are those of RFC 6749: 400, 401 for `invalid_client`, 429 after 2,000 tokens a day.
+- **`POST oauth/register`**, JSON (RFC 7591): 201. Nothing is stored and no secret is given.
+- **`POST oauth/revoke`**, form-encoded (RFC 7009): 200, also for a token we never knew.
+- **`v1/*`**: a few addresses, each another name for one of the connector's tools, run through the same gate, settings and daily count. The table is in `src/rest.mjs`,
+  the public description at `GET v1/openapi.json`. The answer is the tool's data itself, or `{ error, message }`. `GET`, `POST`, `PATCH` and `DELETE`. No CORS headers, on purpose: a key does not belong in a browser.

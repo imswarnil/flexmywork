@@ -1,5 +1,5 @@
 // The chat on a public page: "Ask about <name>", "Write to <name>", and a talk opened by its private link.
-// Loaded by p.js only when it is needed. It draws one panel and keeps nothing in the browser.
+// Loaded by p.js when it is first opened. It is a window like the others (window.js) and keeps nothing in the browser.
 //   - Answers are quotes from what the person published, made by the server (services/app/src/siteask.mjs).
 //     The panel says where each one comes from, and says plainly when there is none.
 //   - Every text, theirs and ours, is set as text. In a message from the person of the page a plain web
@@ -63,35 +63,27 @@
     return b;
   }
 
-  /** Draws the panel once. `it`: handle, name, settings {ask, write, suggest, captcha}, preview, send, safeLink, day. */
+  /** Draws the panel once. `it`: handle, name, settings {ask, write, suggest, captcha}, preview, send, safeLink, day, home (the site's address),
+   *  dialog (a window, from window.js), shut (close was pressed), project(slug) (opens that project, or null). */
   root.FmwChat.mount = function (it) {
-    var who = firstName(it.name), view = '', lastFocus = null, secret = '', talk = null, timer = 0, looks = 0, wrote = '';
-    var panel = el('section', 'wc');
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-labelledby', 'wc-title');
-    panel.hidden = true;
+    var who = firstName(it.name), view = '', secret = '', talk = null, timer = 0, looks = 0, wrote = '';
+    var shut = function () { it.shut(); };
+    var panel = it.dialog('wc', 'wc-title', shut);
     var title = el('h2', '', ''), sub = el('p', 'wc-sub', '');
     title.id = 'wc-title';
     title.tabIndex = -1;
-    var shut = button('Close', 'wc-close', close);
     var body = el('div', 'wc-body'), foot = el('div', 'wc-foot');
-    panel.appendChild(el('header', 'wc-head', '', el('div', '', '', title, sub), shut));
+    panel.appendChild(el('header', 'wc-head', '', el('div', '', '', title, sub), button('Close', 'wc-close', shut)));
     panel.appendChild(body);
     panel.appendChild(foot);
-    panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
-    doc.body.appendChild(panel);
 
-    function close() {
-      panel.hidden = true;
-      doc.body.classList.remove('wc-on');
-      clearTimeout(timer);
-      if (lastFocus && doc.contains(lastFocus)) lastFocus.focus(); else { var b = doc.getElementById('chat-open'); if (b) b.focus(); }
-    }
+    /** Puts the window away. What was asked and typed is still there when it is opened again. */
+    function hide() { clearTimeout(timer); panel.hide_(); }
     function show(next, focus) {
-      if (panel.hidden) { lastFocus = doc.activeElement; panel.hidden = false; doc.body.classList.add('wc-on'); }
+      panel.show_();
       view = next;
       clearTimeout(timer);
-      if (focus) focus.focus({ preventScroll: true }); else title.focus({ preventScroll: true });
+      (focus || title).focus({ preventScroll: true });
     }
     function clear() { body.textContent = ''; foot.textContent = ''; }
     function down() { body.scrollTop = body.scrollHeight; }
@@ -139,12 +131,14 @@
       } else box.appendChild(el('p', '', str(item.text)));
       var from = item.kind === 'prepared' ? '' : sourceOf(item, it.day);
       if (from) box.appendChild(el('footer', '', from));
+      var more = item.kind === 'project' && it.project(str(item.slug, 70));
+      if (more) box.appendChild(button('See this project', 'wc-text', more));
       return box;
     }
     function anchor(link) {
       var a = el('a', '', link.label || link.text);
       a.href = link.href;
-      a.rel = 'noopener noreferrer nofollow';
+      a.rel = 'nofollow ugc noopener noreferrer';
       a.target = '_blank';
       return a;
     }
@@ -319,7 +313,7 @@
       again();
     }
     function copyLink() {
-      var url = location.origin + '/p/' + str(talk.handle, 40) + '#talk=' + secret;
+      var url = it.home + '/' + str(talk.handle, 40) + '#talk=' + secret;
       return button('Copy your private link', 'wc-text', function (e) {
         var b = e.currentTarget, done = function (words) { b.textContent = words; setTimeout(function () { b.textContent = 'Copy your private link'; }, 2500); };
         if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { done('Copied'); }, function () { byHand(b, url); }); else byHand(b, url);
@@ -329,12 +323,12 @@
     /** Looks for an answer while the talk is open and in view: every half minute, then more slowly. */
     function again() {
       clearTimeout(timer);
-      if (view !== 'talk' || panel.hidden || it.preview) return;
+      if (view !== 'talk' || !panel.open || it.preview) return;
       timer = setTimeout(function () {
         if (doc.visibilityState !== 'visible') { again(); return; }
         looks += 1;
         it.send('public-talk', { secret: secret }).then(function (out) {
-          if (view !== 'talk' || panel.hidden) return;
+          if (view !== 'talk' || !panel.open) return;
           if (out.ok && out.talk && (out.talk.messages.length !== talk.messages.length || out.talk.state !== talk.state)) {
             var box = foot.querySelector('textarea'), half = box ? box.value : '', held = box && doc.activeElement === box;
             talk = out.talk;
@@ -365,12 +359,13 @@
         else if (it.settings.write) { if (talk && secret) drawTalk(false); else drawWrite(about ? 'About ' + about + ': ' : ''); }
       },
       talk: openTalk,
+      hide: hide,
       /** The page changed (in the app's preview): the panel starts again with what is true now. */
       update: function (now) {
         it = now; who = firstName(now.name);
-        if (panel.hidden) { asked.textContent = ''; return; }
-        if (view === 'ask') { if (it.settings.ask) { asked.textContent = ''; var had = doc.activeElement; drawAsk(''); if (had && doc.contains(had)) had.focus(); } else close(); }
-        else if (!it.settings.write) close();
+        if (!panel.open) { asked.textContent = ''; return; }
+        if (view === 'ask') { if (it.settings.ask) { asked.textContent = ''; var had = doc.activeElement; drawAsk(''); if (had && doc.contains(had)) had.focus(); } else it.shut(); }
+        else if (!it.settings.write) it.shut();
       },
     };
   };

@@ -2,7 +2,7 @@
 # Gives the app API one setting, kept only in the function's settings, never in this repository. Run it
 # yourself: it asks for the value without showing it, and leaves every other setting as it is.
 #   scripts/set-app-key.sh GIPHY_KEY          GIF search for log entries (a GIPHY API key)
-#   scripts/set-app-key.sh CONNECTOR_CLIENT   the Claude connector's client id (infra/create-connector.sh sets this itself)
+#   scripts/set-app-key.sh CONNECTOR_CLIENT   the client id Claude had before December 2026, kept as another name for it
 #   scripts/set-app-key.sh EMBED_REGION       or EMBED_MODEL: where and with what embeddings are made
 #   scripts/set-app-key.sh TURNSTILE_SECRET   the captcha on messages from public pages: this one, and
 #   scripts/set-app-key.sh TURNSTILE_SITE_KEY   the public half. It works only when both are set, and needs

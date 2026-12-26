@@ -126,7 +126,7 @@ export function Preview({ info, entries }: { info: ClaudeInfo; entries: Seen[] }
 
 const styles = StyleSheet.create({
   copy: { borderWidth: 1, borderRadius: 9, padding: Spacing.two, paddingLeft: Spacing.three, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  code: { fontFamily: Fonts?.mono, flexShrink: 1, flexGrow: 1, flexBasis: 200 },
+  code: { fontFamily: Fonts?.mono, flexShrink: 1, flexGrow: 1, flexBasis: 200, minWidth: 0, ...({ overflowWrap: 'anywhere' } as object) },
   fold: { gap: Spacing.two },
   foldHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
   foldBody: { gap: Spacing.two, paddingLeft: Spacing.four - 2 },

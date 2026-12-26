@@ -40,7 +40,7 @@ export function Finder({ onClose, onNew }: { onClose: () => void; onNew: () => v
       { key: 'project', group: 'Do', icon: 'layers', title: 'Add a project', run: go({ pathname: '/projects', params: { add: '1' } }) },
       { key: 'import', group: 'Do', icon: 'upload', title: 'Import a resume', note: 'Turn the resume you have into a log', run: go('/import') },
     ];
-    const pages = (PAGES as readonly Page[]).filter((p) => p.name !== 'search' && p.name !== 'import').map((p): Line => ({ key: p.name, group: 'Go to', icon: p.icon, title: p.label, note: text ? p.group : undefined, run: go(p.href as Href) }));
+    const pages = (PAGES as readonly Page[]).filter((p) => !['search', 'import', 'authorize'].includes(p.name)).map((p): Line => ({ key: p.name, group: 'Go to', icon: p.icon, title: p.label, note: text ? p.group : undefined, run: go(p.href as Href) }));
     if (!text) return [...todo, ...pages];
     const also = new Map((PAGES as readonly Page[]).map((p) => [p.name, p.also]));
     return [

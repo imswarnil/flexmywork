@@ -16,7 +16,7 @@ import { Icon, type IconName } from './icon';
 type Tone = 'text' | 'soft';
 export const DANGER = '#b8330f';
 type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
-const SIZE: Record<Size, [number, number]> = { xs: [12, 16], sm: [13.5, 19], md: [14.5, 22], lg: [17, 24], xl: [22, 28], xxl: [27, 33] };
+const SIZE: Record<Size, [number, number]> = { xs: [13, 18], sm: [14.5, 21], md: [16, 24], lg: [18.5, 26], xl: [23, 30], xxl: [30, 36] };
 
 /** Words. The two big sizes are headings and use the display letters. `mono` keeps figures the same width. */
 export function T({ size = 'md', tone = 'text', bold, mono, style, ...rest }: TextProps & { size?: Size; tone?: Tone; bold?: boolean; mono?: boolean }) {
@@ -209,7 +209,7 @@ export function Segmented<V extends string>({ options, value, onChange, icons, c
   return (
     <View style={[styles.seg, { backgroundColor: theme.backgroundSelected }]} accessibilityRole="tablist">
       {options.map((o) => (
-        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityLabel={o} accessibilityState={{ selected: o === value }} {...({ title: o } as object)} style={[styles.segItem, o === value && { backgroundColor: theme.raised, boxShadow: '0 1px 2px rgba(0,0,0,0.14)' }]}>
+        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityLabel={o} accessibilityState={{ selected: o === value }} {...({ title: o } as object)} style={[styles.segItem, o === value && { backgroundColor: theme.chosen, boxShadow: '0 1px 2px rgba(0,0,0,0.14)' }]}>
           {icons?.[o] && <Icon name={icons[o]!} size={14} color={o === value ? theme.text : theme.textSecondary} />}
           {!(compact && icons?.[o]) && <T size="sm" tone={o === value ? 'text' : 'soft'} style={styles.segText}>{o}</T>}
         </Pressable>
@@ -252,19 +252,19 @@ export function Divider() {
 const styles = StyleSheet.create({
   tight: { letterSpacing: -0.5 },
   mono: { fontVariant: ['tabular-nums'] },
-  label: { fontSize: 15.5, lineHeight: 22, letterSpacing: -0.1 },
+  label: { fontSize: 16.5, lineHeight: 24, letterSpacing: -0.1 },
   meta: { fontWeight: 500 },
   tile: { alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   panel: { gap: Spacing.three },
   panelHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two + 4 },
   panelText: { flex: 1, flexBasis: 160, minWidth: 0 },
   pillText: { fontWeight: 600 },
-  buttonIcon: { width: 36, paddingHorizontal: 0 },
+  buttonIcon: { width: 38, paddingHorizontal: 0 },
   buttonOver: { opacity: 0.88 },
   down: { transform: [{ translateY: 0.5 }] },
   segText: { fontWeight: 500 },
   fieldLabel: { fontWeight: 500 },
-  statGrow: { flexGrow: 1, flexBasis: 150 },
+  statGrow: { flexGrow: 1, flexBasis: 150, alignSelf: 'stretch' },
   scroll: { flex: 1 },
   page: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.six, alignItems: 'center' },
   pageNarrow: { padding: Spacing.three, paddingBottom: BottomTabInset + Spacing.five },
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   splitSideNarrow: { gap: Spacing.three },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, borderRadius: Radius.pill, paddingVertical: 3, paddingHorizontal: 9 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  button: { minHeight: 36, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 7, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
+  button: { minHeight: 38, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 7, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
   nowrap: { flexWrap: 'nowrap' },
   noticeIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   warnIcon: { marginTop: 2 },
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   warn: { borderRadius: 10, padding: Spacing.two + 2, flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   link: { textDecorationLine: 'underline' },
-  stat: { gap: 5, paddingVertical: 16, paddingHorizontal: 18 },
+  stat: { flexGrow: 1, gap: 5, paddingVertical: 16, paddingHorizontal: 18 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   seg: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, borderRadius: 10, padding: 3, alignSelf: 'flex-start', maxWidth: '100%' },
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   box: { width: 18, height: 18, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   flex: { flex: 1 },
   field: { gap: 5 },
-  input: { minHeight: 38, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 8, paddingHorizontal: 11, fontSize: 14, lineHeight: 20, ...({ outlineStyle: 'none' } as object) },
+  input: { minHeight: 40, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 8, paddingHorizontal: 12, fontSize: 15.5, lineHeight: 22, ...({ outlineStyle: 'none' } as object) },
   inputTall: { minHeight: 84, textAlignVertical: 'top' },
 });
 

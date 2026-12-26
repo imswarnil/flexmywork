@@ -2,6 +2,7 @@
 //   node scripts/check-site.mjs apps/web/dist production
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { RESERVED } from '../services/app/src/names.mjs';
 
 const [dir = 'dist', env = 'production'] = process.argv.slice(2);
 const live = env === 'production';
@@ -42,11 +43,23 @@ const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return
 const sitemap = existsSync(join(dir, 'sitemap-0.xml')) ? [...readFileSync(join(dir, 'sitemap-0.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]) : [];
 const text = (h) => h.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ');
 const pages = [];
+
+// One word after the address is a person's page unless it is a name of ours (services/app/src/names.mjs), so every
+// folder at the top of the site must be in that list: a page that is not could be taken as somebody's handle.
+for (const name of readdirSync(dir).filter((f) => statSync(join(dir, f)).isDirectory() || f.endsWith('.html')).map((f) => f.replace(/\.html$/, '')))
+  need(!/^[a-z0-9-]{3,30}$/.test(name) || RESERVED.has(name), `/${name} is not in services/app/src/names.mjs: add it to SITE`);
+// A person's page is the same file for everyone, so it holds nothing about anyone, and nothing that runs or styles from inside it.
+const person = existsSync(join(dir, 'p/index.html')) ? readFileSync(join(dir, 'p/index.html'), 'utf8') : '';
+need(person && !/<script(?![^>]*\ssrc=)|<style|\sstyle=|\son\w+=/i.test(person) && /http-equiv="Content-Security-Policy" content="default-src 'none'/.test(person), 'p/index.html is missing, or has something inline');
+for (const [, file] of person.matchAll(/(?:src|href)="\/(p\/[^"?]+)/g)) need(existsSync(join(dir, file)), `p/index.html asks for ${file}, which is not there`);
+need(!/name="robots"/.test(person), 'p/index.html must not say noindex itself: its script does, unless the person wants to be found');
+need(!existsSync(join(dir, 'p/preview.html')), "p/preview.html is the app's own and does not belong on the site");
 for (const file of walk(dir)) {
   const page = readFileSync(file, 'utf8');
   const at = (re) => (page.match(re) || [])[1] || '';
   const path = file.slice(dir.length).replace(/\\/g, '/').replace(/\/?index\.html$/, '').replace(/\.html$/, '');
   const url = 'https://flexmywork.com' + (path || '/');
+  if (path === '/p') continue;
   const hidden = /^\/(404|unsubscribe|brand)(\/|$)/.test(path);
   const meta = at(/<meta name="robots" content="([^"]*)"/);
   if (hidden) {

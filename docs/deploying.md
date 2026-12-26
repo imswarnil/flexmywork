@@ -92,6 +92,19 @@ ALIAS, both to `d3qanum1ftbksl.cloudfront.net`. The certificate is in ACM (us-ea
 long as its two `_…` validation CNAMEs stay in DNS. The CloudFront function `flexmywork-rewrite`
 (`infra/cf-rewrite.js`) sends `www.flexmywork.com` to `flexmywork.com`. The MX records carry the mailbox: leave them alone.
 
+That function also serves people's pages: `flexmywork.com/<handle>` gets the one page in `apps/app/public/p/`, which the site's
+build copies in, and the older `app.flexmywork.com/p/<handle>` is sent there. It is one function for all four addresses, and it is
+not published by a deploy. After a change to it or to the list of names (`services/app/src/names.mjs`):
+
+```bash
+infra/publish-rewrite.sh              # shows what would change, changes nothing
+infra/publish-rewrite.sh apply        # tests it on AWS, publishes, says how to undo it
+```
+
+A page added to the site needs its name in that list first; the site check says so. Then publish the app API and this function,
+so nobody can take the name. The data and the pictures come through two paths added once with
+`infra/create-public-pages.sh staging|production`.
+
 ## The app and the admin addresses
 
 `app.flexmywork.com` and `admin.flexmywork.com` each have their own private bucket

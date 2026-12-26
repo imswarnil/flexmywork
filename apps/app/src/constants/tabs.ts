@@ -30,6 +30,8 @@ export const PAGES = [
   { name: 'plan-billing', href: '/plan-billing', label: 'Plan and billing', icon: 'credit-card', group: 'Account', menu: false, also: 'pro price pay limits upgrade' },
   { name: 'import', href: '/import', label: 'Import a resume', icon: 'upload', group: 'Account', menu: false, also: 'pdf word cv fill' },
   { name: 'connect', href: '/connect', label: 'Connect Claude', icon: 'link', group: 'Account', menu: false, also: 'connector mcp hide names' },
+  { name: 'integrations', href: '/integrations', label: 'Connections', icon: 'share-2', group: 'Account', menu: false, also: 'api key oauth client secret developer integration tools webhook' },
+  { name: 'authorize', href: '/authorize', label: 'Allow a tool', icon: 'shield', group: 'Account', menu: false },
   { name: 'search', href: '/search', label: 'Search', icon: 'search', group: 'Account', menu: false, also: 'find' },
 ] as const satisfies readonly Item[];
 

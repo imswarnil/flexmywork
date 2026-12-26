@@ -34,7 +34,7 @@ export const TABLE: { title: string; rows: [string, Cell, Cell][] }[] = [
     ['Dream roles you follow', n(free.dreamRoles), n(pro.dreamRoles)],
     ['Your own website', true, true],
     ['Questions people can ask on it, a month', n(free.siteQuestions), n(pro.siteQuestions)],
-    ['Requests from Claude, a day', n(free.claudeCalls), n(pro.claudeCalls)],
+    ['Requests from Claude and other tools, a day', n(free.claudeCalls), n(pro.claudeCalls)],
   ] },
 ];
 export const PLANS = [

@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   between: { justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'nowrap', alignItems: 'center' },
   round: { width: 36, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 1, right: 0, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, backgroundColor: Brand.orange, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#fff', fontSize: 9.5, lineHeight: 12 },
+  badgeText: { color: '#fff', fontSize: 10.5, lineHeight: 13 },
   panel: { maxHeight: 520, flexShrink: 1 },
   panelHead: { paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three, borderBottomWidth: 1, flexWrap: 'nowrap' },
   panelList: { flexGrow: 0 },
@@ -190,5 +190,5 @@ const styles = StyleSheet.create({
   theirs: { alignSelf: 'flex-start', alignItems: 'flex-start' },
   bubble: { borderRadius: 14, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 4, gap: 3 },
   teamDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Brand.orange },
-  write: { borderWidth: 1, borderRadius: 9, padding: Spacing.two + 2, minHeight: 76, maxHeight: 160, fontSize: 14, lineHeight: 20, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
+  write: { borderWidth: 1, borderRadius: 9, padding: Spacing.two + 2, minHeight: 76, maxHeight: 160, fontSize: 15.5, lineHeight: 22, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
 });

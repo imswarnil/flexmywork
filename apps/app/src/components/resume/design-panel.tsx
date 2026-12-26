@@ -1,10 +1,11 @@
-// The Design panel: which look, which colour, which letters, and how tight. Pressing "Make it one page"
+// The Design panel: which template, which colour, which letters, and how tight. Pressing "Make it one page"
 // takes the room, the line height, the margins and the size down a step at a time, never below what
 // reads well, and stops as soon as it fits. It never touches the words.
-import { useDeferredValue } from 'react';
+import { useDeferredValue, useState } from 'react';
 
-import { ACCENT_PRESETS, BULLET_STYLES, DATE_FORMATS, LIMITS, PAIRINGS, PAPERS, THEMES, designFor, fontsOf, type Design, type Doc, type Paper } from '@/data/resume-doc';
+import { ACCENT_PRESETS, BULLET_STYLES, DATE_FORMATS, LIMITS, PAIRINGS, PAPERS, THEMES, arranged, designFor, fontsOf, inOrder, takeTemplate, themeOf, type Design, type Doc, type Paper } from '@/data/resume-doc';
 
+import { GalleryWindow } from './gallery';
 import { Btn, Part, Seg, Slider, Switch, Thumb } from './parts';
 
 type Change = (fn: (doc: Doc) => void, key?: string) => void;
@@ -21,19 +22,20 @@ export function tighter(g: Design): Partial<Design> | null {
 }
 
 export function DesignPanel({ doc, change, pages, fit, fitNote }: { doc: Doc; change: Change; pages: number; fit: () => void; fitNote: string }) {
-  const shown = useDeferredValue(doc), g = doc.design;
+  const shown = useDeferredValue(doc), g = doc.design, now = themeOf(g.theme), [all, setAll] = useState(false);
   const set = (key: string, part: Partial<Design>) => change((d) => { d.design = { ...d.design, ...part }; }, `g:${key}`);
   return (
     <>
-      <Part title="Look" note="Shown with your own words. The words never change.">
+      <Part title="Template" note="Shown with your own words. The words never change." action={<button type="button" className="ed-link" onClick={() => setAll(true)}>See them larger</button>}>
+        {!inOrder(doc, g.theme) && <div className="ed-offer"><p><b>{now.name}</b> usually puts the sections in another order. Yours stay where they are unless you want that.</p><Btn small icon="list" onPress={() => change((d) => { d.sections = arranged(d.sections, d.design.theme); })}>Use its order</Btn></div>}
         <div className="ed-looks">
           {THEMES.map((t) => (
-            <button type="button" key={t.id} aria-pressed={g.theme === t.id} title={t.says} onClick={() => change((d) => { d.design = designFor(t.id, d.design); })}>
-              <Thumb doc={shown} design={g.theme === t.id ? shown.design : designFor(t.id, shown.design)} /><b>{t.name}</b><small>{t.columns === 1 ? 'One column' : 'Two columns'}</small>
+            <button type="button" key={t.id} aria-pressed={g.theme === t.id} title={`${t.forWhom}. ${t.says}`} onClick={() => { if (g.theme !== t.id) change((d) => takeTemplate(d, t.id)); }}>
+              <Thumb doc={shown} design={g.theme === t.id ? shown.design : designFor(t.id, shown.design)} /><b>{t.name}</b><small>{t.forWhom}</small>
             </button>
           ))}
         </div>
-        <p className="ed-note">Every look is real text in reading order with plain headings. One column is the safest with older application systems.</p>
+        <p className="ed-note">{now.plain ? `${now.name} is one column with plain headings, which applicant systems read best.` : `For online forms that read your file by program, take a template with one plain column.`}</p>
       </Part>
       <Part title="Colour">
         <div className="ed-colours">
@@ -45,6 +47,7 @@ export function DesignPanel({ doc, change, pages, fit, fitNote }: { doc: Doc; ch
         <div className="ed-fonts">{PAIRINGS.map((p) => <button type="button" key={p.id} aria-pressed={g.fonts === p.id} onClick={() => set('fonts', { fonts: p.id })}><b style={{ fontFamily: fontsOf(p.id).head }}>{p.name}</b><span>{p.says}</span></button>)}</div>
       </Part>
       <Part title="Size and room">
+        {now.pages > 0 && pages > now.pages && <p className="ed-note">{now.name} is meant for {now.pages === 1 ? 'one page' : 'two pages'}. Yours is {pages}.</p>}
         {pages > 1 && <Btn small icon="minimize-2" onPress={fit}>Make it one page</Btn>}
         {fitNote && <p className="ed-note" role="status">{fitNote}</p>}
         <Slider label="Text" value={g.size} unit=" pt" range={LIMITS.size} onChange={(size) => set('size', { size })} />
@@ -59,6 +62,7 @@ export function DesignPanel({ doc, change, pages, fit, fitNote }: { doc: Doc; ch
         <Switch on={g.icons} onChange={(icons) => set('icons', { icons })}>Small pictures beside your contact details</Switch>
         <Switch on={g.monogram} onChange={(monogram) => set('monogram', { monogram })}>Your initials in a circle</Switch>
       </Part>
+      {all && <GalleryWindow doc={doc} change={change} onClose={() => setAll(false)} />}
     </>
   );
 }

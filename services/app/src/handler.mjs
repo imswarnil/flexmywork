@@ -7,7 +7,7 @@
 //
 // Table flexmywork-app: pk USER#<sub>; sk PROFILE, ENTRY#<id>, COMPANY#<id>, PROJECT#<id>, SKILL#<id>,
 // JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>,
-// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, GOAL#<id>, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), SEEN (the days the app
+// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, GOAL#<id>, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), GRANT#<id>, CODE#<id>, KEY#<id> and DEVAPP#<id> (other tools: grants.mjs), SEEN (the days the app
 // was opened and the browsers tied to the account).
 // Bucket flexmywork-app-files-<account>: users/<sub>/<kind>/<id>.<ending>, reached only with that person's sign-in.
 // An id starts with the time it was made, so the newest page is one query and an edit never moves the
@@ -21,7 +21,9 @@
 //   log.mjs      entries, GIF search, search and reindex       embed.mjs   embeddings (Bedrock) and scoring
 //   people.mjs   profile, resume, export, removing the account  resume.mjs  a resume's text as a structure
 //   work.mjs     companies, projects, skills, jobs, links      fetch.mjs, html.mjs, page.mjs   reading a page by its link
-//   usage.mjs    feature counts                                mcp.mjs, mcp/, bearer.mjs, oauth.mjs, redact.mjs   the Claude connector
+//   usage.mjs    feature counts                                mcp.mjs, mcp/, redact.mjs   the Claude connector
+//   oauth.mjs, oauth-api.mjs, clients.mjs, grants.mjs, credential.mjs, bearer.mjs   the sign-in we run for other tools
+//   authorize.mjs what a person lets in, API keys, own apps      rest.mjs   /api/v1, the same tools for scripts
 //   docs.mjs     folders and documents                         site.mjs    the public page and its handle
 //   watch.mjs    dream roles and careers pages                 careers.mjs the openings on a careers page
 //   plan.mjs     the roadmap, from the person's own rows       prepare.mjs getting ready for an interview
@@ -44,12 +46,15 @@ import { LIMITS } from "./limits.mjs";
 import { Refused } from "./check.mjs";
 import * as scope from "./scope.mjs";
 import { makeEmbed } from "./embed.mjs";
-import { makeFetchPage } from "./fetch.mjs";
+import { makeFetchPage, makeFetchDocument } from "./fetch.mjs";
 import * as log from "./log.mjs";
 import * as people from "./people.mjs";
 import * as work from "./work.mjs";
 import { active, called } from "./usage.mjs";
-import { mcp, metadata } from "./mcp.mjs";
+import { mcp } from "./mcp.mjs";
+import { oauthApi, resourceDoc, serverDoc } from "./oauth-api.mjs";
+import { rest } from "./rest.mjs";
+import * as tools from "./authorize.mjs";
 import * as claude from "./mcp/settings.mjs";
 import * as docs from "./docs.mjs";
 import * as site from "./site.mjs";
@@ -84,7 +89,7 @@ const READ = {
   notifications: notes.notificationsRead, support: support.supportRead,
   resumes: rdocs.resumesRead, imports: imports.importsRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
   billing: billingRead,
-  project: work.projectRead, goals: goals.goalsRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead,
+  project: work.projectRead, goals: goals.goalsRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead, connections: tools.connectionsRead,
 };
 const WRITE = {
   me: people.meWrite, "account-remove": people.accountRemove, resume: people.resumeWrite, "resume-apply": people.resumeApply,
@@ -102,23 +107,44 @@ const WRITE = {
   ask: (ctx, body) => ask(ctx, body),   // as the app: the connector has no way to this route
   signal: person.signal,
   goal: goals.goalWrite, "goal-step": goals.goalStep, "goal-remove": goals.goalRemove, "claude-settings": claude.settingsWrite,
+  "consent-look": tools.consentLook, "consent-answer": tools.consentAnswer, "connection-remove": tools.connectionRemove, key: tools.keyWrite, "key-remove": tools.keyRemove,
+  "dev-app": tools.devAppWrite, "dev-app-secret": tools.devAppSecret, "dev-app-remove": tools.devAppRemove,
 };
+
+/**
+ * Several GETs in one call. A page of the app needs many things at once, and each call of its own would take one of the few places AWS gives
+ * the whole account. They run side by side here with the one narrowed sign-in. Each has its own answer, so one that fails spoils nothing.
+ */
+const ALONE = ["export"];   // too large to share an answer
+async function readMany(ctx, body, route) {
+  const list = body.get;
+  if (!Array.isArray(list) || !list.length || list.length > LIMITS.readsAtOnce || list.some((p) => typeof p !== "string" || p.length > 600)) throw new Refused("Invalid request.", 400);
+  return { answers: await Promise.all(list.map(async (path) => {
+    const [name, query] = path.replace(/^\//, "").split(/\?(.*)/s);
+    if (!Object.hasOwn(READ, name) || ALONE.includes(name)) return { status: 400, body: { ok: false, error: "Unknown route." } };
+    return route(name, () => READ[name](ctx, Object.fromEntries(new URLSearchParams(query || ""))));
+  })) };
+}
 
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Everything but `jwks` has a real default; tests pass their own. */
-export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
+export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), fetchDocument = makeFetchDocument(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
-  const deps = { embed, gifSearch, fetchPage, letter, captcha };
+  const deps = { embed, gifSearch, fetchPage, fetchDocument, letter, captcha };
 
   // The connector's own way in (infra/create-connector.sh): CloudFront adds a header only it knows.
   const edge = process.env.EDGE_SECRET;
   if (edge && !same(event?.headers?.["x-fmw-edge"], edge)) return json(401, { ok: false, error: "Sign in again." });
-  if (method === "GET" && path.includes("/.well-known/oauth-protected-resource")) return metadata();
-  if (route === "mcp") return mcp(event, { jwks, tableFor, deps });
-  if (process.env.CONNECTOR_ONLY) return json(400, { ok: false, error: "Unknown route." });   // that way in serves the connector and nothing else
+  // What other tools call by themselves: how to sign in, the connector, and the REST addresses. None of them reads x-fmw-token.
+  if (method === "GET" && path.includes("/.well-known/oauth-protected-resource")) return resourceDoc();
+  if (method === "GET" && path.includes("/.well-known/oauth-authorization-server")) return serverDoc();
+  if (path.startsWith("/api/oauth/")) return oauthApi(event, path.slice(11), { tableFor });
+  if (path.startsWith("/api/v1/")) return rest(event, path.slice(8), { tableFor, deps });
+  if (route === "mcp") return mcp(event, { tableFor, deps });
+  if (process.env.CONNECTOR_ONLY) return json(400, { ok: false, error: "Unknown route." });   // that way in serves the lines above and nothing else
 
   if (method !== "GET" && method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
 
@@ -171,7 +197,7 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
   const sub = who.sub;
 
   try {
-    const run = Object.hasOwn(method === "GET" ? READ : WRITE, route) ? (method === "GET" ? READ : WRITE)[route] : null;
+    const run = method === "POST" && route === "read" ? readMany : Object.hasOwn(method === "GET" ? READ : WRITE, route) ? (method === "GET" ? READ : WRITE)[route] : null;
     if (!run) return json(400, { ok: false, error: "Unknown route." });
     let input = event?.queryStringParameters || {};
     if (method === "POST") {
@@ -187,7 +213,21 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
     await active(db, sub);
     let folder, shelf;
     // `files()` is the files bucket as this one person (null while files are off), asked for once and only when a route needs it
-    const ctx = { db, sub, deps, email: who.email, files: () => (folder ||= filesFor(sub)), media: () => (shelf ||= mediaFor(sub)), own: publicTable, person: email, where: whereOf(event), signals: signalsTable };   // the address is used by the support chat only, and never logged
+    const ctx = { db, sub, deps, email: who.email, files: () => (folder ||= filesFor(sub)), media: () => (shelf ||= mediaFor(sub)), own: publicTable, tableFor, person: email, where: whereOf(event), signals: signalsTable };   // the address is used by the support chat only, and never logged
+    if (method === "POST" && route === "read") {
+      return json(200, { ok: true, ...await readMany(ctx, input, async (name, work) => {
+        try {
+          const out = await work();
+          if (name === "me") await person.opened(ctx, out);
+          called(`GET ${name}`);
+          return { status: 200, body: { ok: true, ...out } };
+        } catch (err) {
+          if (err instanceof Refused) return { status: err.status, body: { ok: false, error: err.message, ...err.more } };
+          console.error("app error", name, err?.name || "error");
+          return { status: 500, body: { ok: false, error: "That did not work. Try again." } };
+        }
+      }) });
+    }
     const out = await run(ctx, input);
     if (method === "GET" && route === "me") await person.opened(ctx, out);
     if (method === "POST") await site.refresh(ctx, route, input);   // a published page follows what it was made from

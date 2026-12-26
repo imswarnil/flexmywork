@@ -6,7 +6,7 @@ import { Platform, Share, StyleSheet, View } from 'react-native';
 import { Button, Card, Done, Field, Label, More, Outside, Pill, Row, T, Toggle } from '@/components/ui';
 import type { SiteStats } from '@/data/website-chat';
 
-import { HOST, SEARCH_OPEN, checkHandle } from './site';
+import { HOST, checkHandle } from './site';
 import type { SiteDesk } from './use-site';
 
 export function PublishStep({ desk, stats, onInbox }: { desk: SiteDesk; stats: SiteStats | null; onInbox: () => void }) {
@@ -39,20 +39,20 @@ export function PublishStep({ desk, stats, onInbox }: { desk: SiteDesk; stats: S
         ) : (
           <><Row><Button icon="globe" disabled>Publish my page</Button></Row><T size="xs" tone="soft">Publishing needs an account. This is the made-up person: try everything, nothing goes public.</T></>
         )}
-        {site.published && <Done>Your page is public. Changes you make here go to it as you make them.</Done>}
+        {site.published && <Done>Your page is public. Changes you make here are on it within a minute.</Done>}
         {site.published && <Row><Outside href={url}>Open my page</Outside></Row>}
         {live && !site.published && !!site.handle && <T size="xs" tone="soft">Anyone with the address can read a published page. You can take it down at any time.</T>}
       </Card>
       <Card>
         <Label>Search engines</Label>
         <Toggle on={site.find} onChange={(find) => desk.change((now) => ({ ...now, find }))}>Let search engines find my page</Toggle>
-        <T size="xs" tone="soft">{SEARCH_OPEN ? 'Off, only people with your address find it. On, search engines may list it, which can take weeks.' : 'No page here can be found by search engines yet. Your choice is kept for when they can. Until then, only people with your address find it.'}</T>
+        <T size="xs" tone="soft">Off, we ask search engines to leave your page out. On, they may list it, which can take weeks.</T>
       </Card>
       {stats?.on && (
         <Card>
           <Label>So far</Label>
           <View style={styles.stats}>{([['Page views', stats.views], ['Questions', stats.asks], ['Messages', stats.talks]] as const).map(([name, n]) => <View key={name} style={styles.flex}><T size="xl" bold>{n.toLocaleString('en-GB')}</T><T size="xs" tone="soft">{name}</T></View>)}</View>
-          <T size="xs" tone="soft">Numbers only. We do not know who a visitor is unless they write to you.</T>
+          <T size="xs" tone="soft">Numbers only. We do not know who a visitor is unless they write to you. Visits within the same minute can count as one.</T>
           <More onPress={onInbox}>Open your Inbox</More>
         </Card>
       )}

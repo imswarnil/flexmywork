@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
   gapTop: { paddingTop: Spacing.two },
   avatarBox: { gap: Spacing.two },
   nowrap: { flexWrap: 'nowrap' },
-  text: { minHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13.5, lineHeight: 21, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
+  text: { minHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 15, lineHeight: 23, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
 });
 
 export default liveOr(LiveYou, SampleYou);

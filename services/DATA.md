@@ -114,3 +114,13 @@ remove `expiresAt` when giving a plan on a row that has one.
 Encrypted, no backups on purpose: a talk that was removed must not live on in one. What each key is and who may reach it is at the top of
 `services/app/src/sitechat.mjs`: `USER#` and `DROP#` (the person's side), `LINK#`, `DESK#` and `SEEN#` (the function's own). A talk is kept
 a year after its last message.
+
+## 8. What a person lets in: `flexmywork-app`, in their own rows, `expiresAt` as time to live
+Connected tools, API keys and their own apps (`services/app/src/grants.mjs`, `docs/connector.md`). All under `USER#<account>`, reached only with that person's narrowed
+sign-in. Secrets are kept only as SHA-256 hashes. No tool, and not the console, can read these rows.
+
+**`GRANT#<id>`**: one connection. `client` (a hash of the client id), `name`, `kind` (`claude`, `app`, `other`), `write`, `access` (up to eight live tokens: hash `h`, end `x`, may it write `w`), `refresh` and `before` (hashes
+of this refresh token and the last one), `beforeAt`, `until`, `createdAt`, `lastUsedAt` (once an hour at most), `rev`. With `own: true` it holds the tokens an app of the person got for their own data, and has the app's id.
+**`CODE#<id>`**: the one-time code, 90 seconds. The connection made from it has the same id. **`KEY#<id>`**: an API key: `name`, `write`, `h`, `end`, `until`, `lastUsedAt`.
+**`DEVAPP#<id>`**: an app the person made: `clientId`, `name`, `redirectUris`, `h`, `end`.
+A client that registers itself has no row anywhere. The day's counts are on `COUNT#<day>` (`consents`, `keys`, `devApps`, `tokens`, `clientDocs`).

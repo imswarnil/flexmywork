@@ -73,7 +73,7 @@ export async function supportAll(ctx) {
 export async function supportForget({ db, sub }, until) {
   for (;;) {
     const out = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": keyOf(sub).pk }, ScanIndexForward: false, Limit: 100 }));
-    const items = out.Items || [];
+    const items = (out.Items || []).filter((r) => r.sk !== "SHUT");   // the team's mark on an account it switched off stays (grants.mjs)
     if (!items.length) return true;
     for (let i = 0; i < items.length; i += 25) await Promise.all(items.slice(i, i + 25).map((r) => db.send(new DeleteCommand({ TableName: TABLE, Key: keyOf(sub, r.sk) }))));
     if (Date.now() > until) return false;

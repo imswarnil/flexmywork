@@ -14,7 +14,7 @@ import { Sheet } from './sheet';
 /** The app's colours for the scheme in use, for editor.css. */
 export function useVars(): CSSProperties {
   const t = useTheme();
-  return { '--ed-bg': t.background, '--ed-el': t.backgroundElement, '--ed-sel': t.backgroundSelected, '--ed-text': t.text, '--ed-soft': t.textSecondary, '--ed-line': t.line, '--ed-warn': t.warnText, '--ed-warn-bg': t.warnBg, '--ed-ok': t.okText, '--ed-ok-bg': t.okBg, '--ed-shadow': t.shadow } as CSSProperties;
+  return { '--ed-bg': t.background, '--ed-el': t.backgroundElement, '--ed-sel': t.backgroundSelected, '--ed-text': t.text, '--ed-soft': t.textSecondary, '--ed-line': t.line, '--ed-edge': t.edge, '--ed-raised': t.raised, '--ed-sunken': t.sunken, '--ed-lift': t.lift, '--ed-float': t.float, '--ed-accent': t.accent, '--ed-warn': t.warnText, '--ed-warn-bg': t.warnBg, '--ed-ok': t.okText, '--ed-ok-bg': t.okBg, '--ed-shadow': t.shadow } as CSSProperties;
 }
 
 const never = () => () => {};

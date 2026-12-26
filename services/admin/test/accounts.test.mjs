@@ -2,6 +2,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider";
+import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 
 const user = (name, email, extra = {}) => ({ Username: name, Enabled: true, UserStatus: "CONFIRMED", UserCreateDate: new Date("2026-12-01T10:00:00Z"), UserLastModifiedDate: new Date("2026-12-02T10:00:00Z"), Attributes: [{ Name: "sub", Value: name }, { Name: "email", Value: email }], ...extra });
 const users = new Map([
@@ -35,6 +36,12 @@ mock.method(CognitoIdentityProviderClient.prototype, "send", async (cmd) => {
   if (name === "AdminEnableUserCommand") { u.Enabled = true; return {}; }
   if (name === "AdminDeleteUserCommand") { users.delete(u.Username); return {}; }
   throw new Error("unexpected " + name);
+});
+
+const marks = new Map();
+mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
+  assert.deepEqual([cmd.constructor.name, cmd.input.TableName, cmd.input.Item.sk], ["PutCommand", "flexmywork-support", "SHUT"]);
+  marks.set(cmd.input.Item.pk, cmd.input.Item); return {};
 });
 
 const acc = await import("../src/accounts.mjs");
@@ -89,8 +96,10 @@ test("an owner account cannot be disabled or removed, by an admin or by another 
 test("disable and enable an ordinary account; unknown ones are refused with 400", async () => {
   assert.equal(read(await acc.accountDisable({ id: "u-ada" }, me)).status, 200);
   assert.equal(users.get("u-ada").Enabled, false);
+  assert.equal(marks.get("USER#u-ada").shut, true, "tools and keys of a switched-off account stop too");
   assert.equal(read(await acc.accountEnable({ id: "u-ada" }, me)).status, 200);
   assert.equal(users.get("u-ada").Enabled, true);
+  assert.equal(marks.get("USER#u-ada").shut, false);
   for (const id of ["nobody", "", "has space", 7, undefined, "x".repeat(200)]) for (const fn of [acc.accountDisable, acc.accountEnable, acc.accountRemove])
     assert.deepEqual([read(await fn({ id }, me)).status, read(await fn({ id }, me)).error], [400, "Unknown account."]);
 });
@@ -101,6 +110,7 @@ test("removing needs the address typed again", async () => {
   assert.ok(users.has("u-bob"));
   assert.equal(read(await acc.accountRemove({ id: "u-bob", confirm: " Bob@Example.com " }, me)).status, 200);
   assert.ok(!users.has("u-bob"));
+  assert.equal(marks.get("USER#u-bob").shut, true);
 });
 
 test("an invitation makes the account and lets the sign-in service send the password", async () => {
@@ -121,7 +131,8 @@ test("the role may do exactly what this file does, in our pool only", async () =
   const policy = JSON.parse(readFileSync(new URL("../../../infra/admin-api-role-policy.json", import.meta.url), "utf8"));
   const st = policy.Statement.find((s) => s.Sid === "AccountsInOurPoolOnly");
   assert.equal(st.Resource, "arn:aws:cognito-idp:ap-south-1:424052746059:userpool/ap-south-1_UdlcFcDxy");
-  const used = [...readFileSync(new URL("../src/accounts.mjs", import.meta.url), "utf8").matchAll(/new (\w+)Command\(/g)].map((m) => `cognito-idp:${m[1]}`);
+  const used = [...readFileSync(new URL("../src/accounts.mjs", import.meta.url), "utf8").matchAll(/new (\w+)Command\(/g)].map((m) => m[1]).filter((n) => n !== "Put").map((n) => `cognito-idp:${n}`);
   assert.deepEqual([...st.Action].sort(), [...new Set(used)].sort());
+  assert.ok(policy.Statement.find((s) => s.Sid === "SupportInbox").Action.includes("dynamodb:PutItem"), "the mark on a switched-off account");
   assert.ok(policy.Statement.find((s) => s.Sid === "ReadOnlyNumbers").Action.includes("cloudwatch:ListMetrics"));
 });

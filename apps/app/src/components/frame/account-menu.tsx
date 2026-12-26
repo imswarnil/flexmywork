@@ -18,6 +18,7 @@ const LINKS: { label: string; note?: string; icon: IconName; href: Href }[] = [
   { label: 'Plan and billing', icon: 'credit-card', href: '/plan-billing' },
   { label: 'Import a resume', icon: 'upload', href: '/import' },
   { label: 'Connect Claude', icon: 'link', href: '/connect' },
+  { label: 'Connections and API', icon: 'share-2', href: '/integrations' },
 ];
 
 export function AccountMenu({ small, onGo }: { small?: boolean; onGo?: () => void }) {

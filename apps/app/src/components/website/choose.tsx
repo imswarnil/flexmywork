@@ -106,14 +106,14 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
     ),
     projects: () => (
       <>
-        <Toggle on={sec.cases.show} onChange={(show) => set('cases', { show })}>Give each project its own page: role, what you did, outcome</Toggle>
+        <Toggle on={sec.cases.show} onChange={(show) => set('cases', { show })}>Let each project open in full: role, what you did, outcome</Toggle>
         <PickList group="site-projects" pick={sec.projects} onChange={(p) => set('projects', p)} empty="You have no projects yet."
           all={parts.projects.map((p) => { const c = company(p.companyId); return { id: p.id, label: c?.confidential ? `a project at ${nameHere(c)}` : p.name, note: c ? (c.confidential ? 'Its name, pictures and links are not shown.' : c.name) : 'Side project' }; })} />
         <Label>Project pictures</Label>
         {!can.pictures ? <T size="xs" tone="soft">Pictures on public pages are not switched on yet.</T> : (
           <>
             <T size="xs" tone="soft">Your pictures are private. Only the ones you tick are copied to a public place when your page is published, and the copies are removed when you take them off. {sec.pictures.items.length} of {PICTURE_LIMIT} chosen.</T>
-            {sec.cases.show ? withPictures.map((p) => <ProjectPictures key={p.id} id={p.id} name={p.name} sec={sec} set={set} full={picturesFull} />) : <T size="xs" tone="soft">Pictures are on the project pages. Switch those on to choose some.</T>}
+            {sec.cases.show ? withPictures.map((p) => <ProjectPictures key={p.id} id={p.id} name={p.name} sec={sec} set={set} full={picturesFull} />) : <T size="xs" tone="soft">Pictures show when a project is opened. Switch that on to choose some.</T>}
             {sec.cases.show && withPictures.length === 0 && <T size="xs" tone="soft">None of these projects has a picture. You can add some in Projects.</T>}
           </>
         )}

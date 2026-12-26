@@ -36,7 +36,7 @@ print(json.dumps({"Variables": v}))' > "$TMP/env.json"
 if [ "$DO" = off ]; then
   setting
   echo "==> Off. Pictures already out there can still be opened by their address. To take them all down now:"
-  echo "    aws s3 rm s3://$BUCKET/p/media/ --recursive   and   aws cloudfront create-invalidation --distribution-id $DIST --paths '/p/media/*'"
+  echo "    aws s3 rm s3://$BUCKET/p/media/ --recursive   and   aws cloudfront create-invalidation --distribution-id $DIST --paths '/p/media/*' (the same for the site's distributions, infra/environments.sh)"
   exit 0
 fi
 aws iam get-role-policy --role-name flexmywork-app-data-role --policy-name app-data --query PolicyDocument --output json | grep -q "$BUCKET" \
@@ -50,11 +50,11 @@ fi
 aws s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 aws s3api put-bucket-encryption --bucket "$BUCKET" --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
 [ "$(aws s3api get-bucket-versioning --bucket "$BUCKET" --query Status --output text)" != Enabled ] || { echo "versioning is on, and a removed picture would be kept: stopping" >&2; exit 1; }
-# CloudFront may read p/media/* for this one distribution, and nobody may without TLS. Nothing may list it.
+# CloudFront may read p/media/* for the app, the site and staging (infra/create-public-pages.sh), and nobody may without TLS. Nothing may list it.
 cat > "$TMP/policy.json" <<JSON
 { "Version": "2012-10-17", "Statement": [
   { "Sid": "OnePageServerReads", "Effect": "Allow", "Principal": { "Service": "cloudfront.amazonaws.com" }, "Action": "s3:GetObject", "Resource": "arn:aws:s3:::$BUCKET/p/media/*",
-    "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::$ACCOUNT:distribution/$DIST" } } },
+    "Condition": { "StringEquals": { "AWS:SourceArn": ["arn:aws:cloudfront::$ACCOUNT:distribution/$DIST", "arn:aws:cloudfront::$ACCOUNT:distribution/E3NYV6QR2SS78M", "arn:aws:cloudfront::$ACCOUNT:distribution/E6A7N09RR3B5J"] } } },
   { "Sid": "TlsOnly", "Effect": "Deny", "Principal": "*", "Action": "s3:*", "Resource": ["arn:aws:s3:::$BUCKET", "arn:aws:s3:::$BUCKET/*"], "Condition": { "Bool": { "aws:SecureTransport": "false" } } } ] }
 JSON
 aws s3api put-bucket-policy --bucket "$BUCKET" --policy "file://$TMP/policy.json"

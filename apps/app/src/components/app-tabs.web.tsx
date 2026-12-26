@@ -78,5 +78,5 @@ const styles = StyleSheet.create({
   drawer: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   bottom: { flexDirection: 'row', borderTopWidth: 1, paddingVertical: 5 },
   bottomItem: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 5 },
-  bottomLabel: { fontSize: 11, lineHeight: 14 },
+  bottomLabel: { fontSize: 12, lineHeight: 16 },
 });

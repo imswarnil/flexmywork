@@ -13,7 +13,7 @@ import { limitFor, needsPro, planFor } from "../plan-gate.mjs";
 import { redactor, freeName, HIDE_KINDS } from "../redact.mjs";
 
 export const AREAS = ["log", "projects", "learning", "jobs", "resumes"];
-export const MAX = { hide: 100, word: 60, as: 40, callsPerDay: 2000, preview: 5, previewScan: 50, given: 1000 };
+export const MAX = { hide: 100, word: 60, as: 40, callsPerDay: 200, preview: 5, previewScan: 50, given: 1000 };
 const ROW = "CLAUDE";
 
 export const settingsWire = (r) => ({
@@ -40,7 +40,7 @@ export async function readNames({ db, sub }) {
 export async function used(ctx, row) {
   const { db, sub } = ctx, max = Math.min(MAX.callsPerDay, await limitFor(ctx, "claudeCalls", MAX.callsPerDay));
   if (max < MAX.callsPerDay) { if (!(await bump(db, sub, "claude", max))) throw needsPro("claudeCalls", (await planFor(ctx)).plan); }
-  else if (!(await bump(db, sub, "claude", MAX.callsPerDay))) throw new Refused(`That is ${MAX.callsPerDay} requests from Claude today, which is the limit. Try again tomorrow.`, 429);
+  else if (!(await bump(db, sub, "claude", MAX.callsPerDay))) throw new Refused(`That is ${MAX.callsPerDay} requests from Claude and other connected apps today, which is the limit. Try again tomorrow.`, 429);
   if (!row?.usedAt || Date.now() - Date.parse(row.usedAt) > 5 * 60 * 1000) await patch(db, sub, ROW, { usedAt: new Date().toISOString() }, { touch: false });
 }
 

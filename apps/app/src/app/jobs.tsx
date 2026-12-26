@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   paste: { minHeight: 180 },
   pageBox: { maxHeight: 460, borderWidth: 1, borderRadius: 12 },
   pageIn: { padding: Spacing.three },
-  input: { flex: 1, borderWidth: 1, borderRadius: 9, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 14, ...({ outlineStyle: 'none' } as object) },
+  input: { flex: 1, borderWidth: 1, borderRadius: 9, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 15.5, ...({ outlineStyle: 'none' } as object) },
   board: { gap: Spacing.three, paddingBottom: Spacing.one },
   lane: { width: 272, gap: Spacing.two + 2, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.two + 4, alignSelf: 'flex-start', minHeight: 140 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },

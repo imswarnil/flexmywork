@@ -405,7 +405,7 @@ export function Heat() {
   const live = useLive();
   const { entries } = useStore();
   const days = heat(entries, live);
-  const shade = (n: number) => (n === 0 ? theme.backgroundSelected : n === 1 ? '#f9c3ad' : n === 2 ? '#ff8f66' : Brand.orange);
+  const shade = (n: number) => theme.heat[Math.min(n, 3)];
   return (
     <View style={styles.heatWrap}>
       <View style={styles.heat}>
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
   chipText: { flexShrink: 1 },
   picker: { flexShrink: 1, maxHeight: 380 },
   pickerSearch: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two + 4, borderBottomWidth: 1 },
-  pickerInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + 2, fontSize: 14, ...({ outlineStyle: 'none' } as object) },
+  pickerInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + 2, fontSize: 15.5, ...({ outlineStyle: 'none' } as object) },
   pickerList: { flexGrow: 0 },
   pickerInner: { padding: 6, gap: 2 },
   pickerNote: { padding: Spacing.two + 2 },

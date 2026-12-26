@@ -13,6 +13,8 @@ export const today = () => new Date().toISOString().slice(0, 10);
 const missing = (err) => err?.name === "ConditionalCheckFailedException";
 
 export const get = async (db, sub, sk) => (await db.send(new GetCommand({ TableName: TABLE, Key: keyOf(sub, sk) }))).Item;
+/** The same, never a moment behind the last write. For what decides whether someone may come in (grants.mjs). */
+export const sure = async (db, sub, sk) => (await db.send(new GetCommand({ TableName: TABLE, Key: keyOf(sub, sk), ConsistentRead: true }))).Item;
 
 /** Writes a whole row. With `fresh`, only when nothing is there. */
 export const put = (db, sub, sk, item, { fresh = false } = {}) => db.send(new PutCommand({
@@ -80,12 +82,12 @@ export async function page(db, sub, prefix, { limit, before } = {}) {
   return { items: out.Items || [], more: !!out.LastEvaluatedKey };
 }
 
-/** Every row whose key starts with `prefix` (all of the person's rows when it is ""), newest first, up to `max`. */
-export async function all(db, sub, prefix, max = Infinity) {
+/** Every row whose key starts with `prefix` (all of the person's rows when it is ""), newest first, up to `max`. `more` goes into the query as it is. */
+export async function all(db, sub, prefix, max = Infinity, more) {
   const items = [];
   let start;
   do {
-    const out = await query(db, sub, prefix, { ScanIndexForward: false, ExclusiveStartKey: start, Limit: Number.isFinite(max) ? max - items.length : undefined });
+    const out = await query(db, sub, prefix, { ...more, ScanIndexForward: false, ExclusiveStartKey: start, Limit: Number.isFinite(max) ? max - items.length : undefined });
     items.push(...(out.Items || []));
     start = out.LastEvaluatedKey;
   } while (start && items.length < max);

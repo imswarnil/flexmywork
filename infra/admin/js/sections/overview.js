@@ -22,7 +22,7 @@ function needs(d, cases, journeys, health) {
   // what AWS says: people turned away, no room left, functions failing, emails coming back
   const r = health?.room, m = health?.mail, failing = (health?.functions || []).filter((f) => f.state === 'bad');
   add(r?.away, 'warn', 'hot', `${plural(r?.away, 'call')} turned away`, 'AWS had no room left, so people saw an error. Ask AWS for a higher limit', '', null);
-  add(!r?.away && r?.limit && r.peak >= r.limit * 0.6, 'warn', 'hot', 'Little room for more visitors', `AWS runs at most ${num(r?.limit)} calls at one moment for this account, and ${num(r?.peak)} ran at once. Ask AWS for a higher limit`, '', null);
+  add(!r?.away && r?.limit && r.peak >= r.limit * 0.6, 'warn', 'hot', 'Little room for more visitors', `All visitors together share ${num(r?.limit)} calls at the same instant, and the busiest instant used ${num(r?.peak)}. Nobody was turned away. For a busy day ask AWS for more, it is free: Service Quotas, AWS Lambda, Concurrent executions, 1000`, '', null);
   add(failing.length, 'warn', 'hot', `${failing.map((f) => f.label).join(', ')} ${failing.length === 1 ? 'is' : 'are'} failing`, failing.map((f) => `${num(f.errors)} of ${num(f.calls)} calls`).join(', '), 'Look', ['usage']);
   add(m?.sent && ((m.bounced >= 3 && m.bounced / m.sent > 0.04) || (m.spam && m.spam / m.sent > 0.0008)), 'mail', 'hot', 'Too many emails come back', `${num(m?.bounced)} came back and ${num(m?.spam)} were marked as spam, of ${num(m?.sent)}. AWS stops our email when this goes on`, 'Look', ['email']);
   add(n.stoppedSends, 'newsletter', 'hot', `${plural(n.stoppedSends, 'newsletter')} stopped part way`, 'Some people have not got it yet', 'Go on', ['newsletter']);

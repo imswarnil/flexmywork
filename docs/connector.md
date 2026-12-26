@@ -8,58 +8,84 @@ is a remote MCP server at one address:
 https://app.flexmywork.com/api/mcp
 ```
 
-**Status.** The connector's function, its sign-in client and its paths are live (`infra/create-connector.sh`
-has been run). What lets a person connect with the address alone is in `infra/connector-easy.sh`, **not run
-yet**. Until it has run nobody can connect at all: the client's sign-in page has no look of its own, and the
-user pool then answers "Login pages unavailable". The first real connection from Claude is still to be made.
+**Status.** The code for our own sign-in is written and tested. It is switched on with `infra/create-oauth.sh` (see "Switching it
+on"). Until that has run nobody can connect. The first real connection from Claude is still to be made.
+
+The same sign-in opens a small REST API and serves other tools: `docs/integrations.md`.
 
 ## How a person connects
 
 The page is `app.flexmywork.com/connect`.
 
 - **Claude, anywhere** (web, desktop, phone: they share one account). Press **Open Claude**. It opens Claude's own
-  "Add custom connector" with the name and the address filled in. Press Add, then Connect, and sign in.
+  "Add custom connector" with the name and the address filled in. Press Add, then Connect, sign in, and press Allow.
   By hand: Customize, Connectors, Add, Add custom connector, paste the address. On a Team or Enterprise plan an
   owner adds it first. The free plan allows one custom connector.
 - **Claude Code**: `claude mcp add --transport http flexmywork https://app.flexmywork.com/api/mcp`, then `/mcp`
   and choose flexmywork to sign in.
-- **If Claude asks for a client id** (it should not): Advanced settings, paste the id shown on the page, leave the secret empty.
+- **If Claude asks for a client id** (it should not): the older id shown on the page still works. Leave the secret empty.
 
-**To disconnect**: disconnect it in Claude. For one person, from our side: sign them out everywhere from the
-console; the last token works for an hour at most. For everyone: empty `CONNECTOR_CLIENT` on the function.
+**To disconnect**: the person removes the connection in Flexmywork, and it stops at once. Disconnecting in Claude is enough too.
+For everyone: `infra/create-oauth.sh off`. That ends every connection and every API key for good.
 
 ## How sign-in works
 
-1. Claude calls without a token and gets a `401` that says where to look:
-   `/.well-known/oauth-protected-resource/api/mcp`, which names our Cognito user pool.
-2. The user pool says it knows **client id metadata documents**: a client may name itself by the address of a
-   public document about it. A policy in our pool allows two such addresses and no others, both published by Anthropic:
-   `https://claude.ai/oauth/mcp-oauth-client-metadata` and `https://claude.ai/oauth/claude-code-client-metadata`.
-3. The person signs in on our page (password, then the emailed code). Sign-up stays closed. The pool sends them back
-   only to an address in the document, and gives the tokens only to whoever holds the PKCE verifier.
-4. Each call carries the token. `bearer.mjs` checks the signature, the issuer, the expiry, that it was made for
-   the connector's client or one of those two documents, and, when an access token says who it is for (`aud`), that it is us.
+We run a small OAuth 2.1 server for one thing, ourselves, inside the app API. The user pool still signs the person in to the
+app. It has no part in what comes after.
 
-Why not a registration endpoint of our own? Cognito has read client documents itself since November 2026, the MCP
-specification now prefers them to registration, and with them the tokens keep the issuer the metadata names. A
-sign-in document of our own would name one issuer while the tokens name another, which Claude's docs warn against.
-It would also be one more public endpoint to guard.
+1. Claude calls without a token and gets a `401` that says where to look: `/.well-known/oauth-protected-resource/api/mcp`. That names
+   us, `https://app.flexmywork.com`, and `/.well-known/oauth-authorization-server` names our addresses.
+2. Claude sends the person to `/authorize`, a page of the app. They sign in there as always, see who is asking and what for, and
+   press Allow or No. They may allow reading only. The page asks our API (`consent-look`, `consent-answer`) as that signed-in person.
+3. The person goes back to Claude with a one-time code, good for 90 seconds. The address also says who sent it (`iss`, RFC 9207).
+4. Claude trades the code for tokens at `/api/oauth/token`. It must show the PKCE verifier. An access token lasts an hour. A
+   refresh token lasts 60 days from its last use and is replaced each time.
+5. Each call carries the access token. We read one row, in the space of the person the token names, and compare a hash.
 
-**Claude Code's `localhost`.** Its document lists `http://localhost/callback` and `http://127.0.0.1/callback`; the port is
-free, as the standard for apps on a computer says. That is safe with PKCE: the code goes to the person's own
-computer, and is of no use without the verifier, which never leaves Claude Code. So no fixed port is needed and none
-was added to our client.
+**Why our own.** We first left this to the user pool. It knows nothing of the name Claude asks a token for (`resource`), and refused with
+`invalid_grant`. It also has no reading-only choice, no list a person can look at, and no keys for other tools.
+
+**Who may ask.** Four kinds of client, all in `clients.mjs`:
+
+- Claude's two published documents, with their return addresses written down here. Shown as known.
+- Any other public client document (`https://...`). It is fetched by `fetch.mjs`, more strictly than a page: JSON, 16 KB, no redirect.
+- A client that registers itself. We store nothing: the client id is the registration, sealed by us. Change a letter and it is refused.
+- An app a person made in Flexmywork, with a client secret.
+
+A person is sent back only to an address the client gave before, compared letter by letter. Only the port of an address on the person's
+own computer is free. If the client or the address is wrong, or the request is broken, we stop on our own page and send nobody anywhere.
+A stranger's app cannot show the name Claude, Anthropic or Flexmywork: the page shows its address in its place. Names that only look alike can get
+through, so the page always shows the address too, and marks only Claude as known.
+`cursor://`, `vscode://` and `vscode-insiders://` are taken as well. Another program could claim such an address, but the code is of no use
+without the verifier. No other kind of address is.
+
+**What a token is.** `fmw_at_<whose>_<row>_<ends>_<secret><seal>`. It says whose it is, because a person's rows are reached only with that
+person's narrowed sign-in and there is no list of tokens anywhere. The seal is made with the server's secret, so a made-up token is refused
+before AWS is asked anything. Then the row decides. Only hashes are stored (SHA-256 of 256 random bits). Rows: `GRANT#`, `CODE#`, `KEY#`,
+`DEVAPP#`, listed in `services/DATA.md`. No tool can read them.
+
+**When something is stolen or lost.**
+
+- A code used twice takes back the tokens it gave.
+- The refresh token before the last one answers for one minute, with the same new one, for a client whose answer got lost. Later than that it is
+  taken for a copy, and the whole connection ends.
+- A new secret for a developer app ends the old one at once.
+- Removing the account removes all of it first.
+
+**When the team switches an account off.** Connections and keys do not ask the user pool, so disabling or removing an account in the
+console also leaves a mark in the table both APIs share (`flexmywork-support`, `USER#<sub>` / `SHUT`, `services/admin/src/accounts.mjs`). While it is
+there nothing of that person opens. Let back in, everything made before stays over, and they connect again (`stopped` in `grants.mjs`).
 
 **The 401.** A Lambda address renames `WWW-Authenticate`, and CloudFront runs no function on an answer of 400 or
-more, so it cannot be renamed back. Instead `infra/cf-connector-viewer.js` answers a request that has no token at all,
-on `/api/mcp` only. For a token that has run out the renamed header remains; Claude then looks at the
-`/.well-known` address by itself.
+more, so it cannot be renamed back. Instead `infra/cf-connector-viewer.js` answers, on `/api/mcp` only, a request that has no token, one
+that is not ours, or one whose time is over (the token says when). For one that was taken back the renamed header remains. Claude then
+looks at the `/.well-known` address by itself.
 
 ## Why it needs its own way in
 
 Everything under `/api/*` goes through an origin CloudFront signs, which replaces `Authorization` and needs a hash
 Claude does not send. So a second function (`flexmywork-app-connector`, the same code and role, set to serve the
-connector only) has two paths ahead of `/api/*`: `/api/mcp` and `/.well-known/oauth-protected-resource*`. Its address is
+connector only) has its own paths ahead of `/api/*`: `/api/mcp`, `/.well-known/oauth-*`, `/api/oauth/*` and `/api/v1/*`. Its address is
 not signed. It answers only requests with a header whose value only CloudFront knows (kept in the function's
 settings, never printed), and every call still needs a good token.
 
@@ -79,7 +105,8 @@ settings, never printed), and every call still needs a good token.
 Three ready prompts: weekly review, write my appraisal from my log, log today. No MCP resources: a person would have to
 pick them by hand, and the tools give the same.
 
-- `remove_entry` takes back only an entry added from Claude in the last 24 hours. Nothing else can be removed.
+- A connection that may only read has no writing tools in its list, and they are refused if called. The person's own switches stand above that.
+- `remove_entry` takes back only an entry added from Claude or another connected tool in the last 24 hours. Nothing else can be removed.
 - It never reaches files, documents, the imported resume, the account, support, the website or talks with recruiters. The
   gate opens only the kinds of row it names, so a new kind is shut until someone opens it.
 - It does not open web pages. It cannot make a resume yet: the editor's document is still changing shape.
@@ -120,29 +147,28 @@ unknown `Origin` is not refused (no cookie is ever used, so a page cannot borrow
 
 ## Switching it on, and back
 
-1. Update the AWS command line to 2.41.2 or newer (`brew upgrade awscli`).
-2. `scripts/deploy-app-api.sh`: the code, on both functions.
-3. `infra/connector-easy.sh` looks and changes nothing. `infra/connector-easy.sh apply` changes it, shows before and after, and
-   checks from outside. Safe to run again.
-4. `scripts/deploy-app.sh`: the page.
-5. Connect once from claude.ai and once from Claude Code before telling anyone.
+1. `scripts/deploy-app-api.sh`: the code, on both functions.
+2. `infra/create-oauth.sh`: the secret in both functions' settings, the paths, the function on `/api/mcp`. It checks from outside at the end. Safe to run
+   again. It works with the AWS command line we have.
+3. `scripts/deploy-app.sh`: the pages `/authorize`, `/connect` and the list of connections.
+4. Connect once from claude.ai and once from Claude Code before telling anyone.
 
-To go back: `infra/connector-easy.sh undo`.
+To switch it off: `infra/create-oauth.sh off`. The sign-in client `claude-connector` in the user pool is no longer used by anything and may be deleted
+there. Its id stays in the setting `CONNECTOR_CLIENT`, as another name for Claude, for people who pasted it.
 
 ## Only a real connection can show
 
-- that Claude picks the client document by itself, and that the prefilled link opens as its docs say;
-- what the user pool writes as the client in a token made this way (we accept the document's address and our client's id);
-- whether Claude gets a refresh token. The Cognito docs list only the code flow for such clients. Without one, a person signs in again
-  about every hour, and pasting the client id is the better way until that changes.
+- that Claude picks its client document by itself, and that the prefilled link opens as its docs say;
+- that Claude renews its token quietly after an hour.
 
 ## Where things are
 
-`services/app/src/`: `mcp.mjs` (protocol), `oauth.mjs`, `bearer.mjs`, `redact.mjs`, `mcp/` (gate, settings, words, one file per
-area). Page: `apps/app/src/app/connect.tsx`. Routes: `services/app/API.md`. Tests: `test/mcp.test.mjs`, `test/redact.test.mjs`.
+`services/app/src/`: `mcp.mjs` (protocol), `redact.mjs`, `mcp/` (gate, act, settings, words, one file per area). The sign-in: `oauth.mjs` (addresses),
+`credential.mjs` (the strings), `clients.mjs` (who asks), `grants.mjs` (rows), `authorize.mjs` (the person's side), `oauth-api.mjs` (the tool's side),
+`bearer.mjs`. REST: `rest.mjs`. Page: `apps/app/src/app/connect.tsx`. Routes: `services/app/API.md`. Tests: `test/mcp.test.mjs`, `test/oauth.test.mjs`,
+`test/rest.test.mjs`, `test/redact.test.mjs`.
 
 Read on 26 December 2026: the [MCP specification 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28), Claude's
 [connector sign-in](https://claude.com/docs/connectors/building/authentication.md) and [adding a custom connector](https://claude.com/docs/connectors/custom/add-unlisted.md),
-[MCP in Claude Code](https://code.claude.com/docs/en/mcp.md), Cognito's
-[client id metadata documents](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-client-id-metadata.html), and
+[MCP in Claude Code](https://code.claude.com/docs/en/mcp.md), and
 [what CloudFront Functions may do](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-function-restrictions-all.html).

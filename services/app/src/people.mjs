@@ -15,6 +15,7 @@ import { fileWire, readyFile, urlOf, dropFile, filesForget } from "./files.mjs";
 import { resumesAll } from "./rdocs.mjs";
 import { goalWire } from "./goals.mjs";
 import { settingsExport } from "./mcp/settings.mjs";
+import { letIn, shutAll } from "./grants.mjs";
 import { room, usedThisMonth, countMonth, nothingCharging } from "./plan-gate.mjs";
 import { personForget, profileChanged } from "./person.mjs";
 
@@ -134,7 +135,8 @@ export async function exportAll(ctx, { before } = {}) {
       folders: folders.map(folderWire), docs: docs.map(docWire), site: siteWire(site), watches: watches.map(watchWire), planDone: plan?.done || {},
       prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support, talks,
       files: files.map(fileWire),   // what each file is, never its bytes
-      goals: goals.map(goalWire), claude: settingsExport(claude) };
+      goals: goals.map(goalWire), claude: settingsExport(claude),
+      access: await letIn({ db, sub }) };   // connected tools, API keys and own apps: what they are, never a secret or its hash
     room -= bytes(rest);
     // resume documents, whole while they fit in half of one answer; one that does not fit has `doc: null` and is read on its own
     rest.resumes = await resumesAll(ctx, Math.min(room, LIMITS.exportChars / 2));
@@ -161,6 +163,7 @@ export async function accountRemove(ctx, body) {
   if (body.confirm !== "delete my account") throw new Refused('Type "delete my account" to confirm.');
   await nothingCharging(ctx);   // nobody is left paying for an account that is gone
   const until = Date.now() + LIMITS.removeMs;
+  await shutAll({ db, sub });   // no tool can read or write from here on
   // Files first: a file's row is what says where its bytes are, so no row goes before the bytes it names.
   if (!(await filesForget(ctx, until))) return { done: false, next: "again" };
   // Then the page, while the row that names its handle is still there: it comes down with its pictures, and the handle is free.

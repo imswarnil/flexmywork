@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   search: { width: 200, justifyContent: 'center' },
   searchNarrow: { flexGrow: 1, width: 150 },
   searchIcon: { position: 'absolute', left: 12, zIndex: 1 },
-  searchBox: { paddingLeft: 34, paddingRight: 32, paddingVertical: 7, borderRadius: 9, fontSize: 13 },
+  searchBox: { paddingLeft: 34, paddingRight: 32, paddingVertical: 7, borderRadius: 9, fontSize: 14.5 },
   searchClear: { position: 'absolute', right: 6 },
   dots: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   section: { gap: Spacing.two + 4 },

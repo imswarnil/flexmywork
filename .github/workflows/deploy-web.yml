@@ -13,6 +13,9 @@ on:
     branches: [main, staging]
     paths:
       - 'apps/web/**'
+      - 'apps/app/public/p/**'
+      - 'apps/app/public/fonts/**'
+      - 'services/app/src/names.mjs'
       - 'packages/shared/pricing.json'
       - 'scripts/**'
       - 'infra/environments.sh'
@@ -102,5 +105,6 @@ jobs:
           source infra/environments.sh "$TARGET"
           sleep 20
           curl -fsS -o /dev/null -w "home %{http_code}\n" "$URL/"
+          curl -fsS -o /dev/null -w "a person's page %{http_code}\n" "$URL/p/index.html"
           curl -fsS -o /dev/null -w "robots %{http_code}\n" "$URL/robots.txt"
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/this-page-does-not-exist")" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/no/such/page")" = "404"
