@@ -58,7 +58,9 @@ export function cardForm(s, c, { isNew = false } = {}) {
   const title = grows(area({ class: 'cf-title', rows: 1, maxlength: 80, placeholder: 'What it is, in a few words', 'aria-label': 'Title' }, c.title || '')); title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); note.focus(); } });
   const note = grows(area({ rows: 2, maxlength: 240, placeholder: 'One sentence people read on the roadmap' }, c.note || ''));
   const type = choice(TYPES, typeOf(c)[0], { label: 'Type', onPick: touch }), status = select(STATUS.map((x) => x.slice(0, 3)), statusOf(c)[0], { label: 'Status', onPick: touch }), priority = select(PRIORITY, c.priority || 'normal', { label: 'Priority', onPick: touch });
-  const start = datePick({ value: c.start || '', label: 'Start', clear: true, placeholder: 'No date' }), due = datePick({ value: c.due || '', label: 'Due', clear: true, placeholder: 'No date' }), dueField = field('Due', due), release = input({ value: c.release || '', maxlength: 40, placeholder: 'For example: After launch' });
+  const start = datePick({ value: c.start || '', label: 'Start', clear: true, placeholder: 'No date' }), due = datePick({ value: c.due || '', label: 'Due', clear: true, placeholder: 'No date' }), dueField = field('Due', due), release = input({ value: c.logId ? '' : c.release || '', maxlength: 40, placeholder: 'For example: After launch' });
+  // the release it is in; the roadmap then shows that release's name. In none, "when" is said in your own words
+  const inWords = field('When, in words', release, 'People read this on the roadmap.'), rel = select([['', 'No release yet', 'minus'], ...[...s.board.changelog].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((x) => [x.id, x.title, x.status === 'draft' ? 'calendar' : 'globe', x.status === 'draft' ? 'Planned' : 'Out'])], c.logId || '', { label: 'Release', wide: true, onPick: () => { touch(); inWords.hidden = !!rel.value; } }); inWords.hidden = !!c.logId;
   const known = [...new Set(s.board.roadmap.flatMap((x) => x.tags || []))], tags = tagInput(c.tags || [], { suggest: known, max: 8, onChange: touch });
   const cover = coverPick(c.cover, touch), video = videoField(c.video, touch), words = letter({ kind: 'blog', value: c.details || '', onChange: touch });
   const shown = toggleRow({ title: 'On the public roadmap', icon: 'globe', on: c.public !== false, text: 'Off keeps the card here only.', run: touch });
@@ -74,7 +76,7 @@ export function cardForm(s, c, { isNew = false } = {}) {
     if (start.value && due.value && due.value < start.value) { dueField.error('Due is before the start.'); throw new Error('The due date is before the start.'); }
     const p = words.problems(); if (p.length) throw new Error(p[0]);
     const st = status.value, col = STATUS.find((x) => x[0] === st)[3], was = colOf(c);
-    const body = { ...(c.id ? { id: c.id } : {}), title: title.value.trim(), note: note.value.trim().replace(/\s*\n\s*/g, ' '), type: type.value, priority: priority.value, start: start.value, due: due.value, release: release.value.trim(), tags: tags.value, cover: cover.value, video: video.read(), details: words.value(), public: shown.toggle.value,
+    const body = { ...(c.id ? { id: c.id } : {}), title: title.value.trim(), note: note.value.trim().replace(/\s*\n\s*/g, ' '), type: type.value, priority: priority.value, start: start.value, due: due.value, release: rel.value ? '' : release.value.trim(), ...(rel.value !== (c.logId || '') || !rel.value && c.logId ? { releaseId: rel.value } : {}), tags: tags.value, cover: cover.value, video: video.read(), details: words.value(), public: shown.toggle.value,
       ...(col === 'done' ? {} : { status: st, state: col }), ...(c.x != null ? { x: c.x, y: c.y } : {}) };
     if (was === 'done' && col !== 'done') await s.undone(c.id);
     const r = await s.card(body), id = r.card.id;
@@ -88,7 +90,7 @@ export function cardForm(s, c, { isNew = false } = {}) {
   };
   const done = m.show(h('header', { class: 'cf-head' }, h('span', { class: 'cf-type' }, icon(typeOf(c)[2], 16), h('b', null, isNew ? 'New card' : typeOf(c)[1])), h('span', { class: 'grow' }), wide, iconButton('Close', 'close', leave)),
     h('div', { class: 'cf-body' }, h('div', { class: 'cf-main' }, cover, title, field('In one sentence', note, { side: counter(note, { max: 240 })[1] }), h('div', { class: 'f' }, h('span', { class: 'f-label' }, h('span', null, 'Details')), words.el, h('small', { class: 'f-hint' }, 'Everything there is to say. Pictures and lists are welcome.')), video),
-      h('div', { class: 'cf-side' }, field('Status', status), field('Type', type), field('Priority', priority, 'Only you see this.'), h('div', { class: 'cf-dates' }, field('Start', start), dueField), field('When, in words', release, 'People read this on the roadmap.'), field('Tags', tags), shown)),
+      h('div', { class: 'cf-side' }, field('Status', status), field('Type', type), field('Priority', priority, 'Only you see this.'), h('div', { class: 'cf-dates' }, field('Start', start), dueField), field('Release', rel, 'It goes in that release\'s changelog when it is done.'), inWords, field('Tags', tags), shown)),
     h('footer', null, !isNew && button('Delete', 'stop', remove, 'trash'), state, button('Cancel', 'quiet', leave), button(isNew ? 'Add the card' : 'Save', 'pri', save, 'check')));
   setTimeout(() => { title.refit(); note.refit(); if (isNew) title.focus(); }, 30);
   return done;

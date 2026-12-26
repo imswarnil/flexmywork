@@ -24,8 +24,8 @@ payment, or a dispute, ends Pro. The owner can give Pro in the admin console; no
 ## Setting up test mode
 In the Dodo dashboard with **Test Mode** on, the owner:
 1. Creates two subscription products, with prices that match `packages/shared/pricing.json`, tax not included:
-   **Flexmywork Pro monthly**, US$9 every month, and **Flexmywork Pro yearly**, US$84 every year. No trial.
-2. For India, adds localized prices to them: ₹399 and ₹3,499. Subscriptions by UPI also need Adaptive Currency switched on.
+   **Flexmywork Pro monthly**, US$10 every month, and **Flexmywork Pro yearly**, US$96 every year. No trial.
+2. For India, adds localized prices to them: ₹499 and ₹4,799. Subscriptions by UPI also need Adaptive Currency switched on.
 3. Creates an API key (it starts with `dodo_test_`). It needs write access: checkouts are made with it.
 4. After `infra/create-billing.sh`, adds a webhook endpoint `https://app.flexmywork.com/api/billing/webhook` and ticks:
    every `subscription.*` event, `payment.succeeded`, `payment.failed`, `refund.succeeded` and every `dispute.*` event.

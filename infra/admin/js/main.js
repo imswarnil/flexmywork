@@ -2,7 +2,6 @@
 // each section is its own file in sections/, built from the pieces in ui.js, and is read when it is first needed.
 import { CLIENT, NEEDS, claims, door, signIn, signOut, finishSignIn } from './api.js';
 import { start } from './shell.js';
-import { flexa } from './ui.js';
 
 // one section: [id, title, icon, key after g, file, name of its export, the shape shown while it loads]
 const S = (id, title, icon, key, file, from = 'default', shape = 'cards') => ({ id, title, icon, key, shape, read: async () => (await import(`./sections/${file}.js`))[from] });
@@ -27,7 +26,6 @@ function show() {
   start(GROUPS, c.email, OLD_NAMES);
 }
 
-document.getElementById('door-flexa').append(flexa('happy', 104));
 document.getElementById('signin').addEventListener('click', signIn);
 await finishSignIn();
 show();

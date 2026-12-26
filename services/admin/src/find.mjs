@@ -25,7 +25,7 @@ const KINDS = {
   template: ["templates", "templates", (t) => [t.name, t.subject], (t) => [t.kind], (t) => ({ title: cut(t.name), detail: cut(`Template · ${t.subject}`), id: t.id })],
   journey: ["journeys", "journeys", (j) => [j.name], () => [], (j) => ({ title: cut(j.name), detail: `Journey · ${j.on ? "on" : "off"}`, id: j.id })],
   roadmap: ["roadmap", "roadmap", (c) => [c.title], (c) => [c.note, c.details, ...(c.tags || [])], (c) => ({ title: cut(c.title), detail: cut(c.note), id: c.id })],
-  changelog: ["changelog", "changelog", (s) => [s.title], (s) => s.points || [], (s) => ({ title: cut(s.title), detail: cut(s.date, 10), id: s.id })],
+  changelog: ["changelog", "changelog", (s) => [s.title], (s) => [...(s.points || []), ...(s.items || []).flatMap((i) => [i.title, i.note])], (s) => ({ title: cut(s.title), detail: cut(s.date, 10), id: s.id })],
   lead: ["leads", "outreach", (l) => [l.name, l.email], (l) => [l.found, l.why, l.notes], (l) => ({ title: cut(l.name), detail: cut(`Lead · ${l.stageName}${l.found ? ` · ${l.found}` : ""}`), id: l.id })],
   media: ["media", "pictures", (m) => [m.name, m.alt], (m) => [m.folder, ...m.tags], (m) => ({ title: cut(m.alt || m.name), detail: cut(`${m.kind}${m.folder ? ` · ${m.folder}` : ""}`), id: m.id })],
   note: ["notes", "guestbook", (n) => [n.message], () => [], (n) => ({ title: cut(n.message), detail: "Guestbook note", id: n.id })],

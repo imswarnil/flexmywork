@@ -4,17 +4,19 @@
 // app never makes one of its own from their log. `sample-site.ts` makes a guest's, from made-up data.
 import { api } from '@/lib/api';
 
+import { RESERVED } from '../../../../../services/app/src/names.mjs';
+
 export const SITE_THEMES = ['paper', 'ink', 'mono', 'serif', 'bold', 'grid', 'side', 'poster'] as const;
 export type SiteTheme = (typeof SITE_THEMES)[number];
 /** Ground, ink and accent, for the small picture of each theme. */
 export const THEME_INFO: Record<SiteTheme, { name: string; says: string; colors: [string, string, string] }> = {
-  paper: { name: 'Paper', says: 'Warm and plain. Our own look.', colors: ['#f6f4ee', '#14161a', '#d9430c'] },
-  ink: { name: 'Ink', says: 'Dark, with large project pictures.', colors: ['#14161a', '#f6f4ee', '#ff7a45'] },
-  mono: { name: 'Mono', says: 'Monospace, like a readme.', colors: ['#fdfdfc', '#1b1d22', '#0f766e'] },
-  serif: { name: 'Serif', says: 'Set like a printed page.', colors: ['#fbf8f1', '#221c18', '#8a1c3c'] },
+  paper: { name: 'Paper', says: 'Warm and wide, with your name large. Our own look.', colors: ['#f6f4ee', '#14161a', '#d9430c'] },
+  ink: { name: 'Ink', says: 'Always dark. Each project is a wide picture.', colors: ['#0f1114', '#f1efe8', '#ff6a33'] },
+  mono: { name: 'Mono', says: 'A readme. Words only, and pictures when a project is opened.', colors: ['#fdfdfc', '#1b1d22', '#0f766e'] },
+  serif: { name: 'Serif', says: 'Set like a book, down the middle.', colors: ['#fbf8f1', '#221c18', '#8a1c3c'] },
   bold: { name: 'Bold', says: 'A big band of colour on top.', colors: ['#2456c9', '#ffffff', '#f2b705'] },
-  grid: { name: 'Grid', says: 'Everything in tidy cards.', colors: ['#eef0f3', '#14161a', '#1fa59c'] },
-  side: { name: 'Side', says: 'You on the left, your work beside it.', colors: ['#f7f7f5', '#1a1c20', '#6d3fc0'] },
+  grid: { name: 'Grid', says: 'Everything in tidy tiles.', colors: ['#eceff3', '#14161a', '#0f766e'] },
+  side: { name: 'Side', says: 'You on the left, your work beside it.', colors: ['#ffffff', '#1a1c20', '#6d3fc0'] },
   poster: { name: 'Poster', says: 'Your name as large as it goes.', colors: ['#ffd84d', '#111111', '#111111'] },
 };
 export const SITE_FONTS = ['theme', 'grotesk', 'sans', 'space', 'serif', 'book', 'mono'] as const;
@@ -34,7 +36,7 @@ export type Shown = { show: boolean };
 export type Sections = {
   about: Shown; links: Shown; experience: Pick; projects: Pick; skills: Pick; log: { show: boolean; items: string[] };
   education: Shown; certificates: { show: boolean; items: string[] }; contact: Shown; open: { show: boolean; looking: string };
-  /** Each project gets a page of its own. */ cases: Shown;
+  /** Each project opens as a window with its whole story. */ cases: Shown;
   photo: Shown; /** File ids of the project pictures that may be copied to the public place. */ pictures: { show: boolean; items: string[] }; resume: { show: boolean; fileId: string };
 };
 export type Prepared = { q: string; a: string };
@@ -61,9 +63,8 @@ export type PublicPage = {
 /** What is switched on for everyone. */
 export type Can = { pictures: boolean; chat: boolean; mail: boolean };
 export const LOG_LIMIT = 30, ANSWER_LIMIT = 12, PICTURE_LIMIT = 24, CERTIFICATE_LIMIT = 20;
-export const HOST = 'app.flexmywork.com/p/';
-/** False while the app's robots.txt keeps every search engine out (scripts/deploy-app.sh). The switch is kept, and says so. */
-export const SEARCH_OPEN: boolean = false;
+/** The page is at this address with the handle after it. */
+export const HOST = 'flexmywork.com/';
 
 export const emptySite = (): Site => ({
   handle: '', published: false, publishedAt: '', theme: 'paper', font: 'theme', accent: 'theme', order: [...SITE_ORDER], find: false, updatedAt: '',
@@ -80,6 +81,7 @@ export function checkHandle(raw: string): { handle: string; problem: string | nu
   if (!handle) return { handle, problem: null };
   if (handle.length < 3 || handle.length > 30) return { handle, problem: 'Use 3 to 30 characters.' };
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(handle) || handle.includes('--')) return { handle, problem: 'Use small letters, numbers and single dashes. Start and end with a letter or a number.' };
+  if (RESERVED.has(handle)) return { handle, problem: 'That handle is not available.' };
   return { handle, problem: null };
 }
 

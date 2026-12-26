@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 
 import { strength } from '@/data/resume-advice';
-import { PAPERS, type Doc, type Sel } from '@/data/resume-doc';
+import { PAPERS, themeOf, type Doc, type Sel } from '@/data/resume-doc';
 
 import { DesignPanel, tighter } from './design-panel';
 import { Btn, useVars, useWidth } from './parts';
@@ -22,7 +22,7 @@ export function PhonePrint({ doc, onPages }: { doc: Doc; onPages: (n: number) =>
 
 export function PhonePanel({ r, which, pages, open, goTo }: { r: Resumes; which: 'design' | 'tailor' | 'check'; pages: number; open: (id: string) => void; goTo: (sel: Sel) => void }) {
   const doc = r.doc as Doc, vars = useVars(), [fitting, setFitting] = useState(false), change = r.store.change;
-  const strong = useMemo(() => strength(doc, pages), [doc, pages]);
+  const strong = useMemo(() => strength(doc, pages, themeOf(doc.design.theme).pages), [doc, pages]);
   useEffect(() => {
     if (!fitting) return;
     const t = setTimeout(() => { const next = pages > 1 ? tighter(doc.design) : null; if (next) change((d) => { d.design = { ...d.design, ...next }; }, 'fit'); else setFitting(false); }, 90);

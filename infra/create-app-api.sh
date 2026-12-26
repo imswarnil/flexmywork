@@ -25,7 +25,8 @@
 #
 # Settings the function reads (none is needed for it to start). The secret ones are never written here:
 #   GIPHY_KEY          GIF search for entries          scripts/set-app-key.sh GIPHY_KEY
-#   CONNECTOR_CLIENT   the Claude connector's client   infra/create-connector.sh sets it
+#   OAUTH_SECRET       connecting other tools is off without it     infra/create-oauth.sh sets it
+#   CONNECTOR_CLIENT   the id Claude was known by before that       infra/create-oauth.sh copies it
 #   FILES_BUCKET       files are off without it        infra/create-app-files.sh sets it (run that last)
 #   SITECHAT_KEY       the chat on public pages is off without it   infra/create-sitechat-table.sh sets it
 #   SITECHAT_MAIL      "<name> answered you" by email               infra/switch-sitechat-mail.sh
@@ -151,5 +152,5 @@ else
 fi
 echo "==> Done. Later changes to the code: scripts/deploy-app-api.sh"
 echo "    Then publish the app in live mode: EXPO_PUBLIC_MODE=live scripts/deploy-app.sh"
-echo "    GIF search: scripts/set-app-key.sh GIPHY_KEY     The Claude connector: infra/create-connector.sh"
+echo "    GIF search: scripts/set-app-key.sh GIPHY_KEY     The Claude connector: infra/create-connector.sh, then infra/create-oauth.sh"
 echo "    Files (after the code is deployed): infra/create-app-files.sh"

@@ -7,6 +7,9 @@ import {
   CognitoIdentityProviderClient, ListUsersCommand, ListGroupsCommand, ListUsersInGroupCommand, AdminGetUserCommand, AdminListGroupsForUserCommand,
   AdminCreateUserCommand, AdminDisableUserCommand, AdminEnableUserCommand, AdminDeleteUserCommand,
 } from "@aws-sdk/client-cognito-identity-provider";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { SUPPORT_TABLE } from "./kit.mjs";
 
 const POOL = process.env.POOL_ID || "ap-south-1_UdlcFcDxy";
 const MAX_ACCOUNTS = 600, MAX_GROUPS = 20;   // ten pages of sixty; past that the page says there are more
@@ -14,6 +17,15 @@ const PROTECTED = "owner";
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const pool = new CognitoIdentityProviderClient({});
+const table = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+/**
+ * A person's connected tools and API keys do not ask the sign-in service, so switching the account off leaves this mark for the
+ * app API (services/app/src/grants.mjs). While `shut` none of them work, and what was made before `at` never works again.
+ */
+async function mark(a, shut) {
+  if (!a.sub) throw new Error("account without a sub");
+  await table.send(new PutCommand({ TableName: SUPPORT_TABLE, Item: { pk: `USER#${a.sub}`, sk: "SHUT", shut, at: new Date().toISOString() } }));
+}
 const json = (statusCode, obj) => ({ statusCode, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }, body: JSON.stringify(obj) });
 const bad = (error) => json(400, { ok: false, error });
 const attr = (u, name) => ((u.Attributes || u.UserAttributes || []).find((a) => a.Name === name) || {}).Value || "";
@@ -100,6 +112,7 @@ export async function accountInvite(body) {
 export async function accountDisable(body, who) {
   const { a, no } = await guarded(body, who, "disable");
   if (no) return no;
+  await mark(a, true);   // first: if this fails nothing has changed and the owner sees an error
   await pool.send(new AdminDisableUserCommand({ UserPoolId: POOL, Username: a.id }));
   return json(200, { ok: true });
 }
@@ -107,6 +120,7 @@ export async function accountEnable(body) {
   const a = await find(body.id);
   if (!a) return bad("Unknown account.");
   await pool.send(new AdminEnableUserCommand({ UserPoolId: POOL, Username: a.id }));
+  await mark(a, false);
   return json(200, { ok: true });
 }
 // Removing is final. The address must be typed again, so one wrong press cannot do it.
@@ -114,6 +128,7 @@ export async function accountRemove(body, who) {
   const { a, no } = await guarded(body, who, "remove");
   if (no) return no;
   if (!a.email || String(body.confirm || "").trim().toLowerCase() !== a.email.toLowerCase()) return bad("Type the account's address to remove it.");
+  await mark(a, true);
   await pool.send(new AdminDeleteUserCommand({ UserPoolId: POOL, Username: a.id }));
   return json(200, { ok: true });
 }

@@ -96,6 +96,20 @@ function takeBack() {
 }
 takeBack();
 
+// The page a person asked for before they were sent to sign in. The sign-in page always sends them back to
+// the front page, so the wish is kept in this tab and taken once they are in (components/clean-address).
+const WANTED = 'fmw-wanted';
+const keepWanted = () => { try { sessionStorage.setItem(WANTED, location.pathname + location.search); } catch { /* they land on Home */ } };
+/** The page to go to after signing in, once. Only ever a path of this app. */
+export function takeWanted(): string | null {
+  if (!web) return null;
+  try {
+    const path = sessionStorage.getItem(WANTED);
+    sessionStorage.removeItem(WANTED);
+    return path && /^\/[a-z]/i.test(path) ? path : null;
+  } catch { return null; }
+}
+
 /** Web, live: finish a sign-in we were sent back from, then read the token kept for this tab. */
 // One at a time: asked twice while the code is being exchanged (the screen can be drawn again while we
 // wait), the second caller gets the same answer instead of finding the code already used.
@@ -170,6 +184,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         try {
           const verifier = rand(), state = rand();
           sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state }));
+          keepWanted();
           const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
           location.assign(`${config.authDomain}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: config.clientId, redirect_uri: here(), scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256', ...(how?.with ? { identity_provider: how.with } : {}) }));
         } catch { setNote('Sign-in could not start. Try again.'); }

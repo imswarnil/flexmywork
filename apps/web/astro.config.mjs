@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { consolePosts } from './src/lib/console-posts.mjs';
+import { publicPage } from './src/lib/public-page.mjs';
 
 // The sitemap gives a "last changed" date only where we know the real one: when a blog post was last saved.
 // A date that moves on every build teaches search engines to ignore all of them.
@@ -18,7 +19,7 @@ export default defineConfig({
   trailingSlash: 'ignore',
   // styles go out as stylesheet files, never as blocks of CSS in the page head
   build: { inlineStylesheets: 'never' },
-  integrations: [sitemap({
+  integrations: [publicPage(), sitemap({
     // /brand/* are internal review pages (logo options, social images): never in the sitemap
     filter: (page) => !page.includes('/brand/') && !page.includes('/unsubscribe') && !page.includes('/404'),
     // one spelling of every address, the same as the page's canonical link: no slash at the end

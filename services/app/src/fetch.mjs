@@ -1,4 +1,5 @@
-// Reads one public web page for a person who pasted its link. This is the one place the function
+// Reads one public web page for a person who pasted its link, or the small public document that says who an
+// app is (clients.mjs; stricter still: JSON only, no redirect, a few KB). This is the one place the function
 // talks to an address a stranger chose, so it is narrow on purpose:
 //   - https only, port 443 only, no name and password in the address, no address given as numbers;
 //   - the host is looked up here, EVERY address it has must be a public one (not private, loopback,
@@ -90,13 +91,13 @@ export function checkUrl(raw) {
 const resolveAll = (host) => lookup(host, { all: true, verbatim: true });
 
 /** One GET to `pick`, the address that was checked. Answers the status, the headers and the body as a stream. */
-function openHttps(u, pick, ms) {
+function openHttps(u, pick, ms, accept = "text/html,application/xhtml+xml") {
   return new Promise((ok, fail) => {
     const req = https.request({
       hostname: u.hostname, port: 443, path: u.pathname + u.search, method: "GET", agent: false, timeout: ms,
       // the name is never looked up again: the connection goes to the address we checked
       lookup: (_host, opts, cb) => (opts?.all ? cb(null, [{ address: pick.address, family: pick.family }]) : cb(null, pick.address, pick.family)),
-      headers: { "user-agent": USER_AGENT, accept: "text/html,application/xhtml+xml", "accept-language": "en", "accept-encoding": "gzip, br" },
+      headers: { "user-agent": USER_AGENT, accept, "accept-language": "en", "accept-encoding": "gzip, br" },
     }, (res) => {
       if (!publicAddress(res.socket?.remoteAddress)) { req.destroy(); fail(new Refused(NOT_PUBLIC)); return; }
       ok({ status: res.statusCode, headers: res.headers, body: res, close: () => req.destroy() });
@@ -117,15 +118,19 @@ async function* capped(source, max) {
 }
 const UNPACK = { gzip: zlib.createGunzip, "x-gzip": zlib.createGunzip, deflate: zlib.createInflate, br: zlib.createBrotliDecompress };
 
-async function body(res) {
+/** What may be read, and how much. */
+const PAGE = { types: /^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/, bytes: LIMITS.fetchBytes, redirects: LIMITS.redirects, ms: LIMITS.fetchMs };
+const DOCUMENT = { types: /^\s*application\/([\w.-]+\+)?json\s*(;|$)/, bytes: LIMITS.clientDocBytes, redirects: 0, ms: LIMITS.clientDocMs, accept: "application/json" };
+
+async function body(res, kind) {
   const type = String(res.headers["content-type"] || "").toLowerCase();
-  if (!/^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/.test(type)) throw new Refused(NOT_A_PAGE);
-  if (Number(res.headers["content-length"]) > LIMITS.fetchBytes) throw new Refused(TOO_LARGE);
+  if (!kind.types.test(type)) throw new Refused(NOT_A_PAGE);
+  if (Number(res.headers["content-length"]) > kind.bytes) throw new Refused(TOO_LARGE);
   const packing = String(res.headers["content-encoding"] || "identity").toLowerCase().trim();
-  let source = capped(res.body, LIMITS.fetchBytes);
+  let source = capped(res.body, kind.bytes);
   if (packing !== "identity") {
     if (!Object.hasOwn(UNPACK, packing)) throw new Refused(NOT_A_PAGE);
-    source = capped(pipeline(Readable.from(source), UNPACK[packing](), () => {}), LIMITS.fetchBytes);   // capped again: a small file can unpack to a huge one
+    source = capped(pipeline(Readable.from(source), UNPACK[packing](), () => {}), kind.bytes);   // capped again: a small file can unpack to a huge one
   }
   const chunks = [];
   for await (const chunk of source) chunks.push(chunk);
@@ -136,33 +141,37 @@ async function body(res) {
   return decoder.decode(bytes);
 }
 
-/** `resolve` and `open` are passed by tests only. Answers { url, html }: the address after redirects, and the page. */
-export const makeFetchPage = ({ resolve = resolveAll, open = openHttps } = {}) => (raw) => {
-  const deadline = Date.now() + LIMITS.fetchMs;
+const makeFetch = (kind, { resolve = resolveAll, open = openHttps } = {}) => (raw) => {
+  const deadline = Date.now() + kind.ms;
   let live, timer;
   const work = (async () => {
     let u = checkUrl(raw);
     for (let hop = 0; ; hop++) {
       const found = await resolve(u.hostname);
       if (!found?.length || !found.every((a) => publicAddress(a.address))) throw new Refused(NOT_PUBLIC);
-      live = await open(u, found.find((a) => a.family === 4) || found[0], Math.max(1, deadline - Date.now()));
+      live = await open(u, found.find((a) => a.family === 4) || found[0], Math.max(1, deadline - Date.now()), kind.accept);
       if ([301, 302, 303, 307, 308].includes(live.status)) {
         const to = live.headers.location;
         live.close();
-        if (hop >= LIMITS.redirects || typeof to !== "string") throw new Refused(NO_ANSWER);
+        if (hop >= kind.redirects || typeof to !== "string") throw new Refused(NO_ANSWER);
         let next;
         try { next = new URL(to, u).href; } catch { throw new Refused(NO_ANSWER); }
         u = checkUrl(next);   // the new address is checked as the first one was, and looked up afresh above
         continue;
       }
       if (live.status < 200 || live.status > 299) throw new Refused("That page answered with an error. Paste the job text instead.");
-      return { url: u.href, html: await body(live) };
+      return { url: u.href, text: await body(live, kind) };
     }
   })();
-  const slow = new Promise((_, no) => { timer = setTimeout(() => no(new Refused(NO_ANSWER)), LIMITS.fetchMs); });
+  const slow = new Promise((_, no) => { timer = setTimeout(() => no(new Refused(NO_ANSWER)), kind.ms); });
   return Promise.race([work, slow]).catch((err) => {
     if (err instanceof Refused) throw err;
     console.error("link error", err?.code || err?.name || "error");   // the kind of failure only: never the address
     throw new Refused(NO_ANSWER);
   }).finally(() => { clearTimeout(timer); live?.close?.(); });
 };
+
+/** `resolve` and `open` are passed by tests only. Answers { url, html }: the address after redirects, and the page. */
+export const makeFetchPage = (own) => { const get = makeFetch(PAGE, own); return async (raw) => { const { url, text } = await get(raw); return { url, html: text }; }; };
+/** The public document of a client: { url, text }, the text as it was sent. */
+export const makeFetchDocument = (own) => makeFetch(DOCUMENT, own);

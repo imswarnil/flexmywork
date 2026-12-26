@@ -1,24 +1,41 @@
-// The app's sections, in one place: the sidebar (web) and the tab bar (phones) read from here.
-// `phone` marks the five that get a tab on a phone. `sub` is the drop-down under a section in the
-// sidebar: each row opens a page, or one view of a page (?view=).
-// A row marked `sample` is a view that only the sample data has: it is left out for a signed-in person.
-// `live` is what the row is called for a signed-in person, when that differs.
+// The app's pages, in one place: the sidebar, the bar along the bottom of a phone, the line at the top that
+// says where you are, and the search all read from here.
+// `phone` marks the five that get a tab on a phone. `menu: false` keeps a page out of the sidebar: it is
+// reached from the account menu, a button or the search. `also` is other words a person may search for.
 // `icon` is a name from the app's icon set (components/icon.tsx), never a letter or a symbol.
 import type { IconName } from '@/components/icon';
 
-export type Sub = { label: string; path: string; view?: string; cta?: boolean; sample?: boolean; live?: string };
-export type Tab = { name: string; href: '/' | '/log' | '/ask' | '/resume' | '/jobs' | '/learn' | '/documents' | '/website' | '/you'; label: string; icon: IconName; group: 'Every day' | 'Next job' | 'Yours'; phone?: boolean; sub?: Sub[] };
+export const GROUPS = ['Every day', 'Your work', 'Next job', 'Yours', 'Account'] as const;
+export type Group = (typeof GROUPS)[number];
+type Item = { name: string; href: string; label: string; icon: IconName; group: Group; phone?: boolean; menu?: false; also?: string };
 
-export const TABS: Tab[] = [
-  { name: 'index', href: '/', label: 'Home', icon: 'home', group: 'Every day', phone: true },
-  { name: 'log', href: '/log', label: 'Work log', icon: 'edit-3', group: 'Every day', phone: true, sub: [{ label: 'Entries', path: '/log' }, { label: 'Companies', path: '/companies' }, { label: 'Projects', path: '/projects' }, { label: 'Skills', path: '/skills' }] },
-  { name: 'ask', href: '/ask', label: 'Ask your log', icon: 'message-circle', group: 'Every day', phone: true },
-  { name: 'resume', href: '/resume', label: 'Resumes', icon: 'file-text', group: 'Next job', phone: true },
-  { name: 'jobs', href: '/jobs', label: 'Jobs', icon: 'briefcase', group: 'Next job', sub: [{ label: 'Board', live: 'Your jobs', path: '/jobs' }, { label: 'For you', path: '/jobs', view: 'for-you', sample: true }, { label: 'Find by link', path: '/jobs', view: 'find-by-link' }, { label: 'Target companies', path: '/jobs', view: 'target-companies', sample: true }, { label: 'Dream roles', path: '/dream' }, { label: 'Prepare', path: '/prepare' }] },
-  { name: 'learn', href: '/learn', label: 'Learn', icon: 'trending-up', group: 'Next job', sub: [{ label: 'Skills to close', path: '/learn' }, { label: 'Goals', path: '/goals' }, { label: 'Career roadmap', live: 'Your plan', path: '/roadmap' }] },
-  { name: 'documents', href: '/documents', label: 'Documents', icon: 'folder', group: 'Yours' },
-  { name: 'website', href: '/website', label: 'Website', icon: 'globe', group: 'Yours', sub: [{ label: 'Your page', path: '/website' }, { label: 'Inbox', path: '/inbox' }] },
-  { name: 'you', href: '/you', label: 'You', icon: 'user', group: 'Yours', phone: true, sub: [{ label: 'Profile', path: '/you', sample: true }, { label: 'Account', path: '/you', view: 'account' }, { label: 'Your resume', path: '/you', view: 'your-resume', sample: true }, { label: 'Plan and billing', path: '/plan-billing' }, { label: 'Import a resume', path: '/import' }, { label: 'Connect Claude', path: '/connect' }] },
-];
-/** Pages reached from a drop-down, not from a section of their own. */
-export const EXTRA = [{ name: 'companies', href: '/companies' }, { name: 'projects', href: '/projects' }, { name: 'skills', href: '/skills' }, { name: 'roadmap', href: '/roadmap' }, { name: 'goals', href: '/goals' }, { name: 'import', href: '/import' }, { name: 'connect', href: '/connect' }, { name: 'plan-billing', href: '/plan-billing' }, { name: 'search', href: '/search' }, { name: 'dream', href: '/dream' }, { name: 'prepare', href: '/prepare' }, { name: 'inbox', href: '/inbox' }] as const;
+export const PAGES = [
+  { name: 'index', href: '/', label: 'Home', icon: 'home', group: 'Every day', phone: true, also: 'overview start' },
+  { name: 'log', href: '/log', label: 'Work log', icon: 'edit-3', group: 'Every day', phone: true, also: 'entries diary timeline calendar' },
+  { name: 'ask', href: '/ask', label: 'Ask your log', icon: 'message-circle', group: 'Every day', phone: true, also: 'question answer' },
+  { name: 'companies', href: '/companies', label: 'Companies', icon: 'briefcase', group: 'Your work', also: 'employer job history confidential' },
+  { name: 'projects', href: '/projects', label: 'Projects', icon: 'layers', group: 'Your work', also: 'portfolio' },
+  { name: 'skills', href: '/skills', label: 'Skills', icon: 'award', group: 'Your work', also: 'technology tools' },
+  { name: 'resume', href: '/resume', label: 'Resumes', icon: 'file-text', group: 'Next job', phone: true, also: 'cv pdf word builder' },
+  { name: 'jobs', href: '/jobs', label: 'Jobs', icon: 'target', group: 'Next job', also: 'applications board tracker link' },
+  { name: 'dream', href: '/dream', label: 'Dream roles', icon: 'star', group: 'Next job', also: 'target companies careers page' },
+  { name: 'prepare', href: '/prepare', label: 'Prepare', icon: 'mic', group: 'Next job', also: 'interview questions' },
+  { name: 'learn', href: '/learn', label: 'Learn', icon: 'trending-up', group: 'Next job', also: 'gaps course skills to close' },
+  { name: 'goals', href: '/goals', label: 'Goals', icon: 'flag', group: 'Next job', also: 'steps date' },
+  { name: 'roadmap', href: '/roadmap', label: 'Your plan', icon: 'map', group: 'Next job', also: 'career roadmap path' },
+  { name: 'documents', href: '/documents', label: 'Documents', icon: 'folder', group: 'Yours', also: 'files payslip offer letter certificate' },
+  { name: 'website', href: '/website', label: 'Website', icon: 'globe', group: 'Yours', also: 'public page link chat' },
+  { name: 'inbox', href: '/inbox', label: 'Inbox', icon: 'inbox', group: 'Yours', also: 'messages recruiter talks' },
+  { name: 'you', href: '/you', label: 'You', icon: 'user', group: 'Account', phone: true, menu: false, also: 'profile account settings data export privacy password' },
+  { name: 'plan-billing', href: '/plan-billing', label: 'Plan and billing', icon: 'credit-card', group: 'Account', menu: false, also: 'pro price pay limits upgrade' },
+  { name: 'import', href: '/import', label: 'Import a resume', icon: 'upload', group: 'Account', menu: false, also: 'pdf word cv fill' },
+  { name: 'connect', href: '/connect', label: 'Connect Claude', icon: 'link', group: 'Account', menu: false, also: 'connector mcp hide names' },
+  { name: 'integrations', href: '/integrations', label: 'Connections', icon: 'share-2', group: 'Account', menu: false, also: 'api key oauth client secret developer integration tools webhook' },
+  { name: 'authorize', href: '/authorize', label: 'Allow a tool', icon: 'shield', group: 'Account', menu: false },
+  { name: 'search', href: '/search', label: 'Search', icon: 'search', group: 'Account', menu: false, also: 'find' },
+] as const satisfies readonly Item[];
+
+export type Page = Item & { href: (typeof PAGES)[number]['href'] };
+export const MENU = (PAGES as readonly Page[]).filter((p) => p.menu !== false);
+export const TABS = (PAGES as readonly Page[]).filter((p) => p.phone);
+export const pageAt = (path: string) => (PAGES as readonly Page[]).find((p) => p.href === path);

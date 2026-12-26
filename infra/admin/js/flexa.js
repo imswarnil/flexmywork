@@ -1,7 +1,7 @@
 // Flexa, the product's character, for the console. Who he is and how he may be used: apps/web/src/flexa/README.md.
 // The drawing is the one in apps/web/src/flexa/flexa.ts, kept here as well because this console is plain
 // files with no build step. If he is redrawn there, redraw him here. Never recolour or stretch him.
-// He shows where nothing else is happening: the signed-out screen, a page that is loading, an empty list.
+// He shows where nothing else is happening: a page that is loading, an empty list.
 const C = { paper: '#fffdf8', fold: '#ff5a1f', rule: '#d9d3c4', ink: '#14161a' };
 const FACE = {
   happy: `<g class="fx-eyes"><circle cx="44" cy="57" r="5.6" fill="${C.ink}"/><circle cx="76" cy="57" r="5.6" fill="${C.ink}"/><circle cx="45.8" cy="55" r="1.9" fill="#fff"/><circle cx="77.8" cy="55" r="1.9" fill="#fff"/></g><path d="M53 67q7 6.5 14 0" fill="none" stroke="${C.ink}" stroke-width="3.6" stroke-linecap="round"/>`,

@@ -9,6 +9,8 @@ import { ISSUER, APP_CLIENT } from "../../api/src/token.mjs";
 import { makeFiles } from "../src/bucket.mjs";
 import { makeDb } from "../../api/test/fake.mjs";
 import { PERSON_FIELDS } from "../src/scope.mjs";
+import { newId } from "../src/store.mjs";
+import { mint } from "../src/credential.mjs";
 
 export const rows = new Map();   // the app table: "pk|sk" -> row
 export const support = new Map();   // the support table, the same way
@@ -149,6 +151,14 @@ export const token = (claims = {}) => {
 export const ada = token(), bob = token({ sub: BOB });
 export const AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE";   // the example from AWS's own documentation, split so scanners stay quiet
 export const rowsOf = (sub, prefix) => [...rows.values()].filter((r) => r.pk === `USER#${sub}` && r.sk.startsWith(prefix));
+
+process.env.OAUTH_SECRET = "a-secret-for-tests-only-".repeat(2);
+/** An access token of a connection that is simply there, as after a sign-in. `row` changes the row it leaves. */
+export function connected(sub = ADA, { write = true, exp = Math.floor(Date.now() / 1000) + 3600, ...row } = {}) {
+  const id = newId(), t = mint("at", { sub, id, exp });
+  rows.set(`USER#${sub}|GRANT#${id}`, { pk: `USER#${sub}`, sk: `GRANT#${id}`, id, client: "c", name: "Claude", kind: "claude", write, refresh: "", before: "", beforeAt: 0, until: Date.now() + 86400000, access: [{ h: t.hash, x: exp, w: write }], createdAt: new Date().toISOString(), rev: 1, ...row });
+  return t.token;
+}
 
 /** `call(method, path, body, token, query)` on a handler, answering the status and the parsed body. */
 export const caller = (handler) => async (method, path, body, t = ada, query) => {

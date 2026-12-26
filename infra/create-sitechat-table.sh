@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Switches on the chat of the public pages (app.flexmywork.com/p/<handle>): questions answered from what a
+# Switches on the chat of the public pages (flexmywork.com/<handle>): questions answered from what a
 # person published, and messages to them. Safe to run again: a step whose result exists is skipped.
 #   AWS_PROFILE=<administrator profile> infra/create-sitechat-table.sh          switch on
 #   AWS_PROFILE=<administrator profile> infra/create-sitechat-table.sh off      switch off: only the setting goes, the talks stay

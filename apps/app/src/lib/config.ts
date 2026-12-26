@@ -18,9 +18,6 @@ export const config = {
   clientId: process.env.EXPO_PUBLIC_CLIENT_ID || '7anptoo7senphlgv70ihs3a2a8',
   /** The one address where analytics runs (`lib/analytics.ts`). Anywhere else, nothing is counted. */
   analyticsHost: process.env.EXPO_PUBLIC_ANALYTICS_HOST || 'app.flexmywork.com',
-  /** The Claude connector's client in the user pool, shown on the Connect page. An identifier, not a
-   *  secret. Empty until the connector is switched on: the page then says so and lists no steps. */
-  connectorClient: (process.env.EXPO_PUBLIC_CONNECTOR_CLIENT || '').trim(),
   /** "Continue with Google" on the sign-in screen. Off until Google is set up as a sign-in provider
    *  on the user pool: set EXPO_PUBLIC_GOOGLE_SIGNIN=1 to show the button. */
   googleSignIn: process.env.EXPO_PUBLIC_GOOGLE_SIGNIN === '1',

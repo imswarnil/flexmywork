@@ -33,6 +33,18 @@ test("a resume document is saved as it is given, listed without its body, and re
   assert.equal((await call("POST", "/api/resume-doc", { doc: { name: 7 } })).resume.name, "Resume");
 });
 
+test("the template of a resume is the editor's own word: one from before and one we have not met are both kept", async () => {
+  const { resume: r } = await call("POST", "/api/resume-doc", { doc: { ...DOC, v: 2 } });
+  let rev = r.rev;
+  for (const theme of ["sidebar", "wove", "ledgerline", "offprint", "docket", "one-we-add-later"]) {
+    const saved = await call("POST", "/api/resume-doc", { id: r.id, rev, doc: { ...DOC, v: 3, design: { ...DOC.design, theme } } });
+    assert.equal(saved.status, 200, theme);
+    rev = saved.resume.rev;
+    assert.deepEqual((await get("/api/resume-doc", { id: r.id })).resume.doc.design, { ...DOC.design, theme });
+  }
+  assert.equal((await call("POST", "/api/resume-doc-remove", { id: r.id })).status, 200);
+});
+
 test("two tabs do not overwrite each other silently", async () => {
   const mine = { ...DOC, header: { ...DOC.header, title: "Staff Engineer" } }, theirs = { ...DOC, header: { ...DOC.header, title: "Principal" } };
   const a = await call("POST", "/api/resume-doc", { id: resume.id, rev: 1, doc: mine });

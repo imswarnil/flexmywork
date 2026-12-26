@@ -12,5 +12,5 @@ export type IconName = ComponentProps<typeof Feather>['name'];
  *  thing they sit in carries the label for a screen reader. */
 export function Icon({ name, size = 16, tone, color, style }: { name: IconName; size?: number; tone?: 'text' | 'soft'; color?: string; style?: StyleProp<TextStyle> }) {
   const theme = useTheme();
-  return <Feather name={name} size={size} color={color ?? (tone === 'soft' ? theme.textSecondary : theme.text)} style={style} aria-hidden />;
+  return <Feather name={name} size={size} color={color ?? (tone === 'soft' ? theme.textSecondary : theme.text)} style={[{ lineHeight: size }, style]} aria-hidden />;
 }

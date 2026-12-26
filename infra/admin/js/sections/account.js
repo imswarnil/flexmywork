@@ -12,7 +12,7 @@ const byDays = (path, draw) => async () => {
   return draw(await api(`${path}?days=${n}`), n);
 };
 const sumOf = (list) => (list || []).reduce((a, x) => a + (x.n || 0), 0);
-const NAMES = { 'flexmywork-subscribe': "The site's API", 'flexmywork-admin-api': "This console's API", 'flexmywork-app-api': "The app's API" };
+const NAMES = { 'flexmywork-subscribe': "The site's API", 'flexmywork-admin-api': "This console's API", 'flexmywork-app-api': "The app's API", 'flexmywork-app-connector': 'The Claude connector', 'flexmywork-billing': 'Payments' };
 
 const missing = (what = 'Not available just now.') => h('p', { class: 'muted' }, what);
 export const usage = { lede: 'How much of each service was used.', load: byDays('usage', (d, n) => {

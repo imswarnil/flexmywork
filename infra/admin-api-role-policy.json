@@ -126,6 +126,7 @@
       "Effect": "Allow",
       "Action": [
         "ses:GetAccount",
+        "lambda:GetAccountSettings",
         "cloudwatch:GetMetricData",
         "cloudwatch:ListMetrics",
         "ce:GetCostAndUsage",

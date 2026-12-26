@@ -55,7 +55,7 @@ self-host, paid hosted version.
   Markdown (`js/markdown.js`). An email only gets blocks that `services/api/src/emails/md.mjs` can build from tables. A new block needs
   all three: the writer, `md.mjs` (email) and `mdPage` in `services/admin/src/blog.mjs` (site), with tests.
 - Console pieces live in `infra/admin/js/ui.js`: use `datePick` for every date (no native date inputs), `choice` for an icon dropdown,
-  and `flexa()` (`js/flexa.js`, a copy of the drawing in `apps/web/src/flexa/`) for the loader, empty states and the signed-out screen.
+  and `flexa()` (`js/flexa.js`, a copy of the drawing in `apps/web/src/flexa/`) for the loader and empty states.
 - `services/app/` is the app API, its own Lambda (`flexmywork-app-api`), behind `app.flexmywork.com/api/*`:
   a signed-in person's profile (`GET`/`POST /me`) and work log (`GET /entries`, `POST /entry`, `POST /entry-remove`).
   Table `flexmywork-app`: `pk` is `USER#<sub>`, `sk` is `PROFILE`, `ENTRY#<id>` or `COUNT#<day>`. The person is only
@@ -71,13 +71,17 @@ self-host, paid hosted version.
 - **Read `services/DATA.md` before touching people, signals, cases, the roadmap, journeys or plans.** One row per person in
   `flexmywork-newsletter`; `status: none` means known to us but never joined, and is never sent news. Counts of visits are about
   nobody; journeys (`flexmywork-signals`) exist only after Allow (`fmw-consent`). Action names are a fixed list in `services/api/src/signals.mjs`.
+- A person's public page is `flexmywork.com/<handle>`: one page, everything else a window over it (`apps/app/public/p/`, plain files, copied into the
+  site by `apps/web/src/lib/public-page.mjs`). Names nobody can have: `services/app/src/names.mjs`; **add a new site page's name there first**, then
+  `infra/publish-rewrite.sh`. The app's preview is `p/preview.html`. No inline code or styles there, and what a person wrote is only ever set as text.
 - The chat of public pages (`services/app/src/{siteask,sitechat,sitemedia}.mjs`, table `flexmywork-sitechat`): answers are quotes from the
   published page only; a stranger's message goes to a door the function can put into and never read. Published pictures are cleaned copies
   in a bucket of their own (`infra/create-site-media.sh`), never the private one.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
 - Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind
   `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Prices and the shown limits: `packages/shared/pricing.json`.
-  Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. Never put reading, editing, exporting or deleting a
+  Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Pro used in full would leave less than 75% of its price.
+  Never put reading, editing, exporting or deleting a
   person's own things behind a plan, and never give Pro from a return address. Tests: `pnpm --filter @flexmywork/billing-api test`.
 - Files (`services/app/src/{files,bucket,sign}.mjs`): each person's pictures and documents sit in their own folder,
   `users/<sub>/`, of the private bucket `flexmywork-app-files-<account>` (`infra/create-app-files.sh`). The browser
@@ -85,8 +89,12 @@ self-host, paid hosted version.
   the bucket. Off without `FILES_BUCKET`. Also there: saved resumes (`rdocs.mjs`), goals, and `POST ask`, which
   answers only with the person's own entries.
 - The Claude connector (`services/app/src/mcp.mjs` and `src/mcp/`, read `docs/connector.md`) is live as its own function
-  (`infra/create-connector.sh`). Connecting with the address alone needs `infra/connector-easy.sh apply`, not run yet. Every
-  tool goes through `mcp/gate.mjs`: a filtered table in, names replaced (`redact.mjs`) on the way out. Never answer around it.
+  (`infra/create-connector.sh`). Every tool goes through `mcp/act.mjs` and `mcp/gate.mjs`: a filtered table in, names replaced (`redact.mjs`) on the
+  way out. Never answer around it.
+- Other tools sign in with **our own small OAuth server** in the same service (`oauth.mjs`, `clients.mjs`, `grants.mjs`, `authorize.mjs`, `oauth-api.mjs`), not with Cognito,
+  which signs people in to the app only. Also personal API keys, developer apps (client id and secret) and REST at `/api/v1` (`rest.mjs`, the same tools under plain
+  addresses). For builders: `docs/integrations.md`. Switched on by `infra/create-oauth.sh`; off without `OAUTH_SECRET`. A token names its person and is checked in that person's
+  own rows, hashes only. Never send anyone to a return address that was not checked by `clientFor`, and never log a token.
 - The app has guest mode ("Explore as a guest"): the made-up person, nothing sent or saved. App analytics
   (`apps/app/src/lib/analytics.ts`) send event names only and follow the same consent rule as the site.
 - The console also lists sign-in accounts (invite, disable, remove; never yourself or an owner), app usage, and has
@@ -94,6 +102,11 @@ self-host, paid hosted version.
   block editor (`infra/admin/js/editor.js`).
 - `scripts/deploy-app.sh` publishes the app's web build to `app.flexmywork.com` in `live` mode (sign-in, then the saved log; `EXPO_PUBLIC_MODE=preview` gives sign-in, then
   sample data). Those files are public, so everyone in `src/data/sample.ts` is made up; keep it that way.
+- The app's look follows the console: colours, sizes and corners in `src/constants/theme.ts`, pieces in `src/components/ui.tsx`, the frame
+  (sidebar, top bar, search window on `/`, account menu) in `src/components/frame/`. Every page is listed once in `src/constants/tabs.ts`.
+  Text is 16px, small text 14.5px, never under 12.5px. Screens before the app (sign-in, "may this tool connect?" at `/authorize`) share
+  `src/components/door/`: type and shapes only, no pictures, no character. AWS's own password and code pages get the same look from
+  `infra/style-signin.py`. Connected tools, API keys and developer apps are on `/integrations` (`src/data/integrations.ts`).
 - The app's base layer: `apps/app/src/lib/` (`config`, `session`, `api`) and `src/data/repo.ts` (sample or live,
   chosen by `EXPO_PUBLIC_MODE`). Screens read through `useStore()`. In `live` the profile and the work log are saved
   through the app API. Every page is real in `live`; never show the sample person to a signed-in one.

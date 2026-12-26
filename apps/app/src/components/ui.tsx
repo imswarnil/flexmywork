@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
 
-import { Brand, BottomTabInset, Fonts, Spacing } from '@/constants/theme';
+import { Brand, BottomTabInset, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLive } from '@/lib/session';
 
@@ -14,14 +14,16 @@ import type { FlexaMood } from './flexa-drawing';
 import { Icon, type IconName } from './icon';
 
 type Tone = 'text' | 'soft';
-export const DANGER = '#c2410c';
+export const DANGER = '#b8330f';
 type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
-const SIZE: Record<Size, [number, number]> = { xs: [11.5, 15], sm: [13, 18], md: [15, 22], lg: [18, 25], xl: [24, 30], xxl: [32, 37] };
+const SIZE: Record<Size, [number, number]> = { xs: [13, 18], sm: [14.5, 21], md: [16, 24], lg: [18.5, 26], xl: [23, 30], xxl: [30, 36] };
 
+/** Words. The two big sizes are headings and use the display letters. `mono` keeps figures the same width. */
 export function T({ size = 'md', tone = 'text', bold, mono, style, ...rest }: TextProps & { size?: Size; tone?: Tone; bold?: boolean; mono?: boolean }) {
   const theme = useTheme();
   const [fontSize, lineHeight] = SIZE[size];
-  return <Text {...rest} style={[{ color: tone === 'soft' ? theme.textSecondary : theme.text, fontSize, lineHeight, fontWeight: bold ? 700 : 400, fontFamily: mono ? Fonts?.mono : Fonts?.sans }, (size === 'xl' || size === 'xxl') && styles.tight, mono && styles.mono, style]} />;
+  const big = size === 'xl' || size === 'xxl';
+  return <Text {...rest} style={[{ color: tone === 'soft' ? theme.textSecondary : theme.text, fontSize, lineHeight, fontWeight: bold ? (big ? 700 : 600) : 400, fontFamily: big ? Fonts?.display : Fonts?.sans }, big && styles.tight, mono && styles.mono, style]} />;
 }
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -45,7 +47,7 @@ export function Screen({ title, lede, action, children }: { title: string; lede:
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.page, narrow && styles.pageNarrow]}>
       <View style={styles.inner}>
         <View style={styles.head}>
-          <View style={styles.headText}><T size={narrow ? 'xl' : 'xxl'} bold accessibilityRole="header">{title}</T><T tone="soft">{lede}</T></View>
+          <View style={styles.headText}><T size={narrow ? 'xl' : 'xxl'} bold accessibilityRole="header">{title}</T>{lede !== '' && <T tone="soft">{lede}</T>}</View>
           {action}
         </View>
         {children}
@@ -73,7 +75,7 @@ export function Notice({ title, children, loading, error, onRetry, action, icon,
       {onRetry && <Button quiet icon="refresh-cw" onPress={onRetry}>Try again</Button>}
     </Card>
   );
-  return <Card style={styles.notice}>{flexa && Platform.OS === 'web' ? <Flexa mood={flexa} size={72} /> : icon && <View style={[styles.noticeIcon, { backgroundColor: theme.backgroundSelected }]}><Icon name={icon} size={20} tone="soft" /></View>}{title && <T bold style={styles.centerText}>{title}</T>}{children != null && <T size="sm" tone="soft" style={styles.centerText}>{children}</T>}{action}</Card>;
+  return <Card style={styles.notice}>{flexa && Platform.OS === 'web' ? <Flexa mood={flexa} size={72} /> : icon && <View style={[styles.noticeIcon, { backgroundColor: theme.sunken }]}><Icon name={icon} size={20} tone="soft" /></View>}{title && <T bold style={styles.centerText}>{title}</T>}{children != null && <T size="sm" tone="soft" style={styles.centerText}>{children}</T>}{action}</Card>;
 }
 
 /** A line that says something went wrong, where it happened. */
@@ -88,7 +90,8 @@ export function Done({ children }: { children: ReactNode }) {
 }
 /** Words with an arrow after them, for "go and see the rest". Put it inside a Link or give it onPress. */
 export function More({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
-  return <Row gap={4} style={styles.nowrap}><T size="sm" bold style={styles.accent} onPress={onPress} accessibilityRole={onPress ? 'link' : undefined}>{children}</T><Icon name="arrow-right" size={14} color={Brand.orange} /></Row>;
+  const theme = useTheme();
+  return <Row gap={4} style={styles.nowrap}><T size="sm" bold style={{ color: theme.accent }} onPress={onPress} accessibilityRole={onPress ? 'link' : undefined}>{children}</T><Icon name="arrow-right" size={14} color={theme.accent} /></Row>;
 }
 
 /** Words that open another site (privacy, terms, help) in the browser. */
@@ -98,11 +101,37 @@ export function Outside({ href, children }: { href: string; children: ReactNode 
 
 export function Card({ children, style, pad = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: boolean }) {
   const theme = useTheme();
-  return <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.line }, pad && styles.pad, style]}>{children}</View>;
+  return <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.line, boxShadow: theme.lift }, pad && styles.pad, style]}>{children}</View>;
 }
 
+/** The heading of a card or of a part of one. */
 export function Label({ children }: { children: ReactNode }) {
-  return <T size="xs" tone="soft" mono>{children}</T>;
+  return <T bold accessibilityRole="header" style={styles.label}>{children}</T>;
+}
+/** The small line that says when, where or what kind. */
+export function Meta({ children }: { children: ReactNode }) {
+  return <T size="xs" tone="soft" mono style={styles.meta}>{children}</T>;
+}
+
+/** A small picture on a soft square, at the start of a card's heading or a row. */
+export function Tile({ icon, tone, size = 34 }: { icon: IconName; tone?: 'ok' | 'warn' | 'accent' | 'info' | 'danger'; size?: number }) {
+  const theme = useTheme();
+  const [back, ink] = tone ? { ok: [theme.okBg, theme.okText], warn: [theme.warnBg, theme.warnText], accent: [theme.accentBg, theme.accentText], info: [theme.infoBg, theme.infoText], danger: [theme.dangerBg, theme.danger] }[tone] : [theme.sunken, theme.text2];
+  return <View style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.3), backgroundColor: back }]}><Icon name={icon} size={Math.round(size * 0.47)} color={ink} /></View>;
+}
+
+/** A card with a heading: a picture, a title, a small line under it and, on the right, what you can do. */
+export function Panel({ icon, title, note, action, children, style }: { icon?: IconName; title: string; note?: string; action?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Card style={[styles.panel, style]}>
+      <View style={styles.panelHead}>
+        {icon && <Tile icon={icon} />}
+        <View style={styles.panelText}><Label>{title}</Label>{note && <T size="sm" tone="soft">{note}</T>}</View>
+        {action}
+      </View>
+      {children}
+    </Card>
+  );
 }
 
 export function Row({ children, style, gap = Spacing.two, ...rest }: ViewProps & { gap?: number }) {
@@ -123,11 +152,11 @@ export function Split({ children, side, sideWidth = 340 }: { children: ReactNode
 export function Pill({ children, dot, onPress, selected, icon, label, lead, onRemove }: { children?: ReactNode; dot?: string; onPress?: () => void; selected?: boolean; icon?: IconName; label?: string; lead?: ReactNode; onRemove?: () => void }) {
   const theme = useTheme();
   const body = (
-    <View style={[styles.pill, { borderColor: selected ? theme.text : theme.line, backgroundColor: selected ? theme.text : 'transparent' }]}>
+    <View style={[styles.pill, { backgroundColor: selected ? theme.text : theme.backgroundSelected }]}>
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
       {icon && <Icon name={icon} size={12} color={selected ? theme.background : theme.textSecondary} />}
       {lead}
-      {children != null && children !== '' && <T size="xs" style={selected && { color: theme.background }} bold={selected}>{children}</T>}
+      {children != null && children !== '' && <T size="xs" style={[styles.pillText, { color: selected ? theme.onText : theme.text2 }]}>{children}</T>}
       {onRemove && <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${typeof children === 'string' ? children : ''}`} hitSlop={8}><Icon name="x" size={12} color={selected ? theme.background : theme.textSecondary} /></Pressable>}
     </View>
   );
@@ -140,16 +169,23 @@ export function Button({ children, onPress, quiet, disabled, danger, label, icon
   const theme = useTheme();
   return (
     <Pressable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.button, quiet ? { borderWidth: 1, borderColor: danger ? theme.danger : theme.line, backgroundColor: theme.backgroundElement } : { borderWidth: 1, borderColor: danger ? DANGER : theme.text, backgroundColor: danger ? DANGER : theme.text }, pressed && styles.pressed, disabled && styles.disabled]}>
-      {icon && <Icon name={icon} size={14} color={quiet ? (danger ? theme.danger : theme.text) : danger ? '#fff' : theme.background} />}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.button, children == null && styles.buttonIcon, { boxShadow: theme.lift }, quiet ? { borderColor: hovered && !disabled ? (danger ? theme.danger : theme.faint) : theme.edge, backgroundColor: pressed ? theme.sunken : theme.raised } : { borderColor: danger ? DANGER : theme.text, backgroundColor: danger ? DANGER : theme.text }, hovered && !quiet && !disabled && styles.buttonOver, pressed && styles.down, disabled && styles.disabled]}>
+      {icon && <Icon name={icon} size={15} color={quiet ? (danger ? theme.danger : theme.textSecondary) : danger ? '#fff' : theme.background} />}
       {children != null && <T size="sm" bold style={quiet ? danger && { color: theme.danger } : { color: danger ? '#fff' : theme.background }}>{children}</T>}
       {iconAfter && <Icon name={iconAfter} size={14} color={quiet ? (danger ? theme.danger : theme.text) : danger ? '#fff' : theme.background} />}
     </Pressable>
   );
 }
 
-export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return <Card style={styles.stat}><T size="sm" tone="soft">{label}</T><T size="xl" bold>{value}</T>{note && <T size="xs" tone="soft">{note}</T>}</Card>;
+/** One number with its name. With `onPress` the whole tile opens where the number comes from. */
+export function Stat({ label, value, note, icon, onPress }: { label: string; value: string; note?: string; icon?: IconName; onPress?: () => void }) {
+  const theme = useTheme();
+  const body = (hovered?: boolean) => <Card style={[styles.stat, !onPress && styles.statGrow, hovered && { borderColor: theme.edge }]}>
+    <Row gap={7} style={styles.nowrap}>{icon && <Icon name={icon} size={14} tone="soft" />}<T size="sm" tone="soft" numberOfLines={1} style={styles.flex}>{label}</T>{onPress && <Icon name="arrow-up-right" size={14} color={hovered ? theme.text : theme.faint} />}</Row>
+    <T size="xxl" bold mono>{value}</T>
+    {note && <T size="xs" tone="soft">{note}</T>}
+  </Card>;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={`${label}: ${value}`} style={styles.statGrow}>{({ hovered }: { pressed: boolean; hovered?: boolean }) => body(hovered)}</Pressable> : body();
 }
 
 export function Progress({ value, color = Brand.teal }: { value: number; color?: string }) {
@@ -171,11 +207,11 @@ export function Check({ done, children }: { done: boolean; children: ReactNode }
 export function Segmented<V extends string>({ options, value, onChange, icons, compact }: { options: readonly V[]; value: V; onChange: (v: V) => void; icons?: Partial<Record<V, IconName>>; compact?: boolean }) {
   const theme = useTheme();
   return (
-    <View style={[styles.seg, { borderColor: theme.line, backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
+    <View style={[styles.seg, { backgroundColor: theme.backgroundSelected }]} accessibilityRole="tablist">
       {options.map((o) => (
-        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityLabel={o} accessibilityState={{ selected: o === value }} {...({ title: o } as object)} style={[styles.segItem, o === value && { backgroundColor: theme.text }]}>
-          {icons?.[o] && <Icon name={icons[o]!} size={14} color={o === value ? theme.background : theme.textSecondary} />}
-          {!(compact && icons?.[o]) && <T size="sm" bold={o === value} style={o === value && { color: theme.background }}>{o}</T>}
+        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityLabel={o} accessibilityState={{ selected: o === value }} {...({ title: o } as object)} style={[styles.segItem, o === value && { backgroundColor: theme.chosen, boxShadow: '0 1px 2px rgba(0,0,0,0.14)' }]}>
+          {icons?.[o] && <Icon name={icons[o]!} size={14} color={o === value ? theme.text : theme.textSecondary} />}
+          {!(compact && icons?.[o]) && <T size="sm" tone={o === value ? 'text' : 'soft'} style={styles.segText}>{o}</T>}
         </Pressable>
       ))}
     </View>
@@ -200,9 +236,9 @@ export function Field({ label, tall, style, box, hint, id, ...rest }: TextInputP
   const theme = useTheme();
   return (
     <View style={[styles.field, box]}>
-      {label && <T size="xs" tone="soft">{label}</T>}
+      {label && <T size="sm" style={styles.fieldLabel}>{label}</T>}
       <TextInput nativeID={id} accessibilityLabel={label} accessibilityHint={hint} multiline={tall} placeholderTextColor={theme.textSecondary} {...rest}
-        style={[styles.input, tall && styles.inputTall, { borderColor: theme.line, color: theme.text, backgroundColor: theme.background }, style]} />
+        style={[styles.input, tall && styles.inputTall, { borderColor: theme.edge, color: theme.text, backgroundColor: theme.raised }, style]} />
       {hint && <T size="xs" tone="soft">{hint}</T>}
     </View>
   );
@@ -214,41 +250,53 @@ export function Divider() {
 }
 
 const styles = StyleSheet.create({
-  tight: { letterSpacing: -0.6 },
-  mono: { letterSpacing: 0.8, textTransform: 'uppercase' },
+  tight: { letterSpacing: -0.5 },
+  mono: { fontVariant: ['tabular-nums'] },
+  label: { fontSize: 16.5, lineHeight: 24, letterSpacing: -0.1 },
+  meta: { fontWeight: 500 },
+  tile: { alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  panel: { gap: Spacing.three },
+  panelHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two + 4 },
+  panelText: { flex: 1, flexBasis: 160, minWidth: 0 },
+  pillText: { fontWeight: 600 },
+  buttonIcon: { width: 38, paddingHorizontal: 0 },
+  buttonOver: { opacity: 0.88 },
+  down: { transform: [{ translateY: 0.5 }] },
+  segText: { fontWeight: 500 },
+  fieldLabel: { fontWeight: 500 },
+  statGrow: { flexGrow: 1, flexBasis: 150, alignSelf: 'stretch' },
   scroll: { flex: 1 },
   page: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.six, alignItems: 'center' },
   pageNarrow: { padding: Spacing.three, paddingBottom: BottomTabInset + Spacing.five },
-  inner: { width: '100%', maxWidth: 1180, gap: Spacing.three },
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three, paddingBottom: Spacing.one },
-  headText: { gap: Spacing.one, flexShrink: 1 },
-  card: { borderWidth: 1, borderRadius: 18 },
-  pad: { padding: Spacing.three + 2, gap: Spacing.two + 2 },
+  inner: { width: '100%', maxWidth: 1200, gap: Spacing.three },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingBottom: Spacing.one },
+  headText: { gap: 2, flexShrink: 1, flexGrow: 1, flexBasis: 320 },
+  card: { borderWidth: 1, borderRadius: Radius.card },
+  pad: { padding: 20, gap: Spacing.two + 2 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   split: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   splitNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   splitMain: { flex: 1, minWidth: 0, gap: Spacing.three, alignSelf: 'stretch' },
   splitSideNarrow: { gap: Spacing.three },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, borderRadius: Radius.pill, paddingVertical: 3, paddingHorizontal: 9 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  button: { borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
+  button: { minHeight: 38, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 7, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
   nowrap: { flexWrap: 'nowrap' },
-  accent: { color: Brand.orange },
-  noticeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  noticeIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   warnIcon: { marginTop: 2 },
   warnText: { gap: 4 },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
-  notice: { alignItems: 'center', paddingVertical: Spacing.four, gap: Spacing.two },
+  notice: { alignItems: 'center', paddingVertical: 40, gap: Spacing.two },
   noticeText: { alignItems: 'center', gap: 2 },
   centerText: { textAlign: 'center' },
   warn: { borderRadius: 10, padding: Spacing.two + 2, flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   link: { textDecorationLine: 'underline' },
-  stat: { flexGrow: 1, flexBasis: 150, gap: 2 },
+  stat: { flexGrow: 1, gap: 5, paddingVertical: 16, paddingHorizontal: 18 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
-  seg: { flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderRadius: 20, padding: 3, alignSelf: 'flex-start', maxWidth: '100%' },
-  segItem: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30 },
+  seg: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, borderRadius: 10, padding: 3, alignSelf: 'flex-start', maxWidth: '100%' },
+  segItem: { borderRadius: Radius.pill, paddingVertical: 5, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   switch: { width: 34, height: 20, borderRadius: 10, padding: 2 },
   knob: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff' },
@@ -256,8 +304,8 @@ const styles = StyleSheet.create({
   check: { alignItems: 'flex-start', flexWrap: 'nowrap' },
   box: { width: 18, height: 18, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   flex: { flex: 1 },
-  field: { gap: 4 },
-  input: { borderWidth: 1, borderRadius: 12, padding: Spacing.two + 2, fontSize: 14, lineHeight: 20, ...({ outlineStyle: 'none' } as object) },
+  field: { gap: 5 },
+  input: { minHeight: 40, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 8, paddingHorizontal: 12, fontSize: 15.5, lineHeight: 22, ...({ outlineStyle: 'none' } as object) },
   inputTall: { minHeight: 84, textAlignVertical: 'top' },
 });
 

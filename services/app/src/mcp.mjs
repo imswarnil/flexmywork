@@ -4,21 +4,21 @@
 // private space, through the same functions, limits and key check as the app.
 //
 //   oauth.mjs, bearer.mjs   where to sign in, and whose token is good       mcp/tools.mjs     the list of tools
-//   mcp/gate.mjs            what a tool may read, and what may leave         mcp/words.mjs     instructions and prompts
+//   mcp/act.mjs             from a call to a tool: allowed, counted, run     mcp/words.mjs     instructions and prompts
+//   mcp/gate.mjs            what a tool may read, and what may leave
 //   mcp/settings.mjs        what the person allows, and the preview          redact.mjs        stand-in names
 //
 // Two generations of the protocol are answered: 2026-07-28, where every request says who it is from and
 // there is no handshake, and the ones before it, which begin with `initialize`.
 import { LIMITS } from "./limits.mjs";
 import { Refused } from "./check.mjs";
-import { SUB } from "./scope.mjs";
-import { checkBearer } from "./bearer.mjs";
-import { resourceMetadata, challenge, RESOURCE } from "./oauth.mjs";
-import { active, called } from "./usage.mjs";
-import { readNames, used } from "./mcp/settings.mjs";
+import { caller } from "./bearer.mjs";
+import { challenge, RESOURCE } from "./oauth.mjs";
+import { active } from "./usage.mjs";
 import { TOOLS, isOn, listed } from "./mcp/tools.mjs";
 import { PROMPTS, INSTRUCTIONS } from "./mcp/words.mjs";
-import { run, leaving } from "./mcp/gate.mjs";
+import { leaving } from "./mcp/gate.mjs";
+import { allowedFor, act } from "./mcp/act.mjs";
 
 export { RESOURCE };
 const NOW = "2026-07-28", BEFORE = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];   // newest first
@@ -28,7 +28,6 @@ const BODY = 4 * LIMITS.bodyBytes;   // a saved job carries a page of text
 
 const headers = { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const reply = (statusCode, obj, more) => ({ statusCode, headers: { ...headers, ...more }, body: obj === undefined ? "" : JSON.stringify(obj) });
-export const metadata = () => reply(200, resourceMetadata(), { "cache-control": "public, max-age=3600" });
 
 const rpcError = (status, id, code, message, data) => reply(status, { jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 const META = "io.modelcontextprotocol/";
@@ -46,15 +45,17 @@ function wrong(msg, head) {
   return null;
 }
 
-/** One request to /api/mcp. `jwks` and `tableFor` are passed on from makeHandler. */
-export async function mcp(event, { jwks, tableFor, deps }) {
+/** One request to /api/mcp. `tableFor` is passed on from makeHandler. */
+export async function mcp(event, { tableFor, deps }) {
   const method = event?.requestContext?.http?.method || "GET", head = event?.headers || {};
   if (method !== "POST") return reply(405, { ok: false, error: "Method not allowed" }, { allow: "POST" });   // no event stream: this server only answers
 
-  const bearer = String(head.authorization || "").match(/^Bearer\s+(\S+)$/i)?.[1];
-  const who = await checkBearer(bearer, { client: process.env.CONNECTOR_CLIENT, jwks });
-  if (!who || !SUB.test(who.sub)) return reply(401, { ok: false, error: "Sign in to Flexmywork to use the connector." }, { "www-authenticate": challenge(!!bearer) });
-  const sub = who.sub;
+  let from;
+  try { from = await caller(event, tableFor); }
+  catch (err) { console.error("mcp error", "sign-in", err?.name || "error"); return reply(500, { ok: false, error: "That did not work. Try again." }); }   // not a 401: the token may be good
+  const { who } = from;
+  if (!who) return reply(401, { ok: false, error: "Sign in to Flexmywork to use the connector." }, { "www-authenticate": challenge(from.sent) });
+  const { sub } = who;
 
   let msg;
   try {
@@ -82,9 +83,9 @@ export async function mcp(event, { jwks, tableFor, deps }) {
   if (msg.method === "prompts/get" && !wanted) return rpcError(200, id, -32602, "Unknown prompt");
   const said = (text, isError) => rpc({ content: [{ type: "text", text }], isError });
   try {
-    const db = await tableFor(sub), base = { db, sub, deps };
+    const db = await tableFor(sub), base = { db, sub, deps, source: who.source };
     await active(db, sub);
-    const allowed = await readNames(base), { settings, names } = allowed;
+    const allowed = await allowedFor(base, who), { settings, names } = allowed;
     if (msg.method === "tools/list") return rpc({ tools: TOOLS.filter((t) => isOn(t, settings)).map(listed), ...brief });
     if (msg.method === "prompts/list") return rpc({ prompts: PROMPTS.filter((p) => p.needs(settings)).map(({ name, title, description, arguments: a }) => ({ name, title, description, ...(a.length ? { arguments: a } : {}) })), ...brief });
     const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? params.arguments : {};
@@ -92,10 +93,7 @@ export async function mcp(event, { jwks, tableFor, deps }) {
       if (!wanted.needs(settings)) return rpcError(200, id, -32602, "This prompt is switched off in Flexmywork, under Connect Claude.");
       return rpc({ description: wanted.description, messages: [{ role: "user", content: { type: "text", text: leaving(wanted.say(args), names) } }] });
     }
-    if (!isOn(wanted, settings)) return said("The person has switched this off in Flexmywork, under Connect Claude.", true);
-    await used(base, allowed.row);
-    const out = await run(base, wanted, args, allowed);
-    if (!out.isError) called(`mcp ${wanted.name}`);
+    const out = await act(base, allowed, wanted, args, "mcp");
     return said(out.text, out.isError);
   } catch (err) {
     if (!(err instanceof Refused)) console.error("mcp error", wanted?.name || msg.method, err?.name || "error");

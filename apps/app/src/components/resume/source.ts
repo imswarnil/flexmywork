@@ -68,6 +68,6 @@ export function sampleDocs(source: Pick<Source, 'entries'>): Doc[] {
     if (kind === 'custom' || kind === 'achievements') sec.column = 'side';
     return sec;
   });
-  const general: Doc = { id: newId('r'), name: 'General resume', updatedAt: Date.now(), design: designFor('modern'), v: 2, header: { name: RESUME.name, title: RESUME.title, contact: RESUME.contact.map((c) => bullet(c.text)) }, sections };
+  const general: Doc = { id: newId('r'), name: 'General resume', updatedAt: Date.now(), design: designFor('bifolium'), v: 3, header: { name: RESUME.name, title: RESUME.title, contact: RESUME.contact.map((c) => bullet(c.text)) }, sections };
   return [general];
 }

@@ -32,7 +32,7 @@ const list = new Map([
   [`#campaign#${DRAFT}`, { email: `#campaign#${DRAFT}`, subject: "Doors open", state: "draft", topic: "product", body: "Soon." }],
   ["#post#a-post", { email: "#post#a-post", title: "A post", status: "published", date: "2026-12-20", cover: `${M}cover.png`, body: "Words." }],
   ["#post#a-draft", { email: "#post#a-draft", title: "A draft", status: "draft", date: "2026-12-26", cover: "", body: "Not yet." }],
-  ["#content", { email: "#content", board: JSON.stringify({ roadmap: [{ id: "work-log", title: "The work log" }], changelog: [{ id: "c1", date: "2026-12-10", title: "The guestbook", body: `Notes.\n\n![A note](${M}note.gif)` }] }), drafts: JSON.stringify([{ id: "c2", date: "2026-12-26", title: "Not out yet", status: "draft" }]) }],
+  ["#content", { email: "#content", board: JSON.stringify({ roadmap: [{ id: "work-log", title: "The work log" }], changelog: [{ id: "c1", date: "2026-12-10", title: "The guestbook", body: `Notes.\n\n![A note](${M}note.gif)` }] }), drafts: JSON.stringify([{ id: "c2", date: ago(2).slice(0, 10), title: "Not out yet", status: "draft" }, { id: "c3", date: "2099-01-01", title: "Far off", status: "draft" }]) }],
 ]);
 const contact = new Map([
   ["m1", { id: "m1", createdAt: today, status: "new", name: "Dee", email: "dee@example.com", topic: "idea", message: "Please add dark mode." }],
@@ -299,7 +299,7 @@ test("the overview over a chosen number of days, beside the days before", async 
 
 test("health: each function's calls, errors and speed, and the site's failed requests", async () => {
   const d = await call("GET", "/api/health", null, token(), { days: "14" });
-  assert.deepEqual([d.days, d.functions.length], [14, 3]);
+  assert.deepEqual([d.days, d.functions.length], [14, 5]); assert.deepEqual([typeof d.room.peak, typeof d.room.away, typeof d.mail.sent], ["number", "number", "number"]);
   const f = d.functions[0];
   assert.deepEqual([f.name, f.calls, f.errors, f.throttles, f.ms, f.slowMs, f.state], ["flexmywork-subscribe", 15, 1, 0, 200, 900, "bad"], "the average weighs each day by its calls");
   assert.deepEqual([d.site.requests, d.site.failed5], [15, 2]);

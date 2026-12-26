@@ -44,6 +44,7 @@ export async function open(id, it = '', press = '', { from = '' } = {}) {
   if (!SECTIONS[id]) { id = 'overview'; it = ''; }
   if (!await safe()) { if (from === 'back') history.pushState(null, '', address(current, item)); return; }
   guard = null; unfloat();
+  if (from === 'back') document.querySelectorAll('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true })));   // a dialog belongs to the page it was opened on
   const mine = ++turn, s = SECTIONS[id], v = $('view');
   current = id; item = it;
   if (location.hash !== address(id, it)) history[location.hash && from !== 'start' ? 'pushState' : 'replaceState'](null, '', address(id, it));

@@ -1,4 +1,4 @@
-// Resumes. First the gallery: three ways in, the ones a person has, and every look (components/resume/home).
+// Resumes. First the gallery: three ways in, the ones a person has, and every template (components/resume/home).
 // With `?open=` one of them is open: on a wide window as a page to write on (editor), on a phone as a form
 // with the page a press away (form). A resume is made of the person's own words: typed, brought in from the
 // one they have, or pulled from their log entry by entry. Nothing is written for them.
@@ -38,7 +38,7 @@ export default function Resume() {
   if (here && r.doc) return wide ? <View style={styles.fill}><CanvasEditor r={r} home={home} open={open} /></View> : <FormEditor key={want} r={r} home={home} open={open} />;
   if (Home) return <ScrollView style={styles.fill}><Home r={r} open={open} importOne={() => router.navigate('/import')} /></ScrollView>;
   // The iOS and Android apps, until they can draw a page.
-  const start = (fresh: boolean) => { const doc = fresh ? blankDoc(r.source, 'modern', 'My resume') : docFromLog(r.source, undefined, 'My resume'); store.add(doc); open(doc.id); };
+  const start = (fresh: boolean) => { const doc = fresh ? blankDoc(r.source, 'wove', 'My resume') : docFromLog(r.source, undefined, 'My resume'); store.add(doc); open(doc.id); };
   return (
     <Screen title="Resumes" lede={LEDE}>
       <Row><Button icon="edit-3" onPress={() => start(false)}>From my log</Button><Button quiet icon="upload" onPress={() => router.navigate('/import')}>Import</Button><Button quiet icon="file-plus" onPress={() => start(true)}>Start fresh</Button></Row>

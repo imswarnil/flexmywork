@@ -85,9 +85,13 @@ You will get an answer within a few days.
   only read the plan of the person who is signed in. The webhook's address is not signed by AWS, so it answers only
   requests with a header only CloudFront knows. No card data is ever sent to us.
 - **The Claude connector** (`docs/connector.md`) has an address AWS does not sign. It answers only requests with a
-  header only CloudFront knows, and only with a token from our user pool made for the connector or for one of
-  Claude's two published client documents. It runs as that one person, cannot delete, publish or read files, and
+  header only CloudFront knows, and only with a token or API key of ours. It runs as that one person, cannot delete, publish or read files, and
   replaces hidden names in everything it answers. Replacing names cannot catch everything, and the page says so.
+- **The sign-in for other tools** (`docs/connector.md`, `docs/integrations.md`) is our own small OAuth 2.1 server. PKCE is always required, return addresses are compared
+  letter by letter, and a broken request never sends anyone anywhere. Tokens, codes, API keys and client secrets hold 256 random bits and are stored
+  only as hashes, in the rows of the person they belong to, which are reached only with that person's narrowed sign-in. They are never logged. A made-up one is refused by its seal
+  before AWS is asked anything. A code used twice, or an old refresh token, ends the connection. The one server secret is in the two functions' settings.
+  Disabling or removing an account in the console ends its connections and API keys at once, and letting the person back in does not wake them up.
 - **The data.** One DynamoDB table, encrypted, with point-in-time recovery and delete protection.
   The API's role can read and write single rows and the two public lists, nothing else.
 
@@ -98,10 +102,20 @@ A person's uploaded files live in a private, encrypted bucket, one folder per pe
 
 ## Pictures on a public page
 Only a file the person ticked is copied, when they publish. The copy goes to `flexmywork-site-media-<account>`, which is private too:
-only CloudFront reads it, only at `/p/media/*`. The copy is made with that person's own narrowed sign-in, which may write one public
+only CloudFront reads it, only at `/p/media/*` of the site and of the app. The copy is made with that person's own narrowed sign-in, which may write one public
 folder and read one private one. The type is checked by the bytes, notes in the file (place, camera) are taken out of JPEG, PNG and WebP
 pictures, and the name is random. A PDF is copied as it is, so the app says to check it first. What is out there is written down before a
 copy is made and crossed out only after it is gone. It is kept at the edge for five minutes at most.
+
+## A person's page on our own address
+A page lives at `flexmywork.com/<handle>`, next to our own pages, so it is held tighter than they are.
+- **Our names win.** `services/app/src/names.mjs` lists every name a handle may not be. The API and the CloudFront function use that one list,
+  and `scripts/check-site.mjs` fails a build that has a page the list does not know. A new page needs its name there first.
+- **No code of theirs.** What a person wrote is always set as text. The page has a strict content policy: scripts, styles and fonts from our own
+  files only, nothing inline. Links are https only, with `nofollow ugc noopener`. Every page has "Report this page".
+- **Only the public paths.** The site's address passes `/api/public*` to the app API and nothing else of it. The visitor's network address is
+  written there by `infra/cf-api-viewer.js`, as on the other addresses.
+- **Search.** A page asks not to be indexed until the published copy says the person allows it.
 
 ## Talks with a page's visitors
 Strangers can ask and write on a published page. The table `flexmywork-sitechat` keeps them apart from every work log.

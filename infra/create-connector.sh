@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Claude connector's way in. It has been run once; docs/connector.md says how it all fits. Safe to run again.
-# infra/connector-easy.sh comes after it: that is what lets a person connect with only the address.
+# infra/create-oauth.sh comes after it: that is the sign-in, and nobody can connect without it.
 #   AWS_PROFILE=<administrator profile> infra/create-connector.sh
 # Run infra/create-app-api.sh before it (that writes what the function's role may do).
 #
@@ -9,37 +9,19 @@
 # it replaces the `Authorization` header, and it needs the SHA-256 of the body in a header Claude does
 # not send. A CloudFront Function cannot fix the second (it never sees the body). So the connector gets
 # its own way in, and nothing else changes:
-#   1. a sign-in client for it in the user pool (no secret; code flow with PKCE; Claude's return address);
-#   2. a second function, flexmywork-app-connector: the SAME code and role as flexmywork-app-api, set to
+#   1. a second function, flexmywork-app-connector: the SAME code and role as flexmywork-app-api, set to
 #      serve the connector only (CONNECTOR_ONLY). Its address is not signed, so it is not secret, but it
 #      answers only requests carrying a header only CloudFront knows (EDGE_SECRET), and every call must
-#      still carry a token from the user pool made for the connector's client;
-#   3. on app.flexmywork.com, ahead of /api/*: `/api/mcp` and `/.well-known/oauth-protected-resource*`
+#      still carry a token or an API key of ours (docs/connector.md);
+#   2. on app.flexmywork.com, ahead of /api/*: `/api/mcp` and `/.well-known/oauth-protected-resource*`
 #      go to that function, with `Authorization` passed through as the visitor sent it.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export AWS_PROFILE="${AWS_PROFILE:-flexmywork}" AWS_REGION=ap-south-1 AWS_DEFAULT_REGION=ap-south-1 AWS_PAGER=""
-FN=flexmywork-app-connector MAIN=flexmywork-app-api ROLE=flexmywork-app-api-role CLIENT_NAME=claude-connector
+FN=flexmywork-app-connector MAIN=flexmywork-app-api ROLE=flexmywork-app-api-role
 DIST=E2QJTY9IJ5H3JA          # app.flexmywork.com
-POOL=$(sed -n 's/.*POOL_ID || "\([^"]*\)".*/\1/p' "$ROOT/services/api/src/token.mjs")   # an identifier, not a secret
-[ -n "$POOL" ] || { echo "could not read the user pool id" >&2; exit 1; }
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-
-echo "==> Sign-in client for the connector"
-CLIENT=$(aws cognito-idp list-user-pool-clients --user-pool-id "$POOL" --max-results 60 --query "UserPoolClients[?ClientName=='$CLIENT_NAME'].ClientId | [0]" --output text)
-if [ -z "$CLIENT" ] || [ "$CLIENT" = None ]; then
-  # Claude sends people back to one of these two addresses. No secret: Claude proves itself with PKCE.
-  CLIENT=$(aws cognito-idp create-user-pool-client --user-pool-id "$POOL" --client-name "$CLIENT_NAME" --no-generate-secret \
-    --allowed-o-auth-flows-user-pool-client --allowed-o-auth-flows code --allowed-o-auth-scopes openid \
-    --supported-identity-providers COGNITO --prevent-user-existence-errors ENABLED --enable-token-revocation \
-    --callback-urls "https://claude.ai/api/mcp/auth_callback" "https://claude.com/api/mcp/auth_callback" \
-    --explicit-auth-flows ALLOW_USER_SRP_AUTH ALLOW_REFRESH_TOKEN_AUTH \
-    --token-validity-units AccessToken=minutes,IdToken=minutes,RefreshToken=days \
-    --access-token-validity 60 --id-token-validity 60 --refresh-token-validity 30 \
-    --query UserPoolClient.ClientId --output text)
-fi
-echo "    client id: $CLIENT"
 
 echo "==> Function"
 (cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs app/src/mcp/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs api/src/signals.mjs api/src/captcha.mjs)
@@ -54,11 +36,14 @@ fi
 # The header value CloudFront will send is made here once and kept; it is never printed.
 aws lambda get-function-configuration --function-name "$MAIN" --query "Environment.Variables" --output json > "$TMP/main.json"
 aws lambda get-function-configuration --function-name "$FN" --query "Environment.Variables" --output json > "$TMP/own.json"
-CLIENT="$CLIENT" python3 - "$TMP/main.json" "$TMP/own.json" "$TMP/env.json" "$TMP/edge" <<'PY'
-import json, os, secrets, sys
+python3 - "$TMP/main.json" "$TMP/own.json" "$TMP/env.json" "$TMP/edge" <<'PY'
+import json, secrets, sys
 main = json.load(open(sys.argv[1])) or {}; own = json.load(open(sys.argv[2])) or {}
 v = {k: main[k] for k in ("TABLE_NAME", "DATA_ROLE_ARN", "EMBED_MODEL", "EMBED_REGION", "PLAN_LIMITS", "BILLING_ENVIRONMENT") if k in main}
-v.update(CONNECTOR_ONLY="1", CONNECTOR_CLIENT=os.environ["CLIENT"], EDGE_SECRET=own.get("EDGE_SECRET") or secrets.token_urlsafe(32))
+# CONNECTOR_CLIENT: the id of the sign-in client the connector had in the user pool before December 2026. People may
+# have pasted it in Claude, so it is kept as another name for Claude (services/app/src/clients.mjs).
+v.update({k: own[k] for k in ("OAUTH_SECRET", "CONNECTOR_CLIENT") if k in own})
+v.update(CONNECTOR_ONLY="1", EDGE_SECRET=own.get("EDGE_SECRET") or secrets.token_urlsafe(32))
 json.dump({"Variables": v}, open(sys.argv[3], "w")); open(sys.argv[4], "w").write(v["EDGE_SECRET"])
 PY
 aws lambda update-function-configuration --function-name "$FN" --environment "file://$TMP/env.json" --query LastModified --output text
@@ -103,5 +88,6 @@ if [ "$(cat "$TMP/new.json.changed")" = 1 ]; then
 else
   echo "already there"
 fi
-echo "==> Done. The connector's address: https://app.flexmywork.com/api/mcp   client id: $CLIENT"
+echo "==> Done. The connector's address: https://app.flexmywork.com/api/mcp"
+echo "    Next, the sign-in: infra/create-oauth.sh"
 echo "    Later changes to the code reach it too: scripts/deploy-app-api.sh"

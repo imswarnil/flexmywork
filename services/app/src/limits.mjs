@@ -3,6 +3,7 @@
 export const LIMITS = {
   bodyBytes: 16 * 1024,     // one request
   bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "import-read": 200 * 1024, "import-save": 600 * 1024, "resume-doc": 256 * 1024, site: 48 * 1024 },   // the routes that carry a page of text, or a resume document
+  readsAtOnce: 12,          // GETs in one `POST read`
   entryText: 2000,          // characters in one entry
   tags: 10, tagLength: 32,
   links: 5, linkLength: 300,
@@ -128,4 +129,18 @@ export const LIMITS = {
   signalsPerDay: 500,       // batches of journey steps from one person
 
   goals: 30, goalTitle: 120, goalWhy: 1000, goalSteps: 20, goalStep: 200, goalSkills: 10,
+
+  // other tools: the sign-in we run for them, API keys, a person's own apps (grants.mjs, clients.mjs)
+  oauthBytes: 8 * 1024,     // one request to register, token or revoke
+  accessSeconds: 3600,      // an access token
+  refreshSeconds: 60 * 86400,   // a refresh token, counted again from each use
+  codeSeconds: 90,          // the one-time code
+  graceSeconds: 60,         // how long the refresh token before the last one still answers, for a tool that asks again
+  liveTokens: 8,            // access tokens at once on one connection; one more ends the oldest
+  tokensPerDay: 2000,       // renewed, or made for an app itself, per person
+  connections: 40, apiKeys: 10, devApps: 5,
+  consentsPerDay: 60, keysPerDay: 20, devAppsPerDay: 20, clientDocsPerDay: 100,
+  keyDays: 3650, clientName: 60,
+  redirectUris: 8, redirectLength: 300, clientId: 4000, stateLength: 2000,
+  clientDocBytes: 16 * 1024, clientDocMs: 4000,   // a public document about a client
 };

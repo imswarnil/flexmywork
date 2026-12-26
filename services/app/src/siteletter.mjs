@@ -5,13 +5,13 @@
 // The right to send is a policy of its own on the function's role, put there by infra/switch-sitechat-mail.sh
 // and only from this one address. Until that has run (SITECHAT_MAIL is not "on") nothing here is called.
 export const FROM = "Flexmywork <admin@flexmywork.com>";
-const SITE = "https://app.flexmywork.com";
+const SITE = "https://flexmywork.com";
 
 /** A name in a subject line: one line, no address or link in it. */
 const plain = (name) => String(name || "").replace(/[\p{C}<>"]/gu, " ").replace(/\S*(?:\/\/|www\.|@)\S*/gi, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "The person you wrote to";
 
 export function letter({ name, handle, secret }) {
-  const who = plain(name), link = `${SITE}/p/${handle}#talk=${secret}`;
+  const who = plain(name), link = `${SITE}/${handle}#talk=${secret}`;
   return { subject: `${who} answered you`, text: [
     `${who} answered the message you left on their page.`, "",
     "Read it and write back here:", link, "",
@@ -19,7 +19,7 @@ export function letter({ name, handle, secret }) {
     "To get no more of these emails, open the link and press \"Do not email me about this talk\".", "",
     "If you did not write to them, someone typed your address by mistake. You can ignore this.",
     "Please do not answer this email: it does not reach them.", "",
-    "Flexmywork, https://flexmywork.com",
+    `Flexmywork, ${SITE}`,
   ].join("\n") };
 }
 

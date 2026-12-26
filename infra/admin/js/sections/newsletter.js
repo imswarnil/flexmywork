@@ -1,7 +1,7 @@
 // Newsletter: write one on a page that looks like the email, choose who gets it, send yourself a test, then send it.
 // What went out stays as the record: it can be copied to a new one or put in the archive, never changed or deleted.
 // "Write to one person" uses the same page for one email to one person: letter({ email, name }), or #newsletter/to:<address>.
-import { h, num, when, ago, card, stat, stats, pill, chip, bars, days, button, iconButton, field, tabs, empty, say, dataTable, rangePick, range, later, drawer, facts, modal, meter, sure, icon, fill, select, undo, tile, toggleRow, fail, input } from '../ui.js';
+import { h, num, when, ago, card, stat, stats, pill, chip, bars, days, button, iconButton, field, tabs, empty, say, dataTable, rangePick, range, later, drawer, facts, modal, meter, sure, icon, fill, select, undo, tile, toggleRow, fail, input, seg } from '../ui.js';
 import { api } from '../api.js';
 import { open, paint, actions, crumb, full, leaving } from '../shell.js';
 import { writer } from '../editor.js';
@@ -107,18 +107,18 @@ function compose(d, c) {
 
 /** One email to one person, on the same page. person: { email, name }. back: where Back goes. */
 export async function letter({ email, name = '' }, { subject = '', body = '', template = '', back = () => open('newsletter') } = {}) {
-  let tpl = template, personal = false, w, custom = [];
+  let tpl = template, personal = false, w, custom = [], look = 'letter';
   const head = mailHead({ subject }, () => { w.touch(); w.poke(); }, { heading: false, preheader: false, to: name ? `${name}, ${email}` : email });
-  try { custom = (await api('templates')).custom?.filter((t) => !t.archived && ['one-to-one', 'newsletter', 'case'].includes(t.kind)) || []; } catch { /* without templates */ }
-  const values = (md = w.value()) => ({ email, subject: head.get().subject, body: md, ...(tpl ? { template: tpl } : {}) }), warn = h('div', { class: 'warn-slot' });
+  try { custom = (await api('templates')).custom?.filter((t) => !t.archived && ['one-to-one', 'newsletter'].includes(t.kind)) || []; } catch { /* without templates */ }
+  const values = (md = w.value()) => ({ email, subject: head.get().subject, body: md, look, ...(tpl ? { template: tpl } : {}) }), warn = h('div', { class: 'warn-slot' });
   const check = () => { const no = head.need(); if (no) { head.focus(); throw new Error(no); } const p = w.problems(); if (p.length) throw new Error(p[0]); if (!w.value().trim()) { w.focus(); throw new Error('Write something first.'); } };
   const send = async () => { check(); if (!await sure({ title: `Send to ${name || email}?`, text: 'It goes out now, from admin@flexmywork.com. Their answer comes to that mailbox.', go: 'Send it' })) return; const r = await api('person-email', { ...values(), ...(personal ? { personal: true } : {}) }); w.stop(); w.setState('saved'); leaving(null); say(`Sent to ${name || email}. You can send ${num(r.left)} more today.`); back(); };
-  const look = async (md) => { const r = await api('person-email-preview', values(md)); fill(warn, r.warning && h('p', { class: 'alert' }, icon('warn', 16), h('span', null, r.warning))); return r.html; };
-  w = writer({ kind: 'email', full: true, value: body, theme: custom.find((t) => t.id === tpl)?.theme, top: head.top, tokens: ['{name}', '{first}'], preview: look, placeholder: `Hello ${name.split(' ')[0] || 'there'},`, onChange: () => w?.setState('dirty', 'Kept only on this page until you send it.'),
-    aside: [['Letter', 'mail', () => [warn, custom.length ? field('Template', select([['', 'None: just the words', 'mail'], ...custom.map((t) => [t.id, t.name, 'templates'])], tpl, { label: 'Template', wide: true, onPick: (v) => { tpl = v; const t = custom.find((x) => x.id === v); w.setTheme(t?.theme); if (t && !w.value().trim()) { w.set(t.body); if (!head.get().subject) head.set({ subject: t.subject }); } w.poke(); } }), 'Its look, and its words when the page is empty.') : null,
+  const shown = async (md) => { const r = await api('person-email-preview', values(md)); fill(warn, r.warning && h('p', { class: 'alert' }, icon('warn', 16), h('span', null, r.warning))); return r.html; };
+  w = writer({ kind: 'email', full: true, value: body, theme: custom.find((t) => t.id === tpl)?.theme, top: head.top, tokens: ['{first}', '{name}', '{me}'], preview: shown, placeholder: `Hello ${name.split(' ')[0] || 'there'},`, onChange: () => w?.setState('dirty', 'Kept only on this page until you send it.'),
+    aside: [['Letter', 'mail', () => [warn, field('How it looks', seg([['letter', 'From you', 'edit'], ['designed', 'With our logo', 'palette']], look, (v) => { look = v; w.poke(); }, 'How it looks'), 'From you: a plain letter, signed with your name.'), custom.length ? field('Template', select([['', 'None: just the words', 'mail'], ...custom.map((t) => [t.id, t.name, 'templates'])], tpl, { label: 'Template', wide: true, onPick: (v) => { tpl = v; const t = custom.find((x) => x.id === v); if (t?.kind === 'newsletter') look = 'designed'; w.setTheme(t?.theme); if (t && !w.value().trim()) { w.set(t.body); if (!head.get().subject) head.set({ subject: t.subject }); } w.poke(); } }), 'Its look, and its words when the page is empty.') : null,
       toggleRow({ title: 'A real answer to them', text: 'Only then can it go to a person who unsubscribed.', on: false, run: (v) => { personal = v; } }), h('p', { class: 'muted small' }, 'You can send 50 of these a day. We keep the time and the subject on their page.')]]],
     bar: { left: [iconButton('Back', 'back', back)], right: [button('Test to me', '', async () => { check(); await api('person-email', { ...values(), test: true }); say('Test sent to your address.'); }, 'mail'), button('Send', 'pri', send, 'send')] } });
-  full(true); crumb(`To ${name || email}`); leaving(() => { const ok = !w.dirty(); if (ok) w.stop(); return ok; }); paint([w.el]); w.show('own0'); look('').catch(() => {}); if (!subject) head.focus();
+  full(true); crumb(`To ${name || email}`); leaving(() => { const ok = !w.dirty(); if (ok) w.stop(); return ok; }); paint([w.el]); w.show('own0'); shown('').catch(() => {}); if (!subject) head.focus();
 }
 /** Asks who, then opens the letter. */
 async function pickPerson() {

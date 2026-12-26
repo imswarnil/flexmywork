@@ -31,7 +31,7 @@ export default [{
     const current = w.projects.filter((p) => !p.end && p.status !== "shipped" && p.status !== "paused").sort((a, b) => (lately.get(b.id) || "").localeCompare(lately.get(a.id) || "") || a.name.localeCompare(b.name));
     return tidy({
       today: today(),
-      canWrite: write ? "yes" : "no, the person has switched that off",
+      canWrite: write ? "yes" : "no, reading only",
       switchedOff: Object.entries(areas).filter(([, v]) => !v).map(([a]) => a),
       profile: tidy({ name: me.name, headline: me.headline, wantsToBe: me.targetRole, place: me.place, about: short(me.about, 600), links: me.links, education: me.education.map((e) => tidy(e)) }),
       log: areas.log ? tidy({ entries: entries.length, byKind: tally(entries, (e) => e.kind), firstDay: days[0], lastDay: days.at(-1), newest: entries.slice(0, 5).map((e) => entryOut(e, w)) }) : null,

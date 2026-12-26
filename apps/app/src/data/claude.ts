@@ -27,7 +27,7 @@ const LABEL: Record<HideKind, string> = { client: 'Client', person: 'Person', pr
 const SAMPLE: ClaudeInfo = {
   settings: { areas: { log: true, projects: true, learning: true, jobs: true, resumes: true }, write: true, private: false, money: false, hide: [{ word: 'Tracking API', as: 'Project 1', kind: 'project' }, { word: 'Pagewatch', as: 'Side project', kind: 'project' }] },
   confidential: [{ kind: 'company', name: 'Bluekettle Studio', as: 'a small software studio' }, { kind: 'project', name: 'Retail order portal', as: 'Project A1' }],
-  usage: { lastUsed: '', today: 0, perDay: 2000 },
+  usage: { lastUsed: '', today: 0, perDay: 200 },
 };
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function sampleSeen({ settings, confidential }: ClaudeInfo): Seen[] {

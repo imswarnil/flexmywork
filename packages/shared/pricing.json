@@ -3,11 +3,11 @@
   "open": false,
   "plan": "Pro",
   "prices": {
-    "monthly": { "usd": 9, "inr": 399 },
-    "yearly": { "usd": 84, "inr": 3499 }
+    "monthly": { "usd": 10, "inr": 499 },
+    "yearly": { "usd": 96, "inr": 4799 }
   },
   "limits": {
-    "free": { "resumes": 1, "imports": 1, "fileMB": 50, "dreamRoles": 3, "siteQuestions": 20, "claudeCalls": 20 },
-    "pro": { "resumes": 20, "imports": 20, "fileMB": 2048, "dreamRoles": 20, "siteQuestions": 500, "claudeCalls": 2000 }
+    "free": { "resumes": 1, "imports": 1, "fileMB": 25, "dreamRoles": 1, "siteQuestions": 10, "claudeCalls": 10 },
+    "pro": { "resumes": 10, "imports": 5, "fileMB": 500, "dreamRoles": 10, "siteQuestions": 200, "claudeCalls": 200 }
   }
 }

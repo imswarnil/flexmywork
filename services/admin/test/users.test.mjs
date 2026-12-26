@@ -145,9 +145,14 @@ test("fifty a day at most, a test goes to you alone, and a person with only an a
 });
 test("a letter from a template uses its words where mine are empty", async () => {
   person("asha@example.com", { name: "Asha" });
+  assert.match((await POST("person-email-preview", { email: "asha@example.com", template: "short-note" })).warning, /name you sign with/);
+  assert.equal((await POST("person-email", { email: "asha@example.com", template: "short-note" })).status, 422, "no letter goes out with a hole where your name should be"); assert.equal(mails.length, 0);
+  assert.equal((await POST("owner", { name: " " })).status, 400);
+  assert.deepEqual((await POST("owner", { name: 'Alex <Doe>"', line: "I make Flexmywork" })).owner, { name: "Alex Doe", line: "I make Flexmywork" });
   const p = await POST("person-email-preview", { email: "asha@example.com", template: "short-note" }); assert.deepEqual([p.status, p.subject, p.warning], [200, "A quick question", ""]);
   await POST("person-email", { email: "asha@example.com", template: "short-note", subject: "Mine" });
-  assert.equal(mails[0].subject, "Mine"); assert.match(mails[0].text, /Hi Asha/); assert.equal(list("asha@example.com").mails[0].template, "short-note");
+  assert.equal(mails[0].subject, "Mine"); assert.match(mails[0].text, /Hi Asha[^]*I am Alex, and[^]*Alex Doe\nI make Flexmywork/); assert.match(mails[0].from, /^"Alex Doe from Flexmywork" <admin@flexmywork\.com>$/);
+  assert.ok(!/logo|<img/.test(mails[0].html), "a letter has no logo"); await POST("person-email", { ...letter, look: "designed" }); assert.match(mails[1].html, /logo\/mark/); assert.ok(!mails[1].from.includes("Alex")); assert.equal(list("asha@example.com").mails[0].template, "short-note");
 });
 test("the guestbook shows who wrote a note, and it can still be taken down by its name", async () => {
   person("asha@example.com", { name: "Asha", wall: "1", message: "Lovely", noteAt: ago(1) });

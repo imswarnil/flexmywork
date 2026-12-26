@@ -1,6 +1,6 @@
 // Email settings: the switches, what each one stops, when each email last went out, and a test of each to your own address.
 // The words of the emails are under Templates; the emails that follow on by themselves are under Journeys.
-import { h, icon, num, when, ago, stat, stats, pill, days, meter, panel, section, fail, say, sure, button, rangePick, range, toggle, undo, facts } from '../ui.js';
+import { h, fill, input, field, icon, num, when, ago, stat, stats, pill, days, meter, panel, section, fail, say, sure, button, rangePick, range, toggle, undo, facts } from '../ui.js';
 import { api } from '../api.js';
 import { open, paint, actions } from '../shell.js';
 
@@ -29,8 +29,17 @@ function draw(d, live) {
   ];
 }
 
+// The name and the line under every letter to one person. Kept in the database, never in the code, which is public.
+const signature = (o) => {
+  const name = input({ value: o.name, maxlength: 60, placeholder: 'Your name', autocomplete: 'name' }), line = input({ value: o.line, maxlength: 100, placeholder: 'For example: I make Flexmywork' }), look = h('div', { class: 'sig-look' }), nf = field('Your name', name);
+  const draw = () => fill(look, h('p', null, `Hi Sam,`), h('p', null, `I am ${name.value.trim().split(' ')[0] || '...'}, and I make Flexmywork.`), h('p', null, name.value.trim() || 'Your name', line.value.trim() && [h('br'), h('small', { class: 'muted' }, line.value.trim())]));
+  [name, line].forEach((x) => x.addEventListener('input', draw)); draw();
+  return panel({ title: 'How you sign', text: 'Under every letter you write to one person, and as the sender in their mailbox', icon: 'edit' }, h('div', { class: 'two' }, h('div', { class: 'stack-y' }, nf, field('A line under it', line, { optional: true }), h('div', { class: 'bar' }, button('Save', 'pri', async () => { if (name.value.trim().length < 2) { nf.error('Write the name you sign with.'); throw new Error('Write the name you sign with.'); } await api('owner', { name: name.value, line: line.value }); say('Saved. Your letters are signed with it.'); }, 'check'))), look));
+};
+
 export default { lede: 'What we send, what makes it go out, and the switches that stop it.', load: async () => {
   const js = api('journeys').then((r) => r.journeys.filter((j) => j.on).length, () => 0);
-  const show = async (n) => { try { paint(draw(await api('email?days=' + n), await js)); } catch (e) { fail(e); } };
-  actions(rangePick(show)); return draw(await api('email?days=' + range.get()), await js);
+  const own = await api('owner').then((r) => signature(r.owner), () => null);
+  const show = async (n) => { try { paint([...draw(await api('email?days=' + n), await js), own]); } catch (e) { fail(e); } };
+  actions(rangePick(show)); return [...draw(await api('email?days=' + range.get()), await js), own];
 } };

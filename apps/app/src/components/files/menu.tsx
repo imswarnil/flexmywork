@@ -147,5 +147,5 @@ const styles = StyleSheet.create({
   place: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingVertical: 6, paddingHorizontal: Spacing.two, borderRadius: 10 },
   home: { width: 26, alignItems: 'center' },
   off: { opacity: 0.4 },
-  rename: { paddingVertical: 4, paddingHorizontal: 8, fontSize: 13, lineHeight: 18, borderRadius: 8 },
+  rename: { paddingVertical: 4, paddingHorizontal: 8, fontSize: 14.5, lineHeight: 20, borderRadius: 8 },
 });

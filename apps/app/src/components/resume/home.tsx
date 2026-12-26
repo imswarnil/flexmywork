@@ -1,30 +1,34 @@
-// Where resumes begin: three ways in, the ones a person has, and every look as a finished page. A look is
-// shown with the person's own work when there is enough of it, and with a made-up person's, said so, when
+// Where resumes begin: three ways in, the ones a person has, and every template as a finished page. A template
+// is shown with the person's own work when there is enough of it, and with a made-up person's, said so, when
 // there is not.
 import { useMemo, useState } from 'react';
 
 import { Icon, type IconName } from '@/components/icon';
 import { MenuItem } from '@/components/popover';
-import { THEMES, blankDoc, designFor, docFromLog, type Doc, type ThemeId } from '@/data/resume-doc';
+import { arranged, blankDoc, docFromLog, type Doc, type ThemeId } from '@/data/resume-doc';
 
+import { exampleFor } from './examples';
+import { Gallery } from './gallery';
 import { Btn, Menu, Thumb, useVars } from './parts';
 import { printNow, saveText, saveWord, PrintLayer } from './print';
 import { savedLine } from './saved';
-import { sampleDocs } from './source';
 import type { Resumes } from './use-resumes';
 
 const ago = (at: number) => { const days = Math.floor((Date.now() - at) / 86400000); return days < 1 ? 'Changed today' : days === 1 ? 'Changed yesterday' : days < 30 ? `Changed ${days} days ago` : `Changed on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`; };
 
 export function Home({ r, open, importOne }: { r: Resumes; open: (id: string) => void; importOne: () => void }) {
-  const { store, state, source, live } = r, vars = useVars(), [columns, setColumns] = useState<0 | 1 | 2>(0), [naming, setNaming] = useState<string | null>(null), [asking, setAsking] = useState<string | null>(null), [printing, setPrinting] = useState<Doc | null>(null);
+  const { store, state, source, live } = r, vars = useVars(), [naming, setNaming] = useState<string | null>(null), [asking, setAsking] = useState<string | null>(null), [printing, setPrinting] = useState<Doc | null>(null);
   const rich = source.companies.length > 0 && source.entries.length + source.companies.length > 1;
-  const shown = useMemo(() => (live && rich ? docFromLog(source) : sampleDocs({ entries: [] })[0]), [live, rich, source]);
+  // Everyone's paper stays the one they last used.
+  const paper = state.list[0]?.design.paper ?? 'a4';
+  const own = useMemo(() => (live && rich ? docFromLog(source, 'wove', 'My resume', 4, paper) : null), [live, rich, source, paper]);
+  const docFor = (id: ThemeId): Doc => (own ? { ...own, sections: arranged(own.sections, id) } : exampleFor(id));
   const start = (doc: Doc) => { store.add(doc); open(doc.id); };
-  const fromLog = (theme?: ThemeId) => start(rich ? docFromLog(source, theme, theme ? `${THEMES.find((t) => t.id === theme)?.name} resume` : 'My resume') : blankDoc(source, theme, 'My resume'));
+  const fromLog = (theme?: ThemeId) => start(rich ? docFromLog(source, theme, 'My resume', 4, paper) : blankDoc(source, theme, 'My resume', paper));
   const ways: { icon: IconName; title: string; says: string; go: () => void }[] = [
     { icon: 'edit-3', title: 'From my log', says: rich ? `Your ${source.companies.length === 1 ? 'job' : `${source.companies.length} jobs`} and what you logged, already on the page.` : 'Fills itself as you add jobs and entries. For now it starts with your name.', go: () => fromLog() },
     { icon: 'upload', title: 'Import a resume', says: 'Bring in the one you have. You check every part before it is saved.', go: importOne },
-    { icon: 'file-plus', title: 'Start fresh', says: 'The usual sections, ready to write in.', go: () => start(blankDoc(source, 'modern', 'My resume')) },
+    { icon: 'file-plus', title: 'Start fresh', says: 'The usual sections, ready to write in.', go: () => start(blankDoc(source, 'wove', 'My resume', paper)) },
   ];
   const saved = savedLine(live, state), warn = live && (state.sync === 'offline' || state.sync === 'error');
   const print = (d: Doc) => { setPrinting(d); setTimeout(() => printNow(d), 350); };
@@ -62,15 +66,8 @@ export function Home({ r, open, importOne }: { r: Resumes; open: (id: string) =>
           </section>
         )}
         <section>
-          <div className="ed-looks-head">
-            <div><h2>Pick a look</h2><p>{live && rich ? 'Shown with your own work.' : live ? 'Shown with a made-up person. Yours fills in as you log your work.' : 'Shown with a made-up person.'} You can change it at any time.</p></div>
-            <div className="ed-seg" role="group" aria-label="Columns">{([[0, 'All'], [1, 'One column'], [2, 'Two columns']] as const).map(([n, label]) => <button type="button" key={n} aria-pressed={columns === n} onClick={() => setColumns(n)}>{label}</button>)}</div>
-          </div>
-          <ul className="ed-gallery">
-            {THEMES.filter((t) => !columns || t.columns === columns).map((t) => (
-              <li key={t.id}><button type="button" onClick={() => fromLog(t.id)} aria-label={`Start with the ${t.name} look`}><Thumb doc={shown} design={designFor(t.id)} /><span className="ed-use">Use this look</span></button><b>{t.name}</b><small>{t.columns === 1 ? 'One column' : 'Two columns'}. {t.says}</small></li>
-            ))}
-          </ul>
+          <div className="ed-looks-head"><h2>Templates</h2><p>Layouts in common use, each made for a kind of work. Change it at any time. Your words stay.</p></div>
+          <Gallery docFor={docFor} use={fromLog} note={own ? 'Shown with your own work.' : 'Shown with made-up people.'} />
         </section>
       </div>
       {printing && <PrintLayer doc={printing} />}

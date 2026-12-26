@@ -201,7 +201,7 @@ test("the answer email goes only after the person's own answer, a few times at m
   delete process.env.SITECHAT_MAIL;
   const l = letter({ name: "Ada https://evil.example buy@evil.example\r\nBcc: x", handle: "ada-l", secret: link });
   assert.equal(l.subject, "Ada Bcc: x answered you");
-  assert.ok(l.text.includes(`https://app.flexmywork.com/p/ada-l#talk=${link}`) && !l.text.includes("evil") && !l.text.includes("role you may like") && !l.text.includes("Good."));
+  assert.ok(l.text.includes(`https://flexmywork.com/ada-l#talk=${link}`) && !l.text.includes("evil") && !l.text.includes("role you may like") && !l.text.includes("Good."));
 });
 
 test("closed, blocked and reported", async () => {

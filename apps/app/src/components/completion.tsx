@@ -52,8 +52,7 @@ export function CompletionCard({ compact }: { compact?: boolean }) {
       <Row gap={Spacing.three} style={styles.head}>
         <Meter value={value} label={`Profile ${Math.round(value * 100)} percent complete`} />
         <View style={styles.flex}>
-          <Label>Your profile</Label>
-          <T size="lg" bold>{missing.length === 0 ? 'Complete.' : `${done} of ${parts.length} parts filled in`}</T>
+          <Label>{missing.length === 0 ? 'Your profile is complete' : `Your profile, ${done} of ${parts.length}`}</Label>
           <T size="sm" tone="soft">{missing.length === 0 ? 'Everything a resume and your plan need is here.' : `${missing.length} to go. Each one makes resumes and your plan better.`}</T>
         </View>
       </Row>

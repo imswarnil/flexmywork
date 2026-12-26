@@ -35,7 +35,7 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
   const wantFocus = useCallback((id: string, at: number | 'end' = 'end') => { want.current = { id, at }; }, []);
   const takeFocus = useCallback(() => { const f = want.current; want.current = null; return f; }, []);
   const edit = useMemo<SheetEdit>(() => ({ change, sel, select, wantFocus, takeFocus }), [change, sel, wantFocus, takeFocus]);
-  const advice = useMemo(() => adviseAll(doc), [doc]), strong = useMemo(() => strength(doc, printed.pages), [doc, printed.pages]);
+  const advice = useMemo(() => adviseAll(doc), [doc]), strong = useMemo(() => strength(doc, printed.pages, themeOf(doc.design.theme).pages), [doc, printed.pages]);
 
   const paper = PAPERS[doc.design.paper], fit = Math.max(0.4, Math.min(1.18, (width - 176) / (paper.w * MM))), scale = zoom ?? (width ? fit : 1);
   const step = (by: -1 | 1) => setZoom((by > 0 ? ZOOMS.find((z) => z > scale + 0.01) : [...ZOOMS].reverse().find((z) => z < scale - 0.01)) ?? scale);
@@ -120,7 +120,7 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
       <div className="ed-foot">
         <button type="button" className="ed-strong" onClick={() => { setPanel('content'); setLog(null); }} title="How strong it is, and what to put right"><i style={{ '--ed-pct': `${strong.score}%` } as CSSProperties} />{strong.label}</button>
         <span>{printed.pages} {printed.pages === 1 ? 'page' : 'pages'}</span>
-        {fitting || fitNote ? <span className="ed-note" role="status">{fitting ? 'Making it tighter.' : fitNote}</span> : printed.pages > 1 && <button type="button" className="ed-link" onClick={makeFit}>Make it one page</button>}<i className="ed-push" />
+        {fitting || fitNote ? <span className="ed-note" role="status">{fitting ? 'Making it tighter.' : fitNote}</span> : printed.pages > 1 && themeOf(doc.design.theme).pages > 0 && <button type="button" className="ed-link" onClick={makeFit}>Make it one page</button>}<i className="ed-push" />
         <IconBtn size={14} icon="minus" label="Smaller" onPress={() => step(-1)} /><button type="button" className="ed-zoom" title="Fit to the window" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button><IconBtn size={14} icon="plus" label="Larger" onPress={() => step(1)} />
       </div>
       <PrintLayer doc={doc} onMeasure={setPrinted} />

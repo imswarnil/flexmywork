@@ -1,4 +1,4 @@
-// The website: one public page per person, at a handle they choose, holding only what they chose.
+// The website: one public page per person, at flexmywork.com/<a handle they choose>, holding only what they chose.
 //
 // How it is kept safe:
 //   - The person's choices are a SITE row in their own space, like everything else of theirs.

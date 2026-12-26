@@ -4,6 +4,7 @@ import { LIMITS } from "./limits.mjs";
 import { cleanGif } from "../../api/src/gif.mjs";
 import { ID } from "./store.mjs";
 import { HANDLE, FILE_KINDS } from "./scope.mjs";
+import { RESERVED } from "./names.mjs";
 import { USES } from "./siteask.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
@@ -368,17 +369,13 @@ export function docFields(body, { create }) {
 
 // ---- The website: a handle, a theme, and what is shown ----
 export const THEMES = ["paper", "ink", "mono", "serif", "bold", "grid", "side", "poster"];
-/** "theme" is the theme's own. The page's own file, apps/app/public/p/p.js, knows the same names. */
+/** "theme" is the theme's own. The page's own file, apps/app/public/p/model.js, knows the same names. */
 export const SITE_FONTS = ["theme", "grotesk", "sans", "space", "serif", "book", "mono"];
 export const SITE_ACCENTS = ["theme", "orange", "teal", "blue", "violet", "rose", "green", "gold"];
 /** The parts of the page that can be put in another order. The top is always the top. */
 export const SITE_ORDER = ["about", "experience", "projects", "log", "skills", "education", "contact"];
-/** Words that can never be a handle: our own pages and names, and words a stranger could pass off as us. */
-export const RESERVED = new Set(["about", "account", "accounts", "admin", "administrator", "api", "app", "apps", "assets", "auth", "billing", "blog", "board", "careers", "changelog",
-  "claude", "contact", "dashboard", "docs", "download", "email", "faq", "feedback", "flexa", "flexmywork", "guide", "guides", "help", "home", "index", "info", "jobs", "legal",
-  "llms", "login", "logout", "mail", "me", "media", "news", "newsletter", "null", "official", "owner", "password", "payment", "payments", "pricing", "privacy", "profile", "public",
-  "register", "resume", "roadmap", "robots", "root", "search", "security", "settings", "signin", "signout", "signup", "site", "sitemap", "staff", "static", "status", "support",
-  "team", "terms", "test", "undefined", "user", "users", "wall", "website", "www"]);
+/** Words that can never be a handle (names.mjs). */
+export { RESERVED };
 const NOT_FREE = "That handle is not available.";
 const SKILL_ID = /^[0-9a-f]{16}$/;
 function section(v, what, { ids, all = true, max = LIMITS.siteItems } = {}) {

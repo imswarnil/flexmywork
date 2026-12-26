@@ -62,17 +62,17 @@ test("dream roles: three on free; those over it can still be read and changed", 
   assert.equal((await call("POST", "/api/watch", { id: made[0].id, company: "Changed", titles: ["Engineer"], keywords: [], url: "" })).status, 200);
 });
 
-test("space for files: 50 MB on free, 2 GB on Pro", async () => {
+test("space for files: 25 MB on free, 500 MB on Pro", async () => {
   process.env.FILES_BUCKET = "files-test";
   const MB = 1024 * 1024;
-  for (let i = 0; i < 6; i += 1) rows.set(`USER#${ADA}|FILE#f${i}`, { pk: `USER#${ADA}`, sk: `FILE#f${i}`, id: `f${i}`, kind: "document", name: "a.pdf", size: 9 * MB, status: "ready", createdAt: new Date().toISOString() });
-  const more = { kind: "document", name: "b.pdf", type: "application/pdf", size: MB };
+  for (let i = 0; i < 6; i += 1) rows.set(`USER#${ADA}|FILE#f${i}`, { pk: `USER#${ADA}`, sk: `FILE#f${i}`, id: `f${i}`, kind: "document", name: "a.pdf", size: 4 * MB, status: "ready", createdAt: new Date().toISOString() });
+  const more = { kind: "document", name: "b.pdf", type: "application/pdf", size: 2 * MB };
   full(await call("POST", "/api/file-start", more), "fileBytes");
   const list = await call("GET", "/api/files", null, ada, { kind: "document" });
-  assert.deepEqual([list.files.length, list.max.bytes], [6, 50 * MB], "all still listed");
+  assert.deepEqual([list.files.length, list.max.bytes], [6, PLANS.free.fileBytes], "all still listed");
   give(paid);
   assert.equal((await call("POST", "/api/file-start", more)).status, 200);
-  assert.equal((await call("GET", "/api/files", null, ada, { kind: "document" })).max.bytes, 2048 * MB);
+  assert.equal((await call("GET", "/api/files", null, ada, { kind: "document" })).max.bytes, PLANS.pro.fileBytes);
   delete process.env.FILES_BUCKET;
 });
 
@@ -104,7 +104,7 @@ test("questions on the website: a month's worth on free, more after Pro, and the
   assert.equal(no.status, 429);
   assert.ok(!/plan|Pro\b/i.test(no.text));
   const used = async () => (await call("GET", "/api/billing")).limits.find((l) => l.id === "siteQuestions");
-  assert.deepEqual([(await used()).used, (await used()).max], [20, 20]);
+  assert.deepEqual([(await used()).used, (await used()).max], [PLANS.free.siteQuestions, PLANS.free.siteQuestions]);
   give(paid);
   await used();   // opening Plan and billing after paying is enough
   assert.equal((await ask()).status, 200);

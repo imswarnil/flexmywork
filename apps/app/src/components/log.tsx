@@ -21,7 +21,7 @@ import { Flexa } from './flexa';
 import { Icon, type IconName } from './icon';
 import { Chevron, Drop } from './popover';
 import { SkillIcon } from './skill-icon';
-import { Button, Card, DANGER, Field, Label, Pill, Row, T, Warn } from './ui';
+import { Button, Card, DANGER, Field, Meta, Pill, Row, T, Warn } from './ui';
 
 // Set when the API says GIF search is not set up: the feature is then hidden until the page is reloaded.
 let gifsOff = false;
@@ -376,7 +376,7 @@ export function EntryRow({ entry, compact, last, dated }: { entry: Entry; compac
     <View style={styles.entry}>
       <View style={styles.rail}><View style={[styles.node, { backgroundColor: KIND[entry.kind].color }]} />{!last && <View style={[styles.line, { backgroundColor: theme.line }]} />}</View>
       <View style={[styles.entryBody, last && styles.entryLast]}>
-        <Row><Label>{[dated ? whenOf(entry) : entry.span ? '' : entry.time, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+        <Row><Meta>{[dated ? whenOf(entry) : entry.span ? '' : entry.time, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Meta>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
         <T numberOfLines={compact ? 2 : undefined}>{entry.text}</T>
         {!compact && <EntryMeta entry={entry} />}
         {!compact && entry.gif && <Image source={{ uri: entry.gif }} style={styles.gifShown} contentFit="cover" alt="The GIF on this entry" />}
@@ -391,7 +391,7 @@ export function EntryCard({ entry }: { entry: Entry }) {
   return (
     <Card style={styles.entryCard}>
       <View style={[styles.stripe, { backgroundColor: KIND[entry.kind].color }]} />
-      <Row><Label>{whenOf(entry)} · {KIND[entry.kind].label}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+      <Row><Meta>{whenOf(entry)} · {KIND[entry.kind].label}</Meta>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
       <T>{entry.text}</T>
       <View style={styles.grow} />
       {entry.gif && <Image source={{ uri: entry.gif }} style={styles.gifShown} contentFit="cover" alt="The GIF on this entry" />}
@@ -405,7 +405,7 @@ export function Heat() {
   const live = useLive();
   const { entries } = useStore();
   const days = heat(entries, live);
-  const shade = (n: number) => (n === 0 ? theme.backgroundSelected : n === 1 ? '#f9c3ad' : n === 2 ? '#ff8f66' : Brand.orange);
+  const shade = (n: number) => theme.heat[Math.min(n, 3)];
   return (
     <View style={styles.heatWrap}>
       <View style={styles.heat}>
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
   gifChosen: { width: 120, height: 120, borderRadius: 12 },
   gifShown: { width: 200, maxWidth: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
   white: { color: '#fff' },
-  mic: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 6 },
+  mic: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 9, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 6 },
   stop: { width: 10, height: 10, borderRadius: 2, backgroundColor: '#fff' },
   nowrap: { flexWrap: 'nowrap', flexShrink: 1 },
   first: { flexWrap: 'nowrap', paddingVertical: Spacing.two },
@@ -447,11 +447,11 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.two + 4, marginTop: 2 },
   barLeft: { flexShrink: 1 },
   barRight: { marginLeft: 'auto', flexWrap: 'nowrap' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 11, maxWidth: 220 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 7, paddingVertical: 6, paddingHorizontal: 11, maxWidth: 220 },
   chipText: { flexShrink: 1 },
   picker: { flexShrink: 1, maxHeight: 380 },
   pickerSearch: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two + 4, borderBottomWidth: 1 },
-  pickerInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + 2, fontSize: 14, ...({ outlineStyle: 'none' } as object) },
+  pickerInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + 2, fontSize: 15.5, ...({ outlineStyle: 'none' } as object) },
   pickerList: { flexGrow: 0 },
   pickerInner: { padding: 6, gap: 2 },
   pickerNote: { padding: Spacing.two + 2 },
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 20 },
   barLine: { width: 3, borderRadius: 2, backgroundColor: Brand.orange },
   listenText: { flex: 1, minWidth: 0, gap: 1 },
-  stopButton: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: DANGER, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 6 },
+  stopButton: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: DANGER, borderRadius: 9, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 6 },
   heatWrap: { gap: Spacing.two },
   heat: { flexDirection: 'row', gap: 4 },
   week: { flex: 1, gap: 4, maxWidth: 22 },

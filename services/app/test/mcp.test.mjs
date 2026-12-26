@@ -5,18 +5,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { ISSUER, APP_CLIENT } from "../../api/src/token.mjs";
 import { LIMITS } from "../src/limits.mjs";
 import { makeHandler } from "../src/handler.mjs";
-import { CLAUDE_CLIENTS, RESOURCE, challenge } from "../src/oauth.mjs";
+import { challenge } from "../src/oauth.mjs";
+import { mint } from "../src/credential.mjs";
+import { newId } from "../src/store.mjs";
 import { TOOLS } from "../src/mcp/tools.mjs";
 import { narrowed } from "../src/mcp/gate.mjs";
-import { rows, asked, fakeTable, jwks, token, ADA, BOB, ada, bob, AWS_KEY, rowsOf, caller, measured } from "./fake.mjs";
+import { rows, asked, fakeTable, jwks, token, ADA, BOB, ada, bob, AWS_KEY, rowsOf, caller, measured, logged, connected } from "./fake.mjs";
 
-const CONNECTOR = "connectorclientid0000000000", TODAY = new Date().toISOString().slice(0, 10);
-process.env.CONNECTOR_CLIENT = CONNECTOR;
-const access = (claims = {}) => token({ token_use: "access", aud: undefined, client_id: CONNECTOR, scope: "openid", ...claims });
-const adaKey = access(), bobKey = access({ sub: BOB });
+const TODAY = new Date().toISOString().slice(0, 10);
+const adaKey = connected(), bobKey = connected(BOB);
 
 const handler = makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub) });
 const app = caller(handler);
@@ -34,44 +33,51 @@ const save = async (path, body, key) => { const out = await app("POST", `/api/${
 const settings = (body, key) => save("claude-settings", body, key);
 console.log = () => {};
 
-test("the connector opens only to a token made for it, and says where to sign in", async () => {
+test("the connector opens only to a token of ours, and says where to sign in", async () => {
   const none = await rpc("tools/list", {}, null);
-  assert.deepEqual([none.status, none.headers["www-authenticate"]], [401, 'Bearer resource_metadata="https://app.flexmywork.com/.well-known/oauth-protected-resource/api/mcp", scope="openid"']);
-  assert.match((await rpc("tools/list", {}, access({ exp: 1 }))).headers["www-authenticate"], /^Bearer error="invalid_token", resource_metadata=/);
-  for (const [why, key] of [["the app's own token", ada], ["an access token for the app's client", access({ client_id: APP_CLIENT })], ["an ID token for another client", token({ aud: "someoneelse" })],
-    ["expired", access({ exp: 1 })], ["another issuer", access({ iss: "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_other" })], ["no kind", access({ token_use: undefined })], ["no client", access({ client_id: undefined })],
-    ["made for another server", access({ aud: "https://example.com/mcp" })], ["another client document", access({ client_id: "https://claude.ai/oauth/other" })], ["a look-alike", access({ client_id: `${CLAUDE_CLIENTS[0]}/x` })],
-    ["an id that could not be a key", access({ sub: "x#y" })], ["a changed signature", adaKey.slice(0, -4) + "AAAA"], ["not a token", "hello"]]) {
+  assert.deepEqual([none.status, none.headers["www-authenticate"]], [401, 'Bearer resource_metadata="https://app.flexmywork.com/.well-known/oauth-protected-resource/api/mcp", scope="read write"']);
+  assert.match((await rpc("tools/list", {}, connected(ADA, { exp: 1 }))).headers["www-authenticate"], /^Bearer error="invalid_token", resource_metadata=/);
+  const before = asked.length;
+  for (const [why, key] of [["the app's own token", ada], ["a token of the user pool", token({ token_use: "access", client_id: "connectorclientid" })], ["over", connected(ADA, { exp: 1 })], ["a changed end", adaKey.slice(0, -4) + (adaKey.endsWith("0000") ? "1111" : "0000")],
+    ["another person in it", adaKey.replace(Buffer.from(ADA).toString("base64url"), Buffer.from(BOB).toString("base64url"))], ["not a token", "hello"], ["very long", `fmw_at_${"a".repeat(5000)}`]]) {
     assert.equal((await rpc("tools/call", { name: "add_entry", arguments: { text: "Hello" } }, key)).status, 401, why);
   }
+  assert.equal(asked.length, before, "and none of those made AWS do anything");
   const basic = await handler({ requestContext: { http: { method: "POST" } }, rawPath: "/api/mcp", headers: { authorization: `AWS4-HMAC-SHA256 Credential=x, Signature=${adaKey}`, "x-fmw-token": adaKey }, body: "{}" });
   assert.equal(basic.statusCode, 401, "what CloudFront's own signature looks like is not a sign-in, and x-fmw-token is not read here");
-  for (const [why, key] of [["an ID token", token({ aud: CONNECTOR })], ["made in our name", access({ aud: RESOURCE })], ["with a slash", access({ aud: `${RESOURCE}/` })], ...CLAUDE_CLIENTS.map((c) => [c, access({ client_id: c, aud: RESOURCE })])]) assert.equal((await rpc("tools/list", {}, key)).status, 200, why);
+  assert.equal((await rpc("tools/list", {})).status, 200);
   assert.equal((await app("GET", "/api/me", null, adaKey)).status, 401, "and a connector token does not open the app's routes");
-  assert.equal((await app("GET", "/api/me", null, access({ client_id: CLAUDE_CLIENTS[0] }))).status, 401);
 
-  delete process.env.CONNECTOR_CLIENT;
-  for (const key of [adaKey, access({ client_id: CLAUDE_CLIENTS[0] })]) assert.equal((await rpc("tools/list", {}, key)).status, 401, "with no connector client set, nothing is accepted");
-  process.env.CONNECTOR_CLIENT = CONNECTOR;
-  assert.equal(rowsOf(ADA, "").filter((r) => !r.sk.startsWith("COUNT#")).length, 0, "nothing was written");
+  const secret = process.env.OAUTH_SECRET;
+  delete process.env.OAUTH_SECRET;
+  assert.equal((await rpc("tools/list", {})).status, 401, "with no secret set, nothing is accepted");
+  process.env.OAUTH_SECRET = secret;
+  assert.equal(rowsOf(ADA, "").filter((r) => !/^(COUNT|GRANT)#/.test(r.sk)).length, 0, "nothing was written");
+});
+
+test("when AWS does not answer it is our fault, not a wrong token", async () => {
+  const down = makeHandler({ jwks, tableFor: async () => { throw Object.assign(new Error("slow"), { name: "ThrottlingException" }); } });
+  let res;
+  const lines = await logged(async () => { res = await down({ requestContext: { http: { method: "POST" } }, rawPath: "/api/mcp", headers: { authorization: `Bearer ${adaKey}` }, body: "{}" }); });
+  assert.deepEqual([res.statusCode, lines], [500, ["mcp error sign-in ThrottlingException"]]);
 });
 
 test("finding the way in: the metadata, and the 401 CloudFront gives", async () => {
   for (const path of ["/.well-known/oauth-protected-resource/api/mcp", "/.well-known/oauth-protected-resource", "/api/.well-known/oauth-protected-resource"]) {
     const res = await handler({ requestContext: { http: { method: "GET" } }, rawPath: path, headers: {} });
     assert.equal(res.statusCode, 200, path);
-    assert.deepEqual(JSON.parse(res.body), { resource: "https://app.flexmywork.com/api/mcp", authorization_servers: [ISSUER], bearer_methods_supported: ["header"], scopes_supported: ["openid"], resource_name: "Flexmywork" });
+    assert.deepEqual(JSON.parse(res.body), { resource: "https://app.flexmywork.com/api/mcp", authorization_servers: ["https://app.flexmywork.com"], bearer_methods_supported: ["header"], scopes_supported: ["read", "write"], resource_name: "Flexmywork" });
   }
   const scope = vm.createContext({});
   vm.runInContext(readFileSync(new URL("../../../infra/cf-connector-viewer.js", import.meta.url), "utf8"), scope);
-  const edge = (method, headers) => scope.handler({ request: { method, uri: "/api/mcp", headers } });
-  const no = edge("POST", {});
-  assert.deepEqual([no.statusCode, no.headers["www-authenticate"].value, JSON.parse(no.body.data ?? no.body).ok], [401, challenge(), false], "the same words as the function's own");
-  assert.equal(edge("POST", { authorization: { value: "Basic abc" } }).statusCode, 401);
-  assert.equal(edge("POST", { authorization: { value: "Bearer abc" } }).uri, "/api/mcp", "with a token the request goes on, untouched");
-  assert.equal(edge("OPTIONS", {}).uri, "/api/mcp");
-  const script = readFileSync(new URL("../../../infra/connector-easy.sh", import.meta.url), "utf8");
-  for (const c of [...CLAUDE_CLIENTS, RESOURCE]) assert.ok(script.includes(c), `the script names ${c}`);
+  const edge = (method, value) => scope.handler({ request: { method, uri: "/api/mcp", headers: value ? { authorization: { value } } : {} } });
+  const no = edge("POST");
+  assert.deepEqual([no.statusCode, no.headers["www-authenticate"].value, JSON.parse(no.body.data).ok], [401, challenge(), false], "the same words as the function's own");
+  for (const bad of [`Bearer ${connected(ADA, { exp: 1 })}`, `Bearer ${ada}`, "Bearer abc"]) assert.deepEqual([edge("POST", bad).statusCode, edge("POST", bad).headers["www-authenticate"].value], [401, challenge(true)]);
+  assert.equal(edge("POST", "Basic abc").headers["www-authenticate"].value, challenge());
+  const key = mint("pk", { sub: ADA, id: newId() }).token;
+  for (const good of [adaKey, key]) assert.equal(edge("POST", `Bearer ${good}`).uri, "/api/mcp", "with a token of ours the request goes on, untouched");
+  assert.equal(edge("OPTIONS").uri, "/api/mcp");
 });
 
 test("it speaks the protocol that begins with initialize", async () => {
@@ -115,7 +121,7 @@ test("and the one of 2026-07-28, where every request says who it is from", async
 
 // ---- One person with something in every area, and something to hide in every text ----
 const at = {};
-const LEAKS = ["Acme", "acme", "ACME", "Dashboard Hub", "dashboard-hub", "Marta", "Bluebird", "marta@", "7946 0958", "4111", AWS_KEY, "PRIVATE-NOTE", "USER#", ADA, "\"vec\""];
+const LEAKS = ["Acme", "acme", "ACME", "Dashboard Hub", "dashboard-hub", "Marta", "Bluebird", "marta@", "7946 0958", "4111 ", "41111", AWS_KEY, "PRIVATE-NOTE", "USER#", ADA, "\"vec\""];
 test("a person's workspace, filled through the app", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() - 3 * 86400000 });
   const tick = () => t.mock.timers.tick(1000), key = token();   // made at the moved clock
@@ -252,10 +258,10 @@ test("rows that are nobody's business are not reachable by any tool, whatever it
   const db = narrowed(fakeTable(ADA), { areas: { log: true, projects: true, learning: true, jobs: true, resumes: true }, private: false });
   const { get, all, put } = await import("../src/store.mjs");
   await save("claude-settings", { money: true });
-  for (const sk of ["CLAUDE", "RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD"]) { rows.set(`USER#${ADA}|${sk}`, rows.get(`USER#${ADA}|${sk}`) || { pk: `USER#${ADA}`, sk, text: "hush" }); assert.equal(await get(db, ADA, sk), undefined, sk); }
-  for (const p of ["", "FILE#", "DOC#", "TALK#", "MSG#", "NOTE#", "SIGNAL#"]) assert.deepEqual(await all(db, ADA, p), [], p);
+  for (const sk of ["CLAUDE", "RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1"]) { rows.set(`USER#${ADA}|${sk}`, rows.get(`USER#${ADA}|${sk}`) || { pk: `USER#${ADA}`, sk, text: "hush" }); assert.equal(await get(db, ADA, sk), undefined, sk); }
+  for (const p of ["", "GRANT#", "KEY#", "CODE#", "DEVAPP#", "FILE#", "DOC#", "TALK#", "MSG#", "NOTE#", "SIGNAL#"]) assert.deepEqual(await all(db, ADA, p), [], p);
   await assert.rejects(put(db, ADA, "PROFILE", { name: "x" }), /read only/);
-  for (const sk of ["RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD"]) rows.delete(`USER#${ADA}|${sk}`);
+  for (const sk of ["RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1"]) rows.delete(`USER#${ADA}|${sk}`);
   await save("claude-settings", { money: false });
 });
 
@@ -277,7 +283,7 @@ test("the same checks and limits as the app, and one person's own rows", async (
   const today = () => rows.get(`USER#${ADA}|COUNT#${TODAY}`), n = { ...today() };
   today().n = LIMITS.entriesPerDay; assert.match((await tool("add_entry", { text: "One too many" })).said, /100 entries today/);
   today().searches = LIMITS.searchesPerDay; assert.match((await tool("search_log", { q: "anything" })).said, /searches today/);
-  today().claude = 2000; assert.match((await tool("get_overview")).said, /2000 requests from Claude today/);
+  today().claude = 200; assert.match((await tool("get_overview")).said, /200 requests from Claude and other connected apps today/);
   rows.set(`USER#${ADA}|COUNT#${TODAY}`, n);
 
   assert.deepEqual((await measured(() => tool("list_resumes"))).map((l) => l.Route), ["mcp list_resumes"]);
@@ -289,7 +295,7 @@ test("the same checks and limits as the app, and one person's own rows", async (
 
 test("lists come by the page, and a page is full even where private entries were passed over", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 60000 });
-  const key = token({ sub: BOB }), claude = access({ sub: BOB });
+  const key = token({ sub: BOB }), claude = connected(BOB);
   for (let i = 0; i < 12; i += 1) { t.mock.timers.tick(1000); await save("entry", { text: `Entry ${i}`, private: i % 3 !== 0 }, key); }
   const one = await ok("list_entries", { limit: 3 }, claude), two = await ok("list_entries", { limit: 3, before: one.next }, claude);
   assert.deepEqual([one.entries.map((e) => e.text), two.entries.map((e) => e.text), two.end], [["Entry 9", "Entry 6", "Entry 3"], ["Entry 0"], true]);
@@ -324,6 +330,8 @@ test("the settings and the preview, as the app reads them", async () => {
 });
 
 test("the connector's own way in serves the connector only, and only through CloudFront", async () => {
+  assert.equal((await rpc("ping", {})).status, 401, "the connection went with the account");
+  const adaKey = connected();
   process.env.CONNECTOR_ONLY = "1"; process.env.EDGE_SECRET = "edge-secret-for-tests";
   try {
     const call = (path, method, headers, body) => handler({ requestContext: { http: { method } }, rawPath: path, headers, body }), ping = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" });
@@ -333,7 +341,12 @@ test("the connector's own way in serves the connector only, and only through Clo
     assert.equal((await call("/.well-known/oauth-protected-resource/api/mcp", "GET", {})).statusCode, 401);
     assert.equal((await call("/api/mcp", "POST", { ...edge, authorization: `Bearer ${adaKey}` }, ping)).statusCode, 200);
     assert.equal((await call("/.well-known/oauth-protected-resource/api/mcp", "GET", edge)).statusCode, 200);
-    for (const route of ["me", "claude-settings", "claude-preview"]) assert.equal((await call(`/api/${route}`, "GET", { ...edge, "x-fmw-token": ada })).statusCode, 400, "the app's routes are not served there, even with the app's token");
+    assert.equal((await call("/.well-known/oauth-authorization-server", "GET", edge)).statusCode, 200);
+    assert.equal((await call("/api/v1/openapi.json", "GET", edge)).statusCode, 200);
+    assert.equal((await call("/api/v1/skills", "GET", { ...edge, authorization: `Bearer ${adaKey}` })).statusCode, 200);
+    assert.equal((await call("/api/oauth/token", "POST", edge, "")).statusCode, 400);
+    for (const path of ["/.well-known/oauth-authorization-server", "/api/v1/openapi.json", "/api/v1/skills"]) assert.equal((await call(path, "GET", { authorization: `Bearer ${adaKey}` })).statusCode, 401, "without CloudFront's header");
+    for (const route of ["me", "claude-settings", "claude-preview", "connections", "key", "public"]) assert.equal((await call(`/api/${route}`, "GET", { ...edge, "x-fmw-token": ada })).statusCode, 400, "the app's routes are not served there, even with the app's token");
     assert.equal((await call("/api/entry", "POST", { ...edge, "x-fmw-token": ada }, JSON.stringify({ text: "x" }))).statusCode, 400);
   } finally { delete process.env.CONNECTOR_ONLY; delete process.env.EDGE_SECRET; }
 });

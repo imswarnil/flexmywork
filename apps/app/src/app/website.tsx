@@ -23,7 +23,7 @@ import { useWork } from '@/data/work';
 
 const DEVICES = ['Desktop', 'Phone'] as const;
 const STEPS = ['Choose', 'Look', 'Chat', 'Publish'] as const;
-const LEDE = 'Your public page. You choose what is on it, and nothing is public until you publish.';
+const LEDE = 'Your public page, at flexmywork.com with your own name after it. You choose what is on it, and nothing is public until you publish.';
 
 export default function Website() {
   const parts = useParts();

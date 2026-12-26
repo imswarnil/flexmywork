@@ -57,7 +57,8 @@ export type CheckItem = { id: string; ok: boolean; title: string; how: string; w
 export type Strength = { score: number; label: string; checks: CheckItem[] };
 const sel = ({ s, i, b }: At): Sel => ({ sec: s.id, item: i.id, line: b.id });
 
-export function strength(doc: Doc, pages = 1): Strength {
+/** `most` is how many pages the resume's template is meant for: 0 when it may be as long as it needs. */
+export function strength(doc: Doc, pages = 1, most: 0 | 1 | 2 = 2): Strength {
   const shown = seen(doc.sections), exp = shown.filter((s) => s.kind === 'experience'), jobs = exp.flatMap((s) => seen(s.items).filter((i) => bare(i.title) || bare(i.org)).map((i) => ({ s, i })));
   const lines = linesOf(doc), advice = adviseAll(doc), all = (id: Advice['id']) => lines.filter((l) => advice.get(l.b.id)?.some((a) => a.id === id));
   const contact = seen(doc.header.contact).map((c) => bare(c.text)).filter(Boolean), reach = contact.some((c) => /@/.test(c) || /^[+()\d][\d\s()-]{6,}$/.test(c));
@@ -77,7 +78,7 @@ export function strength(doc: Doc, pages = 1): Strength {
     { id: 'tense', weight: 4, ok: !tense.length, title: 'Past jobs in the past tense', how: `${count(tense.length, 'line sounds', 'lines sound')} like now.`, at: tense.map(sel) },
     { id: 'repeat', weight: 3, ok: !repeat.length, title: 'Lines that begin differently', how: repeat.length ? `"${bare(repeat[0].b.text).split(' ')[0]}" starts ${repeat.filter((l) => firstWord(l.b.text) === firstWord(repeat[0].b.text)).length} of them.` : '', at: repeat.map(sel) },
     { id: 'skills', weight: 6, ok: skills.length >= 5 && skills.length <= 30, title: 'Between 5 and 30 skills', how: skills.length < 5 ? `There ${skills.length === 1 ? 'is' : 'are'} ${skills.length}.` : `There are ${skills.length}. Keep the ones this job asks for.`, at: shown.filter((s) => s.kind === 'skills').map((s) => ({ sec: s.id })) },
-    { id: 'pages', weight: 4, ok: pages <= 2, title: 'Two pages at most', how: `It is ${pages} pages. Hide older work, or make the text a little tighter in Design.` },
+    { id: 'pages', weight: 4, ok: !most || pages <= 2, title: most ? 'Two pages at most' : 'As long as your record needs', how: `It is ${pages} pages. Hide older work, or make the text a little tighter in Design.` },
   ];
   const score = Math.round((checks.reduce((n, c) => n + (c.ok ? c.weight : 0), 0) / checks.reduce((n, c) => n + c.weight, 0)) * 100);
   return { score, label: score >= 90 ? 'Strong' : score >= 70 ? 'Good' : score >= 45 ? 'Getting there' : 'A start', checks };

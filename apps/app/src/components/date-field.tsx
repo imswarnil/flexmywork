@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   accent: { color: Brand.orange },
   field: { gap: 4 },
-  input: { borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.two + 2, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 42 },
+  input: { borderWidth: 1, borderRadius: 9, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.two + 2, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 42 },
   cal: { padding: Spacing.two + 2, gap: Spacing.two, ...({ outlineStyle: 'none' } as object) },
   head: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   title: { flex: 1, textAlign: 'center' },

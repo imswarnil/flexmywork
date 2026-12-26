@@ -169,3 +169,18 @@ test("a failure says nothing about the data", async () => {
   } finally { console.error = original; }
   assert.deepEqual(seen, ["app error entry AccessDenied"], "the log has the route and the error's name, nothing else");
 });
+
+test("several GETs in one call: each its own answer, in order, and only this person's", async () => {
+  await call("POST", "/api/me", { name: "Ada L." });
+  await call("POST", "/api/me", { name: "Bob" }, bob);
+  asked.length = 0;
+  const get = ["/me", "/companies", "/nonsense", "/export", "/job?id=nobody", "/entries", "/__proto__"], out = await call("POST", "/api/read", { get });
+  assert.equal(out.status, 200);
+  assert.deepEqual(out.answers.map((a) => a.status).slice(0, 4), [200, 200, 400, 400]);
+  assert.deepEqual([out.answers[0].body.name, out.answers[4].status >= 400, out.answers[5].status, out.answers[6].status], ["Ada L.", true, 200, 400]);
+  assert.ok(asked.every((a) => a.sub === ADA), "one person, whatever is asked");
+  assert.deepEqual(out.answers[1].body, (({ status, text, ...b }) => b)(await call("GET", "/api/companies")), "the same as asking alone");
+  for (const bad of [[], "me", [7], Array(LIMITS.readsAtOnce + 1).fill("me"), undefined]) assert.equal((await call("POST", "/api/read", { get: bad })).status, 400);
+  assert.equal((await call("POST", "/api/read", { get: ["me"] }, null)).status, 401);
+  assert.equal((await call("GET", "/api/read")).status, 400);
+});

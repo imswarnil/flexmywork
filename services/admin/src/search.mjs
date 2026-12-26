@@ -17,7 +17,7 @@ const KINDS = {
   newsletter: ["campaigns", "newsletter", (c) => [c.subject], (c) => ({ title: short(c.subject), detail: c.state === "sent" ? "Sent" : c.state === "sending" ? "Sending" : "Draft", id: c.id })],
   post: ["posts", "blog", (p) => [p.title, p.description, p.tag], (p) => ({ title: short(p.title), detail: `${p.status === "published" ? "Published" : "Draft"}${p.tag ? ` · ${short(p.tag, 30)}` : ""}`, id: p.slug })],
   roadmap: ["roadmap", "roadmap", (c) => [c.title, c.note], (c) => ({ title: short(c.title), detail: short(c.note), id: c.id })],
-  changelog: ["changelog", "changelog", (s) => [s.title, ...(s.points || [])], (s) => ({ title: short(s.title), detail: short(s.date, 10), id: s.id })],
+  changelog: ["changelog", "changelog", (s) => [s.title, ...(s.points || []), ...(s.items || []).map((i) => i.title)], (s) => ({ title: short(s.title), detail: short(s.date, 10), id: s.id })],
 };
 
 /** `sources`: { users, accounts, messages, notes, campaigns, posts, board }, each a function that reads rows. */

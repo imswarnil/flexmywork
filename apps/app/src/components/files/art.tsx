@@ -115,5 +115,5 @@ const styles = StyleSheet.create({
   line: { height: 3, borderRadius: 2 },
   short: { width: 22 },
   says: { position: 'absolute', right: 9, bottom: 7 },
-  mark: { alignSelf: 'flex-start', flexWrap: 'nowrap', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8, maxWidth: '100%' },
+  mark: { alignSelf: 'flex-start', flexWrap: 'nowrap', borderRadius: 7, paddingVertical: 2, paddingHorizontal: 8, maxWidth: '100%' },
 });

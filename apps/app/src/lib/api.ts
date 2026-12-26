@@ -26,6 +26,14 @@ async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** What a status and a body mean: the body, or an ApiError with a plain line. */
+function judged(status: number, json: unknown): unknown {
+  if (status >= 200 && status < 300) return json;
+  const said = (json as { error?: unknown } | null)?.error;
+  if (typeof said === 'string' && said && (json as { code?: unknown }).code === 'plan') planLines.add(said);
+  throw new ApiError(typeof said === 'string' && said ? said : status === 401 ? 'Please sign in again.' : 'Something went wrong. Try again.', status);
+}
+
 async function send<T>(method: 'GET' | 'POST', path: string, data?: unknown): Promise<T> {
   // Guest mode never talks to the API, whatever a screen asks for.
   if (isGuest()) throw new ApiError('Sign in to do that. Guest mode saves nothing.');
@@ -43,16 +51,41 @@ async function send<T>(method: 'GET' | 'POST', path: string, data?: unknown): Pr
   catch { throw new ApiError('We could not reach the server. Check your connection and try again.'); }
   let json: unknown = null;
   try { json = await res.json(); } catch { /* an empty or non-JSON answer */ }
-  if (!res.ok) {
-    const said = (json as { error?: unknown } | null)?.error;
-    if (typeof said === 'string' && said && (json as { code?: unknown }).code === 'plan') planLines.add(said);
-    throw new ApiError(typeof said === 'string' && said ? said : res.status === 401 ? 'Please sign in again.' : 'Something went wrong. Try again.', res.status);
+  return judged(res.status, json) as T;
+}
+
+// Reads asked for in the same moment travel together. A page needs several things when it opens, and the whole product
+// has a set number of calls that may run at one instant, so one call that brings eight answers leaves room for others.
+type Waiting = { path: string; ok: (v: unknown) => void; no: (e: unknown) => void };
+type Answer = { status: number; body: unknown };
+const TOGETHER_MS = 12, MOST = 12;
+let waiting: Waiting[] = [];
+async function flush() {
+  const now = waiting;
+  waiting = [];
+  for (let i = 0; i < now.length; i += MOST) {
+    const some = now.slice(i, i + MOST);
+    if (some.length === 1) { send('GET', some[0].path).then(some[0].ok, some[0].no); continue; }
+    send<{ answers: Answer[] }>('POST', '/read', { get: some.map((w) => w.path) }).then(
+      ({ answers }) => some.forEach((w, n) => {
+        try { w.ok(judged(answers[n]?.status ?? 0, answers[n]?.body)); } catch (e) { w.no(e); }
+      }),
+      (e) => some.forEach((w) => w.no(e)),
+    );
   }
-  return json as T;
+}
+// Its own call: the export is too large to share one, and payments are another function.
+const alone = (path: string) => path.startsWith('/export') || path.startsWith('/billing/');
+function read<T>(path: string): Promise<T> {
+  if (isGuest() || alone(path)) return send<T>('GET', path);
+  return new Promise<T>((ok, no) => {
+    if (!waiting.length) setTimeout(flush, TOGETHER_MS);
+    waiting.push({ path, ok: ok as Waiting['ok'], no });
+  });
 }
 
 export const api = {
-  get: <T>(path: string) => send<T>('GET', path),
+  get: <T>(path: string) => read<T>(path),
   post: <T>(path: string, body?: unknown) => send<T>('POST', path, body),
 };
 

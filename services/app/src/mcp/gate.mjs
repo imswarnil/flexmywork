@@ -55,8 +55,8 @@ export function narrowed(db, settings) {
   };
 }
 
-const contextOf = ({ db, sub, deps }, settings) => {
-  const base = { sub, deps, files: () => null };   // no file is ever opened from here
+const contextOf = ({ db, sub, deps, source = "claude" }, settings) => {
+  const base = { sub, deps, source, files: () => null };   // no file is ever opened from here
   return { ...base, db: narrowed(db, settings), settings, full: { ...base, db } };
 };
 
@@ -74,9 +74,9 @@ function known(tool, args) {
   if (extra.length) throw new Refused(`This tool does not take: ${extra.map((k) => k.slice(0, 40)).slice(0, 5).join(", ")}.`);
 }
 
-/** Runs one tool as the person and answers what may leave. The only caller of `tool.run`. */
+/** Runs one tool as the person and answers what may leave, as data and as text. The only caller of `tool.run`; its own only caller is act.mjs. */
 export async function run(base, tool, args, { settings, names }) {
-  let value, isError = false;
+  let value, isError = false, status;
   try {
     known(tool, args);
     const ctx = contextOf(base, settings), real = intoReal(args, names, tool);
@@ -88,9 +88,10 @@ export async function run(base, tool, args, { settings, names }) {
     }
   } catch (err) {
     if (!(err instanceof Refused)) throw err;
-    value = err.message; isError = true;
+    value = err.message; isError = true; status = err.status;
   }
-  return { text: leaving(value, names), isError };
+  const text = leaving(value, names);
+  return { text, data: typeof value === "string" ? text : JSON.parse(text), isError, status };
 }
 /** The last step, for tools and prompts alike: names replaced in every text, then written out. */
 export function leaving(value, names) {

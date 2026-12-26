@@ -113,7 +113,7 @@ rows. The same lines can then be shown in any theme, compared, or tailored again
 Both use the same API as the app; neither gets a side door.
 
 - **Claude connector:** a remote MCP server (one more Lambda behind the API) that signs the person in
-  with OAuth through Cognito. Tools: add an entry, search the log, read entries, list resumes, tailor
+  with OAuth (our own small server since December 2026: `docs/connector.md`). Tools: add an entry, search the log, read entries, list resumes, tailor
   a resume to a job. Each call runs as that person, inside their private space, with a scope the
   person approved (read only, or read and write). They can disconnect it from the app at any time.
 - **Command line:** `flex log "what I did"` and `flex ask "..."`. Sign-in opens the browser once

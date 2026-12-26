@@ -45,7 +45,7 @@ export function SitePreview({ page, device, address, chat }: PreviewProps) {
   return (
     <div className="site-frame" data-device={device} style={{ '--line': theme.line, '--ink': theme.textSecondary, '--bar': theme.backgroundElement, '--scale': scale } as React.CSSProperties}>
       <div className="site-bar" aria-hidden="true"><i /><i /><i /><span>{address}</span></div>
-      <div className="site-view" ref={box}><iframe ref={frame} src="/p/index.html#preview" title="Your page, as a visitor sees it" /></div>
+      <div className="site-view" ref={box}><iframe ref={frame} src="/p/preview.html" title="Your page, as a visitor sees it" /></div>
     </div>
   );
 }

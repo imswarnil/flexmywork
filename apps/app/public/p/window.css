@@ -1,0 +1,58 @@
+/* The windows over the public page (window.js): a project, a job, a certificate. Full screen on a phone. */
+.win { position: fixed; inset: 0; margin: auto; width: min(1040px, calc(100vw - 48px)); max-width: none; height: fit-content; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 0; border: 1px solid var(--ws-line); border-radius: var(--ws-round); background: var(--ws-bg); color: var(--ws-ink); }
+.win:not([data-kind='project']) { width: min(720px, calc(100vw - 48px)); }
+.win::backdrop { background: rgb(10 11 13 / 0.62); }
+.win-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 12px 40px; background: var(--ws-bg); border-bottom: 1px solid var(--ws-line); }
+.win-count { margin-right: auto; font-size: 15px; color: var(--ws-soft); font-variant-numeric: tabular-nums; }
+.win .win-btn { font: inherit; font-size: 15px; font-weight: 600; color: inherit; background: none; border: 0; border-radius: var(--ws-btn-round); padding: 7px 12px; cursor: pointer; }
+.win .win-btn:hover { background: color-mix(in srgb, var(--ws-ink) 9%, transparent); }
+.win .win-shut { background: var(--ws-ink); color: var(--ws-bg); padding: 7px 16px; margin-left: 4px; }
+.win .win-shut:hover { background: color-mix(in srgb, var(--ws-ink) 84%, var(--ws-bg)); }
+.win-body { padding: 44px 40px 56px; display: flex; flex-direction: column; gap: 28px; }
+.win-body > h2 { font-size: clamp(34px, 5.4vw, 60px); line-height: 1; outline: none; }
+.win:not([data-kind='project']) .win-body > h2 { font-size: clamp(30px, 4.4vw, 42px); line-height: 1.05; }
+.win-lead { font-size: clamp(19px, 2vw, 23px); line-height: 1.4; max-width: 32em; text-wrap: pretty; margin-top: -8px; }
+
+.win-stage { background: color-mix(in srgb, var(--ws-ink) 7%, var(--ws-bg)); border-radius: calc(var(--ws-round) * 0.6); overflow: hidden; display: flex; justify-content: center; }
+.win-stage img { width: auto; height: auto; max-height: min(66vh, 620px); object-fit: contain; }
+.win-turn { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 15px; color: var(--ws-soft); }
+.win-turn button { font: 600 19px/1 var(--ws-body); width: 44px; height: 44px; color: var(--ws-ink); background: none; border: 1.5px solid color-mix(in srgb, var(--ws-ink) 45%, transparent); border-radius: var(--ws-btn-round); cursor: pointer; }
+.win-turn button:hover { border-color: var(--ws-ink); }
+.win-turn span { margin-left: 6px; }
+.win-pictures figcaption { margin-top: 10px; font-size: 16px; max-width: 40em; }
+.win-pictures figcaption:empty { display: none; }
+
+.win-cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 36px 56px; margin-top: 8px; }
+.win-alone { grid-template-columns: minmax(0, 1fr); }
+.win-story { display: flex; flex-direction: column; gap: 36px; }
+.win-part h3 { font-size: 23px; line-height: 1.2; margin-bottom: 10px; }
+.win-text { white-space: pre-wrap; max-width: 36em; font-size: 17.5px; }
+.win-did { display: flex; flex-direction: column; gap: 12px; font-size: 17.5px; max-width: 36em; }
+.win-did li { display: list-item; list-style: square; margin-left: 1.1em; padding-left: 4px; }
+.win-did li::marker { color: var(--ws-accent); }
+.win-side { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+.win-facts { width: 100%; }
+.win-facts > div { padding: 11px 0; border-top: 1px solid var(--ws-line); }
+.win-facts dt { font-size: 14px; color: var(--ws-soft); }
+.win-facts li + li { margin-top: 4px; }
+.win-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 28px; }
+.win-list li { padding: 16px 0; border-top: 1px solid var(--ws-line); }
+.win-list h4 { font-size: 19px; line-height: 1.25; }
+.win-list h4 a { text-decoration: underline; text-decoration-color: var(--ws-solid); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.win-list p { margin-top: 3px; max-width: 38em; }
+.win-soft { color: var(--ws-soft); font-size: 15px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .win { transition: opacity 0.18s, translate 0.24s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @starting-style { .win[open] { opacity: 0; translate: 0 20px; } }
+}
+@media (max-width: 760px) {
+  .win, .win:not([data-kind='project']) { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .win-bar { padding: 8px 12px 8px 20px; gap: 2px; }
+  .win .win-btn { padding: 10px 9px; }
+  .win .win-shut { padding: 10px 14px; }
+  .win-body { padding: 28px 20px 48px; gap: 24px; }
+  .win-cols { grid-template-columns: minmax(0, 1fr); }
+  .win-stage { margin: 0 -20px; border-radius: 0; }
+}

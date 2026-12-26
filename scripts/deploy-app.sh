@@ -9,7 +9,7 @@ BUCKET="flexmywork-app-$(aws sts get-caller-identity --query Account --output te
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 
 echo "==> Building"
-(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-live}" EXPO_PUBLIC_CONNECTOR_CLIENT="${EXPO_PUBLIC_CONNECTOR_CLIENT-14s6vs65tjro5ojne3gvmve73u}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
+(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-live}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
 cd "$OUT/site"
 # Icon fonts are exported under a folder named after the package, with "+" in it. S3 reads "+" in an
 # address as a space, so those files would never load: give every such folder a plain name and point the
@@ -36,7 +36,8 @@ cp "+not-found.html" 404.html; rm -f _sitemap.html
 printf 'User-agent: *\nDisallow: /\n' > robots.txt
 
 echo "==> Uploading to s3://$BUCKET"
-aws s3 sync . "s3://$BUCKET" --delete --exclude "*.html" --exclude "robots.txt" --cache-control "public,max-age=31536000,immutable" --only-show-errors
-aws s3 sync . "s3://$BUCKET" --delete --exclude "*" --include "*.html" --include "robots.txt" --cache-control "public,max-age=0,must-revalidate" --only-show-errors
+# the files of the public page (p/) keep their names when they change, so they are asked for again like the pages
+aws s3 sync . "s3://$BUCKET" --delete --exclude "*.html" --exclude "robots.txt" --exclude "p/*" --cache-control "public,max-age=31536000,immutable" --only-show-errors
+aws s3 sync . "s3://$BUCKET" --delete --exclude "*" --include "*.html" --include "robots.txt" --include "p/*" --cache-control "public,max-age=0,must-revalidate" --only-show-errors
 aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" --query Invalidation.Status --output text
 echo "==> Done: https://app.flexmywork.com"

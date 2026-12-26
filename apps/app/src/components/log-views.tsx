@@ -10,7 +10,7 @@ import { track } from '@/lib/analytics';
 
 import { Composer, EntryMeta, EntryRow } from './log';
 import { IconButton } from './popover';
-import { Button, Card, Label, Pill, Row, T } from './ui';
+import { Button, Card, Label, Meta, Pill, Row, T } from './ui';
 
 const DAY = 86400000;
 const midnight = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -45,7 +45,7 @@ export function Timeline({ entries }: { entries: Entry[] }) {
                       {!(i === days.length - 1 && k === list.length - 1) && <View style={[styles.line, { backgroundColor: theme.line }]} />}
                     </View>
                     <View style={styles.itemBody}>
-                      <Row><Label>{[e.time, KIND[e.kind].label].filter(Boolean).join(' · ')}</Label>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+                      <Row><Meta>{[e.time, KIND[e.kind].label].filter(Boolean).join(' · ')}</Meta>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
                       <T>{e.text}</T>
                       <EntryMeta entry={e} />
                     </View>
