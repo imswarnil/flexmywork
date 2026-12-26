@@ -74,3 +74,6 @@ You will get an answer within a few days.
   The API's role can read and write single rows and the two public lists, nothing else.
 
 The AWS account ID and resource names in this repository are identifiers, not credentials.
+
+## Files in the app
+A person's uploaded files live in a private, encrypted bucket, one folder per person. Nothing in it is public. The app API signs a short-lived address as that one person, narrowed to their folder; its own role has no access to the bucket. Uploaded bytes are not inspected, so files are only ever served back to the person who uploaded them.

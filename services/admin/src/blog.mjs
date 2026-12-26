@@ -82,6 +82,19 @@ async function sitePosts() {
   } catch (err) { console.error("site posts error", err?.name || "error"); return null; }
 }
 
+/** The posts the live site was built with, or null when it could not be read. For the overview's "the file still wins". */
+export const siteRows = () => sitePosts();
+// { slug } says whether the live site shows that post yet, read from the site's own list. `fresh: true`
+// reads the site again now, for the button pressed after a rebuild. `known: false` means the site did not answer.
+export async function postLive(body) {
+  if (!SLUG_RE.test(body.slug || "")) return bad("Unknown post.");
+  if (body.fresh === true) forgetSite();
+  const posts = await sitePosts();
+  if (!posts) return json(200, { ok: true, known: false, live: false, url: `${SITE}/blog/${body.slug}` });
+  const hit = posts.find((p) => p.slug === body.slug);
+  return json(200, { ok: true, known: true, live: !!hit, from: hit ? hit.from : null, title: hit ? hit.title : null, url: `${SITE}/blog/${body.slug}` });
+}
+
 /** `site: true` adds the posts the live site shows (`sitePosts`), without their text. */
 export async function postList({ site: withSite = false } = {}) {
   const [posts, meta, live] = await Promise.all([postRows(), row("#posts"), withSite ? sitePosts() : undefined]);

@@ -8,7 +8,7 @@ import { APP_CLIENT } from "../../api/src/token.mjs";
 const POOL = process.env.POOL_ID || "ap-south-1_UdlcFcDxy";
 const CLIENT = process.env.APP_CLIENT_ID || APP_CLIENT;
 const NS = "Flexmywork/App";
-const DAYS = 30, MAX_ROUTES = 40, ROUTE_RE = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,59}$/;
+const RANGES = [7, 14, 30, 90], MAX_ROUTES = 40, ROUTE_RE = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,59}$/;
 
 const watch = new CloudWatchClient({});
 const json = (statusCode, obj) => ({ statusCode, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }, body: JSON.stringify(obj) });
@@ -28,7 +28,9 @@ async function routes() {
   return [...found].sort().slice(0, MAX_ROUTES);
 }
 
-export async function appUsage() {
+/** `days` (7, 14, 30 or 90; 30 when not given) is how far back to look. */
+export async function appUsage(q) {
+  const DAYS = RANGES.includes(Number(q?.days)) ? Number(q.days) : 30;
   const end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - DAYS * 86400000);
   const dates = Array.from({ length: DAYS }, (_, i) => day(start.getTime() + i * 86400000));
   // every day gets a number, so a quiet day shows as nothing and the three charts line up

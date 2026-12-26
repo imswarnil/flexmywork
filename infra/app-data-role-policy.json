@@ -36,6 +36,21 @@
       }
     },
     {
+      "Sid": "FilesInPeoplesFoldersOnly",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::flexmywork-app-files-ACCOUNT_ID/users/*",
+      "Condition": {
+        "Bool": {
+          "aws:SecureTransport": "true"
+        }
+      }
+    },
+    {
       "Sid": "TableKeyThroughDynamoDBOnly",
       "Effect": "Allow",
       "Action": [

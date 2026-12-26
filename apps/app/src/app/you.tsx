@@ -1,14 +1,20 @@
 // You: the profile, the resume you already have, and the account page (which mode you are in, sign
 // out, export my data, delete my account, privacy and terms).
-import { useRouter } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
+import { AvatarCrop } from '@/components/avatar-crop';
 import { CompletionCard } from '@/components/completion';
+import { FileButton, canPickFiles } from '@/components/file-button';
 import { formStyles } from '@/components/forms';
-import { Button, Card, Check, Divider, Field, Label, Notice, Outside, Pill, Progress, Row, Screen, Segmented, Split, T, Toggle, Warn, initials, liveOr, useView } from '@/components/ui';
+import { Button, Card, Check, Divider, Field, Label, Notice, Outside, Pill, Progress, Row, Screen, Segmented, Split, T, Toggle, Warn, liveOr, useView } from '@/components/ui';
 import { Brand, Fonts, Spacing } from '@/constants/theme';
+import { UploadRows, useUploads } from '@/components/upload';
 import { live as api } from '@/data/live';
+import { FILE_RULES, fileProblem, useNext } from '@/data/next';
+import { useLoad } from '@/data/use-load';
 import { BASE_RESUME, IDEAS, PERSON, PROFILE, USAGE } from '@/data/sample';
 import type { Education } from '@/data/repo';
 import { useStore } from '@/data/store';
@@ -21,63 +27,125 @@ import { useLive, useSession } from '@/lib/session';
 
 const TABS = ['Profile', 'Your resume', 'Account'] as const;
 
-/** The name and headline a person can change; a signed-in person also has a place, a target role, a few lines about them and links. */
+const YEAR = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
+/** Opens the page at one field: `/you?view=account&field=about` scrolls to it and puts the cursor in it. */
+function useFieldFromAddress(ready: boolean) {
+  const { field } = useLocalSearchParams<{ field?: string }>();
+  useEffect(() => {
+    if (!field || !ready || Platform.OS !== 'web') return;
+    const timer = setTimeout(() => { const el = document.getElementById(`field-${field}`); el?.scrollIntoView({ block: 'center' }); (el as HTMLElement | null)?.focus?.(); }, 150);
+    return () => clearTimeout(timer);
+  }, [field, ready]);
+}
+
+/** The picture: choose one, cut it to a square here in the browser, or take it away. */
+function AvatarRow() {
+  const live = useLive();
+  const next = useNext();
+  const { user } = useSession();
+  const { profile, saveProfile, error, loading } = useStore();
+  const files = useLoad(() => next.files('avatar'));
+  const [picked, setPicked] = useState<Blob | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const uploads = useUploads('avatar', async (row) => {
+    // A signed-in person gets the picture's address back from the API; a guest's stays in this tab.
+    const shown = live ? undefined : (await next.fileUrl(row.id)).url;
+    if (await saveProfile({ avatar: row.id, ...(shown ? { avatarUrl: shown } : {}) })) track('avatar_changed', { on: true });
+    else throw new Error('The picture was sent, but your profile did not take it. Try again.');
+  });
+  const pick = (chosen: File[]) => { const said = fileProblem('avatar', chosen[0]); setProblem(said && !/largest/.test(said) ? said : null); if (!said || /largest/.test(said)) setPicked(chosen[0]); };
+  const remove = async () => {
+    const old = profile.avatar;
+    setProblem(null);
+    if (!(await saveProfile({ avatar: '', ...(live ? {} : { avatarUrl: '' }) }))) return setProblem(error ?? 'That did not save. Try again.');
+    if (old && !live) next.removeFile(old).catch(() => {});
+    track('avatar_changed', { on: false });
+  };
+  const on = files.data?.on !== false && !files.error;
+  return (
+    <View style={styles.avatarBox}>
+      <Row gap={Spacing.three} style={styles.nowrap}>
+        <Avatar size={64} />
+        <View style={styles.flex}>
+          <T size="lg" bold>{profile.name || (loading ? 'Loading.' : 'No name yet')}</T>
+          <T size="sm" tone="soft">{profile.headline || 'No headline yet'}</T>
+          {live && <T size="xs" tone="soft">{user?.email}</T>}
+        </View>
+      </Row>
+      {on ? <>
+        <Row>
+          <FileButton name="avatar" quiet icon="camera" accept={FILE_RULES.avatar.types} disabled={uploads.busy || !canPickFiles} onFiles={pick}>{profile.avatar ? 'Change picture' : 'Add a picture'}</FileButton>
+          {!!profile.avatar && <Button quiet icon="trash-2" onPress={remove} disabled={uploads.busy}>Remove picture</Button>}
+        </Row>
+        <T size="xs" tone="soft">Used beside your name in the app. You cut it to a square here, and only the square is kept, in your own private folder.</T>
+      </> : <T size="xs" tone="soft">Pictures are not switched on yet. Your initials are shown for now.</T>}
+      {problem && <Warn>{problem}</Warn>}
+      <UploadRows items={uploads.items} onRetry={uploads.retry} onDismiss={uploads.dismiss} />
+      <AvatarCrop file={picked} onCancel={() => setPicked(null)} onDone={(square) => { setPicked(null); uploads.send([square], () => 'profile-picture.jpg'); }} />
+    </View>
+  );
+}
+
+/** Every field of the profile, each with a line that says what it is used for. */
 function ProfileCard() {
   const live = useLive();
-  const { user } = useSession();
   const { profile, saveProfile, error, loading } = useStore();
   const router = useRouter();
   const blank = { name: profile.name, headline: profile.headline, place: profile.place ?? '', targetRole: profile.targetRole ?? '', about: profile.about ?? '', links: (profile.links ?? []).join('\n'), education: (profile.education ?? []).map((e) => ({ ...e })) };
   const setEdu = (i: number, patch: Partial<Education>) => set({ education: f.education.map((e, k) => (k === i ? { ...e, ...patch } : e)) });
   const [f, setF] = useState(blank);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const [problem, setProblem] = useState<string | null>(null);
   // The profile can arrive after this card is shown (a signed-in person), so follow it.
   const key = JSON.stringify(blank);
   const [seen, setSeen] = useState(key);
   if (seen !== key) { setSeen(key); setF(blank); }
-  const changed = JSON.stringify({ ...f, name: f.name.trim(), headline: f.headline.trim() }) !== key;
-  const set = (patch: Partial<typeof blank>) => { setF({ ...f, ...patch }); setState('idle'); };
+  useFieldFromAddress(!loading);
+  const clean = { ...f, name: f.name.trim(), headline: f.headline.trim() };
+  const changed = JSON.stringify(clean) !== key;
+  const set = (patch: Partial<typeof blank>) => { setF({ ...f, ...patch }); setState('idle'); setProblem(null); };
   const save = async () => {
-    if (!f.name.trim()) return;
-    setState('saving');
+    if (!f.name.trim()) return setProblem('A name is needed.');
     const links = f.links.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8);
-    setState((await saveProfile({ name: f.name.trim(), headline: f.headline.trim(), ...(live ? { place: f.place.trim(), targetRole: f.targetRole.trim(), about: f.about.trim(), links, education: f.education.map((e) => ({ school: e.school.trim(), degree: e.degree.trim(), start: e.start.trim(), end: e.end.trim() })).filter((e) => e.school || e.degree).slice(0, 10) } : {}) })) ? 'saved' : 'failed');
+    const education = f.education.map((e) => ({ school: e.school.trim(), degree: e.degree.trim(), start: e.start.trim(), end: e.end.trim() })).filter((e) => e.school || e.degree).slice(0, 10);
+    if (education.some((e) => (e.start && !YEAR.test(e.start)) || (e.end && !YEAR.test(e.end)))) return setProblem('Write an education date as a year, like 2018, or a year and month, like 2018-06.');
+    setState('saving'); setProblem(null);
+    const change = { name: f.name.trim(), headline: f.headline.trim(), place: f.place.trim(), targetRole: f.targetRole.trim(), about: f.about.trim(), links, education };
+    const ok = await saveProfile(change);
+    if (ok) track('profile_saved', { fields: Object.values(change).filter((v) => (Array.isArray(v) ? v.length > 0 : v !== '')).length });
+    setState(ok ? 'saved' : 'failed');
   };
   return (
     <Card>
       <Row style={styles.between}><Label>Your profile</Label><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Fill from a resume</Button></Row>
-      <Row gap={Spacing.three}>
-        <View style={styles.avatar} aria-hidden><T size="lg" bold style={styles.white}>{initials(profile.name)}</T></View>
-        <View style={styles.flex}><T size="lg" bold>{profile.name || (loading ? 'Loading.' : 'No name yet')}</T><T size="sm" tone="soft">{profile.headline || 'No headline yet'}</T>{live && <T size="xs" tone="soft">{user?.email}</T>}</View>
-      </Row>
+      <AvatarRow />
+      <Divider />
       <View style={formStyles.grid}>
-        <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={80} box={formStyles.half} />
-        {live && <Field label="Where you are" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} placeholder="A city, or remote" box={formStyles.half} />}
-        <Field label="Headline" value={f.headline} onChangeText={(headline) => set({ headline })} maxLength={160} tall placeholder="One line on what you do" box={formStyles.whole} />
-        {live && <>
-          <Field label="The role you want next" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer, platform" box={formStyles.whole} />
-          <Field label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} />
-          <Field label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://" box={formStyles.whole} />
-        </>}
+        <Field id="field-name" label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={80} box={formStyles.half} hint="Heads every resume and your website." />
+        <Field id="field-place" label="Where you are" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} placeholder="A city, or remote" box={formStyles.half} hint="Shown under your name on a resume and your website." />
+        <Field id="field-headline" label="Headline" value={f.headline} onChangeText={(headline) => set({ headline })} maxLength={160} placeholder="One line on what you do" box={formStyles.whole} hint="The line under your name: what you do, in your own words." />
+        <Field id="field-targetRole" label="The role you want next" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer, platform" box={formStyles.whole} hint="Your plan aims at it, and it is never shown to anyone else." />
+        <Field id="field-about" label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} hint="The summary on a resume starts from this, and it is the About on your website." />
+        <Field id="field-links" label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://" box={formStyles.whole} hint="A site, a profile or a project. Put on a resume and your website, where you choose to show them." />
       </View>
-      {live && (
-        <View style={styles.edu}>
-          <T size="xs" tone="soft">Education</T>
-          {f.education.map((e, i) => (
-            <View key={i} style={formStyles.grid}>
-              <Field accessibilityLabel={`Degree or course ${i + 1}`} value={e.degree} onChangeText={(degree) => setEdu(i, { degree })} maxLength={160} placeholder="Degree or course" box={formStyles.half} />
-              <Field accessibilityLabel={`School ${i + 1}`} value={e.school} onChangeText={(school) => setEdu(i, { school })} maxLength={120} placeholder="School" box={formStyles.half} />
-              <Field accessibilityLabel={`From year ${i + 1}`} value={e.start} onChangeText={(start) => setEdu(i, { start })} maxLength={7} placeholder="From, like 2014" box={formStyles.third} />
-              <Field accessibilityLabel={`To year ${i + 1}`} value={e.end} onChangeText={(end) => setEdu(i, { end })} maxLength={7} placeholder="To, like 2018" box={formStyles.third} />
-              <View style={styles.eduRemove}><Pill icon="trash-2" label={`Remove education ${i + 1}`} onPress={() => set({ education: f.education.filter((_, k) => k !== i) })}>Remove</Pill></View>
-            </View>
-          ))}
-          {f.education.length < 10 && <Row><Pill icon="plus" onPress={() => set({ education: [...f.education, { school: '', degree: '', start: '', end: '' }] })}>Add education</Pill></Row>}
-        </View>
-      )}
+      <View style={styles.edu}>
+        <T size="xs" tone="soft">Education</T>
+        {f.education.map((e, i) => (
+          <View key={i} style={formStyles.grid}>
+            <Field id={i === 0 ? 'field-education' : undefined} accessibilityLabel={`Degree or course ${i + 1}`} value={e.degree} onChangeText={(degree) => setEdu(i, { degree })} maxLength={160} placeholder="Degree or course" box={formStyles.half} />
+            <Field accessibilityLabel={`School ${i + 1}`} value={e.school} onChangeText={(school) => setEdu(i, { school })} maxLength={120} placeholder="School" box={formStyles.half} />
+            <Field accessibilityLabel={`From year ${i + 1}`} value={e.start} onChangeText={(start) => setEdu(i, { start })} maxLength={7} placeholder="From, like 2014" box={formStyles.third} />
+            <Field accessibilityLabel={`To year ${i + 1}`} value={e.end} onChangeText={(end) => setEdu(i, { end })} maxLength={7} placeholder="To, like 2018" box={formStyles.third} />
+            <View style={styles.eduRemove}><Pill icon="trash-2" label={`Remove education ${i + 1}`} onPress={() => set({ education: f.education.filter((_, k) => k !== i) })}>Remove</Pill></View>
+          </View>
+        ))}
+        {f.education.length < 10 && <Row><Pill icon="plus" onPress={() => set({ education: [...f.education, { school: '', degree: '', start: '', end: '' }] })}>Add education</Pill></Row>}
+        <T size="xs" tone="soft" nativeID={f.education.length === 0 ? 'field-education' : undefined}>A degree or a course, with its school. Goes in the Education part of a resume.</T>
+      </View>
+      {problem && <Warn>{problem}</Warn>}
       <Row style={styles.between}>
-        <T size="xs" tone="soft" style={styles.flex} accessibilityLiveRegion="polite">{state === 'failed' ? error ?? 'That did not save. Try again.' : state === 'saved' ? (live ? 'Saved.' : 'Changed, until you reload.') : state === 'saving' ? 'Saving.' : !f.name.trim() ? 'A name is needed.' : ''}</T>
-        {changed && f.name.trim() !== '' && <Button onPress={save} disabled={state === 'saving'}>Save</Button>}
+        <T size="xs" tone="soft" style={styles.flex} accessibilityLiveRegion="polite">{state === 'failed' ? error ?? 'That did not save. Try again.' : state === 'saved' ? (live ? 'Saved.' : 'Changed, until you reload.') : state === 'saving' ? 'Saving.' : changed ? 'You have changes that are not saved.' : ''}</T>
+        <Button onPress={save} disabled={state === 'saving' || !changed}>Save profile</Button>
       </Row>
     </Card>
   );
@@ -136,7 +204,7 @@ function DataCard() {
       <T size="sm" tone="soft">Kept in your own locked space, encrypted. Take it with you or remove it at any time.</T>
       {!live && <Warn>{guest ? 'Guest mode: there is no account here, so there is nothing to export or delete. Sign in to use these.' : 'Sample data: there is nothing of yours here to export or delete.'}</Warn>}
       <View style={styles.action}>
-        <View style={styles.grow}><T bold>Export my data</T><T size="xs" tone="soft">One file with your profile, every entry, companies, projects, skills, saved jobs and your resume text.{live && !web ? ' Works in the browser for now.' : ''}</T></View>
+        <View style={styles.grow}><T bold>Export my data</T><T size="xs" tone="soft">One file with your profile, every entry, companies, projects, skills, goals, saved jobs, resumes and the list of your files.{live && !web ? ' Works in the browser for now.' : ''}</T></View>
         <Button quiet disabled={!live || !web || state === 'exporting' || state === 'deleting'} onPress={exportAll}>{state === 'exporting' ? 'Preparing.' : 'Export my data'}</Button>
       </View>
       {state === 'exported' && <T size="xs" tone="soft" accessibilityLiveRegion="polite">Done. The file is in your downloads. Confidential company names are in it as you typed them, so keep it somewhere safe.</T>}
@@ -147,7 +215,7 @@ function DataCard() {
       </View>
       {(state === 'asking' || state === 'deleting') && (
         <View style={styles.confirm}>
-          <T size="sm">This removes your profile, every entry, your companies, projects, skills, saved jobs and resume. To go ahead, type <T size="sm" bold>{CONFIRM}</T> below.</T>
+          <T size="sm">This removes your profile, every entry, your companies, projects, skills, goals, saved jobs, resumes and every file you uploaded. To go ahead, type <T size="sm" bold>{CONFIRM}</T> below.</T>
           <Field label={`To confirm, type: ${CONFIRM}`} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} editable={state !== 'deleting'} />
           <Row>
             <Button danger disabled={typed.trim().toLowerCase() !== CONFIRM || state === 'deleting'} onPress={remove}>{state === 'deleting' ? 'Deleting.' : 'Delete everything'}</Button>
@@ -226,7 +294,7 @@ function SampleYou() {
           </>}>
           <Card>
             <Row gap={Spacing.three}>
-              <View style={styles.avatar}><T size="lg" bold style={styles.white}>{initials(profile.name)}</T></View>
+              <Avatar size={52} />
               <View style={styles.flex}><T size="lg" bold>{profile.name}</T><T size="sm" tone="soft">{profile.headline}</T><T size="xs" tone="soft">{PROFILE.place}</T></View>
               <Button quiet onPress={() => setTab('Account')}>Edit profile</Button>
             </Row>
@@ -313,8 +381,8 @@ const styles = StyleSheet.create({
   eduRemove: { justifyContent: 'center' },
   gapTop: { paddingTop: Spacing.two },
   use: { gap: 5 },
-  white: { color: '#fff' },
-  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: Brand.teal, alignItems: 'center', justifyContent: 'center' },
+  avatarBox: { gap: Spacing.two },
+  nowrap: { flexWrap: 'nowrap' },
   text: { minHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13.5, lineHeight: 21, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
 });
 

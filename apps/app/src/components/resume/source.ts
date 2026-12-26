@@ -25,7 +25,9 @@ export function useSource(): Source {
       return {
         name: profile.name, headline: profile.headline, place: profile.place ?? '', about: profile.about ?? '', links: profile.links ?? [],
         companies: work.companies.map((c) => ({ id: c.id, name: publicName(c), role: c.role, start: c.start, end: c.end, place: c.place, industry: c.industry, confidential: c.confidential })),
-        projects: work.projects.map((p) => ({ id: p.id, name: p.name, companyId: p.companyId || undefined, about: p.about, links: p.links, tech: p.tech })),
+        // The richer fields are read when the API has them. Pictures are left out: a resume prints none.
+        projects: work.projects.map((p) => ({ id: p.id, name: p.name, companyId: p.companyId || undefined, about: p.about, links: p.links, tech: p.tech, role: p.role, start: p.start, end: p.end, summary: p.summary, highlights: [...(p.highlights ?? []), ...(p.outcome?.trim() ? [p.outcome.trim()] : [])] })),
+        education: profile.education ?? [],
         skills: work.skills.filter((s) => s.level || !s.wantToLearn).map((s) => s.name),
         skillRows: work.skills.filter((s) => s.level || !s.wantToLearn).map((s) => ({ id: s.id, name: s.name, level: s.level })),
         entries: open(entries, (e) => e.projectId), privateCount,
@@ -40,6 +42,7 @@ export function useSource(): Source {
       companies,
       projects: PROJECT_INFO.filter((p) => p.name !== 'Learning').map((p) => ({ id: slug(p.name), name: p.name, companyId: p.type === 'Side project' ? undefined : slug(p.company), about: p.what, links: p.links.filter((l) => l.includes('.')), tech: p.tech })),
       skills: PROFILE.skills,
+      education: profile.education ?? [],
       skillRows: PROFILE.skills.map((name) => ({ id: slug(name), name })),
       entries: open(entries, (e) => (e.project ? slug(e.project) : undefined)), privateCount,
     };
@@ -51,8 +54,10 @@ export function sampleDocs(source: Source): Doc[] {
   const day = (id?: string) => { const e = id ? source.entries.find((x) => x.id === id) : undefined; return e ? { id: e.id, date: e.date } : undefined; };
   const line = (l: { text: string; from?: string }) => bullet(l.text, day(l.from));
   const sections: Sec[] = RESUME.sections.map((s) => {
-    const kind = s.type === 'Summary' ? 'summary' : s.type === 'Experience' ? 'experience' : s.type === 'Projects' ? 'projects' : s.type === 'Skills' ? 'skills' : s.type === 'Education' ? 'education' : s.type === 'Certifications' ? 'certificates' : 'custom';
-    const sec = section(kind, s.title);
+    const kind = s.type === 'Summary' ? 'summary' : s.type === 'Experience' ? 'experience' : s.type === 'Projects' ? 'projects' : s.type === 'Skills' ? 'skills' : s.type === 'Education' ? 'education' : s.type === 'Certifications' ? 'certificates' : s.type === 'Achievements' ? 'achievements' : 'custom';
+    const isSide = kind === 'projects' && /side/i.test(s.title);
+    const sec = section(isSide ? 'side' : kind, s.title);
+    if (kind === 'achievements') sec.variant = 'lines';
     sec.id = s.id;
     sec.text = s.text;
     sec.bullets = s.lines.map(line);
@@ -60,7 +65,7 @@ export function sampleDocs(source: Source): Doc[] {
       id: it.id, title: it.title, org: it.org, place: it.place, start: toYm(it.start), end: toYm(it.end), bullets: it.lines.map(line),
       ref: kind === 'experience' ? { kind: 'company', id: slug(it.org) } : kind === 'projects' ? { kind: 'project', id: slug(it.title) } : undefined,
     }));
-    if (kind === 'custom') sec.column = 'side';
+    if (kind === 'custom' || kind === 'achievements') sec.column = 'side';
     return sec;
   });
   const general: Doc = { id: newId('r'), name: 'General resume', updatedAt: Date.now(), design: designFor('modern'), header: { name: RESUME.name, title: RESUME.title, contact: RESUME.contact.map((c) => bullet(c.text)) }, sections };

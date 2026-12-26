@@ -68,6 +68,11 @@ self-host, paid hosted version.
   addresses only, checked again on every redirect; do not loosen it). Entries get an embedding from one Bedrock model
   when that is switched on (`src/embed.mjs`); private entries and confidential companies are never sent. Counts of
   routes used go to CloudWatch (`Flexmywork/App`), names only. Settings: `scripts/set-app-key.sh`.
+- Files (`services/app/src/{files,bucket,sign}.mjs`): each person's pictures and documents sit in their own folder,
+  `users/<sub>/`, of the private bucket `flexmywork-app-files-<account>` (`infra/create-app-files.sh`). The browser
+  uploads and reads with a five-minute signed address made as that one person; the function's own role cannot reach
+  the bucket. Off without `FILES_BUCKET`. Also there: saved resumes (`rdocs.mjs`), goals, and `POST ask`, which
+  answers only with the person's own entries.
 - The Claude connector (`services/app/src/mcp.mjs`, `docs/connector.md`) is written and tested but NOT switched on:
   `infra/create-connector.sh` has never been run and needs the owner's go-ahead (a second function, an unsigned
   address guarded by a header only CloudFront knows, and a Cognito client).
@@ -80,8 +85,7 @@ self-host, paid hosted version.
   sample data). Those files are public, so everyone in `src/data/sample.ts` is made up; keep it that way.
 - The app's base layer: `apps/app/src/lib/` (`config`, `session`, `api`) and `src/data/repo.ts` (sample or live,
   chosen by `EXPO_PUBLIC_MODE`). Screens read through `useStore()`. In `live` the profile and the work log are saved
-  through the app API; a page with no backend yet is wrapped in `soonInLive` (`src/components/ui.tsx`) and shows
-  "Coming soon", never the sample person.
+  through the app API. Every page is real in `live`; never show the sample person to a signed-in one.
 - Analytics on the public site, production only (`src/lib/analytics.ts`): PostHog without cookies until the visitor
   allows them; Google Analytics only after Allow. Events are named in one place, `report()` in `src/lib/api.ts`.
   Never send an email address, name or message to it. If what is collected changes, change `privacy.astro` too.

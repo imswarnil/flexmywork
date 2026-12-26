@@ -368,13 +368,14 @@ export function EntryMeta({ entry }: { entry: Entry }) {
   );
 }
 
-export function EntryRow({ entry, compact, last }: { entry: Entry; compact?: boolean; last?: boolean }) {
+/** `dated` shows the day in place of the time, for a list that runs across many days. */
+export function EntryRow({ entry, compact, last, dated }: { entry: Entry; compact?: boolean; last?: boolean; dated?: boolean }) {
   const theme = useTheme();
   return (
     <View style={styles.entry}>
       <View style={styles.rail}><View style={[styles.node, { backgroundColor: KIND[entry.kind].color }]} />{!last && <View style={[styles.line, { backgroundColor: theme.line }]} />}</View>
       <View style={[styles.entryBody, last && styles.entryLast]}>
-        <Row><Label>{[entry.time, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+        <Row><Label>{[dated ? dayLabel(entry.daysAgo) : entry.time, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
         <T numberOfLines={compact ? 2 : undefined}>{entry.text}</T>
         {!compact && <EntryMeta entry={entry} />}
         {!compact && entry.gif && <Image source={{ uri: entry.gif }} style={styles.gifShown} contentFit="cover" alt="The GIF on this entry" />}

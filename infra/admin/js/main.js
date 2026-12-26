@@ -15,7 +15,7 @@ import email from './sections/email.js';
 import blog from './sections/blog.js';
 import pictures from './sections/pictures.js';
 import { roadmapSection, changelogSection } from './sections/content.js';
-import { usage, appUsage, costs, tools } from './sections/account.js';
+import { usage, appUsage, costs, tools, activityLog } from './sections/account.js';
 
 // the sidebar, group by group
 const GROUPS = [
@@ -23,7 +23,7 @@ const GROUPS = [
   ['Audience', [users, accounts, guestbook, messages, support]],
   ['Email', [newsletter, templates, email]],
   ['Site', [blog, pictures, roadmapSection, changelogSection]],
-  ['Account', [usage, appUsage, costs, tools]],
+  ['Account', [usage, appUsage, costs, activityLog, tools]],
 ];
 
 function show() {

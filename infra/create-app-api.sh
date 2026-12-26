@@ -14,6 +14,9 @@
 #                              on for one person at a time, narrowed to that person's rows in both
 #                              (services/app/src/scope.mjs). It may also put and delete, never read, the
 #                              row that holds a handle (services/app/src/site.mjs says why that is safe).
+#                              And it may put, get and delete (never list) objects under users/ in the
+#                              files bucket, flexmywork-app-files-<account> (infra/create-app-files.sh);
+#                              the narrowed sign-in reaches only users/<that person's id>/.
 # Run this script again after changing either policy file in infra/: the "Roles" step writes them afresh.
 # The function's own role may also call one Bedrock model, to make an embedding of an entry (the log as
 # memory). That model must be switched on for the account in the Bedrock console (Model access), which
@@ -22,6 +25,7 @@
 # Settings the function reads (none is needed for it to start). The secret ones are never written here:
 #   GIPHY_KEY          GIF search for entries          scripts/set-app-key.sh GIPHY_KEY
 #   CONNECTOR_CLIENT   the Claude connector's client   infra/create-connector.sh sets it
+#   FILES_BUCKET       files are off without it        infra/create-app-files.sh sets it (run that last)
 #   SUPPORT_TABLE      default flexmywork-support. Another name also needs both policy files changed.
 #   EMBED_MODEL, EMBED_REGION   default amazon.titan-embed-text-v2:0 in this region. Another region or
 #                      model also needs the Resource in infra/app-api-role-policy.json changed.
@@ -144,3 +148,4 @@ fi
 echo "==> Done. Later changes to the code: scripts/deploy-app-api.sh"
 echo "    Then publish the app in live mode: EXPO_PUBLIC_MODE=live scripts/deploy-app.sh"
 echo "    GIF search: scripts/set-app-key.sh GIPHY_KEY     The Claude connector: infra/create-connector.sh"
+echo "    Files (after the code is deployed): infra/create-app-files.sh"

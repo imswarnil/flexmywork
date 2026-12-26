@@ -6,6 +6,11 @@
 // is exactly USER#<this person's id>. A bug in a query then cannot return someone else's rows: AWS
 // refuses it. The narrowed sign-in is kept in memory per person for a few minutes, so a warm function
 // does not ask for it on every call.
+//
+// Files work the same way: the same narrowed sign-in may put, get and delete objects under
+// users/<this person's id>/ in the files bucket and nothing else there (it cannot even list). Signed
+// addresses for uploads and downloads are made with it (bucket.mjs), so no address can reach another
+// person's folder, whatever our code asks for.
 import { STSClient, AssumeRoleCommand } from "@aws-sdk/client-sts";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
@@ -24,6 +29,16 @@ export const SUB = /^[0-9A-Za-z-]{8,64}$/;
 export function keyOf(sub, sk) {
   if (typeof sub !== "string" || !SUB.test(sub)) throw new Error("bad sub");
   return { pk: `USER#${sub}`, sk };
+}
+
+export const FILE_KINDS = ["project-image", "document", "avatar"];
+/** The files bucket, or "" while files are not switched on (the function's setting FILES_BUCKET). */
+export const filesBucket = () => process.env.FILES_BUCKET || "";
+/** The ONLY place the name of a stored object is made. Every part is checked, so nothing sent can step out of the person's folder. */
+export function fileKey(sub, kind, id, ext) {
+  if (typeof sub !== "string" || !SUB.test(sub)) throw new Error("bad sub");
+  if (!FILE_KINDS.includes(kind) || typeof id !== "string" || !/^\d{8}T\d{9}Z-[0-9a-f]{12}$/.test(id) || typeof ext !== "string" || !/^[a-z0-9]{2,5}$/.test(ext)) throw new Error("bad file");
+  return `users/${sub}/${kind}/${id}.${ext}`;
 }
 
 /** A public page's handle: 3 to 30 of a-z, 0-9 and -, a letter or number at each end, never two dashes together. */
@@ -67,18 +82,24 @@ export function policyFor(sub, roleArn = process.env.DATA_ROLE_ARN || "") {
         Resource: `arn:${partition}:dynamodb:${REGION}:${account}:table/${TABLE}`,
         Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["HANDLE#*"] } },
       },
+      // Files: this person's own folder and nothing else. No listing, and nothing about the bucket itself.
+      {
+        Effect: "Allow",
+        Action: ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+        Resource: `arn:${partition}:s3:::${filesBucket() || `flexmywork-app-files-${account}`}/users/${keyOf(sub).pk.slice(5)}/*`,
+      },
     ],
   };
 }
 
 const sts = new STSClient({});
-const kept = new Map();   // sub -> { db, until }
+const kept = new Map();   // sub -> { db, credentials, until }
 
-/** The table, as this one person. Tests pass their own in place of this (makeHandler({ tableFor })). */
-export async function tableFor(sub) {
+/** The narrowed sign-in for one person: asked of AWS once, then kept for a few minutes. */
+async function session(sub) {
   const now = Date.now();
   const hit = kept.get(sub);
-  if (hit && hit.until > now) return hit.db;
+  if (hit && hit.until > now) return hit;
   const roleArn = process.env.DATA_ROLE_ARN;
   if (!roleArn) throw Object.assign(new Error("no data role"), { name: "NoDataRole" });
   const out = await sts.send(new AssumeRoleCommand({
@@ -86,14 +107,22 @@ export async function tableFor(sub) {
     Policy: JSON.stringify(policyFor(sub, roleArn)),
   }));
   const c = out.Credentials;
-  const db = DynamoDBDocumentClient.from(
-    new DynamoDBClient({ credentials: { accessKeyId: c.AccessKeyId, secretAccessKey: c.SecretAccessKey, sessionToken: c.SessionToken } }),
-    { marshallOptions: { removeUndefinedValues: true } },
-  );
+  const credentials = { accessKeyId: c.AccessKeyId, secretAccessKey: c.SecretAccessKey, sessionToken: c.SessionToken };
+  const db = DynamoDBDocumentClient.from(new DynamoDBClient({ credentials }), { marshallOptions: { removeUndefinedValues: true } });
   for (const [k, v] of kept) if (v.until <= now || kept.size >= MAX_KEPT) kept.delete(k);   // drop the stale, and the oldest when full
-  kept.set(sub, { db, until: now + KEEP_MS });
-  return db;
+  const made = { db, credentials, until: now + KEEP_MS };
+  kept.set(sub, made);
+  return made;
 }
+
+/** The table, as this one person. Tests pass their own in place of this (makeHandler({ tableFor })). */
+export const tableFor = async (sub) => (await session(sub)).db;
+/**
+ * The same narrowed sign-in, for signing addresses in this person's folder of the files bucket (bucket.mjs
+ * is its only caller). It is good for at least five more minutes when handed out: it lasts 15 and we stop
+ * using it at 10.
+ */
+export const credentialsFor = async (sub) => (await session(sub)).credentials;
 
 let open;
 /**

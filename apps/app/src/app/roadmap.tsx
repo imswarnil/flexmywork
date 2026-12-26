@@ -6,6 +6,7 @@ import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { dateLabel } from '@/components/date-field';
 import { Icon, type IconName } from '@/components/icon';
 import { SkillIcon } from '@/components/skill-icon';
 import { Button, Card, Check, Label, Notice, Pill, Progress, Row, Screen, Segmented, Split, T, Tick, Warn, useWide } from '@/components/ui';
@@ -43,7 +44,7 @@ function StageCard({ stage, tone, n }: { stage: Stage; tone: string; n: number }
 }
 
 const STEP: Record<StepKind, { icon: IconName; name: string; go: Href; act: string }> = {
-  goal: { icon: 'flag', name: 'Goal', go: { pathname: '/you', params: { view: 'account' } }, act: 'Set it in your profile' },
+  goal: { icon: 'flag', name: 'Goal', go: { pathname: '/you', params: { view: 'account', field: 'targetRole' } }, act: 'Set it in your profile' },
   learn: { icon: 'book-open', name: 'Learn', go: '/skills', act: 'Open your skills' },
   refresh: { icon: 'rotate-cw', name: 'Refresh', go: '/log', act: 'Write an entry' },
   prove: { icon: 'edit-3', name: 'Show it', go: '/log', act: 'Write an entry' },
@@ -51,7 +52,7 @@ const STEP: Record<StepKind, { icon: IconName; name: string; go: Href; act: stri
   apply: { icon: 'send', name: 'Apply', go: '/jobs', act: 'Open your jobs' },
 };
 const short = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '');
-const FROM = { profile: 'the role you want, from your profile', watch: 'your newest dream role', job: 'your newest saved job', '': '' };
+const FROM = { profile: 'the role you want, from your profile', goal: 'your nearest goal', watch: 'your newest dream role', job: 'your newest saved job', '': '' };
 
 function PlanView() {
   const theme = useTheme();
@@ -103,7 +104,7 @@ function PlanView() {
           <View style={styles.flex}>
             <T size="xs" mono style={styles.dim}>{plan.goal.title ? 'Where you are heading' : 'No goal yet'}</T>
             <T size="xl" bold style={styles.white}>{plan.goal.title || 'Say what you want next'}</T>
-            <T size="sm" style={styles.dim}>{plan.goal.title ? [plan.goal.company, `Taken from ${FROM[plan.goal.from]}`].filter(Boolean).join(' · ') : 'Set the role you want in your profile, or add a dream role, and the plan aims at it.'}</T>
+            <T size="sm" style={styles.dim}>{plan.goal.title ? [plan.goal.company, `Taken from ${FROM[plan.goal.from] ?? 'what you saved'}`, plan.goal.from === 'goal' && plan.goal.target ? `by ${dateLabel(plan.goal.target)}` : '', plan.goal.from === 'goal' && plan.goal.steps?.total ? `${plan.goal.steps.done} of ${plan.goal.steps.total} of its own steps done` : ''].filter(Boolean).join(' · ') : 'Set the role you want in your profile, add a goal or a dream role, and the plan aims at it.'}</T>
           </View>
           <View style={styles.heroMeter}><T size="xxl" bold style={styles.white}>{done}<T size="lg" style={styles.dim}> of {plan.steps.length}</T></T><T size="xs" style={styles.dim}>steps done</T></View>
         </View>

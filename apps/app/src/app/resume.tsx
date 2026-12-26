@@ -3,7 +3,8 @@
 // (components/resume/list-editor). A resume is made of the person's own words: typed, or pulled from
 // their log entry by entry. Nothing is written for them.
 //
-// Where resumes are kept: see the note in data/resume-doc.ts (this device only, until the API has a route).
+// Where resumes are kept: see the note in data/resume-doc.ts (the person's account, with a copy in this
+// browser for when it cannot be reached; a guest's only in memory).
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { CanvasEditor } from '@/components/resume';
@@ -21,6 +22,8 @@ export default function Resume() {
   // A signed-in person's resume is filled from their saved data: wait for it.
   if (r.live && (loading || work.loading)) return <Screen title="Resumes" lede="Made from your own log, in your own words."><Notice loading>Loading your log.</Notice></Screen>;
   if (r.live && failed) return <Screen title="Resumes" lede="Made from your own log, in your own words."><Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} /></Screen>;
+  // Nothing in this browser yet: the account may hold some, so wait for it before offering a first one.
+  if (r.live && !r.doc && r.state.sync === 'loading') return <Screen title="Resumes" lede="Made from your own log, in your own words."><Notice loading>Loading your resumes.</Notice></Screen>;
   if (!wide) return <ListEditor r={r} />;
   return <View style={styles.fill}><CanvasEditor r={r} /></View>;
 }

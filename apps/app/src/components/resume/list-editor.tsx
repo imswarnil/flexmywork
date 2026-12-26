@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Divider, Field, Label, Notice, Pill, Row, Screen, Segmented, T, Tick } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { ACCENTS, KIND_SAYS, PAIRINGS, PAPERS, SECTION_KINDS, THEMES, blankDoc, bullet, companyItem, designFor, docFromLog, entriesFor, fromEntry, hasBullets, hasItems, hasText, item as newItem, pairing, section, stepSection, themeOf, toYm, traceDay, usedEntries, type Bullet, type Doc, type Item, type Sec, type SectionKind, type Source } from '@/data/resume-doc';
+import { ACCENTS, KINDS, KIND_SAYS, PAIRINGS, PAPERS, SECTION_KINDS, THEMES, blankDoc, bullet, companyItem, designFor, docFromLog, entriesFor, fromEntry, hasBullets, hasItems, hasLabel, hasText, isBlock, item as newItem, makeSection, pairing, plain, shapeOf, stepSection, themeOf, toYm, traceDay, usedEntries, type Bullet, type Doc, type Item, type Sec, type SectionKind, type Source } from '@/data/resume-doc';
 import { useTheme } from '@/hooks/use-theme';
 
 import { HAS_PAGE, Preview, PrintLayer, printNow, saveText } from './index';
@@ -17,12 +17,13 @@ type Change = (fn: (doc: Doc) => void, key?: string) => void;
 const PARTS = ['Content', 'Look'] as const;
 const PAPER_NAMES = ['A4', 'Letter'] as const;
 
-function Lines({ list, at, change }: { list: Bullet[]; at: (doc: Doc) => Bullet[] | undefined; change: Change }) {
+function Lines({ list, at, change, label }: { list: Bullet[]; at: (doc: Doc) => Bullet[] | undefined; change: Change; label?: string }) {
   return (
     <>
       {list.map((b) => (
         <View key={b.id} style={styles.line}>
           <View style={styles.flex}>
+            {label && <Field value={b.label ?? ''} placeholder={label} accessibilityLabel={label} onChangeText={(text) => change((d) => { const x = at(d)?.find((y) => y.id === b.id); if (x) x.label = text; }, `label:${b.id}`)} />}
             <Field tall value={b.text} placeholder="A line in your own words" accessibilityLabel="Line" style={styles.lineInput}
               onChangeText={(text) => change((d) => { const x = at(d)?.find((y) => y.id === b.id); if (x) x.text = text.replace(/\n/g, ' '); }, `line:${b.id}`)} />
             {b.from && <T size="xs" tone="soft">from {traceDay(b.from.date)}, in your log</T>}
@@ -63,13 +64,15 @@ function SectionCard({ s, doc, source, change, open, setOpen }: { s: Sec; doc: D
   const [pulling, setPulling] = useState<string | null>(null);
   const find = (d: Doc) => d.sections.find((x) => x.id === s.id);
   const two = themeOf(doc.design.theme).columns === 2;
-  const what = s.kind === 'education' ? ['Degree or course', 'School'] : s.kind === 'projects' ? ['Project', 'Link or company'] : ['Job title', 'Company'];
+  const what = [KINDS[s.kind].ph.title ?? 'Title', KINDS[s.kind].ph.org ?? 'Where'];
+  const shape = shapeOf(s);
+  const second = { groups: 'Group', rows: 'How well', links: 'Name', tiles: 'What it counts', facts: 'Fact' } as Record<string, string>;
   const companies = s.kind === 'experience' ? source.companies.filter((c) => !s.items.some((i) => i.ref?.id === c.id)) : [];
   return (
     <Card style={s.hidden && styles.hidden}>
       <Row style={styles.between}>
         <Pressable onPress={() => setOpen(open ? null : s.id)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.flex}>
-          <T bold>{s.title || 'Untitled section'}</T><T size="xs" tone="soft">{s.hidden ? 'Hidden. ' : ''}{KIND_SAYS[s.kind]}</T>
+          <T bold>{isBlock(s.kind) ? KINDS[s.kind].title : plain(s.title) || 'Untitled section'}</T><T size="xs" tone="soft">{s.hidden ? 'Hidden. ' : ''}{KIND_SAYS[s.kind]}</T>
         </Pressable>
         <Row gap={Spacing.one}>
           <Button quiet icon="arrow-up" label={`Move ${s.title} up`} onPress={() => change((d) => stepSection(d, s.id, -1, two))} />
@@ -79,7 +82,7 @@ function SectionCard({ s, doc, source, change, open, setOpen }: { s: Sec; doc: D
       </Row>
       {open && (
         <View style={styles.body}>
-          <Field label="Section name" value={s.title} onChangeText={(text) => change((d) => { const x = find(d); if (x) x.title = text; }, `title:${s.id}`)} />
+          {!isBlock(s.kind) && <Field label="Section name" value={s.title} onChangeText={(text) => change((d) => { const x = find(d); if (x) x.title = text; }, `title:${s.id}`)} />}
           {two && <Segmented options={['Main column', 'Side column'] as const} value={s.column === 'main' ? 'Main column' : 'Side column'} onChange={(v) => change((d) => { const x = find(d); if (x) x.column = v === 'Main column' ? 'main' : 'side'; })} />}
           {hasText(s.kind) && <Field tall label="Text" value={s.text} placeholder="In your own words." onChangeText={(text) => change((d) => { const x = find(d); if (x) x.text = text; }, `text:${s.id}`)} />}
           {hasItems(s.kind) && s.items.map((it) => {
@@ -115,8 +118,8 @@ function SectionCard({ s, doc, source, change, open, setOpen }: { s: Sec; doc: D
           )}
           {hasBullets(s.kind) && (
             <>
-              <Lines list={s.bullets} at={(d) => find(d)?.bullets} change={change} />
-              <Row><Button quiet icon="plus" onPress={() => change((d) => find(d)?.bullets.push(bullet()))}>{s.kind === 'skills' ? 'Skill' : 'Line'}</Button></Row>
+              <Lines list={s.bullets} at={(d) => find(d)?.bullets} change={change} label={shape && hasLabel(shape) ? second[shape] : undefined} />
+              <Row><Button quiet icon="plus" onPress={() => change((d) => find(d)?.bullets.push(bullet()))}>{shape === 'lines' ? 'Line' : s.kind === 'skills' ? 'Skill' : 'Row'}</Button></Row>
               {s.kind === 'skills' && <Row>{source.skills.filter((x) => !s.bullets.some((b) => b.text.toLowerCase() === x.toLowerCase())).map((x) => <Pill key={x} icon="plus" onPress={() => change((d) => find(d)?.bullets.push(bullet(x)))}>{x}</Pill>)}</Row>}
             </>
           )}
@@ -148,7 +151,7 @@ export function ListEditor({ r }: { r: Resumes }) {
   const change = store.change;
   const g = doc.design;
   return (
-    <Screen title="Resumes" lede={live ? 'Saved on this device as you type.' : 'The sample person. Kept until you reload.'}>
+    <Screen title="Resumes" lede={!live ? 'The sample person. Kept until you reload.' : state.conflict ? 'This resume was changed in another tab or on another device.' : state.sync === 'saved' ? 'Saved to your account as you type.' : state.sync === 'offline' || state.sync === 'error' ? 'Saved on this device. We will send it when your account can be reached.' : 'Saved as you type.'}>
       <Card>
         <Row>
           {state.list.map((d) => <Pill key={d.id} selected={d.id === doc.id} onPress={() => store.open(d.id)}>{d.name || 'Untitled resume'}</Pill>)}
@@ -162,6 +165,12 @@ export function ListEditor({ r }: { r: Resumes }) {
           <Button quiet danger icon="trash-2" onPress={() => store.remove(doc.id)}>Delete</Button>
         </Row>
       </Card>
+      {live && state.conflict && (
+        <Card>
+          <T size="sm">Nothing was overwritten. Load the other one to see it, or keep this one and save it over the other.</T>
+          <Row><Button quiet onPress={() => store.resolve('theirs')}>Load the other one</Button><Button onPress={() => store.resolve('mine')}>Keep this one</Button></Row>
+        </Card>
+      )}
       {adding && fresh}
       {HAS_PAGE && (
         <>
@@ -206,7 +215,7 @@ export function ListEditor({ r }: { r: Resumes }) {
           {doc.sections.map((s) => <SectionCard key={s.id} s={s} doc={doc} source={source} change={change} open={open === s.id} setOpen={setOpen} />)}
           <Card>
             <Label>Add a section</Label>
-            <Row>{SECTION_KINDS.map((k: SectionKind) => <Pill key={k} icon="plus" onPress={() => { const s = section(k); change((d) => { d.sections.push(s); }); setOpen(s.id); }}>{section(k).title}</Pill>)}</Row>
+            <Row>{SECTION_KINDS.map((k: SectionKind) => <Pill key={k} icon="plus" onPress={() => { const s = makeSection(k, source); change((d) => { d.sections.push(s); }); setOpen(s.id); }}>{KINDS[k].title}</Pill>)}</Row>
           </Card>
         </>
       )}

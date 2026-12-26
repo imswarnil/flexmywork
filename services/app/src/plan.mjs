@@ -78,13 +78,13 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Everything the plan and the interview preparation read, in one go. */
 export async function gather({ db, sub }) {
-  const [profile = {}, skills, projects, jobs, watches, entries] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "SKILL#"), all(db, sub, "PROJECT#"),
-    all(db, sub, "JOB#"), all(db, sub, "WATCH#"), all(db, sub, "ENTRY#", LIMITS.searchScan)]);
-  return { profile, skills, projects, jobs, watches, entries, finder: skillFinder(skills, projects) };
+  const [profile = {}, skills, projects, jobs, watches, entries, goals] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "SKILL#"), all(db, sub, "PROJECT#"),
+    all(db, sub, "JOB#"), all(db, sub, "WATCH#"), all(db, sub, "ENTRY#", LIMITS.searchScan), all(db, sub, "GOAL#")]);
+  return { profile, skills, projects, jobs, watches, entries, goals, finder: skillFinder(skills, projects) };
 }
 export const jobWords = (j) => [j.title, ...(j.requirements || []), j.text].filter(Boolean).join("\n");
 
-function make({ profile, skills, jobs, watches, entries, finder }, done = {}) {
+function make({ profile, skills, jobs, watches, entries, goals = [], finder }, done = {}) {
   const now = today();
   // what the log shows
   const have = new Map();
@@ -111,7 +111,11 @@ function make({ profile, skills, jobs, watches, entries, finder }, done = {}) {
 
   // the goal
   const watch = watches.find((w) => (w.titles || []).length), job = open[0];
+  // the person's own first open goal: the nearest target date, then the oldest (the order goals.mjs lists them in)
+  const own = goals.filter((g) => (g.status || "open") === "open").sort((a, b) => (a.target || "9999").localeCompare(b.target || "9999") || (a.id < b.id ? -1 : 1))[0];
   const goal = profile.targetRole ? { title: profile.targetRole, company: "", from: "profile" }
+    : own ? { title: own.title, company: jobs.find((j) => j.id === own.jobId)?.company || watches.find((w) => w.id === own.watchId)?.company || "", from: "goal", goalId: own.id, target: own.target || "",
+      steps: { done: (own.steps || []).filter((x) => x.done === true).length, total: (own.steps || []).length } }
     : watch ? { title: watch.titles[0], company: watch.company, from: "watch" }
     : job ? { title: job.title, company: job.company || "", from: "job" } : { title: "", company: "", from: "" };
 

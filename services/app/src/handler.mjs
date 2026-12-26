@@ -6,7 +6,9 @@
 // the address, the query or the body is ever used to choose whose rows are read or written.
 //
 // Table flexmywork-app: pk USER#<sub>; sk PROFILE, ENTRY#<id>, COMPANY#<id>, PROJECT#<id>, SKILL#<id>,
-// JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>.
+// JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>,
+// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, GOAL#<id>.
+// Bucket flexmywork-app-files-<account>: users/<sub>/<kind>/<id>.<ending>, reached only with that person's sign-in.
 // An id starts with the time it was made, so the newest page is one query and an edit never moves the
 // row. The table is reached only through scope.mjs, as that one person. One kind of row sits outside
 // every person: HANDLE#<handle> / SITE, the copy of a published page (site.mjs says how it is kept safe).
@@ -23,6 +25,9 @@
 //   plan.mjs     the roadmap, from the person's own rows       prepare.mjs getting ready for an interview
 //   notes.mjs    notifications                                 support.mjs the chat with the team
 //   wires.mjs    rows as the app gets them                     icons.mjs   technology names and their icons
+//   rdocs.mjs    resume documents from the editor              goals.mjs   goals and their steps
+//   files.mjs    the person's files                            bucket.mjs, sign.mjs   signed addresses into their folder
+//   ask.mjs      ask your log: quotes, counted
 //
 // Status codes: never 403 or 404, which CloudFront turns into a page. 401 sign in, 400 bad request, 422 refused,
 // 429 too many today. Logs hold route names and error names only: never text, names, addresses or ids.
@@ -46,6 +51,11 @@ import * as plan from "./plan.mjs";
 import * as prepare from "./prepare.mjs";
 import * as notes from "./notes.mjs";
 import * as support from "./support.mjs";
+import * as files from "./files.mjs";
+import * as rdocs from "./rdocs.mjs";
+import * as goals from "./goals.mjs";
+import { ask } from "./ask.mjs";
+import { filesFor as realFilesFor } from "./bucket.mjs";
 
 const json = (statusCode, obj) => ({
   statusCode,
@@ -59,6 +69,8 @@ const READ = {
   companies: work.companiesRead, projects: work.projectsRead, skills: work.skillsRead, jobs: work.jobsRead, job: work.jobRead,
   docs: docs.docsRead, site: site.siteRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }),
   notifications: notes.notificationsRead, support: support.supportRead,
+  resumes: rdocs.resumesRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
+  project: work.projectRead, goals: goals.goalsRead,
 };
 const WRITE = {
   me: people.meWrite, "account-remove": people.accountRemove, resume: people.resumeWrite, "resume-apply": people.resumeApply,
@@ -69,12 +81,16 @@ const WRITE = {
   site: site.siteWrite, "site-publish": site.sitePublish, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-check": watch.watchCheck,
   "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "notifications-read": notes.notificationsMark,
   support: support.supportWrite, "support-read": support.supportMark,
+  "resume-doc": rdocs.resumeDocWrite, "resume-doc-remove": rdocs.resumeDocRemove,
+  "file-start": files.fileStart, "file-done": files.fileDone, "file-remove": files.fileRemove,
+  ask: (ctx, body) => ask(ctx, body),   // as the app: the connector has no way to this route
+  goal: goals.goalWrite, "goal-step": goals.goalStep, "goal-remove": goals.goalRemove,
 };
 
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Everything but `jwks` has a real default; tests pass their own. */
-export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage() } = {}) => async (event) => {
+export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), filesFor = realFilesFor } = {}) => async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
@@ -121,13 +137,15 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
     }
     const db = await tableFor(sub);
     await active(db, sub);
-    const ctx = { db, sub, deps, email: who.email };   // the address is used by the support chat only, and never logged
+    let folder;
+    // `files()` is the files bucket as this one person (null while files are off), asked for once and only when a route needs it
+    const ctx = { db, sub, deps, email: who.email, files: () => (folder ||= filesFor(sub)) };   // the address is used by the support chat only, and never logged
     const out = await run(ctx, input);
     if (method === "POST") await site.refresh(ctx, route, input);   // a published page follows what it was made from
     called(`${method} ${route}`);
     return json(200, { ok: true, ...out });
   } catch (err) {
-    if (err instanceof Refused) return json(err.status, { ok: false, error: err.message });
+    if (err instanceof Refused) return json(err.status, { ok: false, error: err.message, ...err.more });
     console.error("app error", route, err?.name || "error");
     return json(500, { ok: false, error: "That did not work. Try again." });
   }

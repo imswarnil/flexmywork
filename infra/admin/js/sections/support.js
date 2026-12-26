@@ -6,7 +6,7 @@ import { badge } from '../shell.js';
 
 const STATUS = { open: ['new', 'Waiting for us'], answered: ['answered', 'Answered'], closed: ['done', 'Closed'] };
 
-export default { id: 'support', title: 'Support', icon: 'support', lede: 'What people write from inside the app. They see your answer there.', load: async ({ item } = {}) => {
+export default { id: 'support', key: 's', title: 'Support', icon: 'support', lede: 'What people write from inside the app. They see your answer there.', load: async ({ item } = {}) => {
   const d = await api('support');
   let threads = d.threads, filter = '', current = '';
   const unread = () => threads.filter((t) => t.unread).length;

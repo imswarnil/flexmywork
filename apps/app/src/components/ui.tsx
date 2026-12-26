@@ -53,18 +53,6 @@ export function Screen({ title, lede, action, children }: { title: string; lede:
   );
 }
 
-/** What a page with no backend yet shows to a signed-in person. */
-export function Soon({ title }: { title: string }) {
-  return (
-    <Screen title={title} lede="Not here yet.">
-      <Notice icon="clock" title="Coming soon.">Your log is saved. This page is being built on top of it.</Notice>
-    </Screen>
-  );
-}
-/** The designed page on sample data, or for a signed-in person the "Coming soon" page in its place. */
-export function soonInLive(Sample: ComponentType, title: string): ComponentType {
-  return liveOr(function ComingSoon() { return <Soon title={title} />; }, Sample);
-}
 /** One page, two bodies: `Live` for a signed-in person's saved data, `Sample` for the sample data
  *  (the sample and preview builds, and a guest). Which one is decided while the app runs. */
 export function liveOr(Live: ComponentType, Sample: ComponentType): ComponentType {
@@ -205,14 +193,16 @@ export function Toggle({ on, onChange, children, icon }: { on: boolean; onChange
   );
 }
 
-/** A text box with a small label above it. `tall` makes it a box for several lines. */
-export function Field({ label, tall, style, box, ...rest }: TextInputProps & { label?: string; tall?: boolean; box?: StyleProp<ViewStyle> }) {
+/** A text box with a small label above it. `tall` makes it a box for several lines. `hint` is one
+ *  line under the box that says what the field is used for. `id` lets a link open the page at it. */
+export function Field({ label, tall, style, box, hint, id, ...rest }: TextInputProps & { label?: string; tall?: boolean; box?: StyleProp<ViewStyle>; hint?: string; id?: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.field, box]}>
       {label && <T size="xs" tone="soft">{label}</T>}
-      <TextInput accessibilityLabel={label} multiline={tall} placeholderTextColor={theme.textSecondary} {...rest}
+      <TextInput nativeID={id} accessibilityLabel={label} accessibilityHint={hint} multiline={tall} placeholderTextColor={theme.textSecondary} {...rest}
         style={[styles.input, tall && styles.inputTall, { borderColor: theme.line, color: theme.text, backgroundColor: theme.background }, style]} />
+      {hint && <T size="xs" tone="soft">{hint}</T>}
     </View>
   );
 }

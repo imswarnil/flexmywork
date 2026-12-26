@@ -79,11 +79,31 @@ function wantsGuest(): boolean {
   } catch { return false; }
 }
 
+// The sign-in page sends the person back with `?code=…&state=…` in the address. They are taken out
+// of the address the moment this file loads, before the router reads the address and keeps a copy,
+// and held here for `restore`. `BACK_KEYS` is also what `components/clean-address` takes out, should
+// the router have read the address first.
+export const BACK_KEYS = ['code', 'state', 'error', 'error_description'] as const;
+const back = new URLSearchParams();
+function takeBack() {
+  if (!web || typeof location === 'undefined' || typeof history === 'undefined') return;
+  try {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('code') && !q.has('error')) return;
+    for (const k of BACK_KEYS) { const v = q.get(k); if (v !== null) back.set(k, v); q.delete(k); }
+    history.replaceState(history.state, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+  } catch { /* the address stays as it was; the sign-in still finishes */ }
+}
+takeBack();
+
 /** Web, live: finish a sign-in we were sent back from, then read the token kept for this tab. */
-async function restore(): Promise<string | null> {
-  const q = new URLSearchParams(location.search);
+// One at a time: asked twice while the code is being exchanged (the screen can be drawn again while we
+// wait), the second caller gets the same answer instead of finding the code already used.
+let restoring: Promise<string | null> | null = null;
+const restore = () => (restoring ??= finish().finally(() => { restoring = null; }));
+async function finish(): Promise<string | null> {
+  const q = back;
   const saved = JSON.parse(sessionStorage.getItem(PKCE) || 'null') as { verifier: string; state: string } | null;
-  if (q.has('code') || q.has('error')) history.replaceState(null, '', '/');
   if (q.has('code') && saved && q.get('state') === saved.state) {
     sessionStorage.removeItem(PKCE);
     try {
@@ -95,6 +115,7 @@ async function restore(): Promise<string | null> {
       if (res.ok && t.id_token) sessionStorage.setItem(ID, t.id_token);
     } catch { /* stays signed out */ }
   }
+  for (const k of BACK_KEYS) back.delete(k);   // a code works once
   const jwt = sessionStorage.getItem(ID);
   if (jwt && !valid(jwt)) sessionStorage.removeItem(ID);
   return valid(jwt) ? jwt : null;

@@ -5,7 +5,7 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, DeleteCommand, GetCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { SESv2Client, GetAccountCommand, SendEmailCommand } from "@aws-sdk/client-sesv2";
-import { S3Client, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 import { renderEmail } from "../../api/src/emails/layout.mjs";
 import { mdBody } from "../../api/src/emails/md.mjs";
@@ -40,7 +40,8 @@ async function scanAll(input) {
 // ---- People on the list ----
 export async function peopleRows() {
   const items = await scanAll({
-    TableName: TABLE, FilterExpression: "attribute_exists(#s)", ExpressionAttributeNames: { "#s": "status", "#g": "segments", "#src": "source" },
+    // a person is a row with a status whose key is an address: a blog post has a status too, and its key starts with #
+    TableName: TABLE, FilterExpression: "attribute_exists(#s) AND NOT begins_with(email, :h)", ExpressionAttributeNames: { "#s": "status", "#g": "segments", "#src": "source" }, ExpressionAttributeValues: { ":h": "#" },
     ProjectionExpression: "email, #s, topics, #g, createdAt, #src, wall, sentCount, lastSentAt, lastEmail, unsubscribedAt",
   });
   return items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5000).map((p) => ({
@@ -48,7 +49,7 @@ export async function peopleRows() {
     note: !!p.wall, sent: p.sentCount || 0, lastSentAt: p.lastSentAt || null, lastEmail: p.lastEmail || null, leftAt: p.unsubscribedAt || null,
   }));
 }
-export const peopleList = async () => json(200, { ok: true, people: await peopleRows(), topics: ALL_TOPICS, segments: ALL_SEGMENTS });
+export const peopleList = async () => json(200, { ok: true, people: await peopleRows(), topics: ALL_TOPICS, segments: ALL_SEGMENTS, saved: savedOf(await row("#admin#saved")) });
 const personKey = (body) => { const e = String(body.email || "").trim().toLowerCase(); return EMAIL_RE.test(e) && !e.startsWith("#") ? e : null; };
 export async function personWrite(body) {
   const email = personKey(body);
@@ -82,6 +83,73 @@ export async function personRemove(body) {
   return json(200, { ok: true });
 }
 
+
+// One person, with what the list knows of them: when they joined, what was sent, their note and score.
+// Roadmap votes are counted without knowing who voted, so there are none to show. The secret in their
+// email links is never returned.
+export async function personRead(body) {
+  const email = personKey(body), p = email && await row(email);
+  if (!p?.status) return bad("Unknown person.");
+  return json(200, { ok: true, person: {
+    email, status: p.status, topics: [...(p.topics || [])], segments: [...(p.segments || [])], joined: p.createdAt || null, source: p.source || "landing", agreedAt: p.consentAt || null, leftAt: p.unsubscribedAt || null,
+    welcomeAt: p.welcomeSentAt || null, sent: p.sentCount || 0, lastSentAt: p.lastSentAt || null, lastEmail: p.lastEmail || null,
+    note: p.wall ? { message: String(p.message || ""), gif: !!p.gif, at: p.noteAt || null } : null,
+    score: typeof p.score === "number" ? { score: p.score, wpm: p.wpm ?? null, at: p.scoreAt || null, onBoard: !!p.game } : null,
+  } });
+}
+
+// Many people at once: put a label on, take one off, unsubscribe, or delete. Deleting needs the words
+// "delete <how many>" typed again, so one wrong press cannot do it. A row that is not a person is skipped.
+const MAX_BULK = 500, BULK = ["add-segment", "remove-segment", "unsubscribe", "delete"];
+export async function peopleBulk(body) {
+  if (!BULK.includes(body.action)) return bad("Unknown action.");
+  if (!Array.isArray(body.emails) || !body.emails.length || body.emails.length > MAX_BULK) return bad(`Choose 1 to ${MAX_BULK} users.`);
+  const emails = [...new Set(body.emails.map((e) => personKey({ email: e })).filter(Boolean))];
+  if (emails.length !== body.emails.length) return bad("One of these is not a user.");
+  const label = body.action.endsWith("segment");
+  if (label && !ALL_SEGMENTS.includes(body.segment)) return bad("Unknown label.");
+  if (body.action === "delete" && String(body.confirm || "").trim().toLowerCase() !== `delete ${emails.length}`) return bad(`Type "delete ${emails.length}" to delete them.`);
+  const now = new Date().toISOString();
+  let done = 0, skipped = 0;
+  for (const email of emails) {
+    try {
+      if (body.action === "delete") await db.send(new DeleteCommand({ TableName: TABLE, Key: { email }, ConditionExpression: "attribute_exists(#s)", ExpressionAttributeNames: { "#s": "status" } }));
+      else if (body.action === "unsubscribe") await db.send(new UpdateCommand({ TableName: TABLE, Key: { email }, ConditionExpression: "#s = :a", UpdateExpression: "SET #s = :u, updatedAt = :t, unsubscribedAt = :t REMOVE wall, game",
+        ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":a": "active", ":u": "unsubscribed", ":t": now } }));
+      else await db.send(new UpdateCommand({ TableName: TABLE, Key: { email }, ConditionExpression: "attribute_exists(#s)", UpdateExpression: `SET updatedAt = :t ${body.action === "add-segment" ? "ADD" : "DELETE"} #g :g`,
+        ExpressionAttributeNames: { "#s": "status", "#g": "segments" }, ExpressionAttributeValues: { ":t": now, ":g": new Set([body.segment]) } }));
+      done++;
+    } catch (err) { if (err?.name !== "ConditionalCheckFailedException") throw err; skipped++; }   // gone, or already in that state
+  }
+  return json(200, { ok: true, done, skipped });
+}
+
+// The list as a file, for the owner alone: an admin can work with the list here but not take it away.
+// A cell that a spreadsheet would run as a formula gets a quote in front of it.
+const cell = (v) => { const s = String(v ?? ""), safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
+export async function peopleExport(body, who) {
+  if (!(who?.["cognito:groups"] || []).includes("owner")) return bad("Only the owner can export the list.");
+  const only = Array.isArray(body.emails) ? new Set(body.emails.slice(0, 5000).map((e) => String(e).toLowerCase())) : null;
+  const rows = (await peopleRows()).filter((p) => !only || only.has(p.email));
+  const lines = [["email", "status", "gets", "labels", "joined", "source", "emails_sent", "last_email", "left"], ...rows.map((p) => [p.email, p.status, p.topics.join(" "), p.segments.join(" "), p.joined || "", p.source, p.sent, p.lastEmail || "", p.leftAt || ""])];
+  return json(200, { ok: true, rows: rows.length, csv: lines.map((l) => l.map(cell).join(",")).join("\n") + "\n" });
+}
+
+// Saved segments: a few filters over the list, kept by name in one row, `#admin#saved`. A filter holds
+// choices from fixed lists only. What is typed in the search box is not kept: it could be an address.
+const MAX_SAVED = 12;
+const savedOne = (v) => ({ id: /^[a-z0-9]{4,12}$/.test(v?.id || "") ? v.id : randomUUID().slice(0, 8), name: clean(v?.name, 40),
+  status: ["active", "unsubscribed"].includes(v?.status) ? v.status : "", topic: ALL_TOPICS.includes(v?.topic) ? v.topic : "", segment: ALL_SEGMENTS.includes(v?.segment) ? v.segment : "",
+  source: /^[a-z0-9-]{1,30}$/.test(v?.source || "") ? v.source : "", note: ["yes", "no"].includes(v?.note) ? v.note : "" });
+const savedOf = (r) => { try { return (JSON.parse(r?.people || "[]") || []).map(savedOne).filter((v) => v.name).slice(0, MAX_SAVED); } catch { return []; } };
+export async function peopleSaved(body) {
+  if (!Array.isArray(body.saved) || body.saved.length > MAX_SAVED) return bad(`Keep ${MAX_SAVED} segments at most.`);
+  const saved = body.saved.map(savedOne);
+  if (saved.some((v) => v.name.length < 2)) return bad("Give the segment a name.");
+  await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#admin#saved" }, UpdateExpression: "SET people = :p, updatedAt = :t", ExpressionAttributeValues: { ":p": JSON.stringify(saved), ":t": new Date().toISOString() } }));
+  return json(200, { ok: true, saved });
+}
+
 // ---- Newsletters written in the console ----
 // One row each, key `#campaign#<time>#<id>`. A person's row remembers the last campaign sent to them
 // (`lastCampaign`), so a send can stop and go on later without anyone getting it twice.
@@ -90,6 +158,8 @@ const fields = (body) => ({
   subject: clean(body.subject, 150), preheader: clean(body.preheader, 200), heading: clean(body.heading, 120),
   body: String(body.body ?? "").slice(0, 20000), buttonLabel: clean(body.buttonLabel, 40), buttonUrl: /^https:\/\//.test(body.buttonUrl || "") ? clean(body.buttonUrl, 300) : "",
   topic: ALL_TOPICS.includes(body.topic) ? body.topic : "product", segment: ALL_SEGMENTS.includes(body.segment) ? body.segment : "",
+  // who gets it, narrowed further: not people with this label, and only people who joined from this place
+  without: ALL_SEGMENTS.includes(body.without) && body.without !== body.segment ? body.without : "", source: /^[a-z0-9-]{1,30}$/.test(body.source || "") ? body.source : "",
 });
 const render = (c, unsubscribeUrl) => renderEmail({
   subject: c.subject, preheader: c.preheader || c.subject, heading: c.heading || c.subject, paragraphs: [],
@@ -97,10 +167,12 @@ const render = (c, unsubscribeUrl) => renderEmail({
   ...(c.buttonLabel && c.buttonUrl ? { button: { label: c.buttonLabel, url: c.buttonUrl } } : {}),
   reason: "You are getting this because you joined the list at flexmywork.com.", siteUrl: SITE, unsubscribeUrl,
 });
+// A person who joined before sources were kept has none, and counts as "landing".
 const audience = (c, id) => ({
-  FilterExpression: "#s = :a AND contains(topics, :tp)" + (c.segment ? " AND contains(#g, :sg)" : "") + (id ? " AND (attribute_not_exists(lastCampaign) OR lastCampaign <> :id)" : ""),
-  ExpressionAttributeNames: { "#s": "status", ...(c.segment ? { "#g": "segments" } : {}) },
-  ExpressionAttributeValues: { ":a": "active", ":tp": c.topic, ...(c.segment ? { ":sg": c.segment } : {}), ...(id ? { ":id": id } : {}) },
+  FilterExpression: "#s = :a AND contains(topics, :tp)" + (c.segment ? " AND contains(#g, :sg)" : "") + (c.without ? " AND (attribute_not_exists(#g) OR NOT contains(#g, :wo))" : "")
+    + (c.source ? (c.source === "landing" ? " AND (#src = :src OR attribute_not_exists(#src))" : " AND #src = :src") : "") + (id ? " AND (attribute_not_exists(lastCampaign) OR lastCampaign <> :id)" : ""),
+  ExpressionAttributeNames: { "#s": "status", ...(c.segment || c.without ? { "#g": "segments" } : {}), ...(c.source ? { "#src": "source" } : {}) },
+  ExpressionAttributeValues: { ":a": "active", ":tp": c.topic, ...(c.segment ? { ":sg": c.segment } : {}), ...(c.without ? { ":wo": c.without } : {}), ...(c.source ? { ":src": c.source } : {}), ...(id ? { ":id": id } : {}) },
 });
 const countAudience = async (c, id) => (await scanAll({ TableName: TABLE, ProjectionExpression: "#s", ...audience(c, id) })).length;
 
@@ -125,6 +197,12 @@ export async function campaignWrite(body) {
   } catch (err) { if (err?.name === "ConditionalCheckFailedException") return bad("This one was already sent. Copy it to write a new one."); throw err; }
   return json(200, { ok: true, id, audience: await countAudience(c) });
 }
+/** { topic, segment, without, source } gives how many people that is, out of everyone active. Nothing is saved. */
+export async function campaignAudience(body) {
+  const c = fields(body);
+  const [audienceCount, active] = await Promise.all([countAudience(c), scanAll({ TableName: TABLE, ProjectionExpression: "#s", FilterExpression: "#s = :a AND NOT begins_with(email, :h)", ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":a": "active", ":h": "#" } })]);
+  return json(200, { ok: true, audience: audienceCount, active: active.length });
+}
 export async function campaignPreview(body) {
   const c = fields(body);
   return json(200, { ok: true, html: render(c, `${SITE}/unsubscribe`).html, audience: await countAudience(c) });
@@ -142,7 +220,9 @@ export async function campaignTest(body, who) {
   if (!c) return bad("Unknown newsletter.");
   if (!EMAIL_RE.test(who.email || "")) return bad("Your sign-in has no email address.");
   await send(who.email, render(c, `${SITE}/unsubscribe`));
-  return json(200, { ok: true });
+  const testedAt = new Date().toISOString();   // the page asks for a test before the real send
+  await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: key }, UpdateExpression: "SET testedAt = :t", ConditionExpression: "attribute_exists(email)", ExpressionAttributeValues: { ":t": testedAt } }));
+  return json(200, { ok: true, testedAt });
 }
 // One call sends for a few seconds and says how many are left; the page calls again until none are.
 export async function campaignSend(body) {
@@ -151,6 +231,8 @@ export async function campaignSend(body) {
   if (c.state === "sent") return json(200, { ok: true, done: true, sent: c.sent || 0, failed: c.failed || 0, left: 0 });
   if ((await row("#settings"))?.emailsOff === true) return json(422, { ok: false, error: "All email is stopped. Start it under Email first." });
   const people = await scanAll({ TableName: TABLE, ProjectionExpression: "email, #t", ...audience(c, body.id), ExpressionAttributeNames: { ...audience(c).ExpressionAttributeNames, "#t": "token" } });
+  // `expect` is how many people the page showed when the owner agreed. If the list moved since, stop and say so.
+  if (Number.isInteger(body.expect) && (!c.state || c.state === "draft") && people.length !== body.expect) return json(422, { ok: false, error: `The audience is now ${people.length} people, not ${body.expect}. Look again, then send.` });
   const quota = (await ses.send(new GetAccountCommand({}))).SendQuota || {};
   if (people.length > (quota.Max24HourSend ?? 0) - (quota.SentLast24Hours ?? 0)) return json(422, { ok: false, error: "That is more than the email service allows today." });
   const started = Date.now(), now = () => new Date().toISOString();
@@ -165,8 +247,8 @@ export async function campaignSend(body) {
   }
   const left = people.length - sent - failed, done = left === 0;
   const out = await db.send(new UpdateCommand({
-    TableName: TABLE, Key: { email: key }, UpdateExpression: "SET #st = :st, sentAt = :t ADD sent :s, failed :f",
-    ExpressionAttributeNames: { "#st": "state" }, ExpressionAttributeValues: { ":st": done ? "sent" : "sending", ":t": now(), ":s": sent, ":f": failed }, ReturnValues: "ALL_NEW",
+    TableName: TABLE, Key: { email: key }, UpdateExpression: "SET #st = :st, sentAt = :t, startedAt = if_not_exists(startedAt, :b), #au = if_not_exists(#au, :n) ADD sent :s, failed :f",
+    ExpressionAttributeNames: { "#st": "state", "#au": "audience" }, ExpressionAttributeValues: { ":st": done ? "sent" : "sending", ":t": now(), ":b": new Date(started).toISOString(), ":n": people.length, ":s": sent, ":f": failed }, ReturnValues: "ALL_NEW",
   }));
   return json(200, { ok: true, done, left, sent: out.Attributes?.sent || 0, failed: out.Attributes?.failed || 0 });
 }
@@ -176,6 +258,32 @@ export async function campaignRemove(body) {
   if (c.state !== "draft") return bad("Only a draft can be deleted. Sent ones are the record of what went out.");
   await db.send(new DeleteCommand({ TableName: TABLE, Key: { email: key } }));
   return json(200, { ok: true });
+}
+
+/** { id, on } puts a newsletter in the archive, or takes it out. It stays in the table as the record of what went out. */
+export async function campaignArchive(body) {
+  const key = campaignKey(body.id);
+  if (!key) return bad("Unknown newsletter.");
+  try { await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: key }, ConditionExpression: "attribute_exists(email)", UpdateExpression: "SET archived = :on", ExpressionAttributeValues: { ":on": body.on !== false } })); }
+  catch (err) { if (err?.name === "ConditionalCheckFailedException") return bad("Unknown newsletter."); throw err; }
+  return json(200, { ok: true, archived: body.on !== false });
+}
+// What is known about one newsletter that went out. We count what we did ourselves: how many it was meant
+// for, how many the email service took and how many it refused. The email service does not tell us, per
+// newsletter, who got it, who opened it or whose mailbox sent it back, so none of that is here.
+// `left` is the people who unsubscribed after it, where it is still the last newsletter they got.
+// `mailDay(day)` (optional, from handler.mjs) gives the email service's own numbers for that whole day.
+export async function campaignReport(body, { mailDay } = {}) {
+  const key = campaignKey(body.id), c = key && await row(key);
+  if (!c) return bad("Unknown newsletter.");
+  if (c.state !== "sent" && c.state !== "sending") return bad("This one has not been sent yet.");
+  const since = c.startedAt || c.sentAt || "";
+  const gone = await scanAll({ TableName: TABLE, ProjectionExpression: "unsubscribedAt", FilterExpression: "lastCampaign = :id AND #s = :u", ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":id": body.id, ":u": "unsubscribed" } });
+  const sentDay = String(c.sentAt || "").slice(0, 10);
+  let day = null;
+  if (mailDay && /^\d{4}-\d{2}-\d{2}$/.test(sentDay)) try { day = await mailDay(sentDay); } catch (err) { console.error("campaign day error", err?.name || "error"); }
+  return json(200, { ok: true, report: { state: c.state, audience: typeof c.audience === "number" ? c.audience : null, sent: c.sent || 0, failed: c.failed || 0, startedAt: c.startedAt || null, sentAt: c.sentAt || null, testedAt: c.testedAt || null,
+    left: gone.filter((p) => String(p.unsubscribedAt || "") >= since).length, sentDay: sentDay || null, day } });
 }
 
 // ---- Answering a contact message ----
@@ -261,10 +369,54 @@ export async function storePicture({ name, type, data }) {
   await s3.send(new PutObjectCommand({ Bucket: MEDIA_BUCKET, Key: key, Body: data, ContentType: type, CacheControl: "public,max-age=31536000,immutable" }));
   return `${SITE}/${key}`;
 }
+// Where a picture is used: every post, newsletter, changelog entry and email whose words hold its address.
+// A newsletter that was sent counts too: the picture is still in people's inboxes.
+const MEDIA_URL = /^https:\/\/flexmywork\.com\/(media\/[A-Za-z0-9][A-Za-z0-9/_.-]*)$/;
+const mediaKey = (url) => { const m = MEDIA_URL.exec(String(url || "")); return m && !m[1].includes("..") ? m[1] : null; };
+async function mediaUses() {
+  const rows = await scanAll({ TableName: TABLE, FilterExpression: "begins_with(email, :p) OR begins_with(email, :c) OR begins_with(email, :e) OR email = :b",
+    ExpressionAttributeValues: { ":p": "#post#", ":c": "#campaign#", ":e": "#email#", ":b": "#content" } });
+  const docs = [];
+  for (const r of rows) {
+    const k = String(r.email);
+    if (k.startsWith("#post#")) docs.push({ kind: "post", section: "blog", id: k.slice(6), title: clean(r.title, 80) || k.slice(6), text: `${r.cover || ""}\n${r.body || ""}` });
+    else if (k.startsWith("#campaign#")) docs.push({ kind: "newsletter", section: "newsletter", id: k.slice(10), title: clean(r.subject, 80) || "No subject", text: String(r.body || ""), sent: r.state === "sent" || r.state === "sending" });
+    else if (k.startsWith("#email#")) docs.push({ kind: "email", section: "templates", id: k.slice(7), title: `The ${k.slice(7)} email`, text: String(r.body || "") });
+    else for (const e of [...safeList(r.drafts), ...(safeBoard(r.board).changelog || [])]) docs.push({ kind: "changelog", section: "changelog", id: e.id || "", title: clean(e.title, 80), text: `${e.body || ""}\n${(e.pictures || []).map((p) => p.url).join("\n")}` });
+  }
+  return (url) => docs.filter((d) => d.text.includes(url)).map(({ text, ...d }) => d);
+}
+const safeList = (v) => { try { const l = JSON.parse(v || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
+const safeBoard = (v) => { try { return JSON.parse(v || "{}") || {}; } catch { return {}; } };
+const altsOf = (r) => { try { const a = JSON.parse(r?.alts || "{}"); return a && typeof a === "object" && !Array.isArray(a) ? a : {}; } catch { return {}; } };
 export async function mediaList() {
-  const out = await s3.send(new ListObjectsV2Command({ Bucket: MEDIA_BUCKET, Prefix: "media/", MaxKeys: 500 }));
-  const files = (out.Contents || []).filter((o) => !o.Key.endsWith("/")).sort((a, b) => new Date(b.LastModified) - new Date(a.LastModified)).map((o) => ({ url: `${SITE}/${o.Key}`, name: o.Key.split("/").pop(), bytes: o.Size, at: o.LastModified }));
-  return json(200, { ok: true, files });
+  const [out, uses, kept] = await Promise.all([s3.send(new ListObjectsV2Command({ Bucket: MEDIA_BUCKET, Prefix: "media/", MaxKeys: 500 })),
+    mediaUses().catch((err) => { console.error("media uses error", err?.name || "error"); return null; }), row("#admin#media").catch(() => null)]);
+  const alts = altsOf(kept);
+  const files = (out.Contents || []).filter((o) => !o.Key.endsWith("/")).sort((a, b) => new Date(b.LastModified) - new Date(a.LastModified))
+    .map((o) => { const url = `${SITE}/${o.Key}`; return { url, name: o.Key.split("/").pop(), bytes: o.Size, at: o.LastModified, alt: alts[o.Key] || "", usedIn: uses ? uses(url).slice(0, 12) : null }; });
+  return json(200, { ok: true, files, more: out.IsTruncated === true });
+}
+/** { url, alt } keeps the words for a picture: what it shows. They are offered wherever the picture is next used. */
+export async function mediaAlt(body) {
+  const key = mediaKey(body.url);
+  if (!key) return bad("Unknown picture.");
+  const alts = altsOf(await row("#admin#media")), alt = clean(String(body.alt ?? "").replace(/\s+/g, " "), 160);
+  if (alt) alts[key] = alt; else delete alts[key];
+  if (Object.keys(alts).length > 600) return bad("Too many pictures have words. Delete a picture you no longer use.");
+  await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#admin#media" }, UpdateExpression: "SET alts = :a, updatedAt = :t", ExpressionAttributeValues: { ":a": JSON.stringify(alts), ":t": new Date().toISOString() } }));
+  return json(200, { ok: true, alt });
+}
+/** { url } deletes a picture nothing uses. One that is used needs `force: true`: its places will show a gap. */
+export async function mediaRemove(body) {
+  const key = mediaKey(body.url);
+  if (!key) return bad("Unknown picture.");
+  const used = (await mediaUses())(body.url);
+  if (used.length && body.force !== true) return json(422, { ok: false, error: `This picture is used in ${used.length} ${used.length === 1 ? "place" : "places"}. Take it out of them first, or delete it anyway.`, usedIn: used.slice(0, 12) });
+  await s3.send(new DeleteObjectCommand({ Bucket: MEDIA_BUCKET, Key: key }));
+  const kept = await row("#admin#media"), alts = altsOf(kept);
+  if (alts[key]) { delete alts[key]; await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#admin#media" }, UpdateExpression: "SET alts = :a", ExpressionAttributeValues: { ":a": JSON.stringify(alts) } })); }
+  return json(200, { ok: true, wasUsedIn: used.length });
 }
 export async function mediaUpload(body) {
   const ext = TYPES[body.type];
@@ -339,7 +491,8 @@ export async function templateTest(body, who) {
   const t = template(body.id);
   if (!t) return bad("Unknown email.");
   if (!EMAIL_RE.test(who?.email || "")) return bad("Your sign-in has no email address.");
-  const mail = t.mail(editOf(t, body.values), samplesOf(t, body.samples));
+  // `saved: true` sends the email as it goes out today, from Email settings, without opening the template
+  const mail = body.saved === true ? t.mail((await row(`#email#${t.id}`)) || {}, samplesOf(t)) : t.mail(editOf(t, body.values), samplesOf(t, body.samples));
   await send(who.email, { ...mail, subject: `[Test] ${mail.subject}`.slice(0, 160) });
   return json(200, { ok: true });
 }

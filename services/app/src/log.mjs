@@ -59,7 +59,7 @@ async function index(ctx, row) {
  * The skills named on an entry, tied to the person's skills list: a name already there is written as the
  * list has it, and a new one is added to the list (while there is room; past that it stays on the entry).
  */
-async function linkSkills({ db, sub }, names) {
+export async function linkSkills({ db, sub }, names) {
   const have = new Map((await all(db, sub, "SKILL#")).map((s) => [s.id, s.name]));
   const now = new Date().toISOString(), out = [];
   for (const name of names) {
@@ -127,18 +127,18 @@ export async function gifs(ctx, body) {
 }
 
 /**
- * The best-matching entries. With `assistant` (the Claude connector) private entries are left out here,
- * where entries are read, so no caller can skip it. `projectName` is the connector's way to name a project.
+ * Every entry that matches, best first. With `assistant` (the Claude connector) private entries are left
+ * out here, where entries are read, so no caller can skip it. `projectName` is the connector's way to name a project.
  */
-export async function search(ctx, body, { assistant = false, projectName } = {}) {
-  const { db, sub } = ctx, f = searchFields(body);
+export async function find(ctx, f, { assistant = false, projectName } = {}) {
+  const { db, sub } = ctx;
   if (!(await bump(db, sub, "searches", LIMITS.searchesPerDay))) throw new Refused(`That is ${LIMITS.searchesPerDay} searches today, which is the limit. Search again tomorrow.`, 429);
   const [rows, w] = await Promise.all([all(db, sub, "ENTRY#", LIMITS.searchScan), work(ctx)]);
   const named = new Map(w.projects.map((p) => [p.id, p.name]));
   const list = rows.filter((r) => (!assistant || r.private !== true) && (!f.kind || r.kind === f.kind) && (!f.tag || (r.tags || []).includes(f.tag))
     && (!f.projectId || r.projectId === f.projectId) && (!projectName || (r.project || "").toLowerCase() === projectName.toLowerCase())
     && (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to));
-  if (!f.q) return { mode: "words", results: list.slice(0, f.limit).map((r) => ({ entry: wire(r), score: 0 })) };
+  if (!f.q) return { mode: "words", results: list.map((r) => ({ entry: wire(r), score: 0 })), w };
 
   // the question as a vector, when there is anything to compare it with and today's allowance is not spent
   const asked = list.some((r) => r.vec) && (await bump(db, sub, "embeds", LIMITS.embedsPerDay)) ? await ctx.deps.embed(f.q) : null;
@@ -151,7 +151,13 @@ export async function search(ctx, body, { assistant = false, projectName } = {})
     results.push({ entry: wire(r), score: Math.round((vector ? 0.7 * alike + 0.3 * words : asked ? 0.75 * words : words) * 1000) / 1000 });
   }
   results.sort((a, b) => b.score - a.score || (a.entry.id < b.entry.id ? 1 : -1));
-  return { mode: asked ? "meaning" : "words", results: results.slice(0, f.limit) };
+  return { mode: asked ? "meaning" : "words", results, w };
+}
+
+/** The best-matching entries, up to the number asked for. */
+export async function search(ctx, body, opts) {
+  const f = searchFields(body), { mode, results } = await find(ctx, f, opts);
+  return { mode, results: results.slice(0, f.limit) };
 }
 
 /** Fills embeddings that are missing, and clears those that should not be there. A little at a time. */

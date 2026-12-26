@@ -56,12 +56,12 @@ test("a skill is known by its name, whatever the capitals", async () => {
   const again = (await call("POST", "/api/skill", { name: "typescript", wantToLearn: true })).skill;
   assert.deepEqual([again.id, again.name, again.level, again.wantToLearn], [one.id, "typescript", "advanced", true]);
   await call("POST", "/api/skill", { name: "Go" });
-  assert.deepEqual((await call("GET", "/api/skills")).skills.map((s) => s.name), ["Go", "typescript"]);
+  assert.deepEqual((await call("GET", "/api/skills")).skills.map((s) => s.name), ["Go", "Postgres", "typescript"], "with the tech of the project made above, which joined the list");
   assert.equal((await call("POST", "/api/skill", { name: "Go", level: "" })).skill.level, undefined);
   for (const bad of [{}, { name: "" }, { name: "Go", level: "wizard" }, { name: "Go", wantToLearn: 1 }, { name: "s".repeat(LIMITS.skillName + 1) }]) assert.equal((await call("POST", "/api/skill", bad)).status, 422);
   assert.equal((await call("POST", "/api/skill-remove", { id: one.id })).status, 200);
   assert.equal((await call("POST", "/api/skill-remove", { id: "PROFILE" })).status, 400);
-  assert.deepEqual((await call("GET", "/api/skills")).skills.map((s) => s.name), ["Go"]);
+  assert.deepEqual((await call("GET", "/api/skills")).skills.map((s) => s.name), ["Go", "Postgres"]);
 });
 
 let entry;

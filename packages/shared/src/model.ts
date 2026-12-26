@@ -45,7 +45,8 @@ export type User = {
 };
 
 /** What a person says about themself. The API never stores an email address here. */
-export type Profile = { name: string; headline: string; place: string; about: string; targetRole: string; links: string[]; education: Education[] };
+/** `avatar` is a file id (kind avatar) or ''. `GET me` also answers `avatarUrl`, a short-lived address for it. */
+export type Profile = { name: string; headline: string; place: string; about: string; targetRole: string; links: string[]; education: Education[]; avatar?: Id | '' };
 export type Education = { school: string; degree: string; start: YearMonth; end: YearMonth };
 
 /** One thing you did. Kept deliberately small: dated text with tags and links. */
@@ -75,7 +76,27 @@ export type Company = {
 };
 
 /** A project. With no companyId it is a side project. */
-export type Project = { id: Id; name: string; companyId?: Id; about: string; links: string[]; tech: string[]; createdAt: IsoTime; updatedAt: IsoTime };
+export type ProjectStatus = 'idea' | 'building' | 'shipped' | 'paused';
+export type ProjectImage = { fileId: Id; caption: string };
+/**
+ * The API always answers every field; the newer ones are optional here only so that data written before
+ * them still fits. `side` is true when there is no company. `links` are the plain addresses and `linkList`
+ * the same links with their labels. `skills` is `tech` again with each name's id in the skills list.
+ * `coverUrl` (and `url` on each image, in `GET project`) is a five-minute address: never keep it.
+ */
+export type Project = {
+  id: Id; name: string; companyId?: Id; about: string; links: string[]; tech: string[]; createdAt: IsoTime; updatedAt: IsoTime;
+  side?: boolean; role?: string; status?: ProjectStatus | ''; start?: YearMonth; end?: YearMonth; summary?: string; highlights?: string[]; outcome?: string;
+  teamSize?: number | null; linkList?: { label: string; url: string }[]; skills?: { id: Id; name: string; icon?: string }[];
+  images?: ProjectImage[]; cover?: Id | ''; coverUrl?: string;
+};
+/** `GET project?id=`: one project in full, with its company and the entries filed under it. */
+export type ProjectDetail = {
+  project: Project & { images: (ProjectImage & { url: string; name: string; type: string; size: number })[]; coverUrl: string };
+  company: Company | null;
+  entries: { count: number; firstDate: IsoDate | ''; lastDate: IsoDate | ''; latest: Entry[] };
+  expiresIn: number;
+};
 
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
 /** `icon` is a slug the app maps to a picture: the person's choice, else the built-in one for the name (SKILL_ICONS), else none. */
@@ -112,9 +133,9 @@ export type Resume = { id: Id; userId: Id; jobTitle: string; jobDescription: str
 /** A folder for documents. Two levels at most: a folder with a parentId sits inside a top folder. */
 export type Folder = { id: Id; name: string; parentId?: Id; createdAt: IsoTime; updatedAt: IsoTime };
 export type DocKind = 'offer' | 'payslip' | 'certificate' | 'letter' | 'review' | 'id' | 'resume' | 'contract' | 'other';
-/** A document the person keeps: a name, a note and a link to where the file is. No file is stored yet. */
+/** A document the person keeps: a name, a note, and either a file of their own (`fileId`, kind document) or a link to where it is. */
 export type Doc = {
-  id: Id; name: string; folderId?: Id; kind: DocKind; note: string; link: string; tags: string[]; companyId?: Id;
+  id: Id; name: string; folderId?: Id; kind: DocKind; note: string; link: string; tags: string[]; companyId?: Id; fileId?: Id;
   date: IsoDate | ''; createdAt: IsoTime; updatedAt: IsoTime;
 };
 
@@ -153,6 +174,43 @@ export type Watch = {
 /** What `POST watch-check` answers. `fresh` are the matches not seen before this check. */
 export type WatchCheck = { watch: Watch; result: 'ok' | 'empty'; found: number; matches: number; fresh: Finding[]; message: string };
 
+// ---- Resume documents (the editor's own document, kept as it is given) ----
+/** `id` is the server's; `rev` goes up by one on every save and guards against another tab saving over this one. */
+export type ResumeMeta = { id: Id; name: string; rev: number; bytes: number; createdAt: IsoTime; updatedAt: IsoTime };
+export type ResumeDoc<D = unknown> = ResumeMeta & { doc: D };
+/** The 409 answer of `POST resume-doc`: someone else saved first. `rev` is the saved one. */
+export type ResumeConflict = { ok: false; error: string; conflict: true; rev: number };
+
+// ---- Files (each person's private folder; bytes go straight to storage with a signed address) ----
+export type FileKind = 'project-image' | 'document' | 'avatar';
+export type StoredFile = { id: Id; kind: FileKind; name: string; type: string; size: number; status: 'pending' | 'ready'; createdAt: IsoTime };
+export type FileUpload = { file: StoredFile; upload: { url: string; method: 'PUT'; headers: Record<string, string>; expiresIn: number } };
+export type FileList = { on: boolean; files: StoredFile[]; used: { count: number; bytes: number }; max: { count: number; bytes: number; perKind: Record<FileKind, number> } };
+
+// ---- Ask your log: the person's own entries, as quotes with dates. Nothing here is written by us. ----
+export type AskQuote = {
+  id: Id; date: IsoDate; month: string; text: string; kind: Entry['kind']; tags: string[]; skills: string[];
+  project: string; projectId: Id | ''; company: string; companyId: Id | ''; private: boolean; score: number;
+};
+export type AskFilter = { projectId?: Id; kind?: Entry['kind']; tag?: string; from?: IsoDate; to?: IsoDate; includePrivate?: boolean };
+export type AskAnswer = {
+  q: string; mode: 'meaning' | 'words'; count: number; total: number; range: { from: IsoDate; to: IsoDate } | null; privateLeftOut: number;
+  quotes: AskQuote[];
+  byMonth: { month: string; count: number; ids: Id[] }[];
+  byProject: { projectId: Id | ''; project: string; companyId: Id | ''; company: string; count: number; ids: Id[] }[];
+  byCompany: { companyId: Id | ''; company: string; count: number; ids: Id[] }[];
+  skills: { name: string; icon?: string; count: number }[];
+  followUps: { label: string; filter: AskFilter }[];
+};
+
+// ---- Goals ----
+export type GoalStatus = 'open' | 'paused' | 'done' | 'dropped';
+export type GoalStep = { id: string; text: string; done: boolean; doneAt: IsoTime | '' };
+export type Goal = {
+  id: Id; title: string; why: string; target: string; status: GoalStatus; steps: GoalStep[]; skills: string[];
+  jobId?: Id; watchId?: Id; createdAt: IsoTime; updatedAt: IsoTime;
+};
+
 // ---- The roadmap ----
 export type PlanStep = {
   id: string; kind: 'goal' | 'learn' | 'refresh' | 'prove' | 'log' | 'apply'; title: string; reason: string;
@@ -160,7 +218,8 @@ export type PlanStep = {
 };
 /** Built from the person's own rows by fixed rules: every count and date is theirs. */
 export type CareerPlan = {
-  goal: { title: string; company: string; from: 'profile' | 'watch' | 'job' | '' };
+  /** From a goal of the person's own it also carries `goalId`, `target` and how many of its steps are done. */
+  goal: { title: string; company: string; from: 'profile' | 'goal' | 'watch' | 'job' | ''; goalId?: Id; target?: string; steps?: { done: number; total: number } };
   have: { name: string; icon?: string; count: number; firstUsed: IsoDate; lastUsed: IsoDate; level?: SkillLevel; asked: number }[];
   missing: { name: string; icon?: string; jobs: number; watches: number; wantToLearn: boolean }[];
   steps: PlanStep[];

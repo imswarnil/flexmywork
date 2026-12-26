@@ -1,7 +1,8 @@
 // The right panel of the resume editor: the look. A layout, the paper, one colour, a pair of fonts,
-// sizes and spacing, how dates and bullets are written, and two switches.
+// sizes and spacing, how dates and bullets are written, and two switches. "Shuffle" tries another
+// pair of fonts with a colour that suits it: one press, one step to undo.
 import { Icon } from '@/components/icon';
-import { ACCENTS, BULLET_STYLES, DATE_FORMATS, LIMITS, PAIRINGS, PAPERS, THEMES, designFor, fontsOf, type Design, type Doc, type Paper } from '@/data/resume-doc';
+import { ACCENT_PRESETS, BULLET_STYLES, DATE_FORMATS, LIMITS, PAIRINGS, PAPERS, THEMES, designFor, fontsOf, pairing, shuffled, type Design, type Doc, type Paper } from '@/data/resume-doc';
 
 import { Btn, Seg, Switch, Thumb } from './parts';
 
@@ -40,14 +41,14 @@ export function DesignPanel({ doc, change }: { doc: Doc; change: Change }) {
         <Seg label="Paper" options={papers} value={g.paper} onChange={(v) => set('paper', v)} />
       </div>
       <div className="re-block">
-        <span className="re-label">Colour</span>
+        <div className="re-h"><span className="re-label">Fonts and colour</span><Btn small icon="shuffle" label="Shuffle: try another pair of fonts and a colour" onPress={() => { const pick = Math.random(); change((d) => { const next = shuffled(d.design, pick); d.design.fonts = next.fonts; d.design.accent = next.accent; }); }}>Shuffle</Btn></div>
+        <span className="re-note">Now: {pairing(g.fonts).name}, {ACCENT_PRESETS.find((a) => a.color === g.accent.toLowerCase())?.name ?? 'your own colour'}.</span>
         <div className="re-swatches">
-          {ACCENTS.map((c) => <button type="button" key={c} className="re-swatch" style={{ backgroundColor: c }} aria-pressed={g.accent.toLowerCase() === c} aria-label={`Colour ${c}`} onClick={() => set('accent', c)} />)}
+          {ACCENT_PRESETS.map((c) => <button type="button" key={c.color} className="re-swatch" style={{ backgroundColor: c.color }} aria-pressed={g.accent.toLowerCase() === c.color} aria-label={`Colour: ${c.name}`} title={c.name} onClick={() => set('accent', c.color)} />)}
           <input type="color" className="re-color" value={g.accent} aria-label="Any other colour" title="Any other colour" onChange={(e) => set('accent', e.target.value)} />
         </div>
       </div>
       <div className="re-block">
-        <span className="re-label">Fonts</span>
         <div className="re-fonts">
           {PAIRINGS.map((p) => {
             const f = fontsOf(p.id);

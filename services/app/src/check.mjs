@@ -3,11 +3,12 @@
 import { LIMITS } from "./limits.mjs";
 import { cleanGif } from "../../api/src/gif.mjs";
 import { ID } from "./store.mjs";
-import { HANDLE } from "./scope.mjs";
+import { HANDLE, FILE_KINDS } from "./scope.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
 export class Refused extends Error {
-  constructor(message, status = 422) { super(message); this.name = "Refused"; this.status = status; }
+  /** `more` is added to the answer beside the line (the resume editor's `conflict` and `rev`). Never anything personal. */
+  constructor(message, status = 422, more) { super(message); this.name = "Refused"; this.status = status; this.more = more; }
 }
 
 export const KINDS = ["shipped", "learned", "helped"];
@@ -158,6 +159,7 @@ export function profileFields(body) {
   if (body.about !== undefined) out.about = block(body.about, LIMITS.about, "The about text");
   if (body.links !== undefined) out.links = links(body.links, LIMITS.profileLinks);
   if (body.education !== undefined) out.education = education(body.education);
+  if (body.avatar !== undefined) out.avatar = id(body.avatar, "That picture is no longer here.");   // a file of kind avatar; "" takes it off
   return guard(some(out));
 }
 
@@ -178,6 +180,21 @@ export function companyFields(body, { create }) {
   return guard(create ? out : some(out));
 }
 
+export const PROJECT_STATUSES = ["idea", "building", "shipped", "paused"];
+const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
+/** A project's links: each an address, or an address with a label. */
+function labelled(v) {
+  if (!Array.isArray(v)) throw new Refused("Links must be a list.");
+  const out = [];
+  for (const raw of v) {
+    const one = obj(raw) ? { label: oneLine(raw.label ?? "", LIMITS.projectLinkLabel, "A link's label"), url: oneLine(raw.url ?? "", LIMITS.linkLength, "One of the links") }
+      : { label: "", url: oneLine(raw, LIMITS.linkLength, "One of the links") };
+    if (one.url && !out.some((o) => o.url.toLowerCase() === one.url.toLowerCase())) out.push(one);
+  }
+  if (out.length > LIMITS.projectLinks) throw new Refused(`Links: up to ${LIMITS.projectLinks}.`);
+  return out;
+}
+const NO_PICTURE = "That picture is no longer here.";
 export function projectFields(body, { create }) {
   const out = {};
   if (body.name !== undefined || create) {
@@ -185,9 +202,35 @@ export function projectFields(body, { create }) {
     if (!out.name) throw new Refused("A project needs a name.");
   }
   if (body.companyId !== undefined) out.companyId = id(body.companyId, "That company is no longer here.");   // "" makes it a side project
+  if (body.side !== undefined && yesNo(body.side, "A side project") && !out.companyId) out.companyId = "";
   if (body.about !== undefined) out.about = block(body.about, LIMITS.projectAbout, "What the project is");
-  if (body.links !== undefined) out.links = links(body.links);
+  if (body.links !== undefined) { out.linkList = labelled(body.links); out.links = out.linkList.map((l) => l.url); }   // `links` stays the plain addresses, for everything that read it before
   if (body.tech !== undefined) out.tech = list(body.tech, LIMITS.tech, LIMITS.skillName, "Tech");
+  if (body.role !== undefined) out.role = oneLine(body.role, LIMITS.projectRole, "The role");
+  if (body.status !== undefined) {
+    if (body.status !== "" && !PROJECT_STATUSES.includes(body.status)) throw new Refused("Unknown status.");
+    out.status = body.status;
+  }
+  if (body.start !== undefined) out.start = month(body.start, "The start");
+  if (body.end !== undefined) out.end = month(body.end, "The end");
+  if (out.start && out.end && out.end < out.start.slice(0, out.end.length)) throw new Refused("The end is before the start.");
+  if (body.summary !== undefined) out.summary = oneLine(body.summary, LIMITS.projectSummary, "The summary");
+  if (body.highlights !== undefined) out.highlights = list(body.highlights, LIMITS.projectHighlights, LIMITS.projectHighlight, "Highlights");
+  if (body.outcome !== undefined) out.outcome = block(body.outcome, LIMITS.projectOutcome, "The outcome");
+  if (body.teamSize !== undefined) {
+    if (body.teamSize === null || body.teamSize === "") out.teamSize = "";
+    else if (!Number.isInteger(body.teamSize) || body.teamSize < 1 || body.teamSize > LIMITS.projectTeam) throw new Refused(`The team size is a whole number from 1 to ${LIMITS.projectTeam}.`);
+    else out.teamSize = body.teamSize;
+  }
+  if (body.images !== undefined) {
+    if (!Array.isArray(body.images) || body.images.length > LIMITS.projectImages) throw new Refused(`Pictures: a list of up to ${LIMITS.projectImages}.`);
+    out.images = [];
+    for (const raw of body.images) {
+      if (!obj(raw) || typeof raw.fileId !== "string" || !ID.test(raw.fileId)) throw new Refused(NO_PICTURE);
+      if (!out.images.some((i) => i.fileId === raw.fileId)) out.images.push({ fileId: raw.fileId, caption: oneLine(raw.caption ?? "", LIMITS.projectCaption, "A caption") });
+    }
+  }
+  if (body.cover !== undefined) out.cover = id(body.cover, NO_PICTURE);
   return guard(create ? out : some(out));
 }
 
@@ -240,6 +283,7 @@ export function resumeFields(body) {
 /** What a search asks for. */
 export function searchFields(body) {
   const out = { q: oneLine(body.q ?? "", LIMITS.searchQuery, "The question"), limit: 10 };
+  if (body.includePrivate !== undefined) out.includePrivate = yesNo(body.includePrivate, "Include private") === true;   // read by `ask` only
   if (body.kind !== undefined && body.kind !== "") {
     if (!KINDS.includes(body.kind)) throw new Refused("Unknown kind of entry.");
     out.kind = body.kind;
@@ -295,6 +339,7 @@ export function docFields(body, { create }) {
   if (body.link !== undefined) out.link = webLink(body.link, "The link");
   if (body.tags !== undefined) out.tags = tags(body.tags);
   if (body.companyId !== undefined) out.companyId = id(body.companyId, "That company is no longer here.");
+  if (body.fileId !== undefined) out.fileId = id(body.fileId, "That file is no longer here.");   // a file of kind document; "" takes it off
   if (body.date !== undefined) {
     if (body.date !== "" && (!realDay(body.date) || body.date < "1950-01-01")) throw new Refused("That date is not one we can use.");
     out.date = body.date;
@@ -382,4 +427,89 @@ export function supportFields(body) {
   const text = block(body.text ?? "", LIMITS.supportText, "The message");
   if (!text) throw new Refused("Write something first.");
   return guard({ text });
+}
+
+// ---- A resume document: the editor's own JSON, kept as it is given ----
+/**
+ * Checks that `doc` is a JSON object of a sane size and depth with no key in its text, and answers it as
+ * the text that is stored. Nothing in it is read or changed: what the editor saved is what it gets back.
+ */
+export function resumeDoc(doc) {
+  const bad = new Refused("That resume could not be saved: it is not a document we can keep.");
+  if (!obj(doc)) throw bad;
+  let nodes = 0;
+  const texts = [];
+  const walk = (v, depth) => {
+    if ((nodes += 1) > LIMITS.resumeDocNodes || depth > LIMITS.resumeDocDepth) throw bad;
+    if (typeof v === "string") texts.push(v);
+    else if (v === null || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) return;
+    else if (Array.isArray(v)) for (const x of v) walk(x, depth + 1);
+    else if (typeof v === "object") for (const [k, x] of Object.entries(v)) { if (k.length > LIMITS.resumeDocKey) throw bad; walk(x, depth + 1); }
+    else throw bad;
+  };
+  walk(doc, 1);
+  const body = JSON.stringify(doc), bytes = Buffer.byteLength(body);
+  if (bytes > LIMITS.resumeDocBytes) throw new Refused(`That resume is too large to save. Keep it under ${Math.round(LIMITS.resumeDocBytes / 1024)} KB.`);
+  if (looksSecret(texts.join("\n"))) throw new Refused(SECRET_LINE);
+  return { body, bytes };
+}
+export const resumeDocName = (v) => guard({ name: oneLine(v, LIMITS.resumeName, "The resume's name") }).name;
+
+// ---- Files: what may be uploaded ----
+const IMAGES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+/** kind -> content type -> the ending the stored object gets. Anything not here is refused. */
+export const FILE_TYPES = {
+  "project-image": IMAGES, avatar: IMAGES,
+  document: { "application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "image/png": "png", "image/jpeg": "jpg" },
+};
+export function fileFields(body) {
+  if (!FILE_KINDS.includes(body.kind)) throw new Refused("Unknown kind of file.");
+  const ext = typeof body.type === "string" && Object.hasOwn(FILE_TYPES[body.kind], body.type) ? FILE_TYPES[body.kind][body.type] : null;
+  if (!ext) throw new Refused(body.kind === "document" ? "A document is a PDF, a DOCX, a PNG or a JPEG." : "A picture is a PNG, a JPEG, a WebP or a GIF.");
+  const max = LIMITS.fileBytesFor[body.kind];
+  if (!Number.isInteger(body.size) || body.size < 1) throw new Refused("That file is empty.");
+  if (body.size > max) throw new Refused(`That file is too large. Keep it under ${Math.round(max / 1024 / 1024)} MB.`);
+  const name = oneLine(body.name ?? "", LIMITS.fileName, "The file name");
+  return guard({ kind: body.kind, type: body.type, ext, size: body.size, name: name || `file.${ext}` });
+}
+
+// ---- Goals ----
+export const GOAL_STATUSES = ["open", "paused", "done", "dropped"];
+const STEP_ID = /^[0-9a-f]{12}$/;
+export function goalFields(body, { create }) {
+  const out = {};
+  if (body.title !== undefined || create) {
+    out.title = oneLine(body.title ?? "", LIMITS.goalTitle, "The goal");
+    if (!out.title) throw new Refused("A goal needs a title.");
+  }
+  if (body.why !== undefined) out.why = block(body.why, LIMITS.goalWhy, "The why");
+  if (body.target !== undefined) {
+    const far = `${new Date().getUTCFullYear() + 30}`;
+    const ok = body.target === "" || (typeof body.target === "string" && (realDay(body.target) || /^\d{4}-(0[1-9]|1[0-2])$/.test(body.target)) && body.target >= "1950" && body.target.slice(0, 4) <= far);
+    if (!ok) throw new Refused("The target is a day or a month, like 2027-06-30 or 2027-06.");
+    out.target = body.target;
+  }
+  if (body.status !== undefined) {
+    if (!GOAL_STATUSES.includes(body.status)) throw new Refused("Unknown status.");
+    out.status = body.status;
+  }
+  if (body.steps !== undefined) {
+    if (!Array.isArray(body.steps) || body.steps.length > LIMITS.goalSteps) throw new Refused(`Steps: a list of up to ${LIMITS.goalSteps}.`);
+    out.steps = body.steps.map((raw) => {
+      if (!obj(raw)) throw new Refused(`Steps: a list of up to ${LIMITS.goalSteps}.`);
+      const step = { text: oneLine(raw.text ?? "", LIMITS.goalStep, "A step") };
+      if (!step.text) throw new Refused("A step needs some words.");
+      if (raw.id !== undefined) { if (typeof raw.id !== "string" || !STEP_ID.test(raw.id)) throw new Refused("That step is no longer here.", 400); step.id = raw.id; }
+      if (raw.done !== undefined) step.done = yesNo(raw.done, "Done");
+      return step;
+    });
+  }
+  if (body.skills !== undefined) out.skills = list(body.skills, LIMITS.goalSkills, LIMITS.skillName, "Skills");
+  if (body.jobId !== undefined) out.jobId = id(body.jobId, "That job is no longer here.");
+  if (body.watchId !== undefined) out.watchId = id(body.watchId, "That watch is no longer here.");
+  return guard(create ? out : some(out));
+}
+export function goalStepFields(body) {
+  if (typeof body.id !== "string" || !ID.test(body.id) || typeof body.stepId !== "string" || !STEP_ID.test(body.stepId)) throw new Refused("That step is no longer here.", 400);
+  return { id: body.id, stepId: body.stepId, done: yesNo(body.done, "Done") };
 }

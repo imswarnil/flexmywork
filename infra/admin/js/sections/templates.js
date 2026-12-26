@@ -69,7 +69,7 @@ function draw(d, chosen, drafts = {}) {
         button('Save', 'pri', async () => { check(); again(await api('template', { id: t.id, values: values() }), 'Saved. This email goes out with these words from now on.'); }, 'check'))))];
 }
 
-export default { id: 'templates', title: 'Templates', icon: 'templates', lede: 'The emails we send by ourselves. Write the words, see the email, send yourself a test.', load: async ({ item } = {}) => {
+export default { id: 'templates', key: 't', title: 'Templates', icon: 'templates', lede: 'The emails we send by ourselves. Write the words, see the email, send yourself a test.', load: async ({ item } = {}) => {
   const [d, signin] = await Promise.all([api('templates'), api('signin-email').catch((e) => { if (e.message === 'signed out') throw e; return { error: e.message }; })]);
   return draw({ ...d, signin }, item);
 } };
