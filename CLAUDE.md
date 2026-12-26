@@ -49,7 +49,7 @@ self-host, paid hosted version.
 - More in the admin API: the support inbox (`src/support.mjs`, table `flexmywork-support`, which belongs to the app API; row shapes in
   `services/app/API-next.md`), the email that carries the sign-in code (`src/signin.mjs`: it lives in the user pool's sign-in settings, is
   read whole and written back whole, and must keep `{####}`), moving a file post into the console with its pictures (`postImport` in
-  `src/blog.mjs`; the file wins on the site until it is deleted from the repository), and changelog drafts (kept beside `board` in the
+  `src/blog.mjs`; since December 2026 posts live only in the console and the site reads no blog files), and changelog drafts (kept beside `board` in the
   `#content` row, never handed to the public API).
 - One writer for the blog, newsletters, email templates, answers to messages and changelog entries: `infra/admin/js/editor.js`. It keeps
   Markdown (`js/markdown.js`). An email only gets blocks that `services/api/src/emails/md.mjs` can build from tables. A new block needs
@@ -68,14 +68,25 @@ self-host, paid hosted version.
   addresses only, checked again on every redirect; do not loosen it). Entries get an embedding from one Bedrock model
   when that is switched on (`src/embed.mjs`); private entries and confidential companies are never sent. Counts of
   routes used go to CloudWatch (`Flexmywork/App`), names only. Settings: `scripts/set-app-key.sh`.
+- **Read `services/DATA.md` before touching people, signals, cases, the roadmap, journeys or plans.** One row per person in
+  `flexmywork-newsletter`; `status: none` means known to us but never joined, and is never sent news. Counts of visits are about
+  nobody; journeys (`flexmywork-signals`) exist only after Allow (`fmw-consent`). Action names are a fixed list in `services/api/src/signals.mjs`.
+- The chat of public pages (`services/app/src/{siteask,sitechat,sitemedia}.mjs`, table `flexmywork-sitechat`): answers are quotes from the
+  published page only; a stranger's message goes to a door the function can put into and never read. Published pictures are cleaned copies
+  in a bucket of their own (`infra/create-site-media.sh`), never the private one.
+- Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
+- Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind
+  `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Prices and the shown limits: `packages/shared/pricing.json`.
+  Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. Never put reading, editing, exporting or deleting a
+  person's own things behind a plan, and never give Pro from a return address. Tests: `pnpm --filter @flexmywork/billing-api test`.
 - Files (`services/app/src/{files,bucket,sign}.mjs`): each person's pictures and documents sit in their own folder,
   `users/<sub>/`, of the private bucket `flexmywork-app-files-<account>` (`infra/create-app-files.sh`). The browser
   uploads and reads with a five-minute signed address made as that one person; the function's own role cannot reach
   the bucket. Off without `FILES_BUCKET`. Also there: saved resumes (`rdocs.mjs`), goals, and `POST ask`, which
   answers only with the person's own entries.
-- The Claude connector (`services/app/src/mcp.mjs`, `docs/connector.md`) is written and tested but NOT switched on:
-  `infra/create-connector.sh` has never been run and needs the owner's go-ahead (a second function, an unsigned
-  address guarded by a header only CloudFront knows, and a Cognito client).
+- The Claude connector (`services/app/src/mcp.mjs` and `src/mcp/`, read `docs/connector.md`) is live as its own function
+  (`infra/create-connector.sh`). Connecting with the address alone needs `infra/connector-easy.sh apply`, not run yet. Every
+  tool goes through `mcp/gate.mjs`: a filtered table in, names replaced (`redact.mjs`) on the way out. Never answer around it.
 - The app has guest mode ("Explore as a guest"): the made-up person, nothing sent or saved. App analytics
   (`apps/app/src/lib/analytics.ts`) send event names only and follow the same consent rule as the site.
 - The console also lists sign-in accounts (invite, disable, remove; never yourself or an owner), app usage, and has
@@ -105,8 +116,6 @@ self-host, paid hosted version.
   `services/api/`. Film sources live in `video/`, which is not tracked.
 - How accounts, per-person private storage, encryption, retrieval over the log and the Claude connector
   are meant to work (decided, not built): `docs/architecture.md`. Read it before building any of them.
-- Later: a Claude connector (MCP server) so a person can log work and query their log from Claude.
-  Not started; keep data shapes simple (dated entries with text, tags and links) so it stays easy.
 
 ## AWS
 - Region **ap-south-1 (Mumbai)**. CloudFront certificates live in us-east-1.

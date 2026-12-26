@@ -13,21 +13,36 @@
 //   - The copy is made again whenever a published person changes what it was made from (`refresh`), so
 //     making an entry private or a company confidential takes it off the page in the same call. If the
 //     copy cannot be made again, the page is taken down rather than left as it was.
+//   - Beside the page the same row holds what the chat on it may say (`chat`): the prepared answers and which
+//     sections may be quoted. sitechat.mjs answers strangers from this one row and nothing else.
+//   - Pictures and the resume are copies too, in their own public bucket (sitemedia.mjs), only the ones picked.
 // What is never on a page: a private entry, an entry of a confidential company, the name of a confidential
-// company or of its projects, an email address, an id.
+// company or of its projects, its pictures or links, an email address, an id.
 import { GetCommand, PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
+import { limitFor } from "./plan-gate.mjs";
 import { LIMITS } from "./limits.mjs";
-import { Refused, siteFields, THEMES, RESERVED, NOT_FREE } from "./check.mjs";
-import { TABLE, HANDLE, handleKey } from "./scope.mjs";
+import { Refused, siteFields, THEMES, SITE_FONTS, SITE_ACCENTS, SITE_ORDER, RESERVED, NOT_FREE } from "./check.mjs";
+import { TABLE, HANDLE, handleKey, mediaBucket } from "./scope.mjs";
+import { USES, suggest } from "./siteask.mjs";
+import { wanted, settle, clear } from "./sitemedia.mjs";
+import { readyFile, urlOf } from "./files.mjs";
+import { projectWire } from "./wires.mjs";
 import { get, patch, all } from "./store.mjs";
-import { work, mayLeave } from "./log.mjs";
+import { work, mayLeave, dayOrSpan } from "./log.mjs";
 import { iconFor } from "./icons.mjs";
 
 const taken = (err) => err?.name === "ConditionalCheckFailedException";
-const FRESH = () => ({ about: { show: true }, links: { show: true }, experience: { show: true, items: "all" }, projects: { show: true, items: "all" },
-  skills: { show: true, items: "all" }, log: { show: false, items: [] } });
-export const siteWire = (r = {}) => ({ handle: r.handle || "", published: r.published === true && !!r.handle, publishedAt: r.publishedAt || "", theme: THEMES.includes(r.theme) ? r.theme : "paper",
-  sections: { ...FRESH(), ...(r.sections || {}) }, updatedAt: r.updatedAt || "" });
+const FRESH = (r) => ({ about: { show: true }, links: { show: true }, experience: { show: true, items: "all" }, projects: { show: true, items: "all" },
+  skills: { show: true, items: "all" }, log: { show: false, items: [] },
+  education: { show: false }, certificates: { show: false, items: [] }, contact: { show: true }, open: { show: false, looking: "" },
+  // a page that was public before project pages existed keeps showing what it showed, until its person says otherwise
+  cases: { show: r.published !== true }, photo: { show: false }, pictures: { show: false, items: [] }, resume: { show: false, fileId: "" } });
+const one = (v, list) => (list.includes(v) ? v : list[0]);
+/** The chat's settings. Off until the person switches it on. */
+export const chatWire = (c = {}) => ({ ask: c.ask === true, write: c.write === true, use: Array.isArray(c.use) ? c.use.filter((x) => USES.includes(x)) : [...USES], answers: Array.isArray(c.answers) ? c.answers : [] });
+export const siteWire = (r = {}) => ({ handle: r.handle || "", published: r.published === true && !!r.handle, publishedAt: r.publishedAt || "", theme: one(r.theme, THEMES), font: one(r.font, SITE_FONTS), accent: one(r.accent, SITE_ACCENTS),
+  order: [...new Set([...(r.order || []).filter((x) => SITE_ORDER.includes(x)), ...SITE_ORDER])], find: r.find === true,
+  sections: { ...FRESH(r), ...(r.sections || {}) }, chat: chatWire(r.chat), updatedAt: r.updatedAt || "" });
 
 // ---- The one row outside the person's space ----
 /** Takes the handle, or writes over the row when this person already holds it. Throws when someone else does. */
@@ -51,51 +66,100 @@ const chosen = (part, rows) => {
   return part.items.map((id) => byId.get(id)).filter(Boolean);
 };
 
-/** The public page for these choices, made from the person's rows as they are now. */
-export async function build(ctx, site) {
+const slugOf = (name) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "project";
+const given = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)));
+
+/** What the page is made from: the person's rows as they are now, and which of them are shown. */
+async function gather(ctx, site) {
   const { db, sub } = ctx, s = site.sections;
-  const [profile = {}, w, skills, picked] = await Promise.all([get(db, sub, "PROFILE"), work(ctx), all(db, sub, "SKILL#"),
-    Promise.all((s.log.show ? s.log.items : []).slice(0, LIMITS.siteEntries).map((id) => get(db, sub, `ENTRY#${id}`)))]);
-  // every text goes through here: confidential names are replaced, and an email address is taken out
-  const clean = (text) => (typeof text === "string" ? w.hide(text).replace(EMAIL, "").replace(/[ \t]{2,}/g, " ").trim() : "");
-  // a link on a public page is an http(s) address, or a bare one ("github.com/ada"): never mailto, tel, javascript or data
-  const web = (links) => (links || []).filter((l) => typeof l === "string" && WEB.test(l.trim()) && !hasEmail(l)).map(clean).filter(Boolean);
-  const company = new Map(w.companies.map((c) => [c.id, c]));
-  const alias = (c) => c.alias || "a confidential company";
-  const project = (p) => {
-    const c = company.get(p.companyId), hidden = c?.confidential === true;
-    return { name: hidden ? `a project at ${alias(c)}` : clean(p.name), about: clean(p.about), tech: (p.tech || []).map(clean).filter(Boolean), links: hidden ? [] : web(p.links) };
-  };
+  const [profile = {}, w, skills, picked, papers] = await Promise.all([get(db, sub, "PROFILE"), work(ctx), all(db, sub, "SKILL#"),
+    Promise.all((s.log.show ? s.log.items : []).slice(0, LIMITS.siteEntries).map((id) => get(db, sub, `ENTRY#${id}`))),
+    Promise.all((s.certificates.show ? s.certificates.items : []).slice(0, LIMITS.siteCertificates).map((id) => get(db, sub, `DOC#${id}`)))]);
   const byStart = [...w.companies].sort((a, b) => (b.start || "").localeCompare(a.start || "") || a.name.localeCompare(b.name));
-  const shownCompanies = chosen(s.experience, byStart);
-  const shownProjects = chosen(s.projects, [...w.projects].sort((a, b) => a.name.localeCompare(b.name)));
+  const companies = chosen(s.experience, byStart), projects = chosen(s.projects, [...w.projects].sort((a, b) => a.name.localeCompare(b.name)));
+  const company = new Map(w.companies.map((c) => [c.id, c]));
+  // a project of a confidential company never has a page of its own, nor a picture
+  const cases = s.cases.show ? projects.filter((p) => company.get(p.companyId)?.confidential !== true) : [];
+  return { profile, w, skills, picked, papers, companies, projects, company, cases };
+}
+
+/** The public page for these choices. `media` says where each picked picture is: file id -> address. */
+export async function build(ctx, site, { media = new Map(), have } = {}) {
+  const s = site.sections, { profile, w, skills, picked, papers, companies: shownCompanies, projects: shownProjects, company, cases } = have || await gather(ctx, site);
+  const { clean, web } = cleaner(w);
+  const alias = (c) => c.alias || "a confidential company";
+  const slugs = new Map(), used = new Set();
+  for (const p of cases) { const base = slugOf(clean(p.name)); let slug = base; for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`; used.add(slug); slugs.set(p.id, slug); }
+  const project = (row) => {
+    const c = company.get(row.companyId), hidden = c?.confidential === true, p = projectWire(row);
+    const base = { name: hidden ? `a project at ${alias(c)}` : clean(p.name), about: clean(p.about), tech: p.tech.map(clean).filter(Boolean), links: hidden ? [] : web(p.links) };
+    if (!slugs.has(p.id)) return base;
+    const images = p.images.filter((i) => media.has(i.fileId)).map((i) => ({ src: media.get(i.fileId), caption: clean(i.caption) }));
+    const names = base.links.map((url) => clean(p.linkList.find((l) => clean(l.url) === url)?.label));
+    return { ...base, slug: slugs.get(p.id), ...given({ role: clean(p.role), summary: clean(p.summary), highlights: p.highlights.map(clean).filter(Boolean), outcome: clean(p.outcome), start: p.start, end: p.end, status: p.status,
+      teamSize: p.teamSize ?? undefined, linkNames: names.some(Boolean) ? names : undefined, cover: media.get(p.cover) || images[0]?.src, images }) };
+  };
   const under = new Set(shownCompanies.map((c) => c.id));
   const named = new Map(w.projects.map((p) => [p.id, p.name]));
-  return {
-    handle: site.handle, theme: site.theme,
+  return fit({
+    handle: site.handle, theme: site.theme, font: site.font, accent: site.accent, order: site.order, find: site.find,
     name: clean(profile.name), headline: clean(profile.headline), place: clean(profile.place),
+    ...given({ photo: s.photo.show ? media.get(profile.avatar) : undefined, resume: s.resume.show ? media.get(s.resume.fileId) : undefined }),
+    ...(s.open.show ? { open: { looking: clean(s.open.looking) } } : {}),
     about: s.about.show ? clean(profile.about) : "",
-    links: s.links.show ? web(profile.links) : [],
+    links: s.links.show ? web(profile.links) : [], contact: s.contact.show,
     experience: shownCompanies.map((c) => ({ company: c.confidential === true ? alias(c) : clean(c.name), role: clean(c.role), industry: clean(c.industry), place: clean(c.place), start: c.start || "", end: c.end || "",
       projects: shownProjects.filter((p) => p.companyId === c.id).map(project) })),
     projects: shownProjects.filter((p) => !under.has(p.companyId)).map(project),
     skills: chosen(s.skills, [...skills].sort((a, b) => a.name.localeCompare(b.name))).map((k) => ({ name: clean(k.name), level: k.level, icon: k.icon || iconFor(k.name) })),
     // the same rule as for a model: not a private entry, and not one whose company is confidential
-    entries: picked.filter((e) => e && mayLeave(e, w)).map((e) => ({ date: e.date, text: clean(e.text), kind: e.kind, tags: e.tags || [], skills: (e.skills || []).map(clean).filter(Boolean),
+    entries: picked.filter((e) => e && mayLeave(e, w)).map((e) => ({ date: dayOrSpan(e), text: clean(e.text), kind: e.kind, tags: (e.tags || []).map(clean).filter(Boolean), skills: (e.skills || []).map(clean).filter(Boolean),
       project: clean(e.projectId ? named.get(e.projectId) : e.project) || undefined })),
+    education: s.education.show ? (profile.education || []).map((e) => ({ school: clean(e.school), degree: clean(e.degree), start: e.start || "", end: e.end || "" })) : [],
+    certificates: papers.filter((d) => d?.kind === "certificate").map((d) => ({ name: clean(d.name), date: d.date || "" })),
     publishedAt: new Date().toISOString(),
-  };
+  });
+}
+/** Every text goes through `clean`: confidential names are replaced, and an email address is taken out. */
+function cleaner(w) {
+  const clean = (text) => (typeof text === "string" ? w.hide(text).replace(EMAIL, "").replace(/[ \t]{2,}/g, " ").trim() : "");
+  // a link on a public page is an http(s) address, or a bare one ("github.com/ada"): never mailto, tel, javascript or data
+  const web = (links) => (links || []).filter((l) => typeof l === "string" && WEB.test(l.trim()) && !hasEmail(l)).map(clean).filter(Boolean);
+  return { clean, web };
+}
+/** A row has a largest size. When a page would pass it, the longest texts of its last projects go first. */
+function fit(page) {
+  const list = [...page.experience.flatMap((j) => j.projects), ...page.projects], size = () => Buffer.byteLength(JSON.stringify(page));
+  for (let i = list.length - 1; i >= 0 && size() > LIMITS.siteBytes; i--) for (const k of ["outcome", "highlights", "images", "summary"]) delete list[i][k];
+  if (size() > LIMITS.siteBytes) throw new Refused("That is more than one page can hold. Take some projects off it.");
+  return page;
+}
+/** What a stranger may be told, beside the page. Cleaned like the page. */
+async function talkative(ctx, site) {
+  const { clean } = cleaner(await work(ctx)), c = site.chat;
+  const most = await limitFor(ctx, "siteQuestions");   // questions a month on their plan, for the side that cannot read a plan (sitechat.mjs)
+  return { ask: c.ask, write: c.write, use: c.use, ...(most ? { most } : {}), answers: c.answers.map((a) => ({ q: clean(a.q), a: clean(a.a) })).filter((a) => a.q && a.a) };
 }
 
-/** Writes the copy anyone may read. */
+/** Writes the copy anyone may read, and puts its pictures where anyone may see them. */
 async function copy(ctx, site) {
-  const page = await build(ctx, site);
-  await hold(ctx.db, ctx.sub, site.handle, { published: true, page, publishedAt: page.publishedAt });
+  const have = await gather(ctx, site);
+  const media = await settle(ctx, await get(ctx.db, ctx.sub, "SITE"), wanted(site, have.profile, have.cases));
+  const page = await build(ctx, site, { media, have });
+  await hold(ctx.db, ctx.sub, site.handle, { published: true, page, chat: await talkative(ctx, site), publishedAt: page.publishedAt });
   return page;
 }
 const takeDown = (ctx, handle) => hold(ctx.db, ctx.sub, handle, { published: false });
 
-const answer = async (ctx, row, page) => { const site = siteWire(row); return { site, preview: page || await build(ctx, site) }; };
+/** The page as the person sees it before it is public: their own pictures by short-lived private addresses. */
+async function preview(ctx, site) {
+  const have = await gather(ctx, site), media = new Map();
+  if (mediaBucket()) for (const [id, kind] of wanted(site, have.profile, have.cases)) { const url = await urlOf(ctx, await readyFile(ctx, id, kind)); if (url) media.set(id, url); }
+  return build(ctx, site, { media, have });
+}
+/** `can` says what is switched on for everyone: the app offers only that. */
+const can = () => ({ pictures: !!mediaBucket(), chat: !!process.env.SITECHAT_KEY, mail: process.env.SITECHAT_MAIL === "on" });
+const answer = async (ctx, row, page) => { const site = siteWire(row); return { site, preview: page || await preview(ctx, site), can: can() }; };
 
 export async function siteRead(ctx) {
   return { ...(await answer(ctx, await get(ctx.db, ctx.sub, "SITE"))), themes: THEMES };
@@ -112,13 +176,22 @@ async function own(ctx, sections) {
     const found = await Promise.all(out.log.items.map((id) => get(db, sub, `ENTRY#${id}`)));
     out.log = { ...out.log, items: out.log.items.filter((_, i) => found[i]) };
   }
+  if (out.certificates) {
+    const found = await Promise.all(out.certificates.items.map((id) => get(db, sub, `DOC#${id}`)));
+    out.certificates = { ...out.certificates, items: out.certificates.items.filter((_, i) => found[i]?.kind === "certificate") };
+  }
+  if (out.pictures) out.pictures = keep(out.pictures, new Set(w.projects.flatMap((p) => (p.images || []).map((i) => i.fileId))));
+  if (out.resume?.fileId) {
+    const file = await readyFile(ctx, out.resume.fileId, "document");
+    if (file?.type !== "application/pdf") throw new Refused("The resume on your page is a PDF from your documents.");
+  }
   return out;
 }
 
 export async function siteWrite(ctx, body) {
   const { db, sub } = ctx, f = siteFields(body);
   const old = (await get(db, sub, "SITE")) || {}, was = old.handle || "";
-  const next = { theme: f.theme };
+  const next = { theme: f.theme, font: f.font, accent: f.accent, order: f.order, find: f.find, chat: f.chat && { ...chatWire(old.chat), ...f.chat } };
   if (f.sections) next.sections = { ...siteWire(old).sections, ...(await own(ctx, f.sections)) };
   const moved = f.handle !== undefined && f.handle !== was;
   if (moved) {
@@ -142,12 +215,14 @@ export async function sitePublish(ctx, body) {
   }
   // the public row first: a page comes down before we say it is down, and goes up before we say it is up
   const page = body.published ? await copy(ctx, siteWire({ ...old, published: true })) : (await takeDown(ctx, old.handle), null);
-  const row = await patch(db, sub, "SITE", { published: body.published, publishedAt: body.published ? page.publishedAt : "" });
+  // what is shown is written down whole, so a later version of the app cannot add to a page by itself
+  const row = await patch(db, sub, "SITE", { published: body.published, publishedAt: body.published ? page.publishedAt : "", sections: siteWire(old).sections });
+  if (!body.published) await clear(ctx, row);
   return answer(ctx, row, page);
 }
 
 /** Routes that change what a page is made from. An entry matters only when it is on the page. */
-const FEEDS = new Set(["me", "entry", "entry-remove", "company", "company-remove", "project", "project-remove", "skill", "skill-remove", "resume-apply"]);
+const FEEDS = new Set(["me", "entry", "entry-remove", "company", "company-remove", "project", "project-remove", "skill", "skill-remove", "resume-apply", "import-save", "import-undo", "doc", "doc-remove", "file-remove"]);
 /**
  * After such a change by a published person, the copy is made again. Never throws. If it cannot be made,
  * the page is taken down: a page that may show what was just made private must not stay up.
@@ -165,28 +240,43 @@ export async function refresh(ctx, route, body) {
   } catch (err) {
     console.error("site refresh error", err?.name || "error");
     if (!site) return;
-    try { await takeDown(ctx, site.handle); await patch(ctx.db, ctx.sub, "SITE", { published: false, publishedAt: "" }); }
+    try { await takeDown(ctx, site.handle); await clear(ctx, await patch(ctx.db, ctx.sub, "SITE", { published: false, publishedAt: "" })); }
     catch (again) { console.error("site refresh error", again?.name || "error"); }
   }
 }
 
-/** For removing the account: the page comes down and the handle is free again. */
-export async function siteForget({ db, sub }) {
-  const row = await get(db, sub, "SITE");
+/** For removing the account: the page comes down, its pictures go, and the handle is free again. False when a picture could not be removed. */
+export async function siteForget(ctx) {
+  const { db, sub } = ctx, row = await get(db, sub, "SITE");
   if (row?.handle && HANDLE.test(row.handle)) await free(db, sub, row.handle);
+  return clear(ctx, row);
 }
 
 // ---- The public read: no person, no token ----
 const NONE = "There is no page here.";
 let minute = 0, reads = 0;
-/** `table` is the function's own client (scope.publicTable): GetItem on HANDLE# rows and nothing else. */
-export async function publicRead(table, query) {
-  const handle = typeof query?.handle === "string" ? query.handle.trim().toLowerCase() : "";
+/** The one row a handle names, when its page is published. `table` is the function's own client (scope.publicTable). */
+export async function publicRow(table, value) {
+  const handle = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (!HANDLE.test(handle) || RESERVED.has(handle)) throw new Refused(NONE, 400);
   const now = Math.floor(Date.now() / 60000);
   if (now !== minute) { minute = now; reads = 0; }
   if (++reads > LIMITS.publicPerMinute) throw new Refused("Too many readers just now. Try again in a minute.", 429);
   const row = (await table.send(new GetCommand({ TableName: TABLE, Key: handleKey(handle) }))).Item;
   if (row?.published !== true || !row.page || typeof row.page !== "object") throw new Refused(NONE, 400);
-  return { page: row.page };
+  return row;
+}
+/** What the page needs to know about its chat. The prepared answers stay here: only their questions are shown. Null while the chat is off. */
+function chatFor(row) {
+  const c = row.chat;
+  if (!process.env.SITECHAT_KEY || !(c?.ask || c?.write)) return null;
+  const site = process.env.TURNSTILE_SECRET ? process.env.TURNSTILE_SITE_KEY : "";
+  return { ask: c.ask === true, write: c.write === true, suggest: c.ask ? suggest(row.page, c) : [], ...(site ? { captcha: site } : {}) };
+}
+/** `viewed(sub)` counts the visit; it is given the row's holder and nothing else. */
+export async function publicRead(table, query, viewed = async () => {}) {
+  const row = await publicRow(table, query?.handle);
+  await viewed(row.sub);
+  const chat = chatFor(row);
+  return { page: row.page, ...(chat ? { chat } : {}) };
 }

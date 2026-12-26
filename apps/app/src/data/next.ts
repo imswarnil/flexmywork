@@ -59,7 +59,7 @@ export type ProjectFull = {
 
 export type AskFilter = { kind?: Kind; tag?: string; projectId?: string; from?: string; to?: string; includePrivate?: boolean };
 /** One entry, word for word, with its day and where it was filed. */
-export type Quote = { id: string; date: string; month: string; text: string; kind: Kind; tags: string[]; skills: string[]; project: string; projectId: string; company: string; companyId: string; private: boolean; score: number };
+export type Quote = { id: string; date: string; month: string; /** Set on an entry read from a resume: its months, in place of the day. */ dateFrom?: string; dateTo?: string; text: string; kind: Kind; tags: string[]; skills: string[]; project: string; projectId: string; company: string; companyId: string; private: boolean; score: number };
 export type Answer = {
   q: string; mode: 'meaning' | 'words'; count: number; /** Every entry that matched; `count` is at most 30 of them. */ total?: number; range: { from: string; to: string } | null; privateLeftOut: number;
   quotes: Quote[];

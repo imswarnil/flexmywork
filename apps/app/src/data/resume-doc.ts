@@ -14,13 +14,14 @@ export type SrcCompany = { id: string; name: string; role: string; start: string
 /** `role`, the dates, `summary` and `highlights` are there when the person filled them in on the Projects page. Pictures are never read: a resume prints none. */
 export type SrcProject = { id: string; name: string; companyId?: string; about: string; links: string[]; tech: string[]; role?: string; start?: string; end?: string; summary?: string; highlights?: string[] };
 /** A log entry that may be shown to others. Private entries never get this far. */
-export type SrcEntry = { id: string; date: string; text: string; kind: Kind; projectId?: string; tags: string[]; skills: string[] };
+/** `date` is empty for an entry read from a resume: it has no day of its own. */
+export type SrcEntry = { id: string; date: string; text: string; kind: Kind; projectId?: string; companyId?: string; tags: string[]; skills: string[] };
 export type SrcSkill = { id: string; name: string; level?: string };
 export type SrcSchool = { school: string; degree: string; start: string; end: string };
 export type Source = {
   name: string; headline: string; place: string; about: string; links: string[];
   companies: SrcCompany[]; projects: SrcProject[]; skills: string[]; skillRows: SrcSkill[]; entries: SrcEntry[];
-  education?: SrcSchool[];
+  education?: SrcSchool[]; languages?: string[]; certificates?: string[];
   /** How many entries were left out because they are private. */
   privateCount: number;
 };
@@ -57,7 +58,10 @@ export type Design = {
   size: number; line: number; margin: number; gap: number;
   dates: DateFormat; bullets: BulletStyle; icons: boolean; monogram: boolean;
 };
-export type Doc = { id: string; name: string; updatedAt: number; header: Header; sections: Sec[]; design: Design };
+/** The job a version was made for. Its words are kept so the match can be seen again. */
+export type ForJob = { id?: string; title: string; company: string; text: string; asks?: string[] };
+/** `v` is the shape: 2 since the looks were redrawn. An older one is brought up to date when it is read. */
+export type Doc = { id: string; name: string; updatedAt: number; header: Header; sections: Sec[]; design: Design; job?: ForJob; v?: number };
 /** What is picked on the page: a section (`sec` is "header" for the top of the page), a job in it, or one line. */
 export type Sel = { sec: string; item?: string; line?: string };
 
@@ -105,22 +109,29 @@ export const fontsOf = (id: string) => { const p = pairing(id); return { head: f
 
 // ---- Looks ----
 
-export type Theme = { id: ThemeId; name: string; says: string; columns: 1 | 2; side?: 'left' | 'right'; set: Partial<Design> };
+/** How the head of a job is set: title over company, company over title, all on one line, or dates in a column of their own. */
+export type HeadStyle = 'stack' | 'org' | 'line' | 'left';
+export type Theme = { id: ThemeId; name: string; says: string; columns: 1 | 2; side?: 'left' | 'right'; head: HeadStyle; set: Partial<Design> };
 export const THEMES: Theme[] = [
-  { id: 'classic', name: 'Classic', says: 'One column, centred name, ruled headings.', columns: 1, set: { fonts: 'classic', accent: '#14161a', bullets: 'dot', size: 10.5, line: 1.38, margin: 18, gap: 13 } },
-  { id: 'modern', name: 'Modern', says: 'Two columns: work on the left, the rest beside it.', columns: 2, side: 'right', set: { fonts: 'studio', accent: '#c2410c', bullets: 'dot', size: 9.5, line: 1.42, margin: 14, gap: 13 } },
-  { id: 'sidebar', name: 'Sidebar', says: 'A coloured band down the left holds who you are.', columns: 2, side: 'left', set: { fonts: 'plain', accent: '#1d3a4a', bullets: 'dot', size: 9.5, line: 1.42, margin: 14, gap: 13 } },
-  { id: 'compact', name: 'Compact', says: 'Headings in the margin. Fits a long career on one page.', columns: 1, set: { fonts: 'calm', accent: '#2456c9', bullets: 'dot', size: 9, line: 1.32, margin: 13, gap: 9 } },
-  { id: 'editorial', name: 'Editorial', says: 'Serif, generous, like a printed page.', columns: 1, set: { fonts: 'editorial', accent: '#8a1c3c', bullets: 'dash', size: 10, line: 1.46, margin: 20, gap: 15 } },
-  { id: 'mono', name: 'Technical', says: 'Monospace, like a well kept readme.', columns: 1, set: { fonts: 'mono', accent: '#0f766e', bullets: 'dash', size: 10, line: 1.45, margin: 16, gap: 13 } },
-  { id: 'bold', name: 'Bold header', says: 'A full-width band of colour with your name on it.', columns: 2, side: 'right', set: { fonts: 'bold', accent: '#2456c9', bullets: 'square', size: 9.5, line: 1.42, margin: 14, gap: 13 } },
-  { id: 'minimal', name: 'Minimal', says: 'No rules, no colour. Only the words.', columns: 1, set: { fonts: 'warm', accent: '#475569', bullets: 'none', size: 10, line: 1.5, margin: 22, gap: 16 } },
-  { id: 'timeline', name: 'Timeline', says: 'Dates down the left, joined by a line.', columns: 1, set: { fonts: 'technical', accent: '#0f766e', bullets: 'dot', size: 9.5, line: 1.42, margin: 16, gap: 14 } },
-  { id: 'executive', name: 'Executive', says: 'Centred small capitals between fine rules.', columns: 1, set: { fonts: 'calm', accent: '#1e2a5a', bullets: 'dot', size: 10, line: 1.4, margin: 19, gap: 14 } },
-  { id: 'duo', name: 'Duo', says: 'A soft tinted column on the left for the short facts.', columns: 2, side: 'left', set: { fonts: 'warm', accent: '#2f6b3a', bullets: 'dot', size: 9.5, line: 1.44, margin: 14, gap: 13 } },
-  { id: 'cards', name: 'Cards', says: 'Each section in its own soft box, headings as labels.', columns: 2, side: 'right', set: { fonts: 'plain', accent: '#6d3fb0', bullets: 'dot', size: 9.3, line: 1.4, margin: 12, gap: 9 } },
-  { id: 'swiss', name: 'Swiss', says: 'A heavy rule, a large name, a strict grid.', columns: 1, set: { fonts: 'bold', accent: '#c2410c', bullets: 'square', size: 9.5, line: 1.4, margin: 16, gap: 14 } },
+  { id: 'classic', name: 'Classic', says: 'Centred serif with ruled headings. Law, finance, teaching.', columns: 1, head: 'org', set: { fonts: 'classic', accent: '#14161a', bullets: 'dot', size: 10.5, line: 1.36, margin: 19, gap: 14 } },
+  { id: 'modern', name: 'Modern', says: 'Work on the left, the short facts beside it.', columns: 2, side: 'right', head: 'stack', set: { fonts: 'studio', accent: '#c2410c', bullets: 'dot', size: 10, line: 1.42, margin: 16, gap: 16 } },
+  { id: 'swiss', name: 'Margin', says: 'A large name, headings standing in the margin.', columns: 1, head: 'stack', set: { fonts: 'bold', accent: '#c2410c', bullets: 'dash', size: 10, line: 1.42, margin: 18, gap: 16 } },
+  { id: 'minimal', name: 'Minimal', says: 'No rules, no colour. Only good spacing.', columns: 1, head: 'line', set: { fonts: 'plain', accent: '#475569', bullets: 'dot', size: 10, line: 1.5, margin: 22, gap: 18 } },
+  { id: 'sidebar', name: 'Sidebar', says: 'A dark band holds who you are and what you know.', columns: 2, side: 'left', head: 'stack', set: { fonts: 'plain', accent: '#1d3a4a', bullets: 'dot', size: 10, line: 1.42, margin: 14, gap: 16 } },
+  { id: 'executive', name: 'Executive', says: 'Centred small capitals between fine rules.', columns: 1, head: 'org', set: { fonts: 'calm', accent: '#1e2a5a', bullets: 'dot', size: 10.5, line: 1.4, margin: 20, gap: 16 } },
+  { id: 'timeline', name: 'Timeline', says: 'Dates down the left, joined by a line.', columns: 1, head: 'left', set: { fonts: 'technical', accent: '#0f766e', bullets: 'dot', size: 10, line: 1.42, margin: 17, gap: 16 } },
+  { id: 'bold', name: 'Bold header', says: 'Your name on a full band of colour.', columns: 2, side: 'right', head: 'stack', set: { fonts: 'bold', accent: '#2456c9', bullets: 'square', size: 10, line: 1.42, margin: 16, gap: 16 } },
+  { id: 'editorial', name: 'Editorial', says: 'A large serif name and roomy text, like a printed page.', columns: 1, head: 'stack', set: { fonts: 'editorial', accent: '#8a1c3c', bullets: 'dash', size: 10.5, line: 1.46, margin: 22, gap: 18 } },
+  { id: 'compact', name: 'Compact', says: 'Dense and tidy. A long career on one page.', columns: 1, head: 'line', set: { fonts: 'calm', accent: '#2456c9', bullets: 'dot', size: 9.5, line: 1.3, margin: 14, gap: 10 } },
+  { id: 'duo', name: 'Duo', says: 'Your name across the top, a soft tinted column below.', columns: 2, side: 'left', head: 'stack', set: { fonts: 'warm', accent: '#2f6b3a', bullets: 'dot', size: 10, line: 1.44, margin: 16, gap: 16 } },
+  { id: 'cards', name: 'Banded', says: 'Each heading on a soft strip across the page.', columns: 1, head: 'stack', set: { fonts: 'calm', accent: '#6d3fb0', bullets: 'dot', size: 10, line: 1.42, margin: 17, gap: 14 } },
+  { id: 'mono', name: 'Technical', says: 'One typewriter face, dates in their own column.', columns: 1, head: 'left', set: { fonts: 'mono', accent: '#0f766e', bullets: 'dash', size: 10, line: 1.45, margin: 17, gap: 15 } },
 ];
+/** The size, line height, margin and gap each look had before it was redrawn: a resume still on these takes the new ones. */
+const FIRST_SETS: Record<ThemeId, [number, number, number, number]> = {
+  classic: [10.5, 1.38, 18, 13], modern: [9.5, 1.42, 14, 13], sidebar: [9.5, 1.42, 14, 13], compact: [9, 1.32, 13, 9], editorial: [10, 1.46, 20, 15], mono: [10, 1.45, 16, 13], bold: [9.5, 1.42, 14, 13],
+  minimal: [10, 1.5, 22, 16], timeline: [9.5, 1.42, 16, 14], executive: [10, 1.4, 19, 14], duo: [9.5, 1.44, 14, 13], cards: [9.3, 1.4, 12, 9], swiss: [9.5, 1.4, 16, 14],
+};
 export const themeOf = (id: ThemeId) => THEMES.find((t) => t.id === id) ?? THEMES[0];
 export const ACCENT_PRESETS = [
   { name: 'Ink', color: '#14161a' }, { name: 'Graphite', color: '#2f3640' }, { name: 'Slate', color: '#475569' }, { name: 'Navy', color: '#1e2a5a' },
@@ -179,7 +190,7 @@ export function showDate(ym: string, fmt: DateFormat): string {
 }
 export function showRange(item: Pick<Item, 'start' | 'end'>, fmt: DateFormat): string {
   const a = showDate(item.start, fmt), b = item.end ? showDate(item.end, fmt) : item.start ? 'Present' : '';
-  return a && b ? (a === b ? a : `${a} to ${b}`) : a || b;
+  return a && b ? (a === b ? a : `${a} – ${b}`) : a || b;
 }
 /** "2026-03-03" as "3 Mar", with the year when it is not this year. */
 export function traceDay(date: string): string {
@@ -234,32 +245,32 @@ const said = (text: string | undefined) => !!text && plain(text).trim() !== '';
 /** How the lines of a section are drawn. */
 export type ListShape = 'lines' | 'tags' | 'groups' | 'bars' | 'rows' | 'links' | 'tiles' | 'facts';
 export type KindGroup = 'Basics' | 'Work' | 'Proof' | 'About you' | 'Blocks';
-/** `ph` are the examples shown in grey where nothing is written yet. They are never printed. */
+/** `ph` are the short prompts shown where a person is about to type. They are never printed. */
 export type KindInfo = {
   title: string; says: string; icon: string; group: KindGroup; side?: boolean; text?: boolean; items?: boolean; list?: ListShape;
   variants?: { id: string; label: string; list: ListShape }[];
-  ph: { text?: string; title?: string; org?: string; line?: string[]; label?: string[] };
+  ph: { text?: string; title?: string; org?: string };
 };
 export const KINDS: Record<SectionKind, KindInfo> = {
-  summary: { title: 'Summary', says: 'A few lines about you', icon: 'align-left', group: 'Basics', text: true, ph: { text: 'Example: Backend engineer who likes slow queries and clear handovers. Write a few lines about you, in your own words.' } },
-  experience: { title: 'Experience', says: 'Where you have worked', icon: 'briefcase', group: 'Work', items: true, ph: { title: 'Job title', org: 'Company', line: ['Example: Moved the billing job to a queue, so it ends before the morning.'] } },
-  projects: { title: 'Projects', says: 'What you built at work', icon: 'folder', group: 'Work', items: true, ph: { title: 'Project', org: 'Your part, or the company', line: ['Example: What it does and what you did on it.'] } },
-  side: { title: 'Side projects', says: 'What you built on your own', icon: 'coffee', group: 'Work', items: true, ph: { title: 'Project', org: 'Your part', line: ['Example: An uptime checker with a status page you can host as plain files.'] } },
-  opensource: { title: 'Open source', says: 'Code you gave away', icon: 'git-branch', group: 'Work', items: true, ph: { title: 'Project or library', org: 'Maintainer, or contributor', line: ['Example: Fixed how retries back off under load.'] } },
-  volunteering: { title: 'Volunteering', says: 'Unpaid work that counts', icon: 'heart', group: 'Work', items: true, ph: { title: 'What you did', org: 'Who for', line: ['Example: Taught a weekend class on writing a first program.'] } },
-  skills: { title: 'Skills', says: 'As tags, in groups, or with bars', icon: 'zap', group: 'Basics', side: true, list: 'tags', variants: [{ id: 'tags', label: 'Tags', list: 'tags' }, { id: 'groups', label: 'Groups', list: 'groups' }, { id: 'bars', label: 'Bars', list: 'bars' }], ph: { line: ['Example: TypeScript', 'Example: PostgreSQL', 'Example: Code review'], label: ['Example: Languages', 'Example: Databases', 'Example: With people'] } },
-  education: { title: 'Education', says: 'Degrees and courses', icon: 'book', group: 'Basics', side: true, items: true, ph: { title: 'Degree or course', org: 'School', line: ['Example: Final year project on route planning.'] } },
-  certificates: { title: 'Certificates', says: 'Certificates and training', icon: 'check-circle', group: 'Proof', side: true, list: 'lines', ph: { line: ['Example: Cloud architecture, instructor-led', 'Example: Database internals, online course'] } },
-  awards: { title: 'Awards', says: 'What you were recognised for', icon: 'award', group: 'Proof', items: true, ph: { title: 'Award', org: 'Who gave it', line: ['Example: For the faster booking page.'] } },
-  publications: { title: 'Publications', says: 'Articles, papers and books', icon: 'book-open', group: 'Proof', items: true, ph: { title: 'Title', org: 'Where it was published', line: ['Example: One line on what it covers.'] } },
-  talks: { title: 'Talks', says: 'Where you have spoken', icon: 'mic', group: 'Proof', items: true, ph: { title: 'Talk', org: 'Event', line: ['Example: One line on what it was about.'] } },
-  achievements: { title: 'Key achievements', says: 'Numbers you typed, as tiles or lines', icon: 'trending-up', group: 'Proof', list: 'tiles', variants: [{ id: 'tiles', label: 'Tiles', list: 'tiles' }, { id: 'lines', label: 'Lines', list: 'lines' }], ph: { line: ['Example: 240 ms', 'Example: 4 teams', 'Example: 25 min'], label: ['Example: what the number counts', 'Example: who used it', 'Example: how long it takes now'] } },
-  languages: { title: 'Languages', says: 'What you speak, and how well', icon: 'globe', group: 'About you', side: true, list: 'rows', ph: { line: ['Example: English', 'Example: Portuguese'], label: ['Example: Fluent', 'Example: Conversational'] } },
-  interests: { title: 'Interests', says: 'What you do away from work', icon: 'compass', group: 'About you', side: true, list: 'tags', ph: { line: ['Example: Trail running', 'Example: Film photography', 'Example: Chess'] } },
-  links: { title: 'Links', says: 'Where to find your work', icon: 'link', group: 'About you', side: true, list: 'links', ph: { line: ['Example: github.com/yourname', 'Example: yoursite.example'], label: ['Example: Code', 'Example: Writing'] } },
-  references: { title: 'References', says: 'On request, or named', icon: 'users', group: 'About you', side: true, text: true, ph: { text: 'Example: Available on request.' } },
-  custom: { title: 'Text block', says: 'Anything else, in your words', icon: 'type', group: 'Blocks', text: true, list: 'lines', ph: { text: 'Write here.', line: ['A line in your own words'] } },
-  facts: { title: 'At a glance', says: 'Short facts in two columns', icon: 'grid', group: 'Blocks', list: 'facts', ph: { label: ['Example: Based in', 'Example: Works in', 'Example: Notice', 'Example: Open to'], line: ['Example: Lisbon', 'Example: English, Hindi', 'Example: One month', 'Example: Remote or hybrid'] } },
+  summary: { title: 'Summary', says: 'A few lines about you', icon: 'align-left', group: 'Basics', text: true, ph: { text: 'Who you are, what you do best and what you want next. Two or three lines.' } },
+  experience: { title: 'Experience', says: 'Where you have worked', icon: 'briefcase', group: 'Work', items: true, ph: { title: 'Job title', org: 'Company' } },
+  projects: { title: 'Projects', says: 'What you built at work', icon: 'folder', group: 'Work', items: true, ph: { title: 'Project', org: 'Your part, or the company' } },
+  side: { title: 'Side projects', says: 'What you built on your own', icon: 'coffee', group: 'Work', items: true, ph: { title: 'Project', org: 'Your part' } },
+  opensource: { title: 'Open source', says: 'Code you gave away', icon: 'git-branch', group: 'Work', items: true, ph: { title: 'Project or library', org: 'Maintainer, or contributor' } },
+  volunteering: { title: 'Volunteering', says: 'Unpaid work that counts', icon: 'heart', group: 'Work', items: true, ph: { title: 'What you did', org: 'Who for' } },
+  skills: { title: 'Skills', says: 'As tags, in groups, or with bars', icon: 'zap', group: 'Basics', side: true, list: 'tags', variants: [{ id: 'tags', label: 'Tags', list: 'tags' }, { id: 'groups', label: 'Groups', list: 'groups' }, { id: 'bars', label: 'Bars', list: 'bars' }], ph: {  } },
+  education: { title: 'Education', says: 'Degrees and courses', icon: 'book', group: 'Basics', side: true, items: true, ph: { title: 'Degree or course', org: 'School' } },
+  certificates: { title: 'Certificates', says: 'Certificates and training', icon: 'check-circle', group: 'Proof', side: true, list: 'lines', ph: {  } },
+  awards: { title: 'Awards', says: 'What you were recognised for', icon: 'award', group: 'Proof', items: true, ph: { title: 'Award', org: 'Who gave it' } },
+  publications: { title: 'Publications', says: 'Articles, papers and books', icon: 'book-open', group: 'Proof', items: true, ph: { title: 'Title', org: 'Where it was published' } },
+  talks: { title: 'Talks', says: 'Where you have spoken', icon: 'mic', group: 'Proof', items: true, ph: { title: 'Talk', org: 'Event' } },
+  achievements: { title: 'Key achievements', says: 'Numbers you typed, as tiles or lines', icon: 'trending-up', group: 'Proof', list: 'tiles', variants: [{ id: 'tiles', label: 'Tiles', list: 'tiles' }, { id: 'lines', label: 'Lines', list: 'lines' }], ph: {  } },
+  languages: { title: 'Languages', says: 'What you speak, and how well', icon: 'globe', group: 'About you', side: true, list: 'rows', ph: {  } },
+  interests: { title: 'Interests', says: 'What you do away from work', icon: 'compass', group: 'About you', side: true, list: 'tags', ph: {  } },
+  links: { title: 'Links', says: 'Where to find your work', icon: 'link', group: 'About you', side: true, list: 'links', ph: {  } },
+  references: { title: 'References', says: 'On request, or named', icon: 'users', group: 'About you', side: true, text: true, ph: { text: 'Available on request.' } },
+  custom: { title: 'Text block', says: 'Anything else, in your words', icon: 'type', group: 'Blocks', text: true, list: 'lines', ph: { text: 'Write here.' } },
+  facts: { title: 'At a glance', says: 'Short facts in two columns', icon: 'grid', group: 'Blocks', list: 'facts', ph: {  } },
   divider: { title: 'Divider', says: 'A fine line across the column', icon: 'minus', group: 'Blocks', ph: {} },
   spacer: { title: 'Spacer', says: 'Empty room, as tall as you like', icon: 'maximize-2', group: 'Blocks', ph: {} },
 };
@@ -299,7 +310,7 @@ export function entriesFor(source: Source, ref: Item['ref']): SrcEntry[] {
   if (!ref) return [];
   if (ref.kind === 'project') return source.entries.filter((e) => e.projectId === ref.id);
   const mine = new Set(source.projects.filter((p) => p.companyId === ref.id).map((p) => p.id));
-  return source.entries.filter((e) => e.projectId && mine.has(e.projectId));
+  return source.entries.filter((e) => e.companyId === ref.id || (e.projectId && mine.has(e.projectId)));
 }
 /** Every entry already on the resume, so the picker can say so. */
 export const usedEntries = (doc: Doc) => new Set(doc.sections.flatMap((s) => [...s.bullets, ...s.items.flatMap((i) => i.bullets)]).flatMap((b) => (b.from ? [b.from.id] : [])));
@@ -320,6 +331,7 @@ export function projectItem(p: SrcProject, source: Source): Item {
  *  there is any, and otherwise with empty places that show an example in grey until they are typed in. */
 export function makeSection(kind: SectionKind, source: Source): Sec {
   const s = section(kind);
+  if (kind === 'achievements') s.variant = 'lines';
   const empties = (n: number) => Array.from({ length: n }, () => bullet());
   const one = () => [item({ bullets: empties(1) })];
   if (kind === 'summary') s.text = source.about.trim();
@@ -339,7 +351,12 @@ export function makeSection(kind: SectionKind, source: Source): Sec {
   else if (kind === 'references') s.text = 'Available on request.';
   else if (kind === 'facts') s.bullets = empties(4);
   else if (kind === 'achievements' || kind === 'interests') s.bullets = empties(3);
-  else if (kind === 'certificates' || kind === 'languages') s.bullets = empties(2);
+  else if (kind === 'certificates') { s.bullets = (source.certificates ?? []).map((t) => bullet(t)); if (!s.bullets.length) s.bullets = empties(2); }
+  else if (kind === 'languages') {
+    // "Portuguese (basic)" is a language and how well it is spoken.
+    s.bullets = (source.languages ?? []).map((t) => { const m = /^(.+?)\s*\((.+)\)$/.exec(t.trim()); return m ? { ...bullet(m[1]), label: m[2] } : bullet(t); });
+    if (!s.bullets.length) s.bullets = empties(2);
+  }
   else if (kind === 'spacer') s.size = 18;
   else if (KINDS[kind].items) s.items = one();
   return s;
@@ -367,9 +384,11 @@ export function numbersIn(doc: Doc): { number: string; line: string }[] {
 
 // ---- Starting points ----
 
-const header = (source: Source): Header => ({ name: source.name, title: source.headline, contact: [source.place, ...source.links].filter((t) => t.trim()).map((t) => bullet(t)) });
+// Under the name goes what they do in a few words: their own line when it is short, else the role they hold now.
+const role = (source: Source) => { const own = source.headline.trim(); return own && own.length <= 60 ? own : source.companies.find((c) => !c.end)?.role || source.companies[0]?.role || own; };
+const header = (source: Source): Header => ({ name: source.name, title: role(source), contact: [source.place, ...source.links].filter((t) => t.trim()).map((t) => bullet(t)) });
 
-/** An empty resume with the usual sections, ready to be typed into. Only the person's name is filled in. */
+/** An empty resume with the usual sections, ready to be typed into. Only who the person is comes filled in. */
 export function blankDoc(source: Source, theme: ThemeId = 'classic', name = 'Untitled resume'): Doc {
   const exp = section('experience');
   exp.items = [item({ bullets: [bullet(), bullet()] })];
@@ -377,18 +396,25 @@ export function blankDoc(source: Source, theme: ThemeId = 'classic', name = 'Unt
   skills.bullets = [bullet(), bullet(), bullet()];
   const edu = section('education');
   edu.items = [item()];
-  return { id: newId('r'), name, updatedAt: Date.now(), design: designFor(theme), header: { name: source.name, title: '', contact: [] }, sections: [section('summary'), exp, skills, edu] };
+  return { id: newId('r'), name, updatedAt: Date.now(), design: designFor(theme), header: { ...header(source), contact: source.place || source.links.length ? header(source).contact : [bullet()] }, sections: [section('summary'), exp, skills, edu], v: 2 };
+}
+
+/** The entries that say the most, in the order they were given: those with a number first, then those of a readable length. */
+function bestOf(entries: SrcEntry[], n: number): SrcEntry[] {
+  const worth = (e: SrcEntry) => (/\d/.test(e.text) ? 2 : 0) + (e.text.length > 40 && e.text.length < 200 ? 1 : 0) + (e.kind === 'shipped' ? 1 : 0);
+  const best = new Set([...entries].sort((a, b) => worth(b) - worth(a)).slice(0, n));
+  return entries.filter((e) => best.has(e));
 }
 
 /** A resume filled from what the person has saved: their profile, companies, projects, skills, and for
- *  each job its newest log entries, word for word. `perJob` is how many entries each job starts with. */
+ *  each job the log entries that say the most, word for word. `perJob` is how many entries each job starts with. */
 export function docFromLog(source: Source, theme: ThemeId = 'modern', name = 'From my log', perJob = 4): Doc {
   const summary = section('summary');
   summary.text = source.about.trim();
   const work = section('experience');
   work.items = source.companies.map((c) => {
     const it = companyItem(c);
-    it.bullets = entriesFor(source, it.ref).filter((e) => e.kind !== 'learned').slice(0, perJob).map(fromEntry);
+    it.bullets = bestOf(entriesFor(source, it.ref).filter((e) => e.kind !== 'learned'), perJob).map(fromEntry);
     return it;
   });
   const side = section('side');
@@ -400,10 +426,12 @@ export function docFromLog(source: Source, theme: ThemeId = 'modern', name = 'Fr
   const skills = section('skills');
   skills.bullets = source.skills.map((s) => bullet(s));
   const edu = makeSection('education', source);
-  const links = section('links');
-  links.bullets = source.links.map((l) => bullet(l));
-  const sections = [summary, work, side, skills, edu, links].filter((s) => s.kind === 'education' || s.kind === 'experience' || !isEmpty(s));
-  return { id: newId('r'), name, updatedAt: Date.now(), design: designFor(theme), header: header(source), sections };
+  const sections = [summary, work, side, skills, edu, makeSection('certificates', source), makeSection('languages', source)].filter((s) => s.kind === 'education' || s.kind === 'experience' || !isEmpty(s));
+  return { id: newId('r'), name, updatedAt: Date.now(), design: designFor(theme), header: header(source), sections, v: 2 };
+}
+/** A version of a resume for one job, named after it. */
+export function versionFor(doc: Doc, job: ForJob): Doc {
+  return { ...copy(doc), id: newId('r'), name: [job.title, job.company].map((t) => t.trim()).filter(Boolean).join(', ') || 'For a job', updatedAt: Date.now(), job };
 }
 
 // ---- Changes that need care ----
@@ -566,6 +594,8 @@ export function toText(doc: Doc): string {
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
+/** What the file is called: whose it is, then which one. "Asha Rao, Staff Engineer". */
+export const printName = (doc: Doc) => [plain(doc.header.name).trim(), /^(untitled|from my log|general)\b/i.test(doc.name) ? 'resume' : doc.name.trim()].filter(Boolean).join(', ').replace(/[\\/:*?"<>|]+/g, ' ') || 'Resume';
 export const fileName = (doc: Doc) => (doc.name.trim() || 'resume').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'resume';
 
 // ---- Where a person's resumes live, with undo ----
@@ -620,12 +650,16 @@ type Kept = { list: Doc[]; openId: string | null; remote: Record<string, Link>; 
 export function wholeDoc(d: unknown): Doc | null {
   const x = d as Partial<Doc> | null;
   if (!x || typeof x !== 'object' || !x.header || !Array.isArray(x.sections)) return null;
-  const kinds = new Set<string>(SECTION_KINDS);
+  const kinds = new Set<string>(SECTION_KINDS), theme = THEMES.some((t) => t.id === x.design?.theme) ? x.design!.theme : 'classic', was = { ...x.design } as Partial<Design>;
+  // The looks were redrawn at new sizes. Whatever the person had not changed moves with its look.
+  if (!x.v) { const [size, line, margin, gap] = FIRST_SETS[theme]; if (was.size === size) delete was.size; if (was.line === line) delete was.line; if (was.margin === margin) delete was.margin; if (was.gap === gap) delete was.gap; }
+  const job = x.job && typeof x.job === 'object' ? { id: x.job.id, title: x.job.title ?? '', company: x.job.company ?? '', text: x.job.text ?? '', asks: Array.isArray(x.job.asks) ? x.job.asks : undefined } : undefined;
   return {
+    v: 2, ...(job && { job }),
     id: typeof x.id === 'string' && x.id ? x.id : newId('r'), name: typeof x.name === 'string' ? x.name : 'Resume', updatedAt: Number(x.updatedAt) || Date.now(),
     header: { name: x.header.name ?? '', title: x.header.title ?? '', contact: Array.isArray(x.header.contact) ? x.header.contact : [] },
     sections: x.sections.filter((s) => s && kinds.has(s.kind)).map((s) => ({ ...s, title: s.title ?? '', text: s.text ?? '', items: (s.items ?? []).map((i) => ({ ...i, bullets: i.bullets ?? [] })), bullets: s.bullets ?? [], column: s.column === 'side' ? 'side' : 'main' })),
-    design: { ...designFor(x.design?.theme ?? 'classic'), ...x.design },
+    design: { ...designFor(theme), ...was, theme },
   };
 }
 

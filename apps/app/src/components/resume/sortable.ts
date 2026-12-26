@@ -5,6 +5,8 @@
 // place is shown with an upright line. `dragNew` is for a tile in the library: it follows the pointer
 // and lands in any list that `accepts` it. Works with a mouse, a finger and the keyboard: arrow up
 // and down move a row one place, left and right move it to the other list.
+import './sortable.css';
+
 import type { KeyboardEvent as ReactKey, PointerEvent as ReactPointer } from 'react';
 
 /** `list` is the list the row ends in; `beforeId` is the row it now stands before, or null for the end. */
@@ -85,9 +87,10 @@ function eatClick() {
   setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 80);
 }
 
-export function startDrag(e: ReactPointer<HTMLElement>, group: string, onMove: Move) {
+/** `of` is the row, for a grip that is not drawn inside it. */
+export function startDrag(e: ReactPointer<HTMLElement>, group: string, onMove: Move, of?: HTMLElement | null) {
   if (e.button !== 0) return;
-  const row = e.currentTarget.closest<HTMLElement>(`[data-sort-id][data-sort-group="${group}"]`);
+  const row = of ?? e.currentTarget.closest<HTMLElement>(`[data-sort-id][data-sort-group="${group}"]`);
   const home = row?.closest<HTMLElement>('[data-sort-list]');
   if (!row || !home) return;
   e.preventDefault();
@@ -206,9 +209,9 @@ export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; l
 }
 
 /** `across` lets the left and right arrows move the row to the list beside its own (the two columns). */
-export function keyMove(e: ReactKey<HTMLElement>, group: string, onMove: Move, across = true) {
+export function keyMove(e: ReactKey<HTMLElement>, group: string, onMove: Move, across = true, of?: HTMLElement | null) {
   if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-  const row = e.currentTarget.closest<HTMLElement>(`[data-sort-id][data-sort-group="${group}"]`);
+  const row = of ?? e.currentTarget.closest<HTMLElement>(`[data-sort-id][data-sort-group="${group}"]`);
   const list = row?.closest<HTMLElement>('[data-sort-list]');
   if (!row || !list) return;
   e.preventDefault();

@@ -1,6 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import { shipped } from '../data/board';
+import '../styles/blocks.css';
 const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 <Page icon="doc" title="Flexmywork changelog: what has shipped, newest first" description="Every change shipped on Flexmywork, the open source work log, newest first, with dates. See the roadmap for what is being built now and what comes next." path="/changelog" kicker="Changelog" heading="What shipped." lede="Newest first. What comes next is on the roadmap." crumbs={[['Home', '/'], ['Changelog', '/changelog']]}>
@@ -17,25 +18,26 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB'
 </Page>
 
 <script>
+  import { el, day, labels, picture } from '../lib/board-view';
+  import { videoFigure, wireVideos } from '../lib/video';
+  wireVideos();
   // The entries as saved in the admin console, when there are any. Built with text nodes only.
   fetch('/api/board').then((r) => r.json()).then((d) => {
     const list = d?.board?.changelog;
     if (!list?.length) return;
-    const el = (tag: string, text?: string) => { const n = document.createElement(tag); if (text) n.textContent = text; return n; };
-    const TAGS: Record<string, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
     document.querySelector('[data-log]')!.replaceChildren(...list.map((s: any) => {
-      const li = el('li'), time = el('time', new Date(s.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })) as HTMLTimeElement, ul = el('ul');
+      const li = el('li'), time = el('time', day(s.date, true)), ul = el('ul');
       li.id = s.id; time.dateTime = s.date; ul.append(...(s.points || []).map((p: string) => el('li', p)));
-      const head = el('div'); head.className = 'log-head'; head.append(time);
-      for (const t of Array.isArray(s.tags) ? s.tags : []) if (TAGS[t]) { const b = el('span', TAGS[t]); b.className = 'log-tag'; head.append(b); }
-      li.append(head, el('h2', s.title), ul);
+      const head = el('div', '', 'log-head'), title = String(s.title || ''); head.append(time, ...labels(s.tags));
+      li.append(head, el('h2', title));
+      // a video uses the cover as its poster; alone, the cover is a picture
+      const video = videoFigure(s.video, title, s.cover), cover = video ? null : picture(s.cover, '', 'log-cover');
+      if (cover) li.append(cover);
+      li.append(ul);
+      if (video) li.append(video);
       // pictures, screenshots and GIFs from our own library only; anything else is left out
-      const pics = (Array.isArray(s.pictures) ? s.pictures : []).filter((p: any) => typeof p?.url === 'string' && /^https:\/\/flexmywork\.com\/media\/[A-Za-z0-9/_.-]+$/.test(p.url) && !p.url.includes('..'));
-      if (pics.length) {
-        const box = el('div'); box.className = 'log-pics';
-        box.append(...pics.map((p: any) => { const img = el('img') as HTMLImageElement; img.src = p.url; img.alt = typeof p.alt === 'string' ? p.alt : ''; img.loading = 'lazy'; img.decoding = 'async'; return img; }));
-        li.append(box);
-      }
+      const pics = (Array.isArray(s.pictures) ? s.pictures : []).map((p: any) => picture(p?.url, typeof p?.alt === 'string' ? p.alt : '')).filter((p: any) => p !== null);
+      if (pics.length) { const box = el('div', '', 'log-pics'); box.append(...pics); li.append(box); }
       return li;
     }));
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -43,13 +45,15 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB'
 </script>
 
 <style is:global>
+  .prose .log { list-style: none; padding: 0; }
   .log { list-style: none; padding: 0; margin: 0 0 2rem; border-left: 2px solid var(--line); }
   .log > li { position: relative; padding: 0 0 2rem 1.5rem; scroll-margin-top: 6rem; }
   .log > li::before { content: ''; position: absolute; left: -0.45rem; top: 0.35rem; width: 0.75rem; height: 0.75rem; border-radius: 99px; background: #ff5a1f; }
   .log time { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
   .log h2 { margin: 0.2rem 0 0.5rem; }
   .log-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-  .log-tag { border: 1px solid var(--line); border-radius: 99px; padding: 0.05rem 0.55rem; font-size: 0.72rem; font-weight: 600; }
+  .log-cover { display: block; width: 100%; height: auto; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: 1rem; }
+  .log .video { margin-top: 1rem; }
   .log-pics { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-top: 1rem; }
   .log-pics img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.75rem; }
 </style>

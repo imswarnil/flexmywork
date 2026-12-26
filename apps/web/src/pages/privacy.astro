@@ -1,44 +1,52 @@
 ---
 import Page from '../layouts/Page.astro';
 ---
-<Page icon="legal" title="Privacy at Flexmywork: what we collect and how to remove it" description="What Flexmywork collects while it is a waitlist, what we use it for, where it is kept, who it is shared with, and how to have your details removed." path="/privacy" crumbs={[['Home', '/'], ['Privacy', '/privacy']]} kicker="Legal" heading="Privacy" lede="What this site collects, where it is kept and how to have it removed. In plain words." updated="25 December 2026" toc>
-  <p>Flexmywork is not open yet. Today this site is a waitlist, so it collects very little. This page says exactly what, in plain words. It will be rewritten before the product opens, and people on the list will be told.</p>
+<Page icon="legal" title="Privacy at Flexmywork: what we collect and how to remove it" description="What Flexmywork collects while it is a waitlist, what we use it for, where it is kept, who it is shared with, and how to have your details removed." path="/privacy" crumbs={[['Home', '/'], ['Privacy', '/privacy']]} kicker="Legal" heading="Privacy" lede="What this site collects, where it is kept and how to have it removed. In plain words." updated="26 December 2026" toc>
+  <p>Flexmywork is not open yet. Today this site is a waitlist, so it collects little. This page says exactly what, in plain words. It will be rewritten before the product opens, and people on the list will be told.</p>
 
   <h2>What we collect</h2>
   <ul>
-    <li><strong>A count of visits</strong>: how many times the site was opened and how many pages are open now. It is only a number. Nothing about you or your device is kept with it. With it we count where a visit came from, as a name only, such as "google" or "instagram"; the address of the page you came from is not kept.</li>
-    <li><strong>How the site is used</strong>: which pages are opened, which buttons are pressed, the country you visit from and the kind of device. This goes to PostHog, a product analytics service, hosted in the United States. Until you say yes, it sets no cookies and stores nothing in your browser. Your email address, name and messages are never sent to it.</li>
-    <li><strong>A cookie, only if you press Allow</strong>: it lets PostHog recognise your browser when you come back, so one person counts once, and lets us replay a visit to find problems, with everything you type hidden. Google Analytics is loaded too, sets its own cookies, and shows us where visitors come from. If you press No thanks, no cookie is set and Google Analytics is never loaded. <button type="button" data-consent-open style="text-decoration:underline;font-weight:600">Change my choice</button></li>
-    <li><strong>Your email address</strong>, when you join the list, and the date you joined.</li>
+    <li><strong>Counts of visits, about nobody</strong>: how many times the site was opened, which pages, in what order, which of our buttons were pressed and at what hour. Also the country and region, the kind of device (phone, tablet or computer), and the name of the site a visit came from, such as "google". Each of these only adds one to a number. We cannot tell who it was, and we do not keep your network address, the name of your browser or the full address of the page you came from. A mark in the browser tab says that the visit was counted; it goes when you close the tab. We keep these numbers for 400 days.</li>
+    <li><strong>The same through PostHog</strong>, a product analytics service hosted in the United States: which pages are opened, which buttons are pressed, the country and the kind of device. Until you say yes, it sets no cookies and stores nothing in your browser. Your email address, name and messages are never sent to it.</li>
+    <li><strong>Your visits, only if you press Allow</strong>: we give your browser a random id and keep the steps of your visits under it: the pages you open, how long you stay on them, the buttons with a name that you press, the country, region and kind of device. Never what you type. When you join the list, write to us, pin a note or sign in to the app in that browser, we link those steps to your email address, so that we know what you were interested in when we write to you. A step is deleted after 90 days, and the summary 90 days after your last visit.</li>
+    <li><strong>Cookies, only if you press Allow</strong>: they let PostHog recognise your browser when you come back, and let us replay a visit to find problems, with everything you type hidden. Google Analytics is loaded too, sets its own cookies, and shows us where visitors come from. If you press No thanks, no cookie is set, no id is made and Google Analytics is never loaded. If you said yes before and press No thanks now, the id and those cookies are taken out of your browser, and the steps we kept under the id are deleted. <button type="button" data-consent-open style="text-decoration:underline;font-weight:600">Change my choice</button></li>
+    <li><strong>Your email address</strong>, when you join the list, and the date you joined. With it we keep the country, region and kind of device you joined from.</li>
     <li><strong>Your email choices</strong>: which kinds of email you asked for, and whether you unsubscribed.</li>
     <li><strong>A note in the guestbook</strong>, if you pin one: the text and, if you add one, a link to a GIF. The note is public. Your email address is never shown with it.</li>
     <li><strong>A typing score</strong>, if you save one from the game, with the name you typed.</li>
     <li><strong>A vote on the roadmap</strong>, if you press one: which card you voted for, kept with a scrambled form of your network address so that one visitor has one vote. The address itself is not stored and cannot be read back from it. That record deletes itself after six months.</li>
     <li><strong>A check that a person is sending a form</strong>: when you use a form on this site, Cloudflare Turnstile checks that a person is sending it, not a script. For that your browser talks to Cloudflare, which sees your network address and some facts about your browser. It sets no cookie that follows you around. We get only a yes or a no.</li>
-    <li><strong>A message</strong>, if you use the contact form: your name, your email address, what it is about and what you wrote. You join the list only if you tick the box.</li>
+    <li><strong>A message</strong>, if you use the contact form: your name, your email address, what it is about, what you wrote and our answers. It gets a number, so we can find it again. We also keep that you wrote to us, and the country, region and kind of device you wrote from. You join the list only if you tick the box.</li>
   </ul>
-  <p>That is all. There is no advertising on this site.</p>
+  <p>That is all. There is no advertising from other companies on this site.</p>
 
   <h2>In the app</h2>
   <p>The app at app.flexmywork.com is being opened to a few people first. If you have an account, this is what it keeps.</p>
   <ul>
     <li><strong>What you write</strong>: your profile, your work log, and the companies, projects, skills and jobs you add. Each person's rows are kept apart, and the app can reach only the rows of the person who is signed in.</li>
     <li><strong>A resume you import</strong>: the file is read in your browser and only its text is sent to us and kept, so you can pick what to add from it. A new import replaces the old one.</li>
-    <li><strong>Files you upload</strong>: project pictures, a profile picture and documents are kept in private, encrypted storage, in a folder that is yours alone. Nothing there is public, and a file is shown only to you. Removing a file deletes it. Resumes you build in the app and your goals are kept with your account too.</li>
+    <li><strong>Files you upload</strong>: project pictures, a profile picture and documents are kept in private, encrypted storage, in a folder that is yours alone. Nothing there is public, and a file is shown only to you, except a picture or resume you pick for your website: we make a public copy of it, and remove the copy when you take it off. Removing a file deletes it. Resumes you build in the app and your goals are kept with your account too.</li>
     <li><strong>A job link you paste</strong>: our server opens that one public page and keeps its text with the job. It does not sign in anywhere and does not follow other links.</li>
     <li><strong>Finding entries by meaning</strong>: when this is switched on, the text of an entry is sent to an Amazon service in the same account to be turned into numbers that make search work. Entries you mark private are never sent, and a company you mark confidential has its name left out.</li>
     <li><strong>Speaking an entry</strong>: the Speak button uses your browser's own speech recognition. In some browsers the browser maker turns the sound into words on its servers. We receive only the words, and only when you save.</li>
     <li><strong>A GIF on an entry</strong>: if you search for one, our server sends the word you typed to GIPHY and nothing else about you.</li>
-    <li><strong>How the app is used</strong>: which pages and features are used, as names only, such as "entry added". What you wrote, your name and your email address are never sent. It follows the same rule as this site: nothing is stored in your browser until you press Allow, and Google Analytics loads only after Allow.</li>
+    <li><strong>How the app is used</strong>: which pages and features are used, as names only, such as "entry added". What you wrote, your name and your email address are never sent. It follows the same rule as this site: we keep your steps, and Google Analytics loads, only after Allow. The app asks for itself, and you can change your answer on the Account page.</li>
+    <li><strong>That you use it</strong>: with your email address we keep when you made your account, when you last opened the app, on which days (the last 60), how many entries you have, the country, region and kind of device, and the name, headline and place from your profile. Never what an entry says. We use it to help you when you write to us, and to see whether the app is useful.</li>
+    <li><strong>Connecting Claude</strong> is your choice, and off until you do it. Claude then gets what it asks for in your chats: your profile, and the parts you leave on. Entries you mark private are left out unless you share them. Names of confidential companies, words on your own list, email addresses, phone numbers and long numbers are replaced first, though that cannot catch everything. What Claude receives is then handled by Anthropic under your own Claude account. We keep your choices, when Claude was last used and how many requests it made that day, not what was asked.</li>
+    <!-- For a lawyer to read before Pro opens: who answers for the payment data (Dodo Payments as seller of record), and how long it is kept. -->
+    <li><strong>Paying for Pro</strong>, once it is open: you pay on a page of Dodo Payments, which is the seller of record and keeps your payment details, name, address and receipts under its own privacy policy. We send it your email address, which plan you chose and a random account id. We get back that you paid, until when, and ids to find it again. We never see or keep your card number. Those facts stay until about 13 months after a plan has ended, for refunds and disputes, even if you delete your account; what you wrote does not.</li>
+    <li><strong>Your public page</strong>, if you publish one: only what you chose is on it. We count how often it is opened, asked and written to, as numbers, and keep the questions it could not answer for 90 days, without who asked, so that you can answer them.</li>
+    <li><strong>Writing to someone from their public page</strong>: we keep your name, email address, company if you give it, and what you both wrote, and show it to that person. We use your address only to tell you that they answered, when that is switched on, and you can stop it. A scrambled form of your network address limits how much one visitor can send. The talk deletes itself after a year with nothing new, or when that person removes it. To have it deleted sooner, write to us.</li>
     <li><strong>Guest mode</strong> shows a made-up person. Nothing you write there is sent or saved.</li>
   </ul>
-  <p>On the Account page you can download everything you saved, or delete it all.</p>
+  <p>On the Account page you can download everything you saved, or delete it all. Deleting your account also takes these facts and your steps in the app away from your email address. If you are on the list, or wrote to us, your email address stays for that until you ask us to remove it.</p>
 
   <h2>What we use it for</h2>
   <ul>
     <li>To send you the emails you asked for: a welcome email, and updates about the product.</li>
     <li>To show the guestbook and the top scores on the homepage.</li>
     <li>To answer the message you sent.</li>
+    <li>To see which pages and features people use, and which email is worth sending to whom.</li>
   </ul>
   <p>We do not sell your details, and we do not give them to advertisers.</p>
 
@@ -47,6 +55,7 @@ import Page from '../layouts/Page.astro';
 
   <h2>Your choices</h2>
   <ul>
+    <li>Change what you answered about being remembered, at any time, with "Change my choice" above. No thanks deletes what we kept under your browser's id.</li>
     <li>Every email has a link to choose which emails you get, or to unsubscribe from all of them.</li>
     <li>Unsubscribing also takes your note out of the guestbook and your score off the board.</li>
     <li>To have everything about you deleted, or to get a copy of it, write to <a href="mailto:admin@flexmywork.com">admin@flexmywork.com</a> from the address you signed up with.</li>

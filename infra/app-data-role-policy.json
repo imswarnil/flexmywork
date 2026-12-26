@@ -22,6 +22,37 @@
       }
     },
     {
+      "Sid": "TalksAndWhatWaitsAtTheDoor",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query"
+      ],
+      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-sitechat",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": [
+            "USER#*",
+            "DROP#*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "TheirPlanGetNeverWrite",
+      "Effect": "Allow",
+      "Action": "dynamodb:GetItem",
+      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-billing",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": "USER#*"
+        }
+      }
+    },
+    {
       "Sid": "HandlesPutAndDeleteNeverRead",
       "Effect": "Allow",
       "Action": [
@@ -36,6 +67,49 @@
       }
     },
     {
+      "Sid": "AFewFieldsOfAPersonsRowNeverRead",
+      "Effect": "Allow",
+      "Action": "dynamodb:UpdateItem",
+      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-newsletter",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": "*@*"
+        },
+        "ForAllValues:StringNotLike": {
+          "dynamodb:LeadingKeys": "#*"
+        },
+        "ForAllValues:StringEquals": {
+          "dynamodb:Attributes": [
+            "email",
+            "accountId",
+            "accountAt",
+            "lastSeenAt",
+            "seenDays",
+            "opens",
+            "entries",
+            "name",
+            "nameBy",
+            "headline",
+            "place",
+            "visitors",
+            "country",
+            "region",
+            "device",
+            "status",
+            "source",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        "StringEqualsIfExists": {
+          "dynamodb:ReturnValues": "NONE"
+        },
+        "Null": {
+          "dynamodb:LeadingKeys": "false"
+        }
+      }
+    },
+    {
       "Sid": "FilesInPeoplesFoldersOnly",
       "Effect": "Allow",
       "Action": [
@@ -43,7 +117,10 @@
         "s3:GetObject",
         "s3:DeleteObject"
       ],
-      "Resource": "arn:aws:s3:::flexmywork-app-files-ACCOUNT_ID/users/*",
+      "Resource": [
+        "arn:aws:s3:::flexmywork-app-files-ACCOUNT_ID/users/*",
+        "arn:aws:s3:::flexmywork-site-media-ACCOUNT_ID/p/media/*"
+      ],
       "Condition": {
         "Bool": {
           "aws:SecureTransport": "true"

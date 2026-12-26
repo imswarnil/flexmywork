@@ -6,7 +6,7 @@ interface Props { shape?: 'box' | 'leaderboard' }
 const { shape = 'box' } = Astro.props;
 const entries = [['#ff5a1f', 'Shipped the export fix'], ['#1fa59c', 'Learned queues'], ['#f2b705', 'Helped the new hire'], ['#ff5a1f', 'Cut build time in half'], ['#1fa59c', 'Read the dependency tree']];
 ---
-<a href="/" class:list={['ad', `ad-${shape}`]} aria-label="Flexmywork: your next resume is already half written. Get early access.">
+<a href="/" data-signal="ad_click" class:list={['ad', `ad-${shape}`]} aria-label="Flexmywork: your next resume is already half written. Get early access.">
   <span class="ad-brand"><Logo size={18} wordmark={false} class="text-ink" />flexmywork</span>
   {shape === 'box' ? (
     <div class="ad-stage" aria-hidden="true">

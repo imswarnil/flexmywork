@@ -44,12 +44,21 @@ You will get an answer within a few days.
 - **The app API keeps each person apart.** `services/app` runs as its own function behind
   `app.flexmywork.com/api/*` and saves a signed-in person's profile and work log. Who is asking is
   taken only from the checked sign-in token, never from the request. The function's own role cannot
-  read a person's rows: the one thing it may read is the copy of a page a person chose to publish,
-  by its exact handle (`HANDLE#` rows, never listed). For each request it takes on a second role narrowed to that one person's rows, so
+  read a person's rows: it may read the copy of a page a person chose to publish, by its exact handle
+  (`HANDLE#` rows, never listed), and keep and delete the visit steps of one browser (`V#` rows of
+  `flexmywork-signals`). For each request it takes on a second role narrowed to that one person's rows, so
   AWS itself refuses a read or write of anyone else's. Text that holds a real key is refused, sizes
   and entries per day are capped, and the log of the function holds route names and error names
   only. Its table, `flexmywork-app`, is encrypted, with point-in-time recovery and delete
   protection. It is deployed by hand too.
+- **The app may change a few fields of one row in the master table and read none of it.** The narrowed
+  sign-in may only update the row of the email in the person's own verified token; the role it comes
+  from names the fields it may touch and allows nothing to be read back.
+- **Counts and journeys** (`services/api/src/signals.mjs`). Everyone's visits are counted as numbers
+  about nobody. The steps of one browser are kept only after Allow, under a random id, for 90 days,
+  and deleted on No. Network addresses, browser names, full referrers and typed text are never stored
+  or logged. Names of actions come from a fixed list, pages must look like paths, and what one
+  address or browser can add in a day is capped.
 - **The app API reads outside pages narrowly.** When a person pastes a job link, the function
   fetches that one page (`services/app/src/fetch.mjs`): https on port 443 only, every address the
   name resolves to must be public, the connection goes to the address that was checked, redirects
@@ -67,13 +76,46 @@ You will get an answer within a few days.
   thread. It cannot read or write the app's own table, so it never sees a work log.
 - **Moving a file post into the console** reads pictures only from our own site, follows no
   redirect, and stores only real picture types under `media/`.
-- **The Claude connector is not switched on.** Its code is in the repository; `infra/create-connector.sh`
-  has not been run. It would add an address that AWS does not sign, guarded by a header only
-  CloudFront knows and by the person's own token on every call.
+- **Email journeys** are started by a timer whose role may call the admin function and nothing else. The function takes only the timer's exact
+  event as such; everything that comes through its address still needs an owner's sign-in.
+- **Payments** (`services/billing`, `docs/payments.md`) have a function of their own, the only one that holds the payment key. It is
+  in test mode, and refuses live mode unless a second setting allows it. A plan is given only by a webhook whose
+  signature was checked on the raw bytes, or by what Dodo Payments answers when we ask it, never by the page a person
+  returns to. Its role reaches the billing table and three fields of a person's row in the master table. The app may
+  only read the plan of the person who is signed in. The webhook's address is not signed by AWS, so it answers only
+  requests with a header only CloudFront knows. No card data is ever sent to us.
+- **The Claude connector** (`docs/connector.md`) has an address AWS does not sign. It answers only requests with a
+  header only CloudFront knows, and only with a token from our user pool made for the connector or for one of
+  Claude's two published client documents. It runs as that one person, cannot delete, publish or read files, and
+  replaces hidden names in everything it answers. Replacing names cannot catch everything, and the page says so.
 - **The data.** One DynamoDB table, encrypted, with point-in-time recovery and delete protection.
   The API's role can read and write single rows and the two public lists, nothing else.
 
 The AWS account ID and resource names in this repository are identifiers, not credentials.
 
 ## Files in the app
-A person's uploaded files live in a private, encrypted bucket, one folder per person. Nothing in it is public. The app API signs a short-lived address as that one person, narrowed to their folder; its own role has no access to the bucket. Uploaded bytes are not inspected, so files are only ever served back to the person who uploaded them.
+A person's uploaded files live in a private, encrypted bucket, one folder per person. Nothing in it is public. A picture (or one resume) that a person picks for their public page is copied out of it, to a bucket of its own; see below. The app API signs a short-lived address as that one person, narrowed to their folder; its own role has no access to the bucket. Uploaded bytes are not inspected there, so files are only ever served back to the person who uploaded them. The copies for a public page are inspected, as below.
+
+## Pictures on a public page
+Only a file the person ticked is copied, when they publish. The copy goes to `flexmywork-site-media-<account>`, which is private too:
+only CloudFront reads it, only at `/p/media/*`. The copy is made with that person's own narrowed sign-in, which may write one public
+folder and read one private one. The type is checked by the bytes, notes in the file (place, camera) are taken out of JPEG, PNG and WebP
+pictures, and the name is random. A PDF is copied as it is, so the app says to check it first. What is out there is written down before a
+copy is made and crossed out only after it is gone. It is kept at the edge for five minutes at most.
+
+## Talks with a page's visitors
+Strangers can ask and write on a published page. The table `flexmywork-sitechat` keeps them apart from every work log.
+- **Answers come from one row.** The function reads the published copy (`HANDLE#<handle>`) by its exact key. It has no way to a person's rows
+  on that path, so a private entry or a hidden name cannot be reached whatever is asked. No model is used and no wording is made up.
+- **A door, not a room.** A stranger's message is put on the shelf `DROP#<person>`. The function may only add there: it cannot read, change or
+  remove one. The person's own narrowed sign-in takes it in, to `USER#<person>`, where the function itself cannot reach. The function's own shelves are
+  `LINK#` (the stranger's copy of a talk, without their address), `DESK#` (counts, blocks, unanswered questions) and `SEEN#` (limits).
+- **The private link** holds 43 letters made from a key only the function has. The table holds its hash. The secret stands after the `#`, so no
+  server log sees it, and the page takes it out of the address. Whoever has the link can read that talk: the page and the email say so.
+- **Limits** by a scrambled network address with the day mixed in (never the address itself; it comes only from `x-fmw-ip`), by sender, and by page. Body
+  size is capped, one hidden field catches simple bots, and Turnstile is checked when both of its keys are set. A page that is not there, closed or
+  blocked gives no reason away.
+- **Email** goes out only when the person answers, to the address that wrote, with no word of the talk in it, and is capped. The right to send is a policy of
+  its own, from one address. The person's own address is shown nowhere. Anyone can type an address that is not theirs; it then gets at most these notes, and only if the person answers.
+- **What strangers write** is drawn as text. In the Inbox a link can be pressed only after the person has answered.
+- Talks remove themselves after a year with nothing new, and with the account. They are in the export. The table has no backups, so removed means removed.

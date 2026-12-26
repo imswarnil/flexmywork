@@ -17,6 +17,7 @@ export const GET: APIRoute = async () => text(`
 ## Start here
 - [Home](${SITE}/): the idea, the waitlist and the short answers to common questions
 - [Full text](${SITE}/llms-full.txt): what Flexmywork is, what it does and does not do, and every question and answer, as plain text
+- [Pricing](${SITE}/pricing): the free plan and Pro, what each has, and questions about paying
 - [Roadmap](${SITE}/roadmap): what is being built for launch and what comes after
 - [Changelog](${SITE}/changelog): what has shipped, newest first
 

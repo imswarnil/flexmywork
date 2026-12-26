@@ -13,7 +13,8 @@ import { Card, Label, Notice, Pill, Row, Screen, T, Warn } from '@/components/ui
 import { Spacing } from '@/constants/theme';
 import { live, publicName, type Job } from '@/data/live';
 import { useWorkData } from '@/data/next';
-import { JOBS, KIND, OPENINGS, PROFILE, dayLabel, type Entry, type Kind } from '@/data/sample';
+import { JOBS, KIND, OPENINGS, PROFILE, type Entry, type Kind } from '@/data/sample';
+import { whenOf } from '@/data/span';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
 import { useTheme } from '@/hooks/use-theme';
@@ -137,7 +138,7 @@ export default function Search() {
             {busy && found.length === 0 && <T size="sm" tone="soft">Searching your log.</T>}
             {found.map((e) => (
               <Pressable key={e.id} onPress={() => router.navigate('/log')} accessibilityRole="link" style={[styles.hit, { borderColor: theme.line }]}>
-                <Row><View style={[styles.dot, { backgroundColor: KIND[e.kind].color }]} /><T size="xs" tone="soft" mono>{dayLabel(e.daysAgo)} · {KIND[e.kind].label}</T>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+                <Row><View style={[styles.dot, { backgroundColor: KIND[e.kind].color }]} /><T size="xs" tone="soft" mono>{whenOf(e)} · {KIND[e.kind].label}</T>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
                 <T>{e.text}</T>
                 {(e.tags.length > 0 || e.project) && <Row>{e.tags.map((t) => <Pill key={t}>#{t}</Pill>)}{e.project && <Pill icon="folder">{e.project}</Pill>}</Row>}
               </Pressable>

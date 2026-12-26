@@ -3,17 +3,21 @@ import { LIMITS } from "./limits.mjs";
 import { Refused, entryFields, searchFields, gifQuery } from "./check.mjs";
 import { ID, newId, skillId, put, patch, del, page, all, bump } from "./store.mjs";
 import { pack, unpack, cosine, wordScore } from "./embed.mjs";
+import { entriesChanged } from "./person.mjs";
 
 const GONE = "That entry is no longer here.";
 /** An entry as the app gets it: no keys, no vector, nothing about whose it is. */
 export const wire = (r) => ({ id: r.id, date: r.date, text: r.text, kind: r.kind, tags: r.tags || [], links: r.links || [], project: r.project, projectId: r.projectId,
-  skills: r.skills || [], gif: r.gif, private: r.private === true, source: r.source, createdAt: r.createdAt, updatedAt: r.updatedAt });
+  skills: r.skills || [], gif: r.gif, private: r.private === true, source: r.source, companyId: r.companyId, dateFrom: r.dateFrom, dateTo: r.dateTo, createdAt: r.createdAt, updatedAt: r.updatedAt });
+
+/** When an entry was, in words that never claim a day that is not known: "2026-12-24", or "2019 to 2021" for a point read from a resume. */
+export const dayOrSpan = (r) => (!r.dateFrom ? r.date : !r.dateTo ? `since ${r.dateFrom.slice(0, 4)}` : r.dateFrom.slice(0, 4) === r.dateTo.slice(0, 4) ? r.dateTo.slice(0, 4) : `${r.dateFrom.slice(0, 4)} to ${r.dateTo.slice(0, 4)}`);
 
 // ---- Sensitive work (docs/architecture.md, "Companies, projects and sensitive work") ----
 const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
  * The person's companies and projects, read once per request, with what follows from them:
- * `secret` holds the ids of projects that belong to a confidential company, and `hide(text)` replaces
+ * `secret` holds the ids of the confidential companies and of their projects, and `hide(text)` replaces
  * the name of each confidential company, and of its projects, with words that give nothing away.
  */
 export function work(ctx) {
@@ -22,6 +26,7 @@ export function work(ctx) {
     const swaps = [], secret = new Set();
     for (const c of companies.filter((x) => x.confidential === true)) {
       const alias = c.alias || "a confidential company";
+      secret.add(c.id);   // an entry read from a resume names its company itself
       swaps.push([c.name, alias]);
       for (const p of projects.filter((x) => x.companyId === c.id)) { secret.add(p.id); swaps.push([p.name, `a project at ${alias}`]); }
     }
@@ -32,7 +37,7 @@ export function work(ctx) {
   })();
 }
 /** May this entry's text be sent to a model? Not if it is private, and not if its company is confidential. */
-export const mayLeave = (row, w) => row.private !== true && !(row.projectId && w.secret.has(row.projectId));
+export const mayLeave = (row, w) => row.private !== true && !(row.projectId && w.secret.has(row.projectId)) && !(row.companyId && w.secret.has(row.companyId));
 const forModel = (row, w) => w.hide([row.text, (row.tags || []).join(" "), row.project].filter(Boolean).join("\n"));
 
 /**
@@ -96,7 +101,9 @@ export async function entryWrite(ctx, body, source = "app") {
       projectId: f.projectId || undefined, skills: f.skills || [], gif: f.gif || undefined, private: f.private === true, source, createdAt: now, updatedAt: now,
       embed: f.private === true ? undefined : "todo" };
     await put(db, sub, `ENTRY#${id}`, row, { fresh: true });
+    await entriesChanged(ctx, 1);
   } else {
+    if (f.date !== undefined) { f.dateFrom = ""; f.dateTo = ""; }   // the person gave a real day: the rough time of a resume goes
     // what the embedding is made from changed: the old one goes, and a new one is made below
     if (f.skills?.length) f.skills = await linkSkills(ctx, f.skills);
     const stale = ["text", "tags", "project", "projectId", "private"].some((k) => f[k] !== undefined);
@@ -110,7 +117,7 @@ export async function entryWrite(ctx, body, source = "app") {
 // Removing twice is fine: the entry is gone either way.
 export async function entryRemove(ctx, body) {
   if (typeof body.id !== "string" || !ID.test(body.id)) throw new Refused(GONE, 400);
-  await del(ctx.db, ctx.sub, `ENTRY#${body.id}`);
+  if (await del(ctx.db, ctx.sub, `ENTRY#${body.id}`)) await entriesChanged(ctx, -1);
   return {};
 }
 

@@ -13,6 +13,7 @@ on:
     branches: [main, staging]
     paths:
       - 'apps/web/**'
+      - 'packages/shared/pricing.json'
       - 'scripts/**'
       - 'infra/environments.sh'
       - 'pnpm-lock.yaml'

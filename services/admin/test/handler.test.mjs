@@ -118,7 +118,9 @@ test("messages can be read and marked done; a note can be taken off the wall", a
   assert.equal((await call("POST", "/api/message", { id: m.messages[0].id, status: "deleted" })).status, 400);
   const w = await call("GET", "/api/wall");
   assert.equal(w.notes[0].message, "Hello wall");
-  assert.ok(!w.text.includes("@"), "a note is named by a scramble, not by the address");
+  assert.ok(/^[a-f0-9]{20}$/.test(w.notes[0].id), "a note is named by a scramble, not by the address");
+  assert.deepEqual([w.notes[0].email, w.notes[0].name], ["ada@example.com", ""], "who wrote it, for the signed-in owner");
+  for (const t of [null, token({ "cognito:groups": ["user"] }), token({ aud: APP_CLIENT })]) { const shut = await call("GET", "/api/wall", null, t); assert.equal(shut.status, 401); assert.ok(!shut.text.includes("@") && !shut.notes, "and for nobody else"); }
   assert.equal((await call("POST", "/api/wall-remove", { id: "nope" })).status, 400);
   assert.equal((await call("POST", "/api/wall-remove", { id: w.notes[0].id })).status, 200);
   assert.equal((await call("GET", "/api/wall")).notes.length, 0);

@@ -4,7 +4,8 @@
 // the day each was first seen. There is no schedule: a check happens when the person asks for one.
 import { LIMITS } from "./limits.mjs";
 import { Refused, watchFields } from "./check.mjs";
-import { get, patch, bump, today } from "./store.mjs";
+import { get, patch, bump, today, count as countRows } from "./store.mjs";
+import { room } from "./plan-gate.mjs";
 import { kind, idOf } from "./work.mjs";
 import { checkUrl } from "./fetch.mjs";
 import { openings, fit } from "./careers.mjs";
@@ -18,9 +19,10 @@ export const watchWire = (r) => ({ id: r.id, company: r.company, url: r.url || "
 const scored = (f, row) => ({ ...f, ...fit(f.title, row.titles || [], row.keywords || [], LIMITS.watchMatch) });
 
 const watches = kind({ prefix: "WATCH#", name: "watch", max: LIMITS.watches, fields: watchFields, wire: watchWire,
-  async before({ db, sub }, f, id) {
+  async before(ctx, f, id) {
+    const { db, sub } = ctx;
     if (f.url) f.url = checkUrl(f.url).href;   // https, public, no port: the same rule as any link we read
-    if (!id) return;
+    if (!id) return room(ctx, "dreamRoles", await countRows(db, sub, "WATCH#"));   // only a new one: those already here stay and can be checked
     const old = await get(db, sub, `WATCH#${id}`);
     if (!old) return;   // the write answers that it is gone
     if (f.url !== undefined && f.url !== (old.url || "")) { f.findings = []; f.lastChecked = ""; f.lastResult = ""; }   // another page: what was found there says nothing about this one

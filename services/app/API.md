@@ -36,7 +36,7 @@ Never 403 or 404 (CloudFront turns those into a page).
 - **No model writes anything here.** The only model call is the embedding of an entry for search. The plan,
   the interview preparation, the careers check, the resume reader and `ask` are plain rules over the person's own
   rows: every count, date and line they answer comes from something the person wrote or saved.
-- **One route needs no sign-in:** `GET public` (a published page). Every other route does.
+- **Two routes need no sign-in:** `GET public` (a published page) and `POST forget-visitor`. Every other route does.
 
 Routes at a glance:
 
@@ -48,16 +48,30 @@ Routes at a glance:
 | Work | `companies`, `projects`, `project`, `skills` | `company`, `company-remove`, `project`, `project-remove`, `skill`, `skill-remove` |
 | Jobs | `jobs`, `job` | `job`, `job-remove`, `link` |
 | Resume | `resume` | `resume`, `resume-apply` |
+| Bringing in a resume | `imports` | `import-read`, `import-save`, `import-undo` |
 | Resume documents | `resumes`, `resume-doc` | `resume-doc`, `resume-doc-remove` |
 | Files | `files`, `file` | `file-start`, `file-done`, `file-remove` |
 | Search | | `search`, `reindex`, `ask` |
 | Documents | `docs` | `doc`, `doc-remove`, `folder`, `folder-remove` |
-| Website | `site`, `public` (no sign-in) | `site`, `site-publish` |
+| Website | `site`, `site-stats`, `public` (no sign-in) | `site`, `site-publish`, `site-question-remove` |
+| Talks from the website | `talks`, `talk` | `talk-reply`, `talk-state`, `talk-read`, `talk-remove`; no sign-in: `public-ask`, `public-write`, `public-talk`, `public-say`, `public-quiet` |
 | Dream roles | `watches` | `watch`, `watch-remove`, `watch-check` |
 | Roadmap | `plan` | `plan-step` |
 | Interview | `prepare` | `prepare-note` |
 | Notifications | `notifications` | `notifications-read` |
 | Support | `support` | `support`, `support-read` |
+| Steps of a visit | | `signal`, `forget-visitor` (no sign-in) |
+
+## Plans
+`GET billing` → `{ ok, plan: "free" | "pro", by: "" | "owner" | "dodo", state, period, periodEnd, until, renews, canManage, limitsOn, limits: [{ id, what, bytes, used, max, free, pro }] }`.
+`state`: `none`, `given`, `active`, `cancelling`, `cancelled`, `late`, `paused`, `expired`, `failed`, `refunded`, `disputed`, `ended`. Never an id.
+The numbers are in `src/plan-limits.mjs`, the check in `src/plan-gate.mjs`, the row in `services/DATA.md` section 6. They count only when the
+function's setting `PLAN_LIMITS` is `on`; until then the fixed limits below hold alone.
+
+When adding one more would pass the plan's limit: 422 with `code: "plan"`, `limit` (`resumes`, `imports`, `fileBytes`, `dreamRoles`,
+`siteQuestions`, `claudeCalls`), `plan`, `max` and `pro`, beside the line to show. Only adding is refused: what is there can always be read,
+changed, exported and removed, and the work log has no limit from a plan. `account-remove` answers 422 with `code: "subscription"` while a
+subscription would go on charging. Buying and managing are the billing function's: `/api/billing/shop`, `checkout`, `check`, `portal` (`services/billing/src/handler.mjs`).
 
 ## Limits (all in `src/limits.mjs`)
 
@@ -79,6 +93,8 @@ Routes at a glance:
 | Notes for one job's interview | 60, each up to 2000 characters | 422 |
 | Entry text | 2000 characters | 422 |
 | Resume text | 60 000 characters | 422 |
+| One confirmed import | 400 entries, 40 jobs, 60 projects, 150 skills; not counted in the 100 entries a day | 422 |
+| Imports / resumes read for one, a day | 10 / 40 | 429 |
 | Resume documents | 20, each up to 200 KB as JSON, 12 levels deep | 422 |
 | Saves of resume documents a day | 1,000 | 429 |
 | Files | 300 and 200 MB in all; a project picture 5 MB, an avatar 2 MB, a document 10 MB | 422 |
@@ -97,14 +113,17 @@ not counted, except a GIF search that GIPHY itself failed.
 ### `GET me`
 ```json
 { "ok": true, "name": "", "headline": "", "place": "", "about": "", "targetRole": "", "links": [],
-  "education": [{ "school": "", "degree": "", "start": "2014", "end": "2018" }],
+  "education": [{ "school": "", "degree": "", "start": "2014", "end": "2018" }], "languages": [], "certificates": [],
   "avatar": "<file id or \"\">", "avatarUrl": "<five-minute address or \"\">",
   "counts": { "entries": 12, "today": 2, "perDay": 100 } }
 ```
 
+Opening the app also brings the person's row in the master table up to date (`services/DATA.md`, section 1), at
+most once an hour, when the token's email is verified. A failure there never changes this answer.
+
 ### `POST me`
 Body: any of `name` (80), `headline` (160), `place` (80), `about` (1000, new lines kept), `targetRole` (120),
-`links` (up to 8, each up to 300), `education` (up to 10 of `{ school (120), degree (160), start, end }`; `start`
+`links` (up to 8, each up to 300), `languages` (up to 20, each up to 60), `certificates` (up to 40, each up to 200), `education` (up to 10 of `{ school (120), degree (160), start, end }`; `start`
 and `end` are `yyyy-mm`, `yyyy` or `""`; each needs a school or a degree; the list sent replaces the whole list).
 A field not sent is left alone; `""` or `[]` empties it.
 `avatar`: a ready file of kind `avatar` (see Files), or `""` to take it off; setting a new one removes the old file.
@@ -120,7 +139,7 @@ Everything the person has, as one object. No vectors, no keys.
   "folders": [Folder], "docs": [Doc], "site": Site, "watches": [Watch],
   "planDone": { "<step id>": "<time>" }, "prepare": [{ "jobId": "", "notes": {}, "checks": {} }],
   "support": [SupportMessage],
-  "files": [File], "goals": [Goal], "resumes": [Resume],
+  "files": [File], "goals": [Goal], "claude": ClaudeSettings | null, "resumes": [Resume],
   "next": null }
 ```
 If the log is very large the answer stops near 4 MB of entries and `next` is an entry id: call
@@ -137,11 +156,28 @@ documents, watches, notifications, notes, goals, resume documents, the site (the
 handle is free again), their support chat in the support table, and first of all every file's bytes in the
 files bucket (a file's row goes only after its bytes; when storage cannot be reached the answer is
 `done: false, next: "again"` and nothing else has been removed yet).
+Before that it takes the app's fields off the person's row in the master table and deletes the steps of the
+browsers tied to it. The row itself stays (they may be on the list, or have written to us).
 Answer: `{ ok: true, done: true, next: "sign-out" }`. With a very large log one call may run out of time and
 answer `{ ok: true, done: false, next: "again" }`: call it again until `done` is true, then sign out and
 clear what the app keeps on the device.
 It does **not** remove the sign-in itself (the function has no right to). For now the owner removes the
 sign-in from the admin console; until then the person could sign in again to an empty space.
+
+---
+
+## Steps of a visit (only after Allow)
+`services/DATA.md`, section 2. The checks and the list of names are in `services/api/src/signals.mjs`.
+
+### `POST signal`
+Body: `{ consent: true, vid, visit?, first?, events }`. `vid` is the browser's own random id, 22 characters of
+`[A-Za-z0-9_-]`; up to 20 events, each `{ type: "view", page, secs?, ago? }` or `{ type: "action", name, page?, ago? }`.
+A name that is not on the list is dropped. Without `consent: true` or a good `vid`: 400.
+Answer: `{ ok: true, keys }`. The first call ties the browser to the person's email address.
+
+### `POST forget-visitor`
+Body: `{ vid }`. Deletes everything kept under that id. Works signed out: the id is known only to its browser.
+Answer: `{ ok: true, done }`; with `done: false`, call it again.
 
 ---
 
@@ -151,7 +187,10 @@ sign-in from the admin console; until then the person could sign in again to an 
 type Entry = {
   id: string; date: string /* yyyy-mm-dd */; text: string; kind: "shipped" | "learned" | "helped";
   tags: string[]; links: string[]; project?: string /* free text */; projectId?: string; skills: string[];
-  gif?: string; private: boolean; source: "app" | "claude"; createdAt: string; updatedAt: string;
+  gif?: string; private: boolean; source: "app" | "claude" | "resume"; createdAt: string; updatedAt: string;
+  companyId?: string;                      // set on an entry read from a resume, which may have a company and no project
+  dateFrom?: string; dateTo?: string;      // months ("2019-08" or "2019") an entry read from a resume lies between; dateTo "" is now. When dateFrom is there,
+                                           // `date` is only a place to sort by: never show it as a day or count it as one
 };
 ```
 
@@ -380,6 +419,42 @@ Nothing sent at all: 400. Over a cap (50 companies, 200 projects, 200 skills): 4
 
 ---
 
+## Bringing in a resume
+
+The review on the import page. Nothing is saved until the person confirms, and an import can be taken back
+whole. The reading is done by our own rules (`resume.mjs`, `propose.mjs`); no model is asked.
+
+### `POST import-read`
+Body `{ name, text }`, checked as for `POST resume`. Answers `{ ok, importId, name, proposal }` and saves nothing.
+`proposal` (the type `Proposal` in `apps/app/src/data/import-api.ts`) has the text's lines, and for each part
+its value, how sure we are (`sure`, `check`, `none`) and the line it was read from: the profile's fields, links,
+jobs with their points, projects, skills, education, certificates and languages. Each point has a guessed kind,
+tags, skills and project. What is already saved is marked (`savedId`, `twin`, `have`) and has `on: false`.
+
+### `POST import-save`
+Only what is sent is made, in one call:
+
+```ts
+{ importId, name?,
+  profile?: { ...fields of POST me },
+  jobs?: { key: "j0", savedId?: string /* add to this saved company; nothing on it changes */, name, role?, place?, start?, end? }[],
+  projects?: { key: "r0", savedId?, name, job?: "j0", about?, highlights?, tech?, links?, start?, end? }[],
+  skills?: { name }[],
+  entries?: { text, kind, tags?, skills?, links?, job?: "j0", project?: "r0", from: "2019-08", to: "" }[] }
+```
+
+Answers `{ ok, import: { id, name, createdAt, status, counts, undoneAt }, profile }`. `from` or `to` is needed on every
+entry (a year is enough); no day is made up from it. **Safe to repeat:** the ids come from `importId` and the
+place in the list, so the same call again makes nothing twice (`again: true`), and one that broke off is finished.
+All of it is checked before anything is written. Every row made carries `importId` and `source: "resume"`.
+
+### `POST import-undo`
+Body `{ importId }`. Removes exactly the rows that import made, also those changed since, and gives the profile's
+fields back what they held where they still hold what the import wrote. Answers `{ ok, import, removed, profile }`.
+Twice is fine. An undone import is not made again by a late repeat: read the resume again.
+
+### `GET imports` -> `{ ok, imports }` the last 20, newest first
+
 ## Search: the log as memory
 
 ### `POST search`
@@ -410,22 +485,24 @@ type Folder = { id: string; name: string; parentId?: string; createdAt: string; 
 type Doc = { id: string; name: string; folderId?: string;
   kind: "offer" | "payslip" | "certificate" | "letter" | "review" | "id" | "resume" | "contract" | "other";
   note: string; link: string; tags: string[]; companyId?: string; fileId?: string; date: string /* yyyy-mm-dd or "" */;
-  createdAt: string; updatedAt: string };
+  expires: string /* the day it runs out, yyyy-mm-dd or "" */; createdAt: string; updatedAt: string };
 ```
 
 ### `GET docs` → `{ ok, folders: Folder[] (by name), docs: Doc[] (newest first) }`
 ### `POST folder`
-No `id`: new (`name` needed, 80). With `id`: change what was sent. `parentId`: one of the person's folders
-that itself has no parent (two levels at most); `""` moves it to the top. A folder that has folders inside
-cannot be given a parent. Answer `{ ok, folder }`. Unknown `id`: 400 `"That folder is no longer here."`; a
+No `id`: new (`name` needed, 80). With `id`: change what was sent. `parentId`: one of the person's folders, or
+`""` for the top. Folders go five levels deep (`LIMITS.folderDepth`), counting everything inside the one that is
+moved: 422 `"Folders can go 5 levels deep, not more."`. Never inside itself or a folder under it: 422 `"A folder cannot go
+inside itself."`. Answer `{ ok, folder }`. Unknown `id`: 400 `"That folder is no longer here."`; a
 `parentId` that is not theirs: 422 with the same line.
 ### `POST folder-remove`
-`{ id }` → `{ ok: true, docs: <n>, folders: <n> }`. **No document is deleted**: the documents in it are moved
-out of any folder, and the folders inside it move to the top.
+`{ id }` → `{ ok: true, docs: <n>, folders: <n> }`. **No document is deleted**: the documents and the folders right
+inside it move up to where the folder was (its parent, or the top).
 ### `POST doc`
 No `id`: new (`name` needed, 120). `folderId` (`""` takes it out of the folder), `kind` (default `other`),
 `note` (1000, new lines kept), `link` (300, `https://` or `http://`), `tags` (as on an entry, up to 10),
 `companyId` (one of the person's companies; `""` takes it off), `date` (`yyyy-mm-dd`, `""` takes it off),
+`expires` (the day it runs out, `yyyy-mm-dd`, may be past or years ahead; `""` takes it off),
 `fileId` (a ready file of kind `document`; `""` takes it off; not theirs or not ready: 422 `"That file is no longer here."`).
 Answer `{ ok, doc }`. Unknown `id`: 400 `"That document is no longer here."`. A `folderId` or `companyId`
 that is not theirs: 422 `"That folder is no longer here."` / `"That company is no longer here."`.
@@ -439,10 +516,14 @@ that is not theirs: 422 `"That folder is no longer here."` / `"That company is n
 One page per person at a handle they choose. Nothing is public until they publish, and only what they chose.
 
 ```ts
-type Theme = "paper" | "ink" | "mono" | "serif" | "bold" | "grid";
+type Theme = "paper" | "ink" | "mono" | "serif" | "bold" | "grid" | "side" | "poster";
+type Font = "theme" | "grotesk" | "sans" | "space" | "serif" | "book" | "mono";
+type Accent = "theme" | "orange" | "teal" | "blue" | "violet" | "rose" | "green" | "gold";
+type Part = "about" | "experience" | "projects" | "log" | "skills" | "education" | "contact";
 type Pick = { show: boolean; items: "all" | string[] /* ids, in the order to show */ };
 type Site = {
-  handle: string /* "" until chosen */; published: boolean; publishedAt: string /* "" */; theme: Theme;
+  handle: string /* "" until chosen */; published: boolean; publishedAt: string /* "" */; theme: Theme; font: Font; accent: Accent;
+  order: Part[] /* every part once */; find: boolean /* search engines may list it; off by default */;
   sections: {
     about: { show: boolean };          // the about text. Name, headline and place are always shown
     links: { show: boolean };          // the profile's links
@@ -450,18 +531,29 @@ type Site = {
     projects: Pick;                    // project ids, a company's and side projects alike
     skills: Pick;                      // skill ids
     log: { show: boolean; items: string[] };   // entry ids, up to 30; never "all"
+    education: { show: boolean };      // the profile's schools
+    certificates: { show: boolean; items: string[] };   // documents of kind "certificate", up to 20: name and year only
+    contact: { show: boolean };
+    open: { show: boolean; looking: string /* up to 400 */ };   // open to work
+    cases: { show: boolean };          // each project has a page of its own, /p/<handle>/<slug>
+    photo: { show: boolean };          // the profile's picture
+    pictures: { show: boolean; items: string[] };   // file ids of project pictures, up to 24
+    resume: { show: boolean; fileId: string };      // one PDF from the documents
   };
+  chat: { ask: boolean; write: boolean; use: ("about" | "experience" | "projects" | "skills" | "log" | "education")[];
+          answers: { q: string /* 160 */; a: string /* 600 */ }[] /* up to 12 */ };   // both off until switched on
   updatedAt: string;
 };
 ```
 A person who never saved a site gets: no handle, not published, theme `paper`, about, links, experience,
 projects and skills shown with `"all"`, log not shown with no entries.
 
-### `GET site` → `{ ok, site: Site, preview: PublicPage, themes: Theme[] }`
+### `GET site` → `{ ok, site: Site, preview: PublicPage, can: { pictures, chat, mail }, themes: Theme[] }`
+`can` says what is switched on for everyone; the app offers only that. In `preview` pictures are the person's own, by five-minute private addresses.
 `preview` is the page exactly as it would be published now (see `PublicPage` below), published or not.
 
 ### `POST site`
-Any of `handle`, `theme`, `sections` (any of its six parts; a part sent replaces that part whole).
+Any of `handle`, `theme`, `font`, `accent`, `order`, `find`, `sections` (any of its parts; a part sent replaces that part whole) and `chat` (any of its fields).
 - `handle`: lower-cased; 3 to 30 of `a-z 0-9 -`, starting and ending with a letter or a number, no `--`.
   Reserved words (`admin`, `api`, `app`, `blog`, `help`, `login`, `support`, `www`, `flexmywork`, `flexa` and
   the like): 422 `"That handle is not available."`. Taken by someone else: 422, the same line. Changing the
@@ -485,9 +577,15 @@ unknown, reserved, malformed or not published: 400 `"There is no page here."` (o
 More than 120 reads a minute on one warm function: 429 `"Too many readers just now. Try again in a minute."`.
 
 ```ts
-type PublicProject = { name: string; about: string; tech: string[]; links: string[] };
+type PublicProject = { name: string; about: string; tech: string[]; links: string[];
+  // only when projects have pages, and never for a confidential company's:
+  slug?: string; role?: string; summary?: string; highlights?: string[]; outcome?: string; start?: string; end?: string;
+  status?: string; teamSize?: number; linkNames?: string[]; cover?: string; images?: { src: string; caption: string }[] };
 type PublicPage = {
-  handle: string; theme: Theme; name: string; headline: string; place: string;
+  handle: string; theme: Theme; font: Font; accent: Accent; order: Part[]; find: boolean; name: string; headline: string; place: string;
+  photo?: string; resume?: string;     // addresses under /p/media/
+  open?: { looking: string }; contact: boolean;
+  education: { school: string; degree: string; start: string; end: string }[]; certificates: { name: string; date: string }[];
   about: string;                       // "" when not shown
   links: string[];                     // [] when not shown; http(s) or bare web addresses only
   experience: { company: string; role: string; industry: string; place: string; start: string; end: string;
@@ -510,6 +608,29 @@ How it is kept: the page anyone reads is a **copy** kept in one row outside ever
 by its exact key with the function's own sign-in, which can reach no person's rows. The edge does not cache
 `/api/*` today, so `cache-control` helps a browser only; the per-minute cap is per warm function, not per
 visitor. A real edge cache or rate rule for this one path is not set up yet.
+
+`GET public` also answers `chat: { ask, write, suggest: string[], captcha?: <Turnstile site key> }` when the chat is on.
+The prepared answers are not in it, only their questions among the suggestions.
+
+**Pictures and the resume** are copies in a bucket of their own (`src/sitemedia.mjs`), made at publish and at each save of a
+published page, and removed when they leave the page, at unpublish and with the account. Off until `SITE_MEDIA_BUCKET` is set.
+
+### Asking the page (no sign-in, all POST)
+Off until `SITECHAT_KEY` is set (`infra/create-sitechat-table.sh`). One request is up to 12 KB. Limits are in `src/limits.mjs`.
+- `public-ask { handle, q }` → `{ ok, answer: { kind: "prepared" | "quotes" | "none", items: { kind, text, title?, when?, date?, where?, with?, slug? }[], more }, write }`.
+  Matched by `src/siteask.mjs` over the published copy and nothing else: word for word, never made up. The app's preview and try-it box run the same file.
+- `public-write { handle, name, email, company?, text, website, captcha? }` → `{ ok, sent, secret, talk }`. `website` is a trap: filled in, the answer is
+  `{ ok, sent }` and nothing is kept. `secret` opens the talk at `/p/<handle>#talk=<secret>`; it is given once and kept only as a hash.
+- `public-talk { secret }`, `public-say { secret, text }`, `public-quiet { secret, quiet }` → `{ ok, talk: { name, handle, state: "open" | "closed", quiet, full, messages: { at, from: "person" | "visitor", text }[] } }`.
+  An unknown secret: 400. A blocked sender sees "closed", like anyone else whose talk is closed.
+
+### The person's side
+- `GET talks` → `{ ok, on, mail, talks: Talk[], unread }`; `Talk = { id, name, email, company, state: "open" | "closed" | "blocked" | "reported", unread, lastAt, createdAt, answered, count, last: { from, text } }`.
+- `GET talk?id=` → `{ ok, talk: Talk & { messages: { id, at, from, text }[], full } }`. `POST talk-read { id }`, `POST talk-remove { id }` (both sides).
+- `POST talk-reply { id, text }` → `{ ok, talk, mailed }`. `mailed`: the other side was told by email (only when `SITECHAT_MAIL` is `on`; up to 10 a talk, 20 a day, one in half an hour).
+- `POST talk-state { id, state }` → `{ ok, talk, told? }`. `blocked` and `reported` refuse that sender's address, and for 30 days their scrambled network address.
+  `reported` also writes to the team in the support chat; `told` says whether that worked.
+- `GET site-stats` → `{ ok, on, days: { day, views, asks, talks }[], views, asks, talks, unanswered: { id, q, n, lastAt }[] }`. `POST site-question-remove { id }`.
 
 ---
 
@@ -652,13 +773,14 @@ type Prepare = {
 
 Rows the API itself writes. Nothing here is sent by email or push.
 ```ts
-type Notification = { id: string; kind: "match" | "support" | "resume"; title: string; body: string;
-  screen: "jobs" | "support" | "resume"; ref: string /* a watch id, or "" */; read: boolean; createdAt: string };
+type Notification = { id: string; kind: "match" | "support" | "resume" | "talk"; title: string; body: string;
+  screen: "jobs" | "support" | "resume" | "inbox"; ref: string /* a watch id, a talk id, or "" */; read: boolean; createdAt: string };
 ```
 - `match`: a `watch-check` found new matches. `ref` is the watch's id.
 - `support`: the team answered in the support chat. Written the next time the app asks for notifications,
   once per answer, while the answer is unread.
 - `resume`: a resume was read by `POST resume`.
+- `talk`: somebody wrote from the person's website. `ref` is the talk's id.
 
 ### `GET notifications` → `{ ok, notifications: Notification[] (newest first, up to 50), unread: <n> }`
 ### `POST notifications-read`
@@ -873,8 +995,7 @@ screen can read it out as an answer made only of quotes with dates.
   that names a project only in words (no `projectId`) is grouped under that name, with `projectId: ""`.
 - `skills` on a quote are those named on the entry, in its tags, or found by name in its text.
 - **Private entries stay out** unless the app sends `includePrivate: true` (a yes or no; anything else is 422).
-  The Claude connector has no `ask` tool; should it get one, `ask(ctx, body, { assistant: true })` leaves private
-  entries out where they are read, whatever is sent, and replaces confidential names.
+  The Claude connector has it as `ask_log`, behind its own gate (`docs/connector.md`).
 - `followUps`: send `ask` again with the same `q` plus the fields in `filter` (`{ projectId }`, `{ kind }`,
   `{ from, to }`, `{ tag }`, `{ includePrivate: true }`). `label` is a fixed line with the person's own names
   in it, for example `Only Atlas (4)`, `Only 2026 (7)`, `Only what you shipped (5)`, `Only #export (2)`,
@@ -928,35 +1049,35 @@ person. No ids and no text.
 
 ## The Claude connector (MCP)
 
-`POST https://app.flexmywork.com/api/mcp`: a remote MCP server, Streamable HTTP, stateless, JSON answers (no
-event stream; `GET` answers 405). Methods: `initialize`, `ping`, `tools/list`, `tools/call`, and notifications
-(answered 202). Protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05; an unknown one is
-answered with the newest. Batches are refused.
+`POST https://app.flexmywork.com/api/mcp`: a remote MCP server, Streamable HTTP, stateless, JSON answers (`GET` answers 405). How it
+connects, what is replaced and every tool: `docs/connector.md`. Protocol 2026-07-28 (`server/discover`) and 2025-11-25,
+2025-06-18, 2025-03-26, 2024-11-05 (`initialize`). Methods: `tools/list`, `tools/call`, `prompts/list`, `prompts/get`. A body may be 64 KB.
 
-- **Sign-in:** `Authorization: Bearer <token>`, an access token or ID token from the user pool made for the
-  connector's own client id (the function's `CONNECTOR_CLIENT` setting). Unset: every call is 401. The app's own
-  token is not accepted here, and a connector token is not accepted by the app routes.
-- **401** carries `WWW-Authenticate: Bearer resource_metadata="https://app.flexmywork.com/.well-known/oauth-protected-resource/api/mcp"`.
-- **`GET /.well-known/oauth-protected-resource/api/mcp`** (also answered at `/.well-known/oauth-protected-resource`
-  and `/api/.well-known/oauth-protected-resource`): RFC 9728 metadata, naming the user pool as the authorization server.
-- The connector's token must be made for the connector's client: an access token (`client_id`) or an ID token
-  (`aud`), signed by the pool, not expired. Scope `openid` is enough; there are no read-only and read-write
-  scopes yet.
-- **Paths CloudFront must route.** Only `/api/*` reaches the function today, through an origin that signs
-  requests: that replaces `Authorization` and needs a body hash Claude does not send. So the connector needs
-  its own origin without signing, and these paths, ahead of `/api/*`: `/api/mcp` and
-  `/.well-known/oauth-protected-resource*`. `infra/create-connector.sh` does this (see `docs/connector.md`): a
-  second function with the same code, set to serve these paths only, reached only through CloudFront.
+- **Sign-in:** `Authorization: Bearer <token>` from the user pool, made for the connector's client (`CONNECTOR_CLIENT`) or for one
+  of Claude's two client documents (`src/oauth.mjs`). `CONNECTOR_CLIENT` unset: every call is 401. The app's own token is not accepted here, nor
+  a connector token by the app routes.
+- **`GET /.well-known/oauth-protected-resource/api/mcp`**: RFC 9728 metadata naming the user pool.
+- An answer is one text: JSON with names already replaced. A refusal is `isError: true` with the plain line the app would show.
+- At most 2,000 calls per person per day, or what the person's plan gives while plan limits are on (`usage.perDay`), on top of the limits of each thing written.
 
-Tools (each runs as the signed-in person through the same code, limits and key check as the routes above;
-private entries are left out and confidential names replaced before anything is returned):
+### `GET claude-settings`
 
-| Tool | Arguments | Does |
-| --- | --- | --- |
-| `add_entry` | `text`, `kind?`, `tags?`, `project?`, `date?` | Adds an entry (`source: "claude"`). `project` is a name: one of the person's projects if it matches, else kept as free text |
-| `search_log` | `q?`, `kind?`, `tag?`, `project?`, `from?`, `to?`, `limit?` | The best-matching entries |
-| `list_entries` | `before?`, `limit?` (up to 50, default 20) | Recent entries, newest first, with the next `before`. A page may hold fewer than `limit`: private ones are left out after reading |
-| `get_profile` | none | Name, headline, target role, companies, projects, skills, counts |
+```json
+{ "ok": true, "settings": { "areas": { "log": true, "projects": true, "learning": true, "jobs": true, "resumes": true },
+    "write": true, "private": false, "money": false, "hide": [{ "word": "Northwind", "as": "Client 1", "kind": "client" }] },
+  "confidential": [{ "kind": "company", "name": "...", "as": "Company A" }], "usage": { "lastUsed": "", "today": 0, "perDay": 2000 } }
+```
 
-A tool result is short text. A refusal (a limit, a key in the text) is a result with `isError: true` and the
-same plain line the app would show.
+Never saved: everything on, private entries and money as above. `confidential` is worked out from the person's companies. `lastUsed` is right to
+about five minutes. The settings are in `export` as `claude`, and go with the account.
+
+### `POST claude-settings`
+
+Any of `areas` (only the ones sent change), `write`, `private`, `money`, `hide` (replaces the whole list: up to 100, `word` 2 to 60, `as` up to 40,
+`kind` `client`, `person`, `project` or `other`; with no `as` one is made). A stand-in must be the only one of its name and must not hold a hidden
+word: 422. Answer: the same as `GET`.
+
+### `GET claude-preview`
+
+Up to five of the person's own entries as Claude gets them, made by the connector's own code:
+`{ ok, entries: [{ id, date, private, leftOut, changed, own: { text, project, tags }, seen: { text, project, tags } | null }] }`. `seen` is null when the entry is left out.

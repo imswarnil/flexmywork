@@ -1,0 +1,28 @@
+/* The Documents page: what the pointer and the keyboard change. Only the web reads this file; the
+   marks (data-*) are put on by the page itself and by desk.web.ts. */
+[data-canvas] [data-key], [data-canvas] [data-place] { user-select: none; -webkit-user-select: none; }
+[data-key] { cursor: default; outline: none; -webkit-touch-callout: none; }
+[data-key^='f:'], [data-place] { cursor: pointer; }
+[data-key]:focus-visible, [data-place]:focus-visible { outline: 2px solid #ff5a1f; outline-offset: 2px; }
+
+/* The tick box and the "more" button come into view when they can be used. */
+[data-quiet] { opacity: 0; transition: opacity 0.12s; }
+[data-key]:hover [data-quiet], [data-key]:focus-visible [data-quiet], [data-key]:focus-within [data-quiet],
+[data-key][aria-selected='true'] [data-quiet], [data-picking] [data-quiet] { opacity: 1; }
+@media (hover: none) { [data-quiet='more'] { opacity: 1; } }
+
+/* While something is being moved, and the place it would land in. */
+[data-lifting] [data-key][aria-selected='true'] { opacity: 0.45; }
+[data-lifting], [data-lifting] * { cursor: grabbing !important; }
+[data-into][data-over] { outline: 2px solid #ff5a1f !important; outline-offset: 2px; border-radius: 14px; }
+
+.fmw-box { position: fixed; z-index: 40; pointer-events: none; border: 1.5px solid #ff5a1f; background: rgba(255, 90, 31, 0.1); border-radius: 6px; }
+.fmw-lift { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; padding: 8px 14px; border-radius: 999px; background: #14161a; color: #f6f4ee; font: 600 13px/18px var(--font-display); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme='dark'] .fmw-lift { background: #f6f4ee; color: #14161a; }
+
+.fmw-pages { flex: 1; min-height: 0; overflow: auto; padding: 20px 16px 40px; display: flex; flex-direction: column; align-items: center; gap: 16px; outline: none; }
+.fmw-pages canvas { display: block; background: #fff; border-radius: 4px; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35); max-width: 100%; }
+
+@keyframes fmw-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+[data-rise] { animation: fmw-up 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { [data-rise] { animation: none; } [data-quiet] { transition: none; } }

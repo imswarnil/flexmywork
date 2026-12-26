@@ -86,7 +86,7 @@ function Menu({ wide, children, ...props }: TabListProps & { wide: boolean }) {
           <Avatar size={32} />
           <View style={styles.accountText}>
             <ThemedText type="smallBold" numberOfLines={1}>{profile.name || 'Your account'}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{guest ? 'Guest, sample data' : live ? 'Free plan' : 'Sample data'}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{guest ? 'Guest, sample data' : live ? 'Account and plan' : 'Sample data'}</ThemedText>
           </View>
           <Icon name="chevron-right" size={16} tone="soft" />
         </ThemedView>

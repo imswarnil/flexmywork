@@ -7,8 +7,8 @@ import { DynamoDBDocumentClient, DeleteCommand, GetCommand, ScanCommand, UpdateC
 import { SESv2Client, GetAccountCommand, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { S3Client, DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
-import { renderEmail } from "../../api/src/emails/layout.mjs";
-import { mdBody } from "../../api/src/emails/md.mjs";
+import { cleanTheme, renderEmail } from "../../api/src/emails/layout.mjs";
+import { mdBody, youtube } from "../../api/src/emails/md.mjs";
 import { renderWelcomeEmail, welcomeParts } from "../../api/src/emails/welcome.mjs";
 import { renderUpdateEmail, updateParts } from "../../api/src/emails/update.mjs";
 import { ALL_TOPICS, ALL_SEGMENTS, cleanTopics } from "../../api/src/topics.mjs";
@@ -139,9 +139,16 @@ export async function peopleExport(body, who) {
 // choices from fixed lists only. What is typed in the search box is not kept: it could be an address.
 const MAX_SAVED = 12;
 const savedOne = (v) => ({ id: /^[a-z0-9]{4,12}$/.test(v?.id || "") ? v.id : randomUUID().slice(0, 8), name: clean(v?.name, 40),
-  status: ["active", "unsubscribed"].includes(v?.status) ? v.status : "", topic: ALL_TOPICS.includes(v?.topic) ? v.topic : "", segment: ALL_SEGMENTS.includes(v?.segment) ? v.segment : "",
-  source: /^[a-z0-9-]{1,30}$/.test(v?.source || "") ? v.source : "", note: ["yes", "no"].includes(v?.note) ? v.note : "" });
-const savedOf = (r) => { try { return (JSON.parse(r?.people || "[]") || []).map(savedOne).filter((v) => v.name).slice(0, MAX_SAVED); } catch { return []; } };
+  status: ["active", "unsubscribed", "none"].includes(v?.status) ? v.status : "", topic: ALL_TOPICS.includes(v?.topic) ? v.topic : "", segment: ALL_SEGMENTS.includes(v?.segment) ? v.segment : "",
+  source: /^[a-z0-9-]{1,30}$/.test(v?.source || "") ? v.source : "", note: ["yes", "no"].includes(v?.note) ? v.note : "", ...savedMore(v) });
+// what the one list of users can be narrowed by besides; only what was chosen is kept
+const STAGE_IDS = ["newsletter", "invited", "never", "active", "quiet", "away", "left", "known"];
+function savedMore(v) {
+  const stage = (Array.isArray(v?.stage) ? v.stage : [v?.stage]).filter((x) => STAGE_IDS.includes(x)), tag = clean(v?.tag, 24), region = clean(v?.region, 60);
+  return { ...(stage.length ? { stage: Array.isArray(v.stage) ? stage : stage[0] } : {}), ...(["free", "premium"].includes(v?.plan) ? { plan: v.plan } : {}), ...(["any", "none", "invited", "confirmed", "disabled"].includes(v?.account) ? { account: v.account } : {}),
+    ...(/^[A-Z]{2}$/.test(v?.country || "") ? { country: v.country } : {}), ...(region && !region.includes("@") ? { region } : {}), ...(["phone", "tablet", "computer"].includes(v?.device) ? { device: v.device } : {}), ...(tag && !tag.includes("@") ? { tag } : {}), ...(v?.power === true ? { power: true } : {}) };
+}
+export const savedOf = (r) => { try { return (JSON.parse(r?.people || "[]") || []).map(savedOne).filter((v) => v.name).slice(0, MAX_SAVED); } catch { return []; } };
 export async function peopleSaved(body) {
   if (!Array.isArray(body.saved) || body.saved.length > MAX_SAVED) return bad(`Keep ${MAX_SAVED} segments at most.`);
   const saved = body.saved.map(savedOne);
@@ -160,10 +167,11 @@ const fields = (body) => ({
   topic: ALL_TOPICS.includes(body.topic) ? body.topic : "product", segment: ALL_SEGMENTS.includes(body.segment) ? body.segment : "",
   // who gets it, narrowed further: not people with this label, and only people who joined from this place
   without: ALL_SEGMENTS.includes(body.without) && body.without !== body.segment ? body.without : "", source: /^[a-z0-9-]{1,30}$/.test(body.source || "") ? body.source : "",
+  ...(body.theme && typeof body.theme === "object" ? { theme: cleanTheme(body.theme) } : {}),
 });
 const render = (c, unsubscribeUrl) => renderEmail({
   subject: c.subject, preheader: c.preheader || c.subject, heading: c.heading || c.subject, paragraphs: [],
-  body: mdBody(c.body),
+  body: mdBody(c.body), ...(c.theme ? { theme: c.theme } : {}),
   ...(c.buttonLabel && c.buttonUrl ? { button: { label: c.buttonLabel, url: c.buttonUrl } } : {}),
   reason: "You are getting this because you joined the list at flexmywork.com.", siteUrl: SITE, unsubscribeUrl,
 });
@@ -242,7 +250,7 @@ export async function campaignSend(body) {
     const link = `${SITE}/unsubscribe?e=${encodeURIComponent(p.email)}&t=${encodeURIComponent(p.token || "")}`;
     try { await send(p.email, render(c, link), link); sent++; } catch (err) { failed++; console.error("campaign send error", err?.name || "error"); }   // never the address
     // marked either way, so one bad address cannot hold the send in a loop
-    await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: p.email }, UpdateExpression: "SET lastCampaign = :id, lastSentAt = :t, lastEmail = :e ADD sentCount :one", ExpressionAttributeValues: { ":id": body.id, ":t": now(), ":e": c.subject.slice(0, 60), ":one": 1 } }));
+    await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: p.email }, UpdateExpression: "SET lastCampaign = :id, lastSentAt = :t, lastEmail = :e, mails = list_append(if_not_exists(mails, :none), :m) ADD sentCount :one", ExpressionAttributeValues: { ":id": body.id, ":t": now(), ":e": c.subject.slice(0, 60), ":one": 1, ":none": [], ":m": [{ at: now(), subject: c.subject, kind: "newsletter" }] }, ConditionExpression: "attribute_exists(email)" })).catch((err) => { if (err?.name !== "ConditionalCheckFailedException") throw err; });
     await new Promise((r) => setTimeout(r, SEND_GAP_MS));
   }
   const left = people.length - sent - failed, done = left === 0;
@@ -319,53 +327,22 @@ export async function messagePreview(body) {
   return json(200, { ok: true, html: replyMail((await row("#email#reply")) || {}, { name: m.name, answer: answerOf(body) || "Your answer shows here.", date: String(m.createdAt).slice(0, 10), message: m.message }).html });
 }
 
-// ---- The roadmap and changelog ----
-// Kept as one row, `#content`; the public API hands it to the site. Empty means: show what the site was built with.
-// The roadmap, and the published changelog entries, are in `board`; that is all the public API hands out.
-// Changelog entries still being written are kept beside it, in `drafts`, and never leave this API.
-const STATES = ["later", "planned", "building"], CARD_TYPES = ["feature", "bug", "improvement", "idea"], TAGS = ["new", "improved", "fixed"];
-const KIND_OF = { feature: "plan", improvement: "plan", bug: "fix", idea: "idea" }, TYPE_OF = { plan: "feature", fix: "bug", idea: "idea" };   // `kind` is what the site was first built with
+// ---- The roadmap and changelog: roadmap.mjs ----
+export { boardRows, contentRead, contentWrite } from "./roadmap.mjs";
 const slug = (s) => clean(s, 60).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
-const LOG_PIC = /!\[([^\]]*)\]\((https:\/\/flexmywork\.com\/media\/[A-Za-z0-9][A-Za-z0-9/_.-]*)(?:#wide)?\)/g;
-// what the public page shows of an entry's words: plain lines, and the pictures on their own
-const pointsOf = (md) => md.replace(LOG_PIC, "").split("\n").map((l) => l.replace(/^\s*(#{1,4}|[-*]|\d+\.|>)\s+/, "").replace(/\[([^\]]+)\]\([^)\s]*\)/g, "$1").replace(/[*`]/g, "")).filter((l) => !/^\s*(-{3,}|\|.*)?\s*$/.test(l)).map((l) => clean(l, 240)).filter(Boolean).slice(0, 12);
-const merged = (c) => { const board = c?.board ? JSON.parse(c.board) : null, drafts = c?.drafts ? JSON.parse(c.drafts) : []; return board && { roadmap: board.roadmap, changelog: [...drafts, ...(board.changelog || []).map((x) => ({ ...x, status: "published" }))].sort((a, b) => String(b.date).localeCompare(String(a.date))) }; };
-/** The roadmap and every changelog entry, drafts too: what the console's search reads. */
-export const boardRows = async () => merged(await row("#content"));
-export async function contentRead() {
-  const c = await row("#content");
-  const votes = (await row("#votes")) || {};
-  return json(200, { ok: true, board: merged(c), updatedAt: c?.updatedAt || null, votes: Object.fromEntries(Object.entries(votes).filter(([k, v]) => k !== "email" && typeof v === "number")) });
-}
-export async function contentWrite(body) {
-  if (!Array.isArray(body.roadmap) || !Array.isArray(body.changelog) || body.roadmap.length > 60 || body.changelog.length > 100) return bad("That could not be saved.");
-  const ids = new Set();
-  const unique = (base) => { let id = base || "card", n = 2; while (ids.has(id)) id = `${base}-${n++}`; ids.add(id); return id; };
-  const roadmap = body.roadmap.map((c) => { const type = CARD_TYPES.includes(c.type) ? c.type : TYPE_OF[c.kind] || "feature";
-    return { id: unique(/^[a-z0-9-]{2,40}$/.test(c.id || "") ? c.id : slug(c.title)), title: clean(c.title, 80), note: clean(c.note, 240), kind: KIND_OF[type], type, state: STATES.includes(c.state) ? c.state : "planned", release: clean(c.release, 40) }; }).filter((c) => c.title);
-  ids.clear();
-  const entries = body.changelog.map((s) => {
-    const text = String(s.body ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, 6000);
-    const pictures = [...text.matchAll(LOG_PIC)].slice(0, 8).map((m) => ({ url: m[2], alt: clean(m[1], 160) })).filter((p) => !p.url.includes(".."));
-    return { id: unique(/^[a-z0-9-]{2,40}$/.test(s.id || "") ? s.id : slug(s.title)), date: /^\d{4}-\d{2}-\d{2}$/.test(s.date || "") ? s.date : new Date().toISOString().slice(0, 10), title: clean(s.title, 100),
-      points: text ? pointsOf(text) : (Array.isArray(s.points) ? s.points : []).map((p) => clean(p, 240)).filter(Boolean).slice(0, 12),
-      tags: [...new Set((Array.isArray(s.tags) ? s.tags : []).filter((t) => TAGS.includes(t)))], ...(text ? { body: text, pictures } : {}), status: s.status === "draft" ? "draft" : "published" };
-  }).filter((s) => s.title).sort((a, b) => b.date.localeCompare(a.date));
-  const changelog = entries.filter((s) => s.status === "published").map(({ status, ...s }) => s), drafts = entries.filter((s) => s.status === "draft");
-  const at = new Date().toISOString();
-  await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#content" }, UpdateExpression: "SET board = :b, drafts = :d, updatedAt = :t", ExpressionAttributeValues: { ":b": JSON.stringify({ roadmap, changelog }), ":d": JSON.stringify(drafts), ":t": at } }));
-  return json(200, { ok: true, board: { roadmap, changelog: entries }, updatedAt: at });
-}
 
 // ---- Pictures ----
 // Stored beside the site as flexmywork.com/media/<year>/<month>/<name>, with a name made from the words
 // you give (good for search) and a long cache time. Site deploys leave this folder alone.
 const TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 export const PICTURE_TYPES = TYPES;
+// A film travels in the same request as a picture, and the function takes about 6 MB of text in one: 4 MB as a
+// file. Anything longer goes on YouTube and is added by its address.
+export const FILE_TYPES = { ...TYPES, "video/mp4": "mp4" }, MAX_FILE = 4 * 1024 * 1024;
 /** Keeps one picture in the library and gives back its address. `data` is the file itself. */
 export async function storePicture({ name, type, data }) {
   const now = new Date().toISOString();
-  const key = `media/${now.slice(0, 4)}/${now.slice(5, 7)}/${slug(String(name || "").replace(/\.[a-z0-9]+$/i, "")) || "picture"}-${randomUUID().slice(0, 6)}.${TYPES[type]}`;
+  const key = `media/${now.slice(0, 4)}/${now.slice(5, 7)}/${slug(String(name || "").replace(/\.[a-z0-9]+$/i, "")) || "picture"}-${randomUUID().slice(0, 6)}.${FILE_TYPES[type]}`;
   await s3.send(new PutObjectCommand({ Bucket: MEDIA_BUCKET, Key: key, Body: data, ContentType: type, CacheControl: "public,max-age=31536000,immutable" }));
   return `${SITE}/${key}`;
 }
@@ -374,28 +351,74 @@ export async function storePicture({ name, type, data }) {
 const MEDIA_URL = /^https:\/\/flexmywork\.com\/(media\/[A-Za-z0-9][A-Za-z0-9/_.-]*)$/;
 const mediaKey = (url) => { const m = MEDIA_URL.exec(String(url || "")); return m && !m[1].includes("..") ? m[1] : null; };
 async function mediaUses() {
-  const rows = await scanAll({ TableName: TABLE, FilterExpression: "begins_with(email, :p) OR begins_with(email, :c) OR begins_with(email, :e) OR email = :b",
-    ExpressionAttributeValues: { ":p": "#post#", ":c": "#campaign#", ":e": "#email#", ":b": "#content" } });
+  const rows = await scanAll({ TableName: TABLE, FilterExpression: "begins_with(email, :p) OR begins_with(email, :c) OR begins_with(email, :e) OR email = :b OR begins_with(email, :te) OR begins_with(email, :co)",
+    ExpressionAttributeValues: { ":p": "#post#", ":c": "#campaign#", ":e": "#email#", ":b": "#content", ":te": "#template#", ":co": "#component#" } });
   const docs = [];
   for (const r of rows) {
     const k = String(r.email);
     if (k.startsWith("#post#")) docs.push({ kind: "post", section: "blog", id: k.slice(6), title: clean(r.title, 80) || k.slice(6), text: `${r.cover || ""}\n${r.body || ""}` });
     else if (k.startsWith("#campaign#")) docs.push({ kind: "newsletter", section: "newsletter", id: k.slice(10), title: clean(r.subject, 80) || "No subject", text: String(r.body || ""), sent: r.state === "sent" || r.state === "sending" });
     else if (k.startsWith("#email#")) docs.push({ kind: "email", section: "templates", id: k.slice(7), title: `The ${k.slice(7)} email`, text: String(r.body || "") });
-    else for (const e of [...safeList(r.drafts), ...(safeBoard(r.board).changelog || [])]) docs.push({ kind: "changelog", section: "changelog", id: e.id || "", title: clean(e.title, 80), text: `${e.body || ""}\n${(e.pictures || []).map((p) => p.url).join("\n")}` });
+    else if (k.startsWith("#template#")) docs.push({ kind: "template", section: "templates", id: k.slice(10), title: clean(r.name, 80), text: String(r.body || "") });
+    else if (k.startsWith("#component#")) docs.push({ kind: "component", section: "templates", id: k.slice(11), title: clean(r.name, 80), text: String(r.body || "") });
+    else {
+      for (const c of safeList(r.cards)) docs.push({ kind: "roadmap", section: "roadmap", id: c.id || "", title: clean(c.title, 80), text: `${c.cover || ""}\n${c.video || ""}\n${c.details || ""}` });
+      for (const e of [...safeList(r.drafts), ...(safeBoard(r.board).changelog || [])]) docs.push({ kind: "changelog", section: "changelog", id: e.id || "", title: clean(e.title, 80), text: `${e.cover || ""}\n${e.video || ""}\n${e.body || ""}\n${(e.pictures || []).map((p) => p.url).join("\n")}` });
+    }
   }
   return (url) => docs.filter((d) => d.text.includes(url)).map(({ text, ...d }) => d);
 }
 const safeList = (v) => { try { const l = JSON.parse(v || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
 const safeBoard = (v) => { try { return JSON.parse(v || "{}") || {}; } catch { return {}; } };
 const altsOf = (r) => { try { const a = JSON.parse(r?.alts || "{}"); return a && typeof a === "object" && !Array.isArray(a) ? a : {}; } catch { return {}; } };
+// Folders, tags and films on YouTube are kept in the same row as the words of the pictures. A file never moves:
+// a folder is only a name it is shown under, so no address in a post can break.
+const metaOf = (r) => { try { const m = JSON.parse(r?.meta || "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
+const videosOf = (r) => safeList(r?.videos).filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v?.id || ""));
+const folderOf = (v) => clean(String(v ?? "").replace(/\s+/g, " "), 40), tagsOf = (v) => [...new Set((Array.isArray(v) ? v : []).map((t) => clean(String(t).replace(/\s+/g, " "), 24)).filter(Boolean))].slice(0, 10);
+const videoShape = (v, uses) => ({ id: v.id, url: `https://www.youtube.com/watch?v=${v.id}`, embed: `https://www.youtube-nocookie.com/embed/${v.id}`, thumb: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, title: v.title || "", folder: v.folder || "", tags: v.tags || [], at: v.at || null, usedIn: uses ? uses(v.id).slice(0, 12) : null });
+const keepLibrary = (set) => db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#admin#media" }, UpdateExpression: `SET ${Object.keys(set).map((k) => `${k} = :${k}`).join(", ")}, updatedAt = :t`, ExpressionAttributeValues: { ...Object.fromEntries(Object.entries(set).map(([k, v]) => [`:${k}`, JSON.stringify(v)])), ":t": new Date().toISOString() } }));
 export async function mediaList() {
   const [out, uses, kept] = await Promise.all([s3.send(new ListObjectsV2Command({ Bucket: MEDIA_BUCKET, Prefix: "media/", MaxKeys: 500 })),
     mediaUses().catch((err) => { console.error("media uses error", err?.name || "error"); return null; }), row("#admin#media").catch(() => null)]);
-  const alts = altsOf(kept);
+  const alts = altsOf(kept), meta = metaOf(kept), videos = videosOf(kept).map((v) => videoShape(v, uses)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const files = (out.Contents || []).filter((o) => !o.Key.endsWith("/")).sort((a, b) => new Date(b.LastModified) - new Date(a.LastModified))
-    .map((o) => { const url = `${SITE}/${o.Key}`; return { url, name: o.Key.split("/").pop(), bytes: o.Size, at: o.LastModified, alt: alts[o.Key] || "", usedIn: uses ? uses(url).slice(0, 12) : null }; });
-  return json(200, { ok: true, files, more: out.IsTruncated === true });
+    .map((o) => { const url = `${SITE}/${o.Key}`; return { url, name: o.Key.split("/").pop(), bytes: o.Size, at: o.LastModified, alt: alts[o.Key] || "", usedIn: uses ? uses(url).slice(0, 12) : null, kind: o.Key.endsWith(".mp4") ? "film" : "picture", folder: meta[o.Key]?.folder || "", tags: meta[o.Key]?.tags || [] }; });
+  const all = [...files, ...videos], names = (pick) => [...new Set(all.flatMap(pick).filter(Boolean))].sort();
+  return json(200, { ok: true, files, videos, folders: names((x) => x.folder), tags: names((x) => x.tags), more: out.IsTruncated === true, limits: { bytes: MAX_FILE, types: Object.keys(FILE_TYPES) } });
+}
+/** The library as rows for the search: names, words, folders and tags. */
+export async function mediaRows() {
+  const [out, kept] = await Promise.all([s3.send(new ListObjectsV2Command({ Bucket: MEDIA_BUCKET, Prefix: "media/", MaxKeys: 500 })), row("#admin#media")]), alts = altsOf(kept), meta = metaOf(kept);
+  return [...(out.Contents || []).filter((o) => !o.Key.endsWith("/")).map((o) => ({ id: `${SITE}/${o.Key}`, name: o.Key.split("/").pop(), alt: alts[o.Key] || "", folder: meta[o.Key]?.folder || "", tags: meta[o.Key]?.tags || [], kind: o.Key.endsWith(".mp4") ? "Film" : "Picture" })),
+    ...videosOf(kept).map((v) => ({ id: v.id, name: v.title || v.id, alt: "", folder: v.folder || "", tags: v.tags || [], kind: "Video" }))];
+}
+/** { url, folder?, tags? } puts a file in a folder and gives it tags. What is left out stays. */
+export async function mediaSet(body) {
+  const key = mediaKey(body.url);
+  if (!key) return bad("Unknown picture.");
+  const kept = await row("#admin#media"), meta = metaOf(kept), old = meta[key] || {}, next = { folder: body.folder === undefined ? old.folder || "" : folderOf(body.folder), tags: body.tags === undefined ? old.tags || [] : tagsOf(body.tags) };
+  if (next.folder || next.tags.length) meta[key] = next; else delete meta[key];
+  if (Object.keys(meta).length > 1000) return bad("Too many files are sorted. Delete one you no longer use.");
+  await keepLibrary({ meta });
+  return json(200, { ok: true, ...next });
+}
+/** { url, title?, folder?, tags? } keeps a YouTube address in the library. The same one again changes it. */
+export async function mediaVideo(body) {
+  const id = youtube(body.url);
+  if (!id) return bad("That is not the address of a YouTube video.");
+  const videos = videosOf(await row("#admin#media")), old = videos.find((v) => v.id === id);
+  if (!old && videos.length >= 300) return bad("Keep 300 videos at most.");
+  const v = { id, title: body.title === undefined ? old?.title || "" : clean(String(body.title).replace(/\s+/g, " "), 120), folder: body.folder === undefined ? old?.folder || "" : folderOf(body.folder), tags: body.tags === undefined ? old?.tags || [] : tagsOf(body.tags), at: old?.at || new Date().toISOString() };
+  await keepLibrary({ videos: [...videos.filter((x) => x.id !== id), v] });
+  return json(200, { ok: true, video: videoShape(v) });
+}
+/** { id } takes a video out of the library. It stays on YouTube, and in the posts that show it. */
+export async function mediaVideoRemove(body) {
+  const videos = videosOf(await row("#admin#media"));
+  if (!videos.some((v) => v.id === body.id)) return bad("Unknown video.");
+  await keepLibrary({ videos: videos.filter((v) => v.id !== body.id) });
+  return json(200, { ok: true });
 }
 /** { url, alt } keeps the words for a picture: what it shows. They are offered wherever the picture is next used. */
 export async function mediaAlt(body) {
@@ -414,16 +437,19 @@ export async function mediaRemove(body) {
   const used = (await mediaUses())(body.url);
   if (used.length && body.force !== true) return json(422, { ok: false, error: `This picture is used in ${used.length} ${used.length === 1 ? "place" : "places"}. Take it out of them first, or delete it anyway.`, usedIn: used.slice(0, 12) });
   await s3.send(new DeleteObjectCommand({ Bucket: MEDIA_BUCKET, Key: key }));
-  const kept = await row("#admin#media"), alts = altsOf(kept);
+  const kept = await row("#admin#media"), alts = altsOf(kept), meta = metaOf(kept);
+  if (meta[key]) { delete meta[key]; await keepLibrary({ meta }); }
   if (alts[key]) { delete alts[key]; await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#admin#media" }, UpdateExpression: "SET alts = :a", ExpressionAttributeValues: { ":a": JSON.stringify(alts) } })); }
   return json(200, { ok: true, wasUsedIn: used.length });
 }
 export async function mediaUpload(body) {
-  const ext = TYPES[body.type];
-  if (!ext) return bad("Only PNG, JPG, WebP and GIF pictures.");
-  const data = Buffer.from(String(body.data || ""), "base64");
-  if (data.length < 50 || data.length > 3 * 1024 * 1024) return bad("The picture must be under 3 MB.");
-  return json(200, { ok: true, url: await storePicture({ name: body.name, type: body.type, data }) });
+  if (!FILE_TYPES[body.type]) return bad("Only PNG, JPG, WebP and GIF pictures, and MP4 films.");
+  const data = Buffer.from(String(body.data || ""), "base64"), film = body.type === "video/mp4";
+  if (data.length < 50 || data.length > MAX_FILE) return bad(film ? "The film must be under 4 MB. Put a longer one on YouTube and add its address." : "The picture must be under 4 MB.");
+  if (film && data.toString("latin1", 4, 8) !== "ftyp") return bad("That file is not an MP4 film.");
+  const url = await storePicture({ name: body.name, type: body.type, data });
+  if (body.folder || body.tags) await mediaSet({ url, folder: body.folder, tags: body.tags });
+  return json(200, { ok: true, url });
 }
 
 // ---- The emails we send by ourselves ----
@@ -442,14 +468,15 @@ const bodyOf = (saved, base) => (saved?.body ? saved.body : Array.isArray(saved?
 // nothing they typed can become a link or a heading in our email.
 const REPLY_WORDS = { subject: "Re: your message to Flexmywork", body: "Hi {name},\n\n{answer}\n\nFlexmywork" };
 const REPLY_SAMPLE = { name: "Sam", answer: "Thank you for writing. It opens on 1 January.\n\nYou are on the list, so you will hear first.", date: "2027-01-02", message: "When does it open?\nAnd can I bring my old resume?" };
-const flat = (t) => String(t ?? "").replace(/[\[\]()*_`#>!|\\]/g, " ").replace(/\s+/g, " ").trim();
-export function replyMail(saved, { name, answer, date, message }) {
+const flat = (t) => String(t ?? "").replace(/[\[\]()*_`#>!|\\]/g, " ").replace(/:::/g, " ").replace(/\s+/g, " ").trim();
+/** `number` (a case, like #123) goes in the subject; `subject` and `theme` are for one answer only. */
+export function replyMail(saved, { name, answer, date, message, number = "", subject: own = "", theme }) {
   const base = saved?.body || (saved?.greeting || saved?.signoff ? `${saved.greeting || "Hi {name},"}\n\n{answer}\n\n${saved.signoff || "Flexmywork"}` : REPLY_WORDS.body);
-  const fill = (t) => t.replace(/\{name\}/g, flat(name) || "there").replace(/\{date\}/g, flat(date));
+  const fill = (t) => t.replace(/\{(name|first|date|number)\}/g, (_, k) => ({ name: flat(name) || "there", first: flat(name).split(" ")[0] || "there", date: flat(date), number })[k]);
   const body = fill(base.includes("{answer}") ? base : base + "\n\n{answer}").replace(/\{answer\}/g, () => String(answer ?? "").trim());   // the answer is Markdown from the writer, and never left out
   const quoted = String(message ?? "").split("\n").map((l) => `> ${flat(l)}`).join("\n");
-  const subject = clean(fill(saved?.subject || REPLY_WORDS.subject), 150);
-  return renderEmail({ subject, preheader: flat(answer).slice(0, 140), heading: "", paragraphs: [], body: mdBody(`${body}\n\n---\n\nYou wrote on ${flat(date)}:\n\n${quoted}`),
+  const said = clean(own || fill(saved?.subject || REPLY_WORDS.subject), 130), subject = number && !said.includes(number) ? `${said} (${number})` : said;
+  return renderEmail({ subject, preheader: flat(answer).slice(0, 140), heading: "", paragraphs: [], body: mdBody(`${body}\n\n---\n\nYou wrote on ${flat(date)}:\n\n${quoted}`), ...(theme ? { theme } : {}),
     reason: "You are getting this because you wrote to us at flexmywork.com.", siteUrl: SITE });
 }
 

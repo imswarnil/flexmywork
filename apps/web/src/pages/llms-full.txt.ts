@@ -2,6 +2,7 @@
 // pages (see lib/llms.ts); the questions and answers are the homepage ones, word for word.
 import type { APIRoute } from 'astro';
 import { ABOUT, WHO, STATUS, PRICING, REPO, EMAIL, faqs } from '../data/faq';
+import { TABLE, QUESTIONS } from '../data/pricing';
 import { SITE, text, postLinks, plan, done, CITE } from '../lib/llms';
 
 export const GET: APIRoute = async () => text(`
@@ -59,12 +60,21 @@ ${done()}
 ${faqs.map((f) => `Q: ${f.q}\nA: ${f.a}`).join('\n\n')}
 
 
+## Plans
+${PRICING}
+${TABLE.map((g) => `
+${g.title}:
+${g.rows.map(([what, free, pro]) => `- ${what}: ${free === pro ? 'both plans' : `Free ${free}, Pro ${pro}`}`).join('\n')}`).join('\n')}
+
+${QUESTIONS.map((f) => `Q: ${f.q}\nA: ${f.a}`).join('\n\n')}
+
 ## Blog
 ${await postLinks()}
 - All posts: ${SITE}/blog
 - Feed (RSS): ${SITE}/rss.xml
 
 ## More pages
+- Pricing: ${SITE}/pricing
 - Roadmap: ${SITE}/roadmap
 - Changelog: ${SITE}/changelog
 - Leaderboard: ${SITE}/leaderboard

@@ -33,8 +33,9 @@ folder in `apps/` and one more bucket and distribution.
 
 ## The blog and the legal pages
 
-- Blog: one Markdown file per post in `apps/web/src/content/blog/`. `draft: true` keeps a post off
-  production but shows it on staging. Merge to `main` to publish.
+- Blog: posts are written and published in the admin console. The site reads them from the public API when it
+  is built (`apps/web/src/lib/console-posts.mjs`); a production build stops if they cannot be read.
+  Files in `apps/web/src/content/blog/` are no longer shown.
 - `/privacy`, `/terms`, `/contact` are plain pages in `apps/web/src/pages/`. The legal texts are
   drafts for the waitlist stage and need the owner's review before the product opens.
 

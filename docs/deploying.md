@@ -133,11 +133,11 @@ scripts/deploy-api.sh
   | Field | What it holds |
   | --- | --- |
   | `email` | the key, lower case |
-  | `status` | `active` or `unsubscribed` |
+  | `status` | `active`, `unsubscribed`, or `none`: known to us (an account, a message) but never on the list, so never sent a newsletter |
   | `topics` | set of the emails the person chose to get: `product`, `launch`, `tips` |
   | `segments` | set of labels we put on them: `waitlist`, `wall`, `player`, and by hand or later `user`, `github`, `selfhost`, `contributor`, `paid` |
   | `lastSentAt`, `lastEmail`, `sentCount` | what we last sent them, and how many emails so far |
-  | `userId`, `name`, `role`, `plan` | not used yet: kept free for when accounts exist |
+  | `name`, `accountId`, `lastSeenAt`, `entries`, `country`, `visitors` and more | what the app, the forms and the owner add. All of them: `services/DATA.md` |
   | `token` | the secret in their email links |
   | `source`, `consentAt`, `createdAt`, `updatedAt`, `unsubscribedAt`, `welcomeSentAt` | where and when |
   | `message`, `gif`, `noteAt`, `wall` | their wall note |
@@ -153,7 +153,13 @@ scripts/deploy-api.sh
 - The welcome email stops after `WELCOME_DAILY_CAP` sends a day (300), so the form cannot be used to
   flood strangers. People past the cap still join: `node scripts/newsletter.mjs send welcome --missing --yes`.
 - The function's role is in `infra/api-role-policy.json`: single-row reads and writes on that table,
-  queries on the two indexes, and `ses:SendEmail` from `@flexmywork.com` only.
+  queries on the two indexes, `ses:SendEmail` from `@flexmywork.com` only, and on `flexmywork-signals` adding
+  to counts and the rows of one browser at a time. After changing the file: `infra/set-api-role.sh` (shows the
+  difference), then `infra/set-api-role.sh apply`.
+- Table `flexmywork-signals`: counts of visits about nobody (400 days) and, only after Allow, the steps of one
+  browser (90 days). Made once with `infra/create-signals-table.sh`. Rows delete themselves. The API works
+  without the table; nothing is counted there then.
+- The visitor's country and region reach the API in CloudFront's own headers, which the origin request policy already sends.
 - Look after the wall with `node scripts/wall.mjs list | remove <n> | close | open`.
 
 ## Email
@@ -183,8 +189,7 @@ Nothing here runs or bills while nobody visits.
 - **The API** is one Lambda function (arm64, 256 MB, 10 s limit). It is only invoked when someone
   signs up, posts or saves a score. The two public lists (`GET /api/wall`, `GET /api/scores`) answer
   with `s-maxage=30`, and the `/api/*` behaviour uses the cache policy in
-  `infra/api-cache-policy.json`, so a busy page costs one function call per 30 seconds, not two per
-  visitor. After their own post, the page asks with `?fresh=` to see past the cache.
+  `infra/api-cache-policy.json`, so a busy page costs one function call per 30 seconds, not two per visitor. After their own post, the page asks with `?fresh=` to see past the cache.
 - **Data** is one on-demand DynamoDB table: billed per read and write, nothing when idle.
 - **Email** is SES: billed per message sent.
 - **Logs** are kept for 30 days.

@@ -88,7 +88,7 @@ export async function projectRead(ctx, { id } = {}) {
     if (files[n]) images.push({ fileId: i.fileId, caption: i.caption || "", url: await urlOf(ctx, files[n]), name: fileWire(files[n]).name, type: files[n].type, size: files[n].size });
   }
   const filed = entries.filter((e) => e.projectId === row.id || (!e.projectId && e.project && e.project.toLowerCase() === row.name.toLowerCase()));
-  const days = filed.map((e) => e.date).sort();
+  const days = filed.filter((e) => !e.dateFrom).map((e) => e.date).sort();   // a point read from a resume has no day of its own
   return { project: { ...projectWire(row), images, coverUrl: images.find((i) => i.fileId === row.cover)?.url || "" }, company: company ? companyWire(company) : null,
     entries: { count: filed.length, firstDate: days[0] || "", lastDate: days.at(-1) || "", latest: filed.sort((a, b) => (a.date < b.date || (a.date === b.date && a.id < b.id) ? 1 : -1)).slice(0, LIMITS.projectLatest).map(entryWire) },
     expiresIn: LIMITS.fileUrlSeconds };

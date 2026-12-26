@@ -6,6 +6,7 @@ import { LIMITS } from "./limits.mjs";
 import { Refused } from "./check.mjs";
 import { ID, newId, put, patch, del, all } from "./store.mjs";
 import { threadRow } from "./support.mjs";
+import { fromTalks } from "./sitechat.mjs";
 
 const wire = (r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body || "", screen: r.screen, ref: r.ref || "", read: r.read === true, createdAt: r.createdAt });
 const live = (r) => !(r.expiresAt < Date.now() / 1000);   // the table deletes old rows when it gets to them, which may be days late
@@ -40,7 +41,7 @@ async function fromSupport(ctx) {
 }
 
 export async function notificationsRead(ctx) {
-  await fromSupport(ctx);
+  await Promise.all([fromSupport(ctx), fromTalks(ctx)]);
   const rows = (await all(ctx.db, ctx.sub, "NOTE#", LIMITS.notes + 25)).filter(live);
   return { notifications: rows.slice(0, LIMITS.notesPage).map(wire), unread: rows.filter((r) => r.read !== true).length };
 }

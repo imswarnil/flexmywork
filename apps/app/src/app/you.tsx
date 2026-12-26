@@ -9,13 +9,13 @@ import { AvatarCrop } from '@/components/avatar-crop';
 import { CompletionCard } from '@/components/completion';
 import { FileButton, canPickFiles } from '@/components/file-button';
 import { formStyles } from '@/components/forms';
-import { Button, Card, Check, Divider, Field, Label, Notice, Outside, Pill, Progress, Row, Screen, Segmented, Split, T, Toggle, Warn, liveOr, useView } from '@/components/ui';
+import { Button, Card, Check, Divider, Field, Label, Notice, Outside, Pill, Row, Screen, Segmented, Split, T, Toggle, Warn, liveOr, useView } from '@/components/ui';
 import { Brand, Fonts, Spacing } from '@/constants/theme';
 import { UploadRows, useUploads } from '@/components/upload';
 import { live as api } from '@/data/live';
 import { FILE_RULES, fileProblem, useNext } from '@/data/next';
 import { useLoad } from '@/data/use-load';
-import { BASE_RESUME, IDEAS, PERSON, PROFILE, USAGE } from '@/data/sample';
+import { BASE_RESUME, IDEAS, PERSON, PROFILE } from '@/data/sample';
 import type { Education } from '@/data/repo';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
@@ -155,6 +155,7 @@ function ProfileCard() {
 function SessionCard() {
   const live = useLive();
   const { user, guest, signOut, leaveGuest } = useSession();
+  const router = useRouter();
   const noAccount = config.mode === 'sample';   // the sample build: no sign-in at all
   return (
     <Card>
@@ -162,7 +163,7 @@ function SessionCard() {
       {!guest && !noAccount && <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm" numberOfLines={1} style={styles.shrink}>{user?.email}</T></Row>}
       <Row style={styles.between}><T size="sm" tone="soft">Mode</T><Pill dot={live ? Brand.teal : Brand.sun}>{guest ? 'Guest' : live ? 'Signed in' : noAccount ? 'Sample' : 'Preview'}</Pill></Row>
       <T size="xs" tone="soft">{guest ? 'You are looking around as a guest. This is a made-up person, and nothing you write is saved.' : live ? 'What you write is saved to your account, in your own locked space.' : noAccount ? 'Sample data. Nothing is saved, and there is no account to sign out of.' : 'You are signed in, on sample data. Nothing is saved yet.'}</T>
-      <Row style={styles.between}><T size="sm" tone="soft">Plan</T><T size="sm">Free</T></Row>
+      <Row style={styles.between}><T size="sm" tone="soft">Plan</T><Button quiet icon="credit-card" onPress={() => router.navigate('/plan-billing')}>Plan and billing</Button></Row>
       {guest ? <Row><Button onPress={leaveGuest}>Sign in</Button></Row>
         : !noAccount && <Row style={styles.between}><T size="xs" tone="soft" style={styles.flex}>Signing out removes your sign-in from this browser tab.</T><Button quiet onPress={signOut}>Sign out</Button></Row>}
     </Card>
@@ -242,8 +243,8 @@ function PrivacyCard() {
   return (
     <Card>
       <Label>Privacy</Label>
-      <T size="sm" tone="soft">We count which pages and features are used. Never what you write, your name or your email.</T>
-      {on && <Toggle on={said === 'yes'} onChange={answer}>Allow cookies, with Google Analytics, so this browser is recognised next time</Toggle>}
+      <T size="sm" tone="soft">We count which pages and features are used, when you open the app and how many entries you have. Never what you write. Turning this off deletes the steps we kept.</T>
+      {on && <Toggle on={said === 'yes'} onChange={answer}>Remember this browser and keep the steps of my visits with my email address, with cookies and Google Analytics</Toggle>}
       <Row gap={Spacing.three}><Outside href={`${config.site}/privacy`}>Privacy</Outside><Outside href={`${config.site}/terms`}>Terms</Outside><Outside href={`${config.site}/contact`}>Contact us</Outside></Row>
     </Card>
   );
@@ -338,23 +339,11 @@ function SampleYou() {
         <Split
           side={<>
             <SessionCard />
-            <Card><Label>Plan</Label><T size="lg" bold>Free</T><T size="sm" tone="soft">The log is free. The paid plan adds resumes written from your log and the learning plan.</T><Button>See the paid plan</Button></Card>
             <PrivacyCard />
           </>}>
           <CompletionCard />
           <ProfileCard />
           <DataCard />
-          <Card>
-            <Label>Your use, free plan</Label>
-            {USAGE.map(([what, used, of, note]) => (
-              <View key={what} style={styles.use}>
-                <Row style={styles.between}><T size="sm">{what}</T><T size="sm" bold>{used} of {of}{note === 'MB' ? ' MB' : ''}</T></Row>
-                <Progress value={used / of} color={used >= of ? Brand.orange : Brand.teal} />
-                {note !== '' && note !== 'MB' && <T size="xs" tone="soft">{note}</T>}
-              </View>
-            ))}
-            <T size="xs" tone="soft">Limits keep the service fast and fair for everyone. The paid plan raises them.</T>
-          </Card>
           <Card><Label>Emails you get</Label><Check done>Product updates: what changed and what is next</Check><Check done>Launch and early access</Check><Check done={false}>Tips and stories on keeping a work log</Check></Card>
           <Card>
             <Label>Connect</Label>
@@ -380,7 +369,6 @@ const styles = StyleSheet.create({
   edu: { gap: Spacing.two },
   eduRemove: { justifyContent: 'center' },
   gapTop: { paddingTop: Spacing.two },
-  use: { gap: 5 },
   avatarBox: { gap: Spacing.two },
   nowrap: { flexWrap: 'nowrap' },
   text: { minHeight: 420, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 13.5, lineHeight: 21, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },

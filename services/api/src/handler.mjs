@@ -13,22 +13,30 @@
 //   POST /gifs         { q }                               search GIPHY for the guestbook (needs GIPHY_KEY in the settings)
 //   GET  /votes                                            how many votes each roadmap card has
 //   POST /vote         { item?, on?, token? }              vote for a card, or take the vote back
+//   POST /hit          { first?, from?, page? }            a page is open: a visit when `first`, then once a minute
+//   POST /signal       { events, consent?, vid?, visit?, first?, from? }   up to 20 things that happened (signals.mjs)
+//   POST /forget-visitor { vid }                           delete everything kept about one browser
+//
+// subscribe, contact and wall (POST) also take `vid`, the id a browser has after the visitor pressed Allow:
+// that browser is then linked to the person (people.mjs, services/DATA.md).
 //
 // subscribe, contact, wall (POST) and scores (POST) also take `captcha`: the token from the Turnstile
 // widget on the page. It is checked in captcha.mjs when TURNSTILE_SECRET is in the settings, and skipped when not.
 //
 // Storage: ONE DynamoDB table, the newsletter list. One row per email address:
-//   status     active | unsubscribed
+//   status     active | unsubscribed | none (known to us from a message or the app, never on the list)
 //   topics     the kinds of email the person chose to get (a set; see topics.mjs)
 //   segments   labels we put on the person, to send to one group only (a set; see topics.mjs)
 //   token      the secret in their email links; source, consentAt, createdAt, updatedAt, welcomeSentAt
 //   lastSentAt, lastEmail, sentCount   what we last sent them, and how many emails so far
-//   (kept free for accounts, later: userId, name, role, plan)
+//   the fields other parts write about the person (account, case counts, browsers): services/DATA.md
 // The row also carries that person's wall note and best score. Rows whose key starts with "#" are
 // counters, not people, and delete themselves (expiresAt). Email addresses never leave this function.
 //
-// Contact messages live in a second table (flexmywork-contact), one row per message, so the list
-// stays a list of people. A message never adds anyone to the list unless they ticked the box.
+// Contact messages live in a second table (flexmywork-contact), one row per message: each is a case with
+// a number. A message makes a row here for the person with `status: none`, which gets no newsletter, and
+// never adds anyone to the list unless they ticked the box. Counts of visits, pages and actions, and the
+// journeys of visitors who allowed them, are in a third (flexmywork-signals).
 //
 // Status codes: CloudFront replaces any 403 or 404 with the site's "not found" page, so this API
 // never answers with those. "Not allowed" is 422 and an unknown route is 400.
@@ -43,6 +51,9 @@ import { TOPICS, ALL_TOPICS, cleanTopics } from "./topics.mjs";
 import { VOTE_IDS, VOTES_ANYONE, VOTES_SIGNED_IN } from "./board.mjs";
 import { checkToken, APP_CLIENT, ADMIN_CLIENT } from "./token.mjs";
 import { verifyCaptcha } from "./captcha.mjs";
+import { countVisit, dropVisitor, forgetVisitor, isBot, sourceName, takeBatch, tooLoud, validVid, whereOf } from "./signals.mjs";
+import { hasAccount, noteCase, remember } from "./people.mjs";
+export { sourceName };
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const FROM_EMAIL = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
@@ -139,7 +150,12 @@ async function sendWelcome(email, token) {
   }
 }
 
-async function subscribe(body) {
+async function subscribe(body, where) {
+  const res = await join(body);
+  if (res.statusCode === 200 && !body.website) await remember(db, TABLE, String(body.email).trim().toLowerCase(), body, where);
+  return res;
+}
+async function join(body) {
   const email = String(body.email || "").trim().toLowerCase();
   if (!validEmail(email)) return json(400, { ok: false, error: "Please enter a valid email." });
   if (body.website) return json(200, { ok: true, already: false }); // a field people never see; only bots fill it
@@ -162,12 +178,32 @@ async function subscribe(body) {
       console.error("subscribe error", err?.name || "error");
       return json(500, { ok: false, error: "Something went wrong. Please try again." });
     }
+    // Known to us but never on the list (a message, or the app): the row becomes a full list row and keeps
+    // everything else. Only one of two sign-ups at the same moment gets through, so one welcome email goes out.
+    try {
+      await db.send(new UpdateCommand({
+        TableName: TABLE, Key: { email },
+        UpdateExpression: "SET #s = :a, #t = :tok, topics = :all, consentAt = :t, updatedAt = :t ADD #g :seg",
+        ConditionExpression: "#s = :none",
+        ExpressionAttributeNames: { "#s": "status", "#t": "token", "#g": "segments" },
+        ExpressionAttributeValues: { ":a": "active", ":none": "none", ":tok": token, ":all": new Set(ALL_TOPICS), ":t": now, ":seg": new Set(["waitlist"]) },
+      }));
+      await bump("signups");
+      await sendWelcome(email, token);
+      return json(200, { ok: true, already: false });
+    } catch (e) {
+      if (e?.name !== "ConditionalCheckFailedException") {
+        console.error("subscribe error", e?.name || "error");
+        return json(500, { ok: false, error: "Something went wrong. Please try again." });
+      }
+    }
     // Already on the list: make sure they are active again. No second welcome email.
     try {
       await db.send(new UpdateCommand({
         TableName: TABLE, Key: { email },
-        UpdateExpression: "SET #s = :a, updatedAt = :t, consentAt = :t, topics = if_not_exists(topics, :all) REMOVE unsubscribedAt",
-        ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":a": "active", ":t": now, ":all": new Set(ALL_TOPICS) },
+        UpdateExpression: "SET #s = :a, updatedAt = :t, consentAt = :t, #t = if_not_exists(#t, :tok), topics = if_not_exists(topics, :all) REMOVE unsubscribedAt",
+        ConditionExpression: "attribute_exists(email)",
+        ExpressionAttributeNames: { "#s": "status", "#t": "token" }, ExpressionAttributeValues: { ":a": "active", ":t": now, ":tok": token, ":all": new Set(ALL_TOPICS) },
       }));
     } catch (e) { console.error("reactivate error", e?.name || "error"); }
     return json(200, { ok: true, already: true });
@@ -179,8 +215,8 @@ async function unsubscribe(body) {
   const fail = () => json(400, { ok: false, error: "This unsubscribe link is not valid." });
   if (!validEmail(email) || !body.token) return fail();
   try {
-    const row = await db.send(new GetCommand({ TableName: TABLE, Key: { email }, ProjectionExpression: "#t", ExpressionAttributeNames: { "#t": "token" } }));
-    if (!row.Item || !sameToken(row.Item.token, body.token)) return fail();
+    const row = await db.send(new GetCommand({ TableName: TABLE, Key: { email }, ProjectionExpression: "#t, #s", ExpressionAttributeNames: { "#t": "token", "#s": "status" } }));
+    if (!row.Item || row.Item.status === "none" || !sameToken(row.Item.token, body.token)) return fail();
     // Leaving the list also takes the note off the wall and the score off the board.
     await db.send(new UpdateCommand({
       TableName: TABLE, Key: { email },
@@ -202,7 +238,7 @@ async function preferences(body) {
   if (!validEmail(email) || !body.token) return fail();
   try {
     const row = await db.send(new GetCommand({ TableName: TABLE, Key: { email }, ProjectionExpression: "#t, #s, topics", ExpressionAttributeNames: { "#t": "token", "#s": "status" } }));
-    if (!row.Item || !sameToken(row.Item.token, body.token)) return fail();
+    if (!row.Item || row.Item.status === "none" || !sameToken(row.Item.token, body.token)) return fail();   // `none` only becomes `active` by joining
     const choices = ALL_TOPICS.map((id) => ({ id, ...TOPICS[id] }));
     if (body.topics === undefined) {
       const active = row.Item.status === "active";
@@ -238,7 +274,7 @@ async function wallRead() {
   }
 }
 
-async function wallWrite(body) {
+async function wallWrite(body, where) {
   if (!WALL_OPEN) return json(422, { ok: false, error: "The guestbook is closed for now." });
   const email = String(body.email || "").trim().toLowerCase();
   const message = clean(body.message, 280);
@@ -256,6 +292,7 @@ async function wallWrite(body) {
       ExpressionAttributeNames: { "#s": "status", "#g": "segments" },   // "segments" is a reserved word in DynamoDB
       ExpressionAttributeValues: { ":m": message, ":t": new Date().toISOString(), ":w": "1", ":active": "active", ":seg": new Set(["wall"]), ...(gif ? { ":g": gif } : {}) },
     }));
+    await remember(db, TABLE, email, body, where);
     return json(200, { ok: true });
   } catch (err) {
     if (err?.name === "ConditionalCheckFailedException") return json(422, { ok: false, error: "Sign up with your email first, then post." });
@@ -302,9 +339,16 @@ async function scoresWrite(body) {
   }
 }
 
-// A message from the contact page. It is stored, the owner is told by email, and the sender joins the
-// list only if they ticked the box. The row keeps what is needed to answer and nothing else.
-async function contact(body) {
+// The next case number, from one counting row. A message without a number is better than no message.
+async function caseNumber() {
+  try {
+    return (await db.send(new UpdateCommand({ TableName: CONTACT_TABLE, Key: { id: "#counter" }, UpdateExpression: "ADD #n :one", ExpressionAttributeNames: { "#n": "n" }, ExpressionAttributeValues: { ":one": 1 }, ReturnValues: "UPDATED_NEW" }))).Attributes?.n;
+  } catch (err) { console.error("case number error", err?.name || "error"); return undefined; }
+}
+// A message from the contact page opens a case (services/DATA.md, section 3). It is stored, the owner is
+// told by email, the sender gets a row in the master table, and joins the list only if they ticked the box.
+// The answer is the same for everyone: it never says whether an address is known to us.
+async function contact(body, where) {
   if (body.website) return json(200, { ok: true }); // the hidden field; only bots fill it
   const email = String(body.email || "").trim().toLowerCase();
   const name = clean(body.name, 80);
@@ -328,31 +372,35 @@ async function contact(body) {
     return json(500, { ok: false, error: "Could not send your message. Please email us instead." });
   }
   const id = `${now}#${randomUUID().slice(0, 8)}`;
+  const [number, account] = await Promise.all([caseNumber(), hasAccount(db, TABLE, email)]);
   try {
     await db.send(new PutCommand({
       TableName: CONTACT_TABLE,
-      Item: { id, createdAt: now, status: "new", name, email, topic, message, newsletter: wantsNews, source: clean(body.source || "contact", 40) },
+      Item: { id, createdAt: now, status: "new", name, email, topic, message, newsletter: wantsNews, source: clean(body.source || "contact", 40),
+        number, category: topic, priority: account ? "high" : "normal", accountAtOpen: account },
     }));
   } catch (err) {
     console.error("contact error", err?.name || "error");
     return json(500, { ok: false, error: "Could not send your message. Please email us instead." });
   }
+  await noteCase(db, TABLE, { email, name, now });
   if (await emailOn("contactNotice")) try {
     await ses.send(new SendEmailCommand({
       FromEmailAddress: FROM_EMAIL, Destination: { ToAddresses: [CONTACT_TO] }, ReplyToAddresses: [email],
       Content: { Simple: {
-        Subject: { Data: `Contact form: ${CONTACT_TOPICS[topic]}`, Charset: "UTF-8" },
+        Subject: { Data: `${number ? `Case #${number}` : "Contact form"}: ${CONTACT_TOPICS[topic]}`, Charset: "UTF-8" },
         Body: { Text: { Data: `From: ${name} <${email}>\nAbout: ${CONTACT_TOPICS[topic]}\nWants the newsletter: ${wantsNews ? "yes" : "no"}\n\n${message}\n\nReply to this email to answer.`, Charset: "UTF-8" } },
       } },
     }));
   } catch (err) { console.error("contact notify error", err?.name || "error"); } // the message is saved either way
-  if (wantsNews) await subscribe({ email, source: "contact" });
+  if (wantsNews) await join({ email, source: "contact" });
+  await remember(db, TABLE, email, body, where);
   return json(200, { ok: true });
 }
 
 // The two public lists are the same for everyone, so the CDN may keep them for half a minute.
 // ---- Numbers shown on the site: visits, sign-ups and who is here now ----
-// Counters only. No address, no device, nothing about the visitor is stored.
+// Counters only, about nobody. The visitor's address and browser are read and never stored.
 // `#stats` holds the running totals; `#live#<minute>` rows count visits in one minute and delete themselves.
 const minuteKey = (ms) => `#live#${new Date(ms).toISOString().slice(0, 16)}`;
 async function bump(field) {
@@ -368,14 +416,7 @@ async function bump(field) {
     }));
   } catch (err) { console.error("stats error", err?.name || "error"); }
 }
-// Where a visit came from, as one of a fixed set of names (never the full address of the page before).
-// One row per month, `#src#<yyyy-mm>`, a counter per name.
-const SOURCES = { google: /(^|\.)google\./, bing: /(^|\.)bing\.com$/, duckduckgo: /duckduckgo\.com$/, instagram: /instagram\.com$/, youtube: /(youtube\.com|youtu\.be)$/, x: /(^|\.)(twitter|x)\.com$|^t\.co$/, linkedin: /(linkedin\.com|lnkd\.in)$/, facebook: /(facebook|fb)\.com$/, github: /github\.com$/, reddit: /reddit\.com$/, producthunt: /producthunt\.com$/, hackernews: /news\.ycombinator\.com$/, chatgpt: /(chatgpt\.com|openai\.com)$/, claude: /claude\.ai$/, perplexity: /perplexity\.ai$/, email: /^email$/ };
-export function sourceName(from) {
-  const host = String(from ?? "").toLowerCase().replace(/^https?:\/\//, "").split(/[/?#]/)[0].slice(0, 80);
-  if (!host || /flexmywork\.com$/.test(host)) return "direct";
-  return Object.keys(SOURCES).find((k) => host === k || SOURCES[k].test(host)) || "other";
-}
+// Where a visit came from, as a name from a fixed set. One row per month, `#src#<yyyy-mm>`, a counter per name.
 async function countSource(from) {
   try {
     await db.send(new UpdateCommand({
@@ -385,9 +426,13 @@ async function countSource(from) {
   } catch (err) { console.error("source error", err?.name || "error"); }
 }
 // A page tells us it is open: `first` once per visit (counts a visit), then once a minute while it is on screen.
-async function hit(body) {
-  if (body.website) return json(200, { ok: true });
-  if (body.first === true) { await bump("visits"); await countSource(body.from); }
+async function hit(event, body) {
+  if (body.website || isBot(event) || tooLoud(event)) return json(200, { ok: true });
+  if (body.first === true) {
+    await bump("visits"); await countSource(body.from);
+    try { await countVisit(db, { from: body.from, page: body.page, where: whereOf(event) }); }
+    catch (err) { console.error("signals error", err?.name || "error"); }
+  }
   try {
     await db.send(new UpdateCommand({
       TableName: TABLE, Key: { email: minuteKey(Date.now()) },
@@ -396,6 +441,31 @@ async function hit(body) {
     }));
   } catch (err) { console.error("live error", err?.name || "error"); }
   return json(200, { ok: true });
+}
+// What happened on the page: counts for everyone, a journey only for a visitor who allowed one.
+async function signal(event, body) {
+  if (isBot(event)) return json(200, { ok: true, keys: [] });
+  if (tooLoud(event, Array.isArray(body.events) ? body.events.length : 1)) return json(200, { ok: true, keys: [] });
+  try {
+    const out = await takeBatch(db, body, { site: "web", where: whereOf(event) });
+    return out ? json(200, { ok: true, ...out }) : json(400, { ok: false, error: "Invalid request." });
+  } catch (err) {
+    console.error("signals error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not count that." });
+  }
+}
+// The visitor pressed No, or cleared their choice. The id is random and known only to that browser, so
+// whoever has it may delete what it names. `done: false` means there is more: ask again.
+async function forget(body) {
+  if (!validVid(body.vid)) return json(400, { ok: false, error: "Invalid request." });
+  try {
+    const { done, email } = await forgetVisitor(db, body.vid);
+    if (email) await dropVisitor(db, email, body.vid);
+    return json(200, { ok: true, done });
+  } catch (err) {
+    console.error("forget error", err?.name || "error");
+    return json(500, { ok: false, error: "Could not remove it. Please try again." });
+  }
 }
 async function statsRead() {
   try {
@@ -478,10 +548,13 @@ async function boardContent() {
   return content;
 }
 // the cards that can be voted on: the edited roadmap's, or the built-in list
-const voteIds = async () => { const b = await boardContent(); return Array.isArray(b.roadmap) ? b.roadmap.map((c) => c.id) : VOTE_IDS; };
+const open = (b) => b.roadmap.filter((c) => c?.status !== "done");   // a finished card is in the changelog
+const voteIds = async () => { const b = await boardContent(); return Array.isArray(b.roadmap) ? open(b).map((c) => c.id) : VOTE_IDS; };
+// where a card lies on the owner's canvas and how urgent it is stay in the console
+const shown = ({ x, y, priority, ...rest }) => rest;
 async function boardRead() {
   const b = await boardContent();
-  return json(200, { ok: true, board: Array.isArray(b.roadmap) ? { roadmap: b.roadmap, changelog: b.changelog || [] } : null });
+  return json(200, { ok: true, board: Array.isArray(b.roadmap) ? { roadmap: open(b).map(shown), changelog: (b.changelog || []).map(shown) } : null });
 }
 async function votesRead() {
   try {
@@ -578,13 +651,16 @@ export const handler = async (event) => {
   // checked here, once per request, so a form that calls another part (contact, then subscribe) needs one token
   if (CAPTCHA_ROUTES.includes(route) && !(await verifyCaptcha(body.captcha))) return json(400, { ok: false, captcha: true, error: "Please confirm you are not a robot, then try again." });
 
-  if (route === "subscribe") return subscribe(body);
+  const where = whereOf(event);
+  if (route === "subscribe") return subscribe(body, where);
   if (route === "unsubscribe") return unsubscribe(body);
   if (route === "preferences") return preferences(body);
-  if (route === "wall") return wallWrite(body);
+  if (route === "wall") return wallWrite(body, where);
   if (route === "scores") return scoresWrite(body);
-  if (route === "contact") return contact(body);
-  if (route === "hit") return hit(body);
+  if (route === "contact") return contact(body, where);
+  if (route === "hit") return hit(event, body);
+  if (route === "signal") return signal(event, body);
+  if (route === "forget-visitor") return forget(body);
   if (route === "vote") return vote(event, body);
   if (route === "gifs") return gifs(body);
   return json(400, { ok: false, error: "Unknown route." });

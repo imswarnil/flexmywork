@@ -44,6 +44,50 @@
       ]
     },
     {
+      "Sid": "VisitsRead",
+      "Effect": "Allow",
+      "Action": "dynamodb:Query",
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-signals"
+    },
+    {
+      "Sid": "ForgetOneVisitorOnly",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DeleteItem",
+        "dynamodb:BatchWriteItem"
+      ],
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-signals",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": [
+            "V#*"
+          ]
+        },
+        "Null": {
+          "dynamodb:LeadingKeys": "false"
+        }
+      }
+    },
+    {
+      "Sid": "HowBigTheTablesAre",
+      "Effect": "Allow",
+      "Action": "dynamodb:DescribeTable",
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-support",
+        "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-signals"
+      ]
+    },
+    {
+      "Sid": "ThePlanOfAnAccount",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-billing"
+    },
+    {
       "Sid": "SendFromOurDomainOnly",
       "Effect": "Allow",
       "Action": "ses:SendEmail",

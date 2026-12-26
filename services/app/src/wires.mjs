@@ -3,7 +3,7 @@
 import { iconFor } from "./icons.mjs";
 import { skillId } from "./store.mjs";
 
-export const profileWire = (p = {}) => ({ name: p.name || "", headline: p.headline || "", place: p.place || "", about: p.about || "", targetRole: p.targetRole || "", links: p.links || [], education: p.education || [], avatar: p.avatar || "" });
+export const profileWire = (p = {}) => ({ name: p.name || "", headline: p.headline || "", place: p.place || "", about: p.about || "", targetRole: p.targetRole || "", links: p.links || [], education: p.education || [], languages: p.languages || [], certificates: p.certificates || [], avatar: p.avatar || "" });
 export const companyWire = (r) => ({ id: r.id, name: r.name, industry: r.industry || "", role: r.role || "", start: r.start || "", end: r.end || "", place: r.place || "",
   confidential: r.confidential === true, alias: r.alias || "", createdAt: r.createdAt, updatedAt: r.updatedAt });
 /**

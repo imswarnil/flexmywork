@@ -13,8 +13,8 @@ echo "==> Testing"
 
 echo "==> Packaging"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-# the app API's code, plus what it shares with the public API: the token check and the GIF search
-(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs)
+# the app API's code, plus what it shares with the public API: the token check, the GIF search, the signals and the captcha check
+(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs app/src/mcp/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs api/src/signals.mjs api/src/captcha.mjs)
 
 # Only the code is replaced. The function's settings (its environment: the table, the data role, the
 # GIPHY key, the connector's client) are never sent by this script, so they stay as they are.

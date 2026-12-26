@@ -7,6 +7,7 @@ import Logo from '../../components/Logo.astro';
 import AppAd from '../../components/AppAd.astro';
 import PageIcon, { forTag } from '../../components/PageIcon.astro';
 import { posts, day, minutes } from '../../lib/blog';
+import '../../styles/blocks.css';
 export async function getStaticPaths() {
   const all = await posts();
   return all.map((post, i) => ({ params: { slug: post.id }, props: { post, next: all[i + 1] ?? (all.length > 1 ? all[0] : undefined), others: all.filter((p) => p.id !== post.id).slice(0, 4) } }));
@@ -26,7 +27,7 @@ const ld = [{
   image: image ?? `${site}/og.png`, mainEntityOfPage: { '@id': `${url}#webpage` }, isPartOf: { '@id': `${site}/blog#blog` },
   author: org, publisher: { ...org, logo: { '@type': 'ImageObject', url: `${site}/icon-512.png`, width: 512, height: 512 } },
 }];
-const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`], ['X', `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`], ['Email', `mailto:?subject=${encodeURIComponent(post.data.title)}&body=${encodeURIComponent(url)}`]];
+const share = [['LinkedIn', 'share_linkedin', `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`], ['X', 'share_x', `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post.data.title)}`], ['Email', 'share_email', `mailto:?subject=${encodeURIComponent(post.data.title)}&body=${encodeURIComponent(url)}`]];
 ---
 <Page icon={forTag(post.data.tag)} title={`${post.data.title} · Flexmywork`} description={post.data.description} path={`/blog/${post.id}`} kicker={post.data.tag} heading={post.data.title} lede={post.data.description} wide crumbs={[['Home', '/'], ['Blog', '/blog'], [post.data.title, `/blog/${post.id}`]]} ogType="article" published={published} modified={modified} ld={ld} image={image} imageAlt={coverAlt}>
   <p slot="meta" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"><span class="font-semibold text-ink">The maker of Flexmywork</span><span>·</span><time datetime={post.data.date.toISOString()}>{day(post.data.date)}</time><span>·</span><span>{minutes(post.body ?? '')} min read</span></p>
@@ -35,18 +36,18 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
   <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
     <article class="min-w-0" data-article>
       {cover && <img class="post-cover max-w-2xl" src={cover} alt={coverAlt} width="1200" height="675" decoding="async" fetchpriority="high" />}
-      <div class="prose max-w-2xl"><Content /></div>
+      <div class="prose post-body max-w-2xl"><Content /></div>
       <div class="author">
         <Logo size={44} wordmark={false} />
         <div>
           <span>Written by</span>
           <b>The maker of Flexmywork</b>
           <p>Building Flexmywork alone and in the open. These notes are the log of the build.</p>
-          <p class="links"><a href="/contact">Write to me</a><a href="https://github.com/imswarnil/flexmywork" rel="noopener">See the code</a><a href="/rss.xml">Follow by RSS</a></p>
+          <p class="links"><a href="/contact">Write to me</a><a href="https://github.com/imswarnil/flexmywork" rel="noopener">See the code</a><a href="/rss.xml" data-signal="rss">Follow by RSS</a></p>
         </div>
       </div>
       <div class="mt-8 max-w-2xl border-t border-line pt-6 text-sm"><a href="/blog" class="font-semibold hover:text-accent">← All notes</a></div>
-      {next && <a href={`/blog/${next.id}`} class="mt-6 block max-w-2xl rounded-[1.25rem] border border-line bg-card p-5 hover:border-ink"><span class="font-mono text-[0.7rem] uppercase tracking-[0.12em] text-muted">Read next</span><strong class="mt-1 block font-display text-xl tracking-[-0.02em]">{next.data.title}</strong></a>}
+      {next && <a href={`/blog/${next.id}`} data-signal="blog_open" class="mt-6 block max-w-2xl rounded-[1.25rem] border border-line bg-card p-5 hover:border-ink"><span class="font-mono text-[0.7rem] uppercase tracking-[0.12em] text-muted">Read next</span><strong class="mt-1 block font-display text-xl tracking-[-0.02em]">{next.data.title}</strong></a>}
     </article>
     <aside class="rail">
       {toc.length > 0 && (
@@ -69,22 +70,26 @@ const share = [['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url
       </div>
       <div class="widget">
         <h2>Share this note</h2>
-        <div class="flex flex-wrap gap-2">{share.map(([name, href]) => <a class="chip" rel="noopener" href={href}>{name}</a>)}</div>
+        <div class="flex flex-wrap gap-2">{share.map(([name, signal, href]) => <a class="chip" data-signal={signal} rel="noopener" href={href}>{name}</a>)}</div>
       </div>
       <AppAd />
       {others.length > 0 && (
         <div class="widget">
           <h2>More notes</h2>
-          <ul class="more-notes">{others.map((p) => <li><a href={`/blog/${p.id}`}><b>{p.data.title}</b><small>{p.data.tag} · {minutes(p.body ?? '')} min read</small></a></li>)}</ul>
+          <ul class="more-notes">{others.map((p) => <li><a href={`/blog/${p.id}`} data-signal="blog_open"><b>{p.data.title}</b><small>{p.data.tag} · {minutes(p.body ?? '')} min read</small></a></li>)}</ul>
         </div>
       )}
       <div class="widget">
         <h2>Follow along</h2>
-        <div class="flex flex-wrap gap-2"><a class="chip" href="/rss.xml">RSS feed</a><a class="chip" rel="noopener" href="https://github.com/imswarnil/flexmywork">GitHub</a><a class="chip" href="/contact">Write to me</a></div>
+        <div class="flex flex-wrap gap-2"><a class="chip" href="/rss.xml" data-signal="rss">RSS feed</a><a class="chip" rel="noopener" href="https://github.com/imswarnil/flexmywork">GitHub</a><a class="chip" href="/contact">Write to me</a></div>
       </div>
     </aside>
   </div>
-  <div slot="after" id="after-note"><BlogEnd /></div>
+  <div slot="after" id="after-note" data-signal-seen="blog_end"><BlogEnd /></div>
+  <script>
+    import { wireVideos } from '../../lib/video';
+    wireVideos();
+  </script>
   <script is:inline>
     // how far through the note the reader is: the bar at the top and the figure on the index
     (function () {

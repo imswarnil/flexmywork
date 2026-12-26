@@ -14,6 +14,22 @@
       "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-contact"
     },
     {
+      "Sid": "CountsOnlyAdded",
+      "Effect": "Allow",
+      "Action": "dynamodb:UpdateItem",
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-signals"
+    },
+    {
+      "Sid": "OneBrowserAtATime",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query"],
+      "Resource": "arn:aws:dynamodb:ap-south-1:424052746059:table/flexmywork-signals",
+      "Condition": {
+        "ForAllValues:StringLike": { "dynamodb:LeadingKeys": "V#*" },
+        "Null": { "dynamodb:LeadingKeys": "false" }
+      }
+    },
+    {
       "Sid": "WallAndScoreLists",
       "Effect": "Allow",
       "Action": "dynamodb:Query",

@@ -6,6 +6,7 @@ import { Composer, EntryRow, Heat } from '@/components/log';
 import { Button, Card, Label, More, Notice, Progress, Row, Screen, Split, Stat, T, liveOr } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { JOBS, PERSON, SKILLS } from '@/data/sample';
+import { dated } from '@/data/span';
 import { useStore } from '@/data/store';
 
 /** Days in a row with an entry, counted back from today (or from yesterday, if today is still empty). */
@@ -38,8 +39,8 @@ function LiveHome() {
         {failed && <Notice error={error} onRetry={reload} />}
         <Composer />
         <Row gap={Spacing.three}>
-          <Stat label="This week" value={count(entries.filter((e) => e.daysAgo < 7).length)} />
-          <Stat label="Days in a row" value={`${streak(new Set(entries.map((e) => e.daysAgo)))}`} />
+          <Stat label="This week" value={count(dated(entries).filter((e) => e.daysAgo < 7).length)} />
+          <Stat label="Days in a row" value={`${streak(new Set(dated(entries).map((e) => e.daysAgo)))}`} />
           <Stat label="In your log" value={`${entries.length}${more ? '+' : ''}`} />
         </Row>
         <Card>
@@ -58,7 +59,7 @@ function LiveHome() {
 
 function SampleHome() {
   const { entries } = useStore();
-  const week = entries.filter((e) => e.daysAgo < 7).length;
+  const week = dated(entries).filter((e) => e.daysAgo < 7).length;
   const interview = JOBS.Interview[0];
   return (
     <Screen title={`Good to see you, ${PERSON.name.split(' ')[0]}.`} lede="A minute now saves an hour when you need a resume.">
@@ -86,7 +87,7 @@ function SampleHome() {
         <Composer />
         <Row gap={Spacing.three}>
           <Stat label="This week" value={count(week)} />
-          <Stat label="Days in a row" value={`${streak(new Set(entries.map((e) => e.daysAgo)))}`} note="best: 9" />
+          <Stat label="Days in a row" value={`${streak(new Set(dated(entries).map((e) => e.daysAgo)))}`} note="best: 9" />
           <Stat label="In your log" value={`${entries.length + 15}`} note="since October" />
         </Row>
         <Card>

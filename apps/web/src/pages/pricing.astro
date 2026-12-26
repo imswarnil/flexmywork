@@ -1,0 +1,21 @@
+---
+// What Flexmywork costs. Numbers and words come from data/pricing.ts. While Pro cannot be bought, the page
+// says so, and the structured data holds the questions only: no offer, since there is nothing to buy yet.
+import Page from '../layouts/Page.astro';
+import Plans from '../components/pricing/Plans.astro';
+import Compare from '../components/pricing/Compare.astro';
+import Questions from '../components/pricing/Questions.astro';
+import { OPEN, PRICE, QUESTIONS } from '../data/pricing';
+import '../styles/pricing.css';
+const ld = [{
+  '@type': 'FAQPage', '@id': 'https://flexmywork.com/pricing#faq', isPartOf: { '@id': 'https://flexmywork.com/pricing#webpage' }, inLanguage: 'en',
+  mainEntity: QUESTIONS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+}];
+---
+<Page icon="pricing" title="Pricing: a free work log, and Pro when you need more" path="/pricing" crumbs={[['Home', '/'], ['Pricing', '/pricing']]} ld={ld} wide
+  description={`The work log is free, with no limit and with export. Pro adds more resumes, space and dream roles for ${PRICE.monthly} a month${OPEN ? '' : ', and opens after launch'}.`}
+  heading="Your work log is free. All of it." lede={`Pro is for when you need more around it: more resumes, more space, more roles to follow.${OPEN ? '' : ' It opens after launch, so nobody can buy it yet.'}`}>
+  <Plans />
+  <Compare />
+  <Questions />
+</Page>

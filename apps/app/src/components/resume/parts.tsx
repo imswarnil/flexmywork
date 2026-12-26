@@ -1,20 +1,20 @@
-// Small pieces the web editor and the Website page are built from: the theme's colours as CSS
-// variables, buttons, a switch, a row of choices, a dialog, and a small preview of a page.
+// Small pieces the resume pages are built from: the theme's colours as CSS variables, buttons, a
+// switch, a row of choices, a slider, a menu that opens at a place, and a small picture of a page.
 import './editor.css';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Icon, type IconName } from '@/components/icon';
+import { Popover } from '@/components/popover';
 import { PAPERS, type Design, type Doc } from '@/data/resume-doc';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Sheet } from './sheet';
 
-/** The app's colours for the scheme in use, for the CSS files that draw the editor. */
+/** The app's colours for the scheme in use, for editor.css. */
 export function useVars(): CSSProperties {
   const t = useTheme();
-  return { '--re-bg': t.background, '--re-el': t.backgroundElement, '--re-sel': t.backgroundSelected, '--re-text': t.text, '--re-soft': t.textSecondary, '--re-line': t.line, '--re-accent': '#ff5a1f', '--re-teal': '#1fa59c' } as CSSProperties;
+  return { '--ed-bg': t.background, '--ed-el': t.backgroundElement, '--ed-sel': t.backgroundSelected, '--ed-text': t.text, '--ed-soft': t.textSecondary, '--ed-line': t.line, '--ed-warn': t.warnText, '--ed-warn-bg': t.warnBg, '--ed-ok': t.okText, '--ed-ok-bg': t.okBg, '--ed-shadow': t.shadow } as CSSProperties;
 }
 
 const never = () => () => {};
@@ -35,55 +35,47 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, n
   return [ref, width];
 }
 
-export function IconBtn({ icon, label, onPress, disabled, on, size = 16 }: { icon: IconName; label: string; onPress?: () => void; disabled?: boolean; on?: boolean; size?: number }) {
-  return <button type="button" className="re-icon" title={label} aria-label={label} aria-pressed={on} disabled={disabled} onClick={onPress}><Icon name={icon} size={size} tone={on === false ? 'soft' : undefined} /></button>;
+export function IconBtn({ icon, label, onPress, disabled, on, size = 17 }: { icon: IconName; label: string; onPress?: () => void; disabled?: boolean; on?: boolean; size?: number }) {
+  return <button type="button" className="ed-icon" title={label} aria-label={label} aria-pressed={on} disabled={disabled} onClick={onPress}><Icon name={icon} size={size} /></button>;
 }
-
-export function Btn({ children, icon, onPress, main, small, log, disabled, label }: { children: ReactNode; icon?: IconName; onPress?: () => void; main?: boolean; small?: boolean; log?: boolean; disabled?: boolean; label?: string }) {
-  const t = useTheme();
+export function Btn({ children, icon, after, onPress, main, small, disabled, label, on }: { children: ReactNode; icon?: IconName; after?: IconName; onPress?: () => void; main?: boolean; small?: boolean; disabled?: boolean; label?: string; on?: boolean }) {
+  const t = useTheme(), color = main || on ? t.background : undefined;
   return (
-    <button type="button" className={`re-btn${main ? ' is-main' : ''}${small ? ' is-small' : ''}${log ? ' is-log' : ''}`} onClick={onPress} disabled={disabled} aria-label={label}>
-      {icon && <Icon name={icon} size={small ? 13 : 15} color={main ? t.background : undefined} />}{children}
+    <button type="button" className={`ed-btn${main ? ' is-main' : ''}${small ? ' is-small' : ''}${on ? ' is-on' : ''}`} onClick={onPress} disabled={disabled} aria-label={label} aria-pressed={on}>
+      {icon && <Icon name={icon} size={small ? 13 : 15} color={color} />}<span>{children}</span>{after && <Icon name={after} size={13} color={color} />}
     </button>
   );
 }
-
 export function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
-  return <button type="button" role="switch" aria-checked={on} className="re-switch" onClick={() => onChange(!on)}><span>{children}</span><i /></button>;
+  return <button type="button" role="switch" aria-checked={on} className="ed-switch" onClick={() => onChange(!on)}><span>{children}</span><i /></button>;
 }
-
 export function Seg<V extends string>({ options, value, onChange, label }: { options: readonly { id: V; label: string }[]; value: V; onChange: (v: V) => void; label: string }) {
-  return <div className="re-seg" role="group" aria-label={label}>{options.map((o) => <button type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>;
+  return <div className="ed-seg" role="group" aria-label={label}>{options.map((o) => <button type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>;
+}
+export function Slider({ label, value, range, unit, onChange }: { label: string; value: number; range: readonly [number, number, number]; unit: string; onChange: (v: number) => void }) {
+  return <label className="ed-slider"><span>{label}<b>{value}{unit}</b></span><input type="range" min={range[0]} max={range[1]} step={range[2]} value={value} onChange={(e) => onChange(Number(e.target.value))} /></label>;
+}
+export function Part({ title, note, children, action }: { title: string; note?: string; children: ReactNode; action?: ReactNode }) {
+  return <section className="ed-part"><header><h3>{title}</h3>{action}</header>{note && <p className="ed-note">{note}</p>}{children}</section>;
 }
 
-/** A dialog over the whole window. Escape and a click outside close it. */
-export function Modal({ title, lede, onClose, children, foot, wide }: { title: string; lede?: string; onClose: () => void; children: ReactNode; foot?: ReactNode; wide?: boolean }) {
-  const vars = useVars();
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [onClose]);
-  return createPortal(
-    <div className="re-modal" style={vars} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`re-dialog${wide ? ' is-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="re-dialog-head"><div style={{ flex: 1 }}><h2>{title}</h2>{lede && <p>{lede}</p>}</div><IconBtn icon="x" label="Close" onPress={onClose} /></div>
-        <div className="re-dialog-body">{children}</div>
-        {foot && <div className="re-dialog-foot">{foot}</div>}
-      </div>
-    </div>,
-    document.body,
+/** Where a button stands in the window, for a menu that opens under it. */
+export const rectOf = (el: Element) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+export type Spot = ReturnType<typeof rectOf>;
+/** A button that opens a menu under itself. */
+export function Menu({ button, label, className = 'ed-btn', width = 230, children }: { button: ReactNode; label: string; className?: string; width?: number; children: (close: () => void) => ReactNode }) {
+  const [at, setAt] = useState<Spot | null>(null);
+  return (
+    <>
+      <button type="button" className={className} aria-label={label} title={label} aria-expanded={!!at} onClick={(e) => setAt(rectOf(e.currentTarget))}>{button}</button>
+      <Popover at={at} onClose={() => setAt(null)} width={width}>{at ? children(() => setAt(null)) : null}</Popover>
+    </>
   );
 }
 
 /** The first page of a resume, small, in any look. */
 export function Thumb({ doc, design }: { doc: Doc; design?: Design }) {
-  const [ref, width] = useWidth<HTMLSpanElement>();
-  const paper = PAPERS[(design ?? doc.design).paper];
-  const scale = width / (paper.w * (96 / 25.4));
-  return (
-    <span className="re-tile-page" ref={ref} style={{ aspectRatio: `${paper.w} / ${paper.h}` }} aria-hidden>
-      {width > 0 && <span style={{ display: 'block', transform: `scale(${scale})`, transformOrigin: '0 0', width: `${paper.w}mm` }}><Sheet doc={doc} design={design} thumb /></span>}
-    </span>
-  );
+  const [ref, width] = useWidth<HTMLSpanElement>(), paper = PAPERS[(design ?? doc.design).paper];
+  const vars = { '--ed-ratio': `${paper.w} / ${paper.h}`, '--ed-scale': width / (paper.w * (96 / 25.4)), '--ed-w': `${paper.w}mm` } as CSSProperties;
+  return <span className="ed-thumb" ref={ref} style={vars} aria-hidden inert>{width > 0 && <span className="ed-thumb-in"><Sheet doc={doc} design={design} thumb /></span>}</span>;
 }

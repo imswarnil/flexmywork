@@ -89,11 +89,13 @@ function make({ profile, skills, jobs, watches, entries, goals = [], finder }, d
   // what the log shows
   const have = new Map();
   for (const e of entries) {
+    // a point read from a resume covers the time of its job, up to now when the job is still held
+    const from = e.dateFrom ? `${e.dateFrom}-01-01`.slice(0, 10) : e.date, to = e.dateFrom && !e.dateTo ? now : e.date;
     for (const [key, name] of finder.seen(e)) {
-      const h = have.get(key) || { key, name, count: 0, firstUsed: e.date, lastUsed: e.date };
+      const h = have.get(key) || { key, name, count: 0, firstUsed: from, lastUsed: to };
       h.count += 1;
-      if (e.date < h.firstUsed) h.firstUsed = e.date;
-      if (e.date > h.lastUsed) h.lastUsed = e.date;
+      if (from < h.firstUsed) h.firstUsed = from;
+      if (to > h.lastUsed) h.lastUsed = to;
       have.set(key, h);
     }
   }

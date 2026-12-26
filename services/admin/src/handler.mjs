@@ -36,6 +36,13 @@
 //   POST /post-live { slug }                                            whether the live site shows a post yet
 //   POST /media-alt { url, alt }, /media-remove { url, force? }         the words of a picture, and deleting one
 //
+// Every route added since, with what it takes and gives, is in API.md beside this folder: users and one person (users.mjs, onetoone.mjs),
+// cases and saved answers (cases.mjs), visits (signals.mjs), templates and pieces (templates.mjs), email journeys and their timer (journeys.mjs),
+// one card at a time and the calendar (roadmap.mjs), outreach (leads.mjs) and find (find.mjs).
+//
+// One caller is not a person: the timer that moves journeys on. It is known by the exact shape of what it sends (journeys.mjs, isTimer).
+// A call from the web always carries requestContext, so it can never be taken for the timer.
+//
 // This function has its own role (infra/admin-api-role-policy.json). It can send email only from our
 // domain, and cannot read anyone's work log. The parts that change things are in manage.mjs. Status codes: never 403 or 404, which CloudFront turns into a page.
 import { DynamoDBClient, DescribeTableCommand } from "@aws-sdk/client-dynamodb";
@@ -57,6 +64,16 @@ import { makeSearch } from "./search.mjs";
 import * as support from "./support.mjs";
 import * as signin from "./signin.mjs";
 import * as activity from "./activity.mjs";
+import * as users from "./users.mjs";
+import * as letters from "./onetoone.mjs";
+import * as cases from "./cases.mjs";
+import * as visits from "./signals.mjs";
+import * as templates from "./templates.mjs";
+import * as flows from "./journeys.mjs";
+import * as roadmap from "./roadmap.mjs";
+import * as leads from "./leads.mjs";
+import { makeFind } from "./find.mjs";
+import { SIGNALS_TABLE, SUPPORT_TABLE } from "./kit.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
@@ -64,13 +81,14 @@ const ACCOUNT = process.env.ACCOUNT_ID || "424052746059";
 const BUDGET = process.env.BUDGET_NAME || "flexmywork-monthly";
 const POOL = process.env.POOL_ID || "ap-south-1_UdlcFcDxy";
 const SITE_DISTRIBUTION = process.env.SITE_DISTRIBUTION || "E3NYV6QR2SS78M";
-const FUNCTIONS = ["flexmywork-subscribe", "flexmywork-admin-api"];
+const FUNCTIONS = ["flexmywork-subscribe", "flexmywork-admin-api", "flexmywork-app-api"];
 const HEALTH = [["flexmywork-subscribe", "The site's API"], ["flexmywork-admin-api", "This console's API"], ["flexmywork-app-api", "The app's API"]];
 const RANGES = [7, 14, 30, 90];
 const rangeOf = (q) => (RANGES.includes(Number(q?.days)) ? Number(q.days) : 30);
 const GROUPS = ["owner", "admin"];
 const COST_HOURS = 12;   // each look at the bill costs a cent, so it is kept
-const MAX_BODY = 32 * 1024, MAX_POST = 96 * 1024, MAX_UPLOAD = 4.5 * 1024 * 1024;   // a picture travels as text, a third larger than the file
+const MAX_BODY = 32 * 1024, MAX_POST = 96 * 1024, MAX_LONG = 256 * 1024, MAX_UPLOAD = 5.5 * 1024 * 1024;   // a file travels as text, a third larger than it is, and the function takes 6 MB in all
+const LIMIT = { upload: MAX_UPLOAD, content: MAX_LONG, answers: MAX_LONG, ...Object.fromEntries(["post", "post-preview", "signin-email", "signin-email-test", "template-save", "template-look", "template-try", "person-email", "person-email-preview", "case-reply", "case-preview"].map((r) => [r, MAX_POST])) };
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const raw = new DynamoDBClient({});
@@ -114,6 +132,7 @@ async function people(n = 30) {
   const out = { active: 0, unsubscribed: 0, welcomed: 0, notes: 0, byTopic: {}, bySegment: {}, bySource: {}, days: [], lastWelcomeAt: null };
   const joined = {}, left = {};
   for (const p of items) {
+    if (p.status === "none") continue;   // someone we know who never joined the list
     if (p.status === "active") {
       out.active += 1;
       for (const t of p.topics || ALL_TOPICS) tally(out.byTopic, t);
@@ -286,14 +305,14 @@ async function emailWrite(body) {
 async function readMessages() {
   const items = await scanAll({ TableName: CONTACT_TABLE, FilterExpression: "attribute_exists(createdAt)" });   // the daily counters have no createdAt
   return items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 200)
-    .map((m) => ({ id: m.id, createdAt: m.createdAt, status: m.status || "new", name: m.name, email: m.email, topic: m.topic, message: m.message, source: m.source, replies: m.replies || [] }));
+    .map((m) => ({ id: m.id, createdAt: m.createdAt, status: m.status === "closed" ? "done" : m.status || "new", name: m.name, email: m.email, topic: m.topic, message: m.message, source: m.source, replies: m.replies || [] }));   // a closed case is a message that is done
 }
 async function messageWrite(body) {
   if (typeof body.id !== "string" || body.id.length > 80 || !["new", "answered", "done"].includes(body.status)) return json(400, { ok: false, error: "Unknown message." });
   try {
     await db.send(new UpdateCommand({
       TableName: CONTACT_TABLE, Key: { id: body.id },
-      UpdateExpression: "SET #s = :s, updatedAt = :t", ConditionExpression: "attribute_exists(createdAt)",
+      UpdateExpression: `SET #s = :s, updatedAt = :t${body.status === "done" ? ", closedAt = :t" : ""}`, ConditionExpression: "attribute_exists(createdAt)",
       ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":s": body.status, ":t": new Date().toISOString() },
     }));
   } catch (err) {
@@ -304,7 +323,8 @@ async function messageWrite(body) {
 }
 
 // ---- The wall ----
-// A note is named by a scramble of its writer's address, so the address never reaches the page.
+// A note is named by a scramble of its writer's address: `wall-remove` takes that name. Who wrote it is shown here,
+// to the signed-in owner only. The public GET /wall (services/api) gives no address and no name.
 const noteId = (email) => createHash("sha256").update(`note|${email}`).digest("hex").slice(0, 20);
 async function wallRows() {
   const out = await db.send(new QueryCommand({
@@ -312,6 +332,10 @@ async function wallRows() {
     ExpressionAttributeValues: { ":w": "1" }, ScanIndexForward: false, Limit: 200,
   }));
   return out.Items || [];
+}
+async function wallRead() {
+  const rows = await wallRows(), names = await users.namesOf(rows.map((n) => n.email));
+  return json(200, { ok: true, notes: rows.map((n) => ({ id: noteId(n.email), message: n.message, gif: n.gif || undefined, createdAt: n.noteAt, email: n.email, name: names.get(n.email) || "" })) });
 }
 async function wallRemove(body) {
   const hit = (await wallRows()).find((n) => noteId(n.email) === body.id);
@@ -327,6 +351,15 @@ const search = makeSearch({
   campaigns: manage.campaignRows, posts: blog.postRows, board: manage.boardRows,
 });
 
+const everybody = async () => (await users.everyone()).people;
+const addresses = async () => new Set((await users.everyone(null, { withTalk: false })).people.map((p) => p.email));
+const find = makeFind({
+  users: async () => (await everybody()).map((p) => ({ ...users.shown(p), stageName: users.STAGES[p.stage] })), cases: cases.caseRows, chats: support.threadRows,
+  notes: async () => (await wallRows()).map((n) => ({ id: noteId(n.email), message: n.message })), campaigns: manage.campaignRows, posts: blog.postRows,
+  templates: templates.templateRows, journeys: flows.journeyRows, roadmap: roadmap.boardRows, media: manage.mediaRows,
+  leads: async () => (await leads.leadRows()).map((l) => ({ ...l, stageName: leads.STAGES[l.stage] })),
+});
+
 // ---- Usage: the last 30 days, a number per day ----
 async function usage(q) {
   const n = rangeOf(q), end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - n * 86400000);
@@ -336,10 +369,11 @@ async function usage(q) {
     return Object.fromEntries((out.MetricDataResults || []).map((r) => [r.Id, (r.Timestamps || []).map((t, i) => ({ day: day(new Date(t).getTime()), n: r.Values[i] }))]));
   };
   const total = (list) => (list || []).reduce((a, p) => a + p.n, 0);
-  const [fn, cdn, tables, users, mail] = await Promise.all([
+  const [fn, cdn, tables, accountCount, mail] = await Promise.all([
     soft("lambda metrics", () => series(watch, FUNCTIONS.flatMap((f, i) => [metric(`calls${i}`, "AWS/Lambda", "Invocations", { FunctionName: f }), metric(`errors${i}`, "AWS/Lambda", "Errors", { FunctionName: f })]))),
     soft("cdn metrics", () => series(watchGlobal, [metric("requests", "AWS/CloudFront", "Requests", { DistributionId: SITE_DISTRIBUTION, Region: "Global" }), metric("bytes", "AWS/CloudFront", "BytesDownloaded", { DistributionId: SITE_DISTRIBUTION, Region: "Global" })])),
-    soft("tables", () => Promise.all([TABLE, CONTACT_TABLE].map(async (t) => { const d = (await raw.send(new DescribeTableCommand({ TableName: t }))).Table; return { name: t, rows: d.ItemCount || 0, bytes: d.TableSizeBytes || 0 }; }))),
+    // a table that is not there yet is left out. The app's own table is not asked about: this role cannot reach it at all.
+    Promise.all([TABLE, CONTACT_TABLE, SUPPORT_TABLE, SIGNALS_TABLE].map((t) => soft("table", async () => { const d = (await raw.send(new DescribeTableCommand({ TableName: t }))).Table; return { name: t, rows: d.ItemCount || 0, bytes: d.TableSizeBytes || 0 }; }))).then((l) => (l.some(Boolean) ? l.filter(Boolean) : null)),
     soft("users", async () => (await pool.send(new DescribeUserPoolCommand({ UserPoolId: POOL }))).UserPool?.EstimatedNumberOfUsers ?? 0),
     soft("ses", async () => { const a = await ses.send(new GetAccountCommand({})); return { sent: a.SendQuota?.SentLast24Hours ?? 0, max: a.SendQuota?.Max24HourSend ?? 0 }; }),
   ]);
@@ -348,7 +382,7 @@ async function usage(q) {
     ok: true, days: n,
     functions: fn && FUNCTIONS.map((name, i) => ({ name, calls: total(fn[`calls${i}`]), errors: total(fn[`errors${i}`]), perDay: fn[`calls${i}`] || [] })),
     site: cdn && { requests: total(cdn.requests), bytes: total(cdn.bytes), perDay: cdn.requests || [] },
-    tables, accounts: users, email: mail,
+    tables, accounts: accountCount, email: mail,
   });
 }
 
@@ -383,6 +417,7 @@ async function costs() {
 
 /** `jwks` is passed by tests only. */
 export const makeHandler = ({ jwks } = {}) => async (event) => {
+  if (flows.isTimer(event)) { await flows.tick(); return { ok: true }; }
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
@@ -401,16 +436,26 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "newsletter") return json(200, { ok: true, ...(await people()) });
       if (route === "email") return await emailRead(q);
       if (route === "messages") return json(200, { ok: true, messages: await readMessages() });
-      if (route === "wall") return json(200, { ok: true, notes: (await wallRows()).map((n) => ({ id: noteId(n.email), message: n.message, gif: n.gif || undefined, createdAt: n.noteAt })) });
+      if (route === "wall") return await wallRead();
       if (route === "usage") return await usage(q);
-      if (route === "people") return await manage.peopleList();
+      if (route === "people") return await users.people(who);
+      if (route === "people-stats") return await users.peopleStats(q, who);
+      if (route === "cases") return await cases.casesRead(q);
+      if (route === "answers") return await cases.answersRead();
+      if (route === "signals") return await visits.signals(q);
+      if (route === "signals-journeys") return await visits.signalsJourneys(q, await everybody());
+      if (route === "signals-funnel") return await visits.signalsFunnel(q, await everybody());
+      if (route === "components") return await templates.componentsRead();
+      if (route === "journeys") return await flows.journeysRead();
+      if (route === "calendar") return await roadmap.calendar(q, { posts: () => soft("posts", blog.postRows), campaigns: () => soft("campaigns", manage.campaignRows) });
+      if (route === "leads") return await leads.leadsRead(addresses);
       if (route === "campaigns") return await manage.campaignList();
-      if (route === "content") return await manage.contentRead();
+      if (route === "content") return await roadmap.contentRead();
       if (route === "media") return await manage.mediaList();
-      if (route === "templates") return await manage.templateRead();
+      if (route === "templates") return await templates.templatesRead();
       if (route === "posts") return await blog.postList({ site: true });
       if (route === "accounts") return await accounts.accountList(who);
-      if (route === "support") return await support.supportList();
+      if (route === "support") return await support.supportList(users.namesOf);
       if (route === "signin-email") return await signin.signinRead();
       if (route === "app-usage") return await appUsage(q);
       if (route === "costs") return await costs();
@@ -419,24 +464,35 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
     let body;
     try {
       const text = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
-      if (text.length > (route === "upload" ? MAX_UPLOAD : route === "post" || route === "post-preview" || route === "content" || route === "signin-email" || route === "signin-email-test" ? MAX_POST : MAX_BODY)) throw new Error("too large");
+      if (text.length > (Object.hasOwn(LIMIT, route) ? LIMIT[route] : MAX_BODY)) throw new Error("too large");
       body = JSON.parse(text);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
     } catch { return json(400, { ok: false, error: "Invalid request." }); }
     if (route === "search") return await search(body);
+    if (route === "find") return await find(body);
     // a look changes nothing: not logged, and the search keeps what it read
     const look = { "message-preview": manage.messagePreview, "template-preview": manage.templatePreview, "post-preview": blog.postPreview, "campaign-preview": manage.campaignPreview,
-      "person-read": manage.personRead, "campaign-audience": manage.campaignAudience, "campaign-report": (b) => manage.campaignReport(b, { mailDay }), "post-live": blog.postLive }[route];
-    if (look) return await look(body);
+      "person-read": (b) => users.personRead(b, who, { casesOf: cases.casesOf, runsOf: flows.runsOf }), "person-email-preview": letters.personEmailPreview,
+      "case-read": (b) => cases.caseRead(b, who, { person: async (e) => { const p = users.personKey(e) && await users.one(e, who); return p ? users.shown(p) : null; } }), "case-preview": cases.casePreview,
+      "template-look": templates.templateLook, "component-look": templates.componentLook, "journey-try": flows.journeyTry, "journey-runs": flows.journeyRuns, "lead-draft": leads.leadDraft,
+       "campaign-audience": manage.campaignAudience, "campaign-report": (b) => manage.campaignReport(b, { mailDay }), "post-live": blog.postLive }[route];
+    if (look) return await look(body, who);
     console.log("admin change", route);   // what was changed, never by whom or with what
-    search.forget();
+    search.forget(); find.forget();
     const change = { email: emailWrite, message: messageWrite, "wall-remove": wallRemove,
-      "people-bulk": manage.peopleBulk, "people-export": manage.peopleExport, "people-saved": manage.peopleSaved, "campaign-archive": manage.campaignArchive, "media-alt": manage.mediaAlt, "media-remove": manage.mediaRemove, person: manage.personWrite, "person-remove": manage.personRemove, campaign: manage.campaignWrite, "campaign-preview": manage.campaignPreview,
+      "people-bulk": users.peopleBulk, "people-export": manage.peopleExport, "people-saved": manage.peopleSaved, "campaign-archive": manage.campaignArchive, "media-alt": manage.mediaAlt, "media-remove": manage.mediaRemove, person: users.personWrite, "person-remove": users.personRemove, "person-email": letters.personEmail,
+      campaign: manage.campaignWrite, 
       "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,
-      "message-reply": manage.messageReply, "message-preview": manage.messagePreview, "signin-email": signin.signinWrite, "signin-email-test": signin.signinTest, content: manage.contentWrite, upload: manage.mediaUpload,
-      template: manage.templateWrite, "template-preview": manage.templatePreview, "template-test": manage.templateTest,
+      "message-reply": manage.messageReply, "signin-email": signin.signinWrite, "signin-email-test": signin.signinTest, content: roadmap.contentWrite, upload: manage.mediaUpload, "media-set": manage.mediaSet, "media-video": manage.mediaVideo, "media-video-remove": manage.mediaVideoRemove,
+      template: manage.templateWrite, "template-test": manage.templateTest,
+      "case-reply": cases.caseReply, "case-close": cases.caseClose, "case-reopen": cases.caseReopen, "case-set": cases.caseSet, answers: cases.answersWrite,
+      "template-save": templates.templateSave, "template-copy": templates.templateCopy, "template-archive": templates.templateArchive, "template-remove": (b) => templates.templateRemove(b, who, { usedIn: flows.sending }), "template-try": templates.templateTry,
+      "component-save": templates.componentSave, "component-remove": templates.componentRemove,
+      "journey-save": flows.journeySave, "journey-switch": flows.journeySwitch, "journey-copy": flows.journeyCopy, "journey-remove": flows.journeyRemove,
+      card: roadmap.cardWrite, "card-remove": roadmap.cardRemove, "card-done": roadmap.cardDone, "card-undo": roadmap.cardUndo, "cards-place": roadmap.cardsPlace,
+      lead: (b) => leads.leadWrite(b, who, { users: addresses }), "lead-mark": leads.leadMark, "lead-note": leads.leadNote, "lead-remove": leads.leadRemove,
       "post-import": blog.postImport, "support-thread": support.supportThread, "support-reply": support.supportReply, "support-close": support.supportClose,
-      "post-read": blog.postRead, post: blog.postWrite, "post-preview": blog.postPreview, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild,
+      "post-read": blog.postRead, post: blog.postWrite, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild,
       "account-invite": accounts.accountInvite, "account-disable": accounts.accountDisable, "account-enable": accounts.accountEnable, "account-remove": accounts.accountRemove }[route];
     if (!change) return json(400, { ok: false, error: "Unknown route." });
     const out = await change(body, who);

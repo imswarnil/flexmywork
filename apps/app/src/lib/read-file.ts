@@ -11,6 +11,8 @@
 // these readers on the phone, or a text-only paste box. Until then `canReadFiles` is false there.
 import { Platform } from 'react-native';
 
+import { pagesText, type Piece } from './pdf-lines';
+
 export const canReadFiles = Platform.OS === 'web';
 export const FILE_TYPES = '.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -32,10 +34,9 @@ export function pickFile(): Promise<File | null> {
 
 const tidy = (text: string) => text.replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
-type PdfItem = { str?: string; hasEOL?: boolean; transform?: number[] };
 type PdfLib = {
   GlobalWorkerOptions: { workerSrc: string };
-  getDocument: (src: { data: Uint8Array }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: PdfItem[] }> }> }>; destroy?: () => Promise<void> };
+  getDocument: (src: { data: Uint8Array }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: Piece[] }> }> }>; destroy?: () => Promise<void> };
 };
 let pdfLib: Promise<PdfLib> | null = null;
 function loadPdfLib(): Promise<PdfLib> {
@@ -50,25 +51,15 @@ async function pdfText(data: Uint8Array) {
   const lib = await loadPdfLib();
   const task = lib.getDocument({ data });
   const doc = await task.promise;
-  const pages: string[] = [];
+  const pages: Piece[][] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const { items } = await (await doc.getPage(n)).getTextContent();
-    let out = '', lastY: number | null = null;
-    for (const item of items) {
-      if (typeof item.str !== 'string') continue;
-      const y = item.transform?.[5] ?? null;
-      // A new line when the text moves down the page, even if the file does not mark the line end.
-      if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && out && !out.endsWith('\n')) out += '\n';
-      out += item.str;
-      if (item.hasEOL && out && !out.endsWith('\n')) out += '\n';
-      if (y !== null && item.str.trim()) lastY = y;
-    }
-    pages.push(out);
+    pages.push(items);
   }
   const count = doc.numPages;
   // Let go of the file and the reader's worker. If that fails the text is still good.
   try { await task.destroy?.(); } catch { /* nothing to do */ }
-  return { text: pages.join('\n\n'), pages: count };
+  return { text: pagesText(pages), pages: count };
 }
 
 async function docxText(data: Uint8Array) {

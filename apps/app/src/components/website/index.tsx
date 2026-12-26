@@ -1,12 +1,13 @@
-// On iOS and Android the page is not drawn yet: this lists what is on it, in order. The web shows the
-// real page (`index.web.tsx`).
+// On iOS and Android the page itself is not drawn yet: this lists what is on it, in order. The web shows
+// the real page (`index.web.tsx`).
 import { View } from 'react-native';
 
 import { Card, Label, T } from '@/components/ui';
 
-import type { PublicPage } from './site';
+import type { ChatSettings, PublicPage } from './site';
 
-export function SitePreview({ page, address }: { page: PublicPage; device: 'desktop' | 'phone'; address: string; published: boolean }) {
+export type PreviewProps = { page: PublicPage; device: 'desktop' | 'phone'; address: string; /** Null when the page has no chat. */ chat: ChatSettings | null };
+export function SitePreview({ page, address }: PreviewProps) {
   return (
     <Card>
       <Label>{address}</Label>

@@ -15,7 +15,7 @@ mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
   calls.push({ name, ...i });
   assert.equal(i.TableName, "flexmywork-support", "only the support table");
   if (name === "QueryCommand" && i.IndexName === "inbox") return { Items: [...rows.values()].filter((r) => r.inbox === "THREAD").sort((a, b) => (i.ScanIndexForward === false ? b : a).lastAt.localeCompare((i.ScanIndexForward === false ? a : b).lastAt)) };
-  if (name === "QueryCommand") return { Items: [...rows.values()].filter((r) => r.pk === v[":p"] && r.sk.startsWith(v[":m"])).sort((a, b) => a.sk.localeCompare(b.sk)) };
+  if (name === "QueryCommand") return { Items: [...rows.values()].filter((r) => r.pk === v[":p"] && r.sk.startsWith(v[":m"])).sort((a, b) => (i.ScanIndexForward === false ? b.sk.localeCompare(a.sk) : a.sk.localeCompare(b.sk))).slice(0, i.Limit) };
   if (name === "PutCommand") { put(i.Item); return {}; }
   if (name === "UpdateCommand") {
     const r = rows.get(i.Key.pk + "|" + i.Key.sk);
@@ -34,7 +34,13 @@ const thread = () => rows.get(pk + "|THREAD");
 test("the inbox lists threads, newest first, and counts what waits for us", async () => {
   const d = await out(s.supportList());
   assert.deepEqual(d.threads.map((t) => [t.id, t.status, t.unread]), [[SUB, "open", true], ["other-person-0001", "answered", false]]);
-  assert.equal(calls.at(-1).IndexName, "inbox");
+  assert.equal(calls[0].IndexName, "inbox");
+  assert.equal(d.threads[0].lastText, "Two companies came out twice.", "read from the newest message");
+  assert.deepEqual([d.threads[0].name, d.threads[1].lastText], ["", ""]);
+  const looks = calls.filter((c) => c.name === "QueryCommand" && !c.IndexName);
+  assert.ok(looks.length === 2 && looks.every((c) => c.Limit === 1 && c.ScanIndexForward === false), "one message of each thread, no more");
+  const named = await out(s.supportList(async (l) => { assert.deepEqual(l, ["asha@example.com", "ravi@example.com"]); return new Map([["asha@example.com", "Asha"]]); }));
+  assert.deepEqual(named.threads.map((t) => t.name), ["Asha", ""]);
   assert.equal(await s.supportUnread().then((x) => x.unread ?? x), 1);
 });
 
@@ -59,6 +65,13 @@ test("an answer is one message from the team, and the thread says so", async () 
   const t = thread();
   assert.deepEqual([t.status, t.lastFrom, t.lastAt, t.lastTeamAt, t.unreadForPerson, t.unreadForTeam, t.count], ["answered", "team", msg.at, msg.at, true, false, 2]);
   assert.equal((await out(s.supportThread({ id: SUB }))).messages.length, 2);
+  const from = calls.length, list = await out(s.supportList());
+  assert.equal(list.threads[0].lastText, "Open Companies and choose Merge into.");
+  assert.equal(calls.slice(from).filter((c) => c.ExpressionAttributeValues?.[":p"] === pk).length, 0, "our own answer left its words on the thread, so nothing is looked up");
+  // the app writes a newer message and knows nothing of `lastText`: the old words must not stay
+  thread().lastAt = "2099-01-01T00:00:00.000Z"; put({ pk, sk: "MSG#2099-01-01T00:00:00.000Z#bbbbbbbbbbbb", from: "person", text: "Thank " + "you ".repeat(60), at: thread().lastAt });
+  const later = (await out(s.supportList())).threads[0].lastText;
+  assert.ok(later.startsWith("Thank you") && later.length <= 120);
 });
 
 test("a thread can be closed", async () => {

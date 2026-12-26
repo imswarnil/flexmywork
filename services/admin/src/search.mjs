@@ -10,7 +10,7 @@ const soft = async (name, fn) => { try { return (await fn()) || []; } catch (err
 
 // kind: [where it comes from, section it opens, what is searched, how one result reads]
 const KINDS = {
-  user: ["users", "users", (p) => [p.email], (p) => ({ title: p.email, detail: p.status === "active" ? "On the list" : "Unsubscribed", id: p.email })],
+  user: ["users", "users", (p) => [p.email], (p) => ({ title: p.email, detail: p.status === "active" ? "On the list" : p.status === "none" ? "Not on the list" : "Unsubscribed", id: p.email })],
   account: ["accounts", "accounts", (a) => [a.email], (a) => ({ title: a.email, detail: `Can sign in · ${a.status}`, id: a.id })],
   message: ["messages", "messages", (m) => [m.name, m.topic, m.message], (m) => ({ title: short(m.name, 80) || "No name", detail: short(`${m.topic || "other"} · ${m.message || ""}`), id: m.id })],
   note: ["notes", "guestbook", (n) => [n.message], (n) => ({ title: short(n.message), detail: "Guestbook note", id: n.id })],

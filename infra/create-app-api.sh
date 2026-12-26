@@ -17,6 +17,7 @@
 #                              And it may put, get and delete (never list) objects under users/ in the
 #                              files bucket, flexmywork-app-files-<account> (infra/create-app-files.sh);
 #                              the narrowed sign-in reaches only users/<that person's id>/.
+#                              The talks of public pages (flexmywork-sitechat) are narrowed the same way.
 # Run this script again after changing either policy file in infra/: the "Roles" step writes them afresh.
 # The function's own role may also call one Bedrock model, to make an embedding of an entry (the log as
 # memory). That model must be switched on for the account in the Bedrock console (Model access), which
@@ -26,6 +27,9 @@
 #   GIPHY_KEY          GIF search for entries          scripts/set-app-key.sh GIPHY_KEY
 #   CONNECTOR_CLIENT   the Claude connector's client   infra/create-connector.sh sets it
 #   FILES_BUCKET       files are off without it        infra/create-app-files.sh sets it (run that last)
+#   SITECHAT_KEY       the chat on public pages is off without it   infra/create-sitechat-table.sh sets it
+#   SITECHAT_MAIL      "<name> answered you" by email               infra/switch-sitechat-mail.sh
+#   SITE_MEDIA_BUCKET  pictures on public pages                     infra/create-site-media.sh sets it
 #   SUPPORT_TABLE      default flexmywork-support. Another name also needs both policy files changed.
 #   EMBED_MODEL, EMBED_REGION   default amazon.titan-embed-text-v2:0 in this region. Another region or
 #                      model also needs the Resource in infra/app-api-role-policy.json changed.
@@ -82,8 +86,8 @@ fi
 aws iam put-role-policy --role-name "$DATA_ROLE" --policy-name app-data --policy-document "$(policy app-data-role-policy.json)"
 
 echo "==> Function"
-# the app API's code, plus what it shares with the public API: the token check and the GIF search
-(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs)
+# the app API's code, plus what it shares with the public API: the token check, the GIF search, the signals and the captcha check
+(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs app/src/mcp/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs api/src/signals.mjs api/src/captcha.mjs)
 if ! aws lambda get-function --function-name "$FN" >/dev/null 2>&1; then
   aws logs create-log-group --log-group-name "/aws/lambda/$FN" 2>/dev/null || true
   aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 30

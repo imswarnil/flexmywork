@@ -1,96 +1,64 @@
-// The right panel of the resume editor: the look. A layout, the paper, one colour, a pair of fonts,
-// sizes and spacing, how dates and bullets are written, and two switches. "Shuffle" tries another
-// pair of fonts with a colour that suits it: one press, one step to undo.
-import { Icon } from '@/components/icon';
-import { ACCENT_PRESETS, BULLET_STYLES, DATE_FORMATS, LIMITS, PAIRINGS, PAPERS, THEMES, designFor, fontsOf, pairing, shuffled, type Design, type Doc, type Paper } from '@/data/resume-doc';
+// The Design panel: which look, which colour, which letters, and how tight. Pressing "Make it one page"
+// takes the room, the line height, the margins and the size down a step at a time, never below what
+// reads well, and stops as soon as it fits. It never touches the words.
+import { useDeferredValue } from 'react';
 
-import { Btn, Seg, Switch, Thumb } from './parts';
+import { ACCENT_PRESETS, BULLET_STYLES, DATE_FORMATS, LIMITS, PAIRINGS, PAPERS, THEMES, designFor, fontsOf, type Design, type Doc, type Paper } from '@/data/resume-doc';
+
+import { Btn, Part, Seg, Slider, Switch, Thumb } from './parts';
 
 type Change = (fn: (doc: Doc) => void, key?: string) => void;
-
-function Slider({ label, unit, value, limits, on }: { label: string; unit: string; value: number; limits: readonly [number, number, number]; on: (n: number) => void }) {
-  return (
-    <label className="re-slider">
-      <span>{label}</span><output>{Number.isInteger(limits[2]) ? value : value.toFixed(limits[2] < 0.1 ? 2 : 1)}{unit}</output>
-      <input type="range" min={limits[0]} max={limits[1]} step={limits[2]} value={value} onChange={(e) => on(Number(e.target.value))} />
-    </label>
-  );
+/** One step tighter, or null when there is nothing left to take that still reads well. */
+export function tighter(g: Design): Partial<Design> | null {
+  if (g.gap > 11) return { gap: g.gap - 1 };
+  if (g.line > 1.34) return { line: Math.round((g.line - 0.02) * 100) / 100 };
+  if (g.margin > 14) return { margin: g.margin - 1 };
+  if (g.size > 9.5) return { size: g.size - 0.5 };
+  if (g.line > 1.26) return { line: Math.round((g.line - 0.02) * 100) / 100 };
+  if (g.margin > 12) return { margin: g.margin - 1 };
+  if (g.size > 9) return { size: 9 };
+  return g.gap > 8 ? { gap: g.gap - 1 } : null;
 }
 
-export function DesignPanel({ doc, change }: { doc: Doc; change: Change }) {
-  const g = doc.design;
-  const set = <K extends keyof Design>(key: K, value: Design[K]) => change((d) => { d.design[key] = value; }, `design:${key}`);
-  const papers = (Object.keys(PAPERS) as Paper[]).map((id) => ({ id, label: PAPERS[id].label }));
+export function DesignPanel({ doc, change, pages, fit, fitNote }: { doc: Doc; change: Change; pages: number; fit: () => void; fitNote: string }) {
+  const shown = useDeferredValue(doc), g = doc.design;
+  const set = (key: string, part: Partial<Design>) => change((d) => { d.design = { ...d.design, ...part }; }, `g:${key}`);
   return (
-    <div className="re-scroll">
-      <div className="re-block">
-        <span className="re-label">Layout</span>
-        <div className="re-tiles">
+    <>
+      <Part title="Look" note="Shown with your own words. The words never change.">
+        <div className="ed-looks">
           {THEMES.map((t) => (
-            <button type="button" key={t.id} className="re-tile" aria-pressed={g.theme === t.id} title={t.says} onClick={() => change((d) => { d.design = designFor(t.id, d.design); })}>
-              <Thumb doc={doc} design={designFor(t.id, g)} />
-              <b>{t.name}</b>
+            <button type="button" key={t.id} aria-pressed={g.theme === t.id} title={t.says} onClick={() => change((d) => { d.design = designFor(t.id, d.design); })}>
+              <Thumb doc={shown} design={g.theme === t.id ? shown.design : designFor(t.id, shown.design)} /><b>{t.name}</b><small>{t.columns === 1 ? 'One column' : 'Two columns'}</small>
             </button>
           ))}
         </div>
-        <span className="re-note">A layout sets its own fonts, colour and spacing. Change any of them below.</span>
-      </div>
-      <div className="re-rule" />
-      <div className="re-block">
-        <span className="re-label">Paper</span>
-        <Seg label="Paper" options={papers} value={g.paper} onChange={(v) => set('paper', v)} />
-      </div>
-      <div className="re-block">
-        <div className="re-h"><span className="re-label">Fonts and colour</span><Btn small icon="shuffle" label="Shuffle: try another pair of fonts and a colour" onPress={() => { const pick = Math.random(); change((d) => { const next = shuffled(d.design, pick); d.design.fonts = next.fonts; d.design.accent = next.accent; }); }}>Shuffle</Btn></div>
-        <span className="re-note">Now: {pairing(g.fonts).name}, {ACCENT_PRESETS.find((a) => a.color === g.accent.toLowerCase())?.name ?? 'your own colour'}.</span>
-        <div className="re-swatches">
-          {ACCENT_PRESETS.map((c) => <button type="button" key={c.color} className="re-swatch" style={{ backgroundColor: c.color }} aria-pressed={g.accent.toLowerCase() === c.color} aria-label={`Colour: ${c.name}`} title={c.name} onClick={() => set('accent', c.color)} />)}
-          <input type="color" className="re-color" value={g.accent} aria-label="Any other colour" title="Any other colour" onChange={(e) => set('accent', e.target.value)} />
+        <p className="ed-note">Every look is real text in reading order with plain headings. One column is the safest with older application systems.</p>
+      </Part>
+      <Part title="Colour">
+        <div className="ed-colours">
+          {ACCENT_PRESETS.map((a) => <button type="button" key={a.color} title={a.name} aria-label={a.name} aria-pressed={g.accent.toLowerCase() === a.color} style={{ backgroundColor: a.color }} onClick={() => set('accent', { accent: a.color })} />)}
+          <label title="Your own colour"><input type="color" value={g.accent} aria-label="Your own colour" onChange={(e) => set('accent', { accent: e.target.value })} /></label>
         </div>
-      </div>
-      <div className="re-block">
-        <div className="re-fonts">
-          {PAIRINGS.map((p) => {
-            const f = fontsOf(p.id);
-            return (
-              <button type="button" key={p.id} className="re-font" aria-pressed={g.fonts === p.id} onClick={() => set('fonts', p.id)}>
-                <b style={{ fontFamily: f.head }}>{p.name}</b>
-                <span style={{ fontFamily: f.body }}>{p.says}</span>
-              </button>
-            );
-          })}
-        </div>
-        <span className="re-note">All free, open-licence fonts, served from here.</span>
-      </div>
-      <div className="re-rule" />
-      <div className="re-block">
-        <span className="re-label">Size and space</span>
-        <Slider label="Text size" unit=" pt" value={g.size} limits={LIMITS.size} on={(n) => set('size', n)} />
-        <Slider label="Line height" unit="" value={g.line} limits={LIMITS.line} on={(n) => set('line', n)} />
-        <Slider label="Margins" unit=" mm" value={g.margin} limits={LIMITS.margin} on={(n) => set('margin', n)} />
-        <Slider label="Space between sections" unit=" pt" value={g.gap} limits={LIMITS.gap} on={(n) => set('gap', n)} />
-      </div>
-      <div className="re-rule" />
-      <div className="re-block">
-        <span className="re-label">Dates</span>
-        <div className="re-select-wrap">
-          <select className="re-select" value={g.dates} aria-label="How dates are written" onChange={(e) => set('dates', e.target.value as Design['dates'])}>
-            {DATE_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-          </select>
-          <Icon name="chevron-down" size={14} tone="soft" />
-        </div>
-      </div>
-      <div className="re-block">
-        <span className="re-label">Bullets</span>
-        <Seg label="Bullets" options={BULLET_STYLES} value={g.bullets} onChange={(v) => set('bullets', v)} />
-      </div>
-      <div className="re-block">
-        <Switch on={g.icons} onChange={(on) => set('icons', on)}>Small icons beside contact lines</Switch>
-        <Switch on={g.monogram} onChange={(on) => set('monogram', on)}>Your initials in the header</Switch>
-        <span className="re-note">The header never carries a photo.</span>
-      </div>
-      <div className="re-rule" />
-      <div className="re-actions"><Btn small icon="rotate-ccw" onPress={() => change((d) => { d.design = designFor(d.design.theme, d.design); })}>Back to this layout&apos;s own look</Btn></div>
-    </div>
+      </Part>
+      <Part title="Letters">
+        <div className="ed-fonts">{PAIRINGS.map((p) => <button type="button" key={p.id} aria-pressed={g.fonts === p.id} onClick={() => set('fonts', { fonts: p.id })}><b style={{ fontFamily: fontsOf(p.id).head }}>{p.name}</b><span>{p.says}</span></button>)}</div>
+      </Part>
+      <Part title="Size and room">
+        {pages > 1 && <Btn small icon="minimize-2" onPress={fit}>Make it one page</Btn>}
+        {fitNote && <p className="ed-note" role="status">{fitNote}</p>}
+        <Slider label="Text" value={g.size} unit=" pt" range={LIMITS.size} onChange={(size) => set('size', { size })} />
+        <Slider label="Line height" value={g.line} unit="" range={LIMITS.line} onChange={(line) => set('line', { line })} />
+        <Slider label="Margins" value={g.margin} unit=" mm" range={LIMITS.margin} onChange={(margin) => set('margin', { margin })} />
+        <Slider label="Between sections" value={g.gap} unit=" pt" range={LIMITS.gap} onChange={(gap) => set('gap', { gap })} />
+      </Part>
+      <Part title="Details">
+        <Seg label="Paper" options={(Object.keys(PAPERS) as Paper[]).map((id) => ({ id, label: PAPERS[id].label }))} value={g.paper} onChange={(paper) => set('paper', { paper })} />
+        <label className="ed-pick"><span>Dates</span><select value={g.dates} onChange={(e) => set('dates', { dates: e.target.value as Design['dates'] })}>{DATE_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
+        <label className="ed-pick"><span>Line marks</span><select value={g.bullets} onChange={(e) => set('bullets', { bullets: e.target.value as Design['bullets'] })}>{BULLET_STYLES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
+        <Switch on={g.icons} onChange={(icons) => set('icons', { icons })}>Small pictures beside your contact details</Switch>
+        <Switch on={g.monogram} onChange={(monogram) => set('monogram', { monogram })}>Your initials in a circle</Switch>
+      </Part>
+    </>
   );
 }

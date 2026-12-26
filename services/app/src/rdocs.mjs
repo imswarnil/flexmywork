@@ -6,6 +6,7 @@
 import { LIMITS } from "./limits.mjs";
 import { Refused, resumeDoc, resumeDocName } from "./check.mjs";
 import { ID, newId, get, put, patch, patchAtRev, del, all, count, bump } from "./store.mjs";
+import { room as roomFor } from "./plan-gate.mjs";
 
 const GONE = "That resume is no longer here.";
 export const resumeMeta = (r) => ({ id: r.id, name: r.name || "Resume", rev: r.rev, bytes: r.bytes || 0, createdAt: r.createdAt, updatedAt: r.updatedAt });
@@ -27,7 +28,8 @@ export async function resumeDocRead(ctx, query) {
   return { resume };
 }
 
-export async function resumeDocWrite({ db, sub }, body) {
+export async function resumeDocWrite(ctx, body) {
+  const { db, sub } = ctx;
   const now = new Date().toISOString();
   const doc = body.doc === undefined ? null : resumeDoc(body.doc);
   const name = body.name === undefined ? undefined : resumeDocName(body.name) || "Resume";
@@ -36,7 +38,9 @@ export async function resumeDocWrite({ db, sub }, body) {
 
   if (body.id === undefined) {
     if (!doc) throw new Refused("There is no resume to save.", 400);
-    if ((await count(db, sub, "RDOC#")) >= LIMITS.resumeDocs) throw new Refused(`You can keep up to ${LIMITS.resumeDocs} resumes. Remove one first.`);
+    const have = await count(db, sub, "RDOC#");
+    await roomFor(ctx, "resumes", have);   // only a new one: every resume already here can be changed
+    if (have >= LIMITS.resumeDocs) throw new Refused(`You can keep up to ${LIMITS.resumeDocs} resumes. Remove one first.`);
     if (!(await counted())) throw TOO_MANY;
     const id = newId(now);
     const fromDoc = typeof body.doc.name === "string" ? resumeDocName(body.doc.name.slice(0, LIMITS.resumeName)) : "";   // the editor's own name for it, when none was sent

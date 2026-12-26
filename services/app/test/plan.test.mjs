@@ -1,171 +1,171 @@
-// The roadmap and the interview preparation: both made from the person's own rows by fixed rules, so
-// every count, date and line can be traced to something they wrote or saved.
-import { test } from "node:test";
+// Plans and limits: what the free plan may add, what Pro lifts, and that nothing a person has is ever taken away.
+import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { LIMITS } from "../src/limits.mjs";
+import { readFileSync } from "node:fs";
 import { makeHandler } from "../src/handler.mjs";
-import { skillFinder } from "../src/plan.mjs";
-import { rows, fakeTable, jwks, ADA, BOB, bob, AWS_KEY, rowsOf, caller } from "./fake.mjs";
+import { PLANS, planOf } from "../src/plan-limits.mjs";
+import { forgetPlans } from "../src/plan-gate.mjs";
+import { ADA, BOB, ada, bob, caller, fakeFiles, fakePublic, fakeTable, jwks, logged, plans, rows, sitechat, asked } from "./fake.mjs";
 
-console.log = () => {};
-const embedded = [];
-const call = caller(makeHandler({ jwks, embed: async (text) => { embedded.push(text); return null; }, tableFor: async (sub) => fakeTable(sub) }));
-const NOW = Date.parse("2026-12-20T10:00:00Z");
-const NONE = "20200101T000000000Z-000000000000";
+let broken = false;
+const tableFor = async (sub) => { const t = fakeTable(sub); return { send: async (cmd) => { if (broken && cmd.input.TableName === "flexmywork-billing") throw Object.assign(new Error("x"), { name: broken }); return t.send(cmd); } }; };
+const call = caller(makeHandler({ jwks, embed: async () => null, tableFor, publicTable: fakePublic, filesFor: fakeFiles }));
+const later = (days) => new Date(Date.now() + days * 86400000).toISOString();
+const give = (row, sub = ADA) => { plans.set(`USER#${sub}|PLAN`, { pk: `USER#${sub}`, sk: "PLAN", ...row }); forgetPlans(); };
+const paid = { plan: "premium", by: "dodo", env: "test_mode", state: "active", until: later(20), periodEnd: later(15), live: true, renews: true, customerId: "cus_secret", subscriptionId: "sub_secret", email: "ada@example.com" };
+const free = () => { plans.clear(); forgetPlans(); };
+const full = (r, limit) => { assert.equal(r.status, 422, r.text); assert.deepEqual([r.code, r.limit, r.plan, r.max], ["plan", limit, "free", PLANS.free[limit]]); assert.equal(r.pro, PLANS.pro[limit]); assert.match(r.error, /The free plan has .* Pro has /); assert.ok(!/\u2014|\bAI\b/.test(r.error)); };
+const doc = (n) => ({ doc: { name: `Resume ${n}`, blocks: [] }, name: `Resume ${n}` });
+beforeEach(() => { rows.clear(); sitechat.clear(); free(); broken = false; process.env.PLAN_LIMITS = "on"; });
 
-test("a skill is found by its name as a whole word, and a plain word is not read as a skill", () => {
-  const f = skillFinder([{ name: "Go" }, { name: "Postgres" }, { name: "Stakeholder management" }], [{ tech: ["Kafka"] }]);
-  const found = (text) => [...f.find(text).values()];
-  assert.deepEqual(found("We react fast and go to market. The rest of the team will excel. In spring, be swift and express yourself."), [], "plain words are not skills");
-  assert.deepEqual(found("Spring is here."), ["Spring"], "the known limit: a plain word written with its capital, as at the start of a sentence, is read as the technology");
-  assert.deepEqual(found("You know React, Go, REST and Excel."), ["React", "Go", "REST", "Excel"]);
-  assert.deepEqual(found("React Native, C++, C#, Node.js, .NET and K8s"), ["React Native", "C++", "C#", "Node.js", ".NET", "K8s"], "a name inside a longer one is not counted");
-  assert.deepEqual(found("PostgreSQL and postgres; kafka; STAKEHOLDER MANAGEMENT; Javascripting; AWS/aws"), ["Postgres", "Kafka", "Stakeholder management", "AWS"], "two spellings are one skill, shown as the person wrote it");
-  assert.deepEqual(found("mongodb.com, a Gopher, Golang, typescripted"), ["Go"], "a web address and a longer word are not the skill");
-  assert.deepEqual([...f.seen({ text: "Moved the queue.", skills: ["Figma"], tags: ["kafka", "react-native", "misc"] }).values()], ["Figma", "Kafka", "react native"]);
-  assert.deepEqual(found(""), []);
+test("the prices file shows the limits that are enforced", () => {
+  const shown = JSON.parse(readFileSync(new URL("../../../packages/shared/pricing.json", import.meta.url), "utf8")).limits;
+  for (const p of ["free", "pro"]) { const { fileMB, ...rest } = shown[p]; assert.deepEqual({ ...rest, fileBytes: fileMB * 1024 * 1024 }, PLANS[p]); }
 });
 
-let job, old, fit;
-test("the plan is made from the log, the saved jobs and the watches, with a reason for every step", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: NOW });
-  const empty = (await call("GET", "/api/plan")).plan;
-  assert.deepEqual([empty.goal, empty.have, empty.missing, empty.steps.map((s) => [s.id, s.kind, s.title])], [{ title: "", company: "", from: "" }, [], [], [["goal", "goal", "Set the role you want"], ["log", "log", "Write your first entry"]]]);
-  assert.deepEqual(empty.basis, { entries: 0, jobs: 0, watches: 0, firstEntry: "", lastEntry: "" });
-
-  await call("POST", "/api/skill", { name: "Go", level: "advanced" });
-  await call("POST", "/api/skill", { name: "Rust", wantToLearn: true });
-  await call("POST", "/api/skill", { name: "Public speaking", wantToLearn: true });
-  for (const [date, text, more] of [["2026-11-02", "Rewrote the settlement worker in Go.", {}], ["2026-11-20", "Fixed a race in the Go scheduler.", {}], ["2026-12-01", "Go service now retries.", { private: true }],
-    ["2025-06-10", "Wrote Terraform for the staging account.", {}], ["2026-10-05", "Added a Kafka consumer for refunds.", {}], ["2026-09-01", "Gave a talk to the team.", { skills: ["Public speaking"] }]]) {
-    t.mock.timers.tick(1000);
-    assert.equal((await call("POST", "/api/entry", { text, date, ...more })).status, 200);
-  }
-  t.mock.timers.tick(1000);
-  old = (await call("POST", "/api/job", { title: "Platform Engineer", company: "Closed Co", status: "closed", text: "Needs Haskell and Erlang." })).job;
-  t.mock.timers.tick(1000);
-  fit = (await call("POST", "/api/job", { title: "Go Developer", company: "Lumen Freight", text: "You will write Go services." })).job;
-  t.mock.timers.tick(1000);
-  job = (await call("POST", "/api/job", { title: "Senior Backend Engineer", company: "Northwind Labs", url: "https://example.com/jobs/1", requirements: ["Five years of Go in production", "Experience running Kafka consumers at scale", "Strong Kubernetes and Terraform skills", "Mentoring other engineers"],
-    text: "We go fast. You will react to incidents.\n\n- Own the settlement pipeline and its retries\n- PostgreSQL tuning" })).job;
-  await call("POST", "/api/watch", { company: "Harbor Health", titles: ["Staff Engineer"], keywords: ["Kubernetes", "payments"] });
-
-  const plan = (await call("GET", "/api/plan")).plan;
-  assert.deepEqual(plan.goal, { title: "Staff Engineer", company: "Harbor Health", from: "watch" });
-  assert.deepEqual(plan.have, [
-    { name: "Go", icon: "go", count: 3, firstUsed: "2026-11-02", lastUsed: "2026-12-01", level: "advanced", asked: 2 },
-    { name: "Kafka", icon: "kafka", count: 1, firstUsed: "2026-10-05", lastUsed: "2026-10-05", asked: 1 },
-    { name: "Public speaking", count: 1, firstUsed: "2026-09-01", lastUsed: "2026-09-01", asked: 0 },
-    { name: "Terraform", icon: "terraform", count: 1, firstUsed: "2025-06-10", lastUsed: "2025-06-10", asked: 1 },
-  ]);
-  assert.deepEqual(plan.missing, [{ name: "Kubernetes", icon: "kubernetes", jobs: 1, watches: 1, wantToLearn: false }, { name: "PostgreSQL", icon: "postgres", jobs: 1, watches: 0, wantToLearn: false },
-    { name: "Rust", icon: "rust", jobs: 0, watches: 0, wantToLearn: true }]);
-  assert.deepEqual(plan.steps.map((s) => [s.id.split(":")[0], s.kind, s.title, s.reason]), [
-    ["learn", "learn", "Learn Kubernetes", "Asked for in 1 saved job and 1 watch. Nothing in your log shows it yet."],
-    ["learn", "learn", "Learn PostgreSQL", "Asked for in 1 saved job. Nothing in your log shows it yet."],
-    ["refresh", "refresh", "Use Terraform again", "Asked for in 1 saved job. Last in your log 18 months ago."],
-    ["prove", "prove", "Log more Kafka work", "Asked for in 1 saved job. 1 entry in your log shows it."],
-    ["learn", "learn", "Start on Rust", "You marked it as one to learn. Nothing in your log shows it yet."],
-    ["log", "log", "Write down what you did lately", "Your last entry is 19 days old."],
-    ["apply", "apply", "Apply to Go Developer at Lumen Freight", "Your log shows the one skill its text names."],
-  ]);
-  assert.ok(plan.steps.every((s) => s.done === false && s.doneAt === ""));
-  assert.equal(plan.steps.at(-1).jobId, fit.id);
-  assert.deepEqual(plan.basis, { entries: 6, jobs: 2, watches: 1, firstEntry: "2025-06-10", lastEntry: "2026-12-01" });
-  const text = JSON.stringify(plan);
-  for (const never of ["Haskell", "Erlang", "React", "Closed Co"]) assert.ok(!text.includes(never), `${never}: a closed job asks for nothing, and a plain word is not a skill`);
-  assert.deepEqual((await call("GET", "/api/plan")).plan, plan, "the same rows give the same plan");
-  assert.equal(embedded.length, 5, "the model was asked only when the 5 entries that are not private were saved, never for the plan");
-
-  await call("POST", "/api/me", { targetRole: "Principal Engineer" });
-  assert.deepEqual((await call("GET", "/api/plan")).plan.goal, { title: "Principal Engineer", company: "", from: "profile" });
-  assert.deepEqual((await call("GET", "/api/plan", null, bob)).plan.have, [], "Bob's plan is made from Bob's rows");
+test("with the switch off nothing is limited by a plan", async () => {
+  process.env.PLAN_LIMITS = "off";
+  for (let i = 0; i < 3; i += 1) assert.equal((await call("POST", "/api/resume-doc", doc(i))).status, 200);
+  assert.equal((await call("GET", "/api/billing")).limitsOn, false);
 });
 
-test("a step can be ticked, and a tick lasts only while the step does", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: NOW });
-  const steps = (await call("GET", "/api/plan")).plan.steps, rust = steps.find((s) => s.title === "Start on Rust"), log = steps.find((s) => s.id === "log");
-  const ticked = await call("POST", "/api/plan-step", { id: rust.id, done: true });
-  assert.deepEqual([ticked.status, ticked.plan.steps.find((s) => s.id === rust.id).done, ticked.plan.steps.find((s) => s.id === rust.id).doneAt], [200, true, "2026-12-20T10:00:00.000Z"]);
-  await call("POST", "/api/plan-step", { id: log.id, done: true });
-  assert.deepEqual((await call("GET", "/api/plan")).plan.steps.filter((s) => s.done).map((s) => s.id), [rust.id, "log"]);
-  assert.equal((await call("POST", "/api/plan-step", { id: rust.id, done: false })).plan.steps.find((s) => s.id === rust.id).done, false);
-  for (const bad of [{ id: "learn:0000000000000000", done: true }, { id: "goal", done: true }, { id: rust.id }, { id: 5, done: true }, { id: rust.id, done: "yes" }, {}]) assert.equal((await call("POST", "/api/plan-step", bad)).status, 400, JSON.stringify(bad));
-  assert.equal((await call("POST", "/api/plan-step", { id: rust.id, done: true }, bob)).status, 400, "Ada's step is not in Bob's plan");
-  await call("POST", "/api/entry", { text: "Wrote today's entry.", date: "2026-12-20" });
-  assert.equal((await call("GET", "/api/plan")).plan.steps.some((s) => s.id === "log"), false, "the cause is gone, and so is the step");
-  assert.deepEqual(Object.keys(rows.get(`USER#${ADA}|PLAN`).done), ["log"]);
-  await call("POST", "/api/plan-step", { id: rust.id, done: true });
-  assert.deepEqual(Object.keys(rows.get(`USER#${ADA}|PLAN`).done), [rust.id], "a tick for a step that is gone is dropped at the next tick");
+test("resumes: one on free, more on Pro, and what is over the limit stays the person's own", async () => {
+  const first = await call("POST", "/api/resume-doc", doc(1));
+  assert.equal(first.status, 200);
+  full(await call("POST", "/api/resume-doc", doc(2)), "resumes");
+  give(paid);
+  const second = await call("POST", "/api/resume-doc", doc(2));
+  assert.equal(second.status, 200, "Pro lifts it");
+  give({ ...paid, until: later(-1) });   // it ran out
+  assert.equal((await call("GET", "/api/resumes")).resumes.length, 2, "nothing is hidden");
+  const { id, rev } = second.resume;
+  assert.equal((await call("GET", "/api/resume-doc", null, ada, { id })).status, 200);
+  assert.equal((await call("POST", "/api/resume-doc", { ...doc("two, changed"), id, rev })).status, 200, "it can still be changed");
+  full(await call("POST", "/api/resume-doc", doc(3)), "resumes");
+  assert.equal((await call("GET", "/api/export")).status, 200);
+  assert.equal((await call("POST", "/api/resume-doc-remove", { id })).status, 200, "and removed");
 });
 
-test("preparing for an interview: themes from the job's own words, the person's entries under each, and the gaps", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: NOW });
-  const out = await call("GET", "/api/prepare", null, undefined, { jobId: job.id });
-  assert.equal(out.status, 200);
-  const p = out.prepare;
-  assert.deepEqual(p.job, { id: job.id, title: "Senior Backend Engineer", company: "Northwind Labs", status: "saved", hasText: true });
-  assert.deepEqual(p.themes.map((x) => [x.kind, x.title, x.evidence.map((e) => e.entry.text)]), [
-    ["skill", "Go", ["Go service now retries.", "Fixed a race in the Go scheduler.", "Rewrote the settlement worker in Go."]],
-    ["skill", "Kafka", ["Added a Kafka consumer for refunds."]],
-    ["skill", "Kubernetes", []],
-    ["skill", "Terraform", ["Wrote Terraform for the staging account."]],
-    ["skill", "PostgreSQL", []],
-    ["duty", "Five years of Go in production", []],
-    ["duty", "Experience running Kafka consumers at scale", ["Added a Kafka consumer for refunds."]],
-    ["duty", "Strong Kubernetes and Terraform skills", []],
-    ["duty", "Mentoring other engineers", []],
-  ]);
-  assert.equal(p.themes[0].evidence[0].entry.private, true, "the person's own view: a private entry is there, and marked");
-  assert.deepEqual([p.themes[0].question, p.themes[6].question], ["Tell me about a time you used Go.", 'Tell me about your experience with this: "Experience running Kafka consumers at scale"']);
-  assert.ok(p.themes.every((x) => /^(skill:[0-9a-f]{16}|duty:[0-9a-f]{12})$/.test(x.id) && x.note === ""));
-  assert.deepEqual(p.gaps, p.themes.filter((x) => !x.evidence.length).map((x) => x.id));
-  assert.deepEqual(p.checklist, [
-    { id: "gaps", text: "Think of an answer for each of the 5 themes your log does not cover.", done: false },
-    { id: "stories", text: "Pick one entry to tell as a story for each of the 4 themes your log covers.", done: false },
-    { id: "company", text: "Read about Northwind Labs: what it makes and who uses it.", done: false },
-    { id: "questions", text: "Write three questions to ask them.", done: false },
-    { id: "link", text: "Open the posting again and check that nothing changed.", done: false },
-    { id: "notes", text: "Read your notes once more before the call.", done: false },
-  ]);
-  assert.ok(!out.text.includes('"vec"') && !out.text.includes("USER#"));
-  assert.equal(embedded.length, 6, "no model is asked: still only the entries saved so far");
-
-  const bare = (await call("POST", "/api/job", { title: "Role with no text" })).job;
-  const none = (await call("GET", "/api/prepare", null, undefined, { jobId: bare.id })).prepare;
-  assert.deepEqual([none.themes, none.gaps, none.job.hasText, none.checklist.map((c) => c.id)], [[], [], false, ["questions", "notes"]]);
-  const listed = (await call("POST", "/api/job", { title: "Ops", text: "About us.\n\n- Own the settlement pipeline and its retries\n- Be nice\n1. Run the Kafka consumers for refunds" })).job;
-  assert.deepEqual((await call("GET", "/api/prepare", null, undefined, { jobId: listed.id })).prepare.themes.filter((x) => x.kind === "duty").map((x) => [x.title, x.evidence.length]),
-    [["Own the settlement pipeline and its retries", 0], ["Run the Kafka consumers for refunds", 1]], "with no requirements, the list items of the text; one shared word is not proof");
-  for (const jobId of [undefined, "", NONE, "PROFILE", job.id.replace(/.$/, (c) => (c === "0" ? "1" : "0"))]) assert.equal((await call("GET", "/api/prepare", null, undefined, { jobId })).status, 400, String(jobId));
-  assert.equal((await call("GET", "/api/prepare", null, bob, { jobId: job.id })).status, 400, "Bob cannot prepare for Ada's job");
+test("somebody who paid a moment ago is not told no by a plan read earlier", async () => {
+  await call("POST", "/api/resume-doc", doc(1));
+  plans.set(`USER#${ADA}|PLAN`, { pk: `USER#${ADA}`, sk: "PLAN", ...paid });   // written by the webhook, while the old answer is still kept
+  assert.equal((await call("POST", "/api/resume-doc", doc(2))).status, 200);
 });
 
-test("the person's own notes and ticks stay with the job, and go with it", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: NOW });
-  const themes = (await call("GET", "/api/prepare", null, undefined, { jobId: job.id })).prepare.themes, go = themes[0];
-  const noted = await call("POST", "/api/prepare-note", { jobId: job.id, themeId: go.id, note: "The settlement rewrite: 4 hours to 20 minutes.\n\n\n\nMention the retries." });
-  assert.deepEqual([noted.status, noted.prepare.themes[0].note], [200, "The settlement rewrite: 4 hours to 20 minutes.\n\nMention the retries."]);
-  await call("POST", "/api/prepare-note", { jobId: job.id, themeId: "general", note: "Ask about on-call." });
-  const ticked = await call("POST", "/api/prepare-note", { jobId: job.id, check: "questions", done: true });
-  assert.deepEqual([ticked.prepare.note, ticked.prepare.checklist.find((c) => c.id === "questions").done, ticked.prepare.themes[0].note.startsWith("The settlement")], ["Ask about on-call.", true, true]);
-  assert.deepEqual(Object.keys(rows.get(`USER#${ADA}|PREP#${job.id}`)).sort(), ["checks", "createdAt", "notes", "pk", "sk", "updatedAt"]);
-  assert.equal((await call("POST", "/api/prepare-note", { jobId: job.id, themeId: go.id, note: "" })).prepare.themes[0].note, "", "an empty note takes it off");
-  assert.equal((await call("POST", "/api/prepare-note", { jobId: job.id, check: "questions", done: false })).prepare.checklist.find((c) => c.id === "questions").done, false);
-  for (const [bad, status] of [[{ jobId: job.id, themeId: go.id, note: "x".repeat(LIMITS.prepNote + 1) }, 422], [{ jobId: job.id, themeId: go.id, note: `key ${AWS_KEY}` }, 422], [{ jobId: job.id, themeId: "__proto__", note: "x" }, 400],
-    [{ jobId: job.id, themeId: "skill:xyz", note: "x" }, 400], [{ jobId: job.id, check: "everything", done: true }, 422], [{ jobId: job.id, check: "gaps", done: "yes" }, 422], [{ jobId: NONE, themeId: "general", note: "x" }, 400], [{ themeId: "general", note: "x" }, 400]]) {
-    assert.equal((await call("POST", "/api/prepare-note", bad)).status, status, JSON.stringify(bad).slice(0, 60));
-  }
-  assert.equal((await call("POST", "/api/prepare-note", { jobId: job.id, themeId: "general", note: "Bob was here" }, bob)).status, 400);
-  assert.equal(rowsOf(BOB, "PREP#").length, 0);
-  assert.equal((await call("GET", "/api/export")).prepare[0].notes.general, "Ask about on-call.");
-  await call("POST", "/api/job-remove", { id: job.id });
-  assert.equal(rowsOf(ADA, `PREP#${job.id}`).length, 0, "the notes go with the job");
+test("dream roles: three on free; those over it can still be read and changed", async () => {
+  give(paid);
+  const made = [];
+  for (let i = 0; i < 5; i += 1) made.push((await call("POST", "/api/watch", { company: `Company ${i}`, titles: ["Engineer"], keywords: [], url: "" })).watch);
+  free();
+  full(await call("POST", "/api/watch", { company: "One more", titles: ["Engineer"], keywords: [], url: "" }), "dreamRoles");
+  assert.equal((await call("GET", "/api/watches")).watches.length, 5);
+  assert.equal((await call("POST", "/api/watch", { id: made[0].id, company: "Changed", titles: ["Engineer"], keywords: [], url: "" })).status, 200);
 });
 
-test("preparing counts as a search of the day", async () => {
-  const bare = (await call("POST", "/api/job", { title: "One more" })).job;
-  const key = `USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 10)}`;
-  rows.set(key, { ...rows.get(key), searches: LIMITS.searchesPerDay });
-  assert.equal((await call("GET", "/api/prepare", null, undefined, { jobId: bare.id })).status, 429);
+test("space for files: 50 MB on free, 2 GB on Pro", async () => {
+  process.env.FILES_BUCKET = "files-test";
+  const MB = 1024 * 1024;
+  for (let i = 0; i < 6; i += 1) rows.set(`USER#${ADA}|FILE#f${i}`, { pk: `USER#${ADA}`, sk: `FILE#f${i}`, id: `f${i}`, kind: "document", name: "a.pdf", size: 9 * MB, status: "ready", createdAt: new Date().toISOString() });
+  const more = { kind: "document", name: "b.pdf", type: "application/pdf", size: MB };
+  full(await call("POST", "/api/file-start", more), "fileBytes");
+  const list = await call("GET", "/api/files", null, ada, { kind: "document" });
+  assert.deepEqual([list.files.length, list.max.bytes], [6, 50 * MB], "all still listed");
+  give(paid);
+  assert.equal((await call("POST", "/api/file-start", more)).status, 200);
+  assert.equal((await call("GET", "/api/files", null, ada, { kind: "document" })).max.bytes, 2048 * MB);
+  delete process.env.FILES_BUCKET;
+});
+
+test("a resume read from a file: one a month on free, and the same text again is not another", async () => {
+  const text = (n) => `Ada Example\nEngineer number ${n}\nExperience\nNorthwind Labs, Engineer, 2020 to 2022\nBuilt things that work.`;
+  assert.equal((await call("POST", "/api/resume", { name: "a.pdf", text: text(1) })).status, 200);
+  assert.equal((await call("POST", "/api/resume", { name: "a.pdf", text: text(1) })).status, 200);
+  full(await call("POST", "/api/resume", { name: "b.pdf", text: text(2) }), "imports");
+  assert.equal((await call("GET", "/api/resume")).resume.name, "a.pdf", "the first one is still there");
+  give(paid);
+  assert.equal((await call("POST", "/api/resume", { name: "b.pdf", text: text(2) })).status, 200);
+});
+
+test("the log itself is never limited by a plan", async () => {
+  for (let i = 0; i < 60; i += 1) assert.equal((await call("POST", "/api/entry", { text: `Shipped thing ${i}.` })).status, 200);
+  for (const [m, p, b] of [["POST", "/api/company", { name: "Northwind" }], ["POST", "/api/skill", { name: "Go" }], ["POST", "/api/goal", { title: "Learn Go" }], ["POST", "/api/search", { q: "thing" }], ["POST", "/api/ask", { q: "What did I ship?" }], ["GET", "/api/export"]]) assert.equal((await call(m, p, b)).status, 200, p);
+});
+
+test("questions on the website: a month's worth on free, more after Pro, and the visitor hears nothing about plans", async () => {
+  process.env.SITECHAT_KEY = "a made-up key for the tests";
+  const h = makeHandler({ jwks, embed: async () => null, tableFor, publicTable: fakePublic });
+  let n = 0;
+  const ask = async () => { const r = await h({ requestContext: { http: { method: "POST" } }, headers: { "x-fmw-ip": `192.0.2.${(n += 1)}` }, rawPath: "/api/public-ask", body: JSON.stringify({ handle: "ada-plan", q: "What about Go?" }) }); return { status: r.statusCode, text: r.body }; };
+  await call("POST", "/api/me", { name: "Ada Example" });
+  await call("POST", "/api/site", { handle: "ada-plan", chat: { ask: true, write: false } });
+  assert.equal((await call("POST", "/api/site-publish", { published: true })).status, 200);
+  for (let i = 0; i < PLANS.free.siteQuestions; i += 1) assert.equal((await ask()).status, 200);
+  const no = await ask();
+  assert.equal(no.status, 429);
+  assert.ok(!/plan|Pro\b/i.test(no.text));
+  const used = async () => (await call("GET", "/api/billing")).limits.find((l) => l.id === "siteQuestions");
+  assert.deepEqual([(await used()).used, (await used()).max], [20, 20]);
+  give(paid);
+  await used();   // opening Plan and billing after paying is enough
+  assert.equal((await ask()).status, 200);
+  delete process.env.SITECHAT_KEY;
+});
+
+test("GET billing: the plan and what is used, no ids; only the person's own plan is ever read, and never written", async () => {
+  give(paid); give({ plan: "free", by: "owner" }, BOB);
+  asked.length = 0;
+  const r = await call("GET", "/api/billing");
+  assert.deepEqual([r.plan, r.by, r.state, r.renews, r.canManage], ["pro", "dodo", "active", true, true]);
+  assert.ok(!/cus_|sub_|@|11111111/.test(r.text));
+  assert.deepEqual(r.limits.map((l) => l.id), Object.keys(PLANS.free));
+  assert.equal((await call("GET", "/api/billing", null, bob)).plan, "free");
+  assert.ok(asked.filter((a) => a.table === "flexmywork-billing").every((a) => a.name === "GetCommand"));
+});
+
+test("a plan that cannot be read never stops anyone: they are treated as they last were, or as free", async () => {
+  const lines = await logged(async () => {
+    broken = "ProvisionedThroughputExceededException";
+    assert.equal((await call("POST", "/api/resume-doc", doc(1))).status, 200);
+    assert.equal((await call("GET", "/api/billing")).plan, "free");
+    broken = false; give(paid); await call("GET", "/api/billing"); broken = "InternalServerError";
+    assert.equal((await call("POST", "/api/resume-doc", doc(2))).status, 200, "still Pro");
+  });
+  assert.ok(lines.length && !/11111111/.test(lines.join()));
+  for (const name of ["ResourceNotFoundException", "AccessDeniedException"]) { broken = name; forgetPlans(); assert.equal((await call("GET", "/api/billing")).status, 200, "before payments are set up"); }
+});
+
+test("removing the account waits while a subscription would go on charging, and not once it is set to end", async () => {
+  give(paid);
+  const no = await call("POST", "/api/account-remove", { confirm: "delete my account" });
+  assert.deepEqual([no.status, no.code], [422, "subscription"]);
+  assert.match(no.error, /Cancel it first/);
+  await logged(async () => { broken = "InternalServerError"; assert.equal((await call("POST", "/api/account-remove", { confirm: "delete my account" })).status, 422, "not sure: not now"); broken = false; });
+  give({ ...paid, state: "cancelling", renews: false });
+  assert.equal((await call("POST", "/api/account-remove", { confirm: "delete my account" })).status, 200);
+});
+
+test("what a plan row means: given, given until a day, late, ended, and a test card after going live", () => {
+  assert.deepEqual([planOf(undefined).plan, planOf({ plan: "premium", by: "owner", state: "active" }).plan, planOf({ plan: "free", by: "owner", state: "ended" }).plan], ["free", "pro", "free"]);
+  assert.equal(planOf({ plan: "premium", by: "owner", periodEnd: later(-1) }).plan, "free");
+  assert.deepEqual([planOf({ ...paid, state: "late" }).plan, planOf({ ...paid, state: "late" }).state], ["pro", "late"]);
+  assert.deepEqual([planOf({ ...paid, until: later(-1) }).plan, planOf({ ...paid, until: later(-1) }).state], ["free", "ended"]);
+  assert.equal(planOf(paid, Date.now(), "live_mode").plan, "free");
+  assert.equal(planOf({ plan: "premium" }).plan, "free", "a row nobody signed for gives nothing");
+});
+
+test("requests from Claude: twenty a day on free, more on Pro", async () => {
+  const { used } = await import("../src/mcp/settings.mjs"), ctx = { db: fakeTable(ADA), sub: ADA };
+  for (let i = 0; i < PLANS.free.claudeCalls; i += 1) await used(ctx, null);
+  await assert.rejects(used(ctx, null), (e) => e.status === 422 && e.more?.code === "plan" && e.more.limit === "claudeCalls");
+  give(paid);
+  await used(ctx, null);
+});
+
+test("a confirmed import counts as the month's one, and trying the same one again does not", async () => {
+  const save = (importId) => call("POST", "/api/import-save", { importId, name: "a.pdf", jobs: [], projects: [], skills: [{ name: "Go" }], entries: [] });
+  const { newId } = await import("../src/store.mjs"), ids = { a: newId(), b: newId() }, id = (c) => ids[c];
+  const first = await save(id("a"));
+  assert.equal(first.status, 200, first.text);
+  assert.equal((await save(id("a"))).status, 200);
+  full(await save(id("b")), "imports");
 });

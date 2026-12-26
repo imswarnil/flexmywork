@@ -37,8 +37,8 @@ export function ConsentStrip() {
   if (!open) return null;
   const answer = (yes: boolean) => { decide(yes); setOpen(false); };
   return (
-    <View style={[styles.consent, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]} accessibilityRole="alert" accessibilityLabel="Analytics">
-      <T size="sm" style={styles.consentText}>We count which pages and features are used, never what you write, and without cookies. May we use cookies, with Google Analytics, to recognise this browser when you come back? <Outside href={`${config.site}/privacy`}>How it works</Outside></T>
+    <View style={[styles.consent, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]} accessibilityRole="alert" accessibilityLabel="May we remember this browser?">
+      <T size="sm" style={styles.consentText}>We count which pages and features are used, never what you write. May we also remember this browser and keep the steps of your visits with your email address, so we can help you better? This uses cookies and Google Analytics. <Outside href={`${config.site}/privacy`}>How it works</Outside></T>
       <View style={styles.consentButtons}>
         <Pressable onPress={() => answer(false)} accessibilityRole="button" style={[styles.choice, { borderColor: theme.line }]}><T size="sm" bold>No thanks</T></Pressable>
         <Pressable onPress={() => answer(true)} accessibilityRole="button" style={[styles.choice, { borderColor: theme.text, backgroundColor: theme.text }]}><T size="sm" bold style={{ color: theme.background }}>Allow</T></Pressable>

@@ -9,7 +9,7 @@ import { ENTRIES, PERSON, PROFILE, type Entry, type Kind } from './sample';
 /** `place`, `about`, `targetRole` and `links` are kept by the API; on sample data they start empty. */
 export type Education = { school: string; degree: string; start: string; end: string };
 /** `avatar` is the id of the person's picture (a file), `avatarUrl` a five-minute address for it. */
-export type Profile = { name: string; headline: string; place?: string; about?: string; targetRole?: string; links?: string[]; education?: Education[]; avatar?: string; avatarUrl?: string };
+export type Profile = { name: string; headline: string; place?: string; about?: string; targetRole?: string; links?: string[]; education?: Education[]; languages?: string[]; certificates?: string[]; avatar?: string; avatarUrl?: string };
 /** What a person gives to make an entry. The rest (id, day, time) is filled in for them. */
 export type EntryDraft = { text: string; kind: Kind; tags: string[]; link?: string; project?: string; projectId?: string; sensitive?: boolean; skills?: string[]; gif?: string; /** The day it belongs to (2027-01-01). Left out: today. */ date?: string };
 
@@ -66,7 +66,7 @@ function makeSampleRepo(): Repository {
 
 // An entry as the API sends it: dated text with tags and links (`Entry` in
 // packages/shared/src/model.ts).
-export type WireEntry = { id: string; date: string; text: string; tags?: string[]; links?: string[]; kind?: Kind; project?: string; projectId?: string; skills?: string[]; gif?: string; private?: boolean; createdAt?: string };
+export type WireEntry = { id: string; date: string; text: string; tags?: string[]; links?: string[]; kind?: Kind; project?: string; projectId?: string; skills?: string[]; gif?: string; private?: boolean; createdAt?: string; companyId?: string; dateFrom?: string; dateTo?: string };
 type Answer = { entry: WireEntry };
 
 /** The person's own day, as 2027-01-01. The server only knows UTC, so the app says which day it is. */
@@ -75,6 +75,7 @@ export function fromWire(w: WireEntry): Entry {
   return {
     id: w.id, text: w.text, kind: w.kind ?? 'shipped', tags: w.tags ?? [], link: w.links?.[0], project: w.project, sensitive: w.private,
     projectId: w.projectId || undefined, skills: w.skills ?? [], gif: w.gif || undefined,
+    companyId: w.companyId || undefined, span: w.dateFrom ? { from: w.dateFrom, to: w.dateTo ?? '' } : undefined,
     daysAgo: daysAgoOf(w.date),
     time: w.createdAt ? new Date(w.createdAt).toTimeString().slice(0, 5) : '',
   };
@@ -82,7 +83,7 @@ export function fromWire(w: WireEntry): Entry {
 // A field left out is left alone by the API. An empty project takes the project off.
 const toWire = (d: Partial<EntryDraft>) => ({ text: d.text, kind: d.kind, tags: d.tags, links: d.link === undefined ? undefined : [d.link], project: d.project, projectId: d.projectId, skills: d.skills, gif: d.gif, private: d.sensitive });
 
-const whole = (me: Partial<Profile>): Profile => ({ name: me.name ?? '', headline: me.headline ?? '', place: me.place ?? '', about: me.about ?? '', targetRole: me.targetRole ?? '', links: me.links ?? [], education: me.education ?? [], avatar: me.avatar ?? '', avatarUrl: me.avatarUrl ?? '' });
+const whole = (me: Partial<Profile>): Profile => ({ name: me.name ?? '', headline: me.headline ?? '', place: me.place ?? '', about: me.about ?? '', targetRole: me.targetRole ?? '', links: me.links ?? [], education: me.education ?? [], languages: me.languages ?? [], certificates: me.certificates ?? [], avatar: me.avatar ?? '', avatarUrl: me.avatarUrl ?? '' });
 
 // The app API (the contract is services/app/API.md): GET /me, POST /me, GET /entries, POST /entry,
 // POST /entry-remove. Who is asking is the sign-in token alone (`lib/api.ts` adds it); no id of a

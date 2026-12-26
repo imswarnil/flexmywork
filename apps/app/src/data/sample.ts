@@ -4,7 +4,7 @@
 // details. Nothing here is saved; what you add or change is kept only until the page is reloaded.
 export type Kind = 'shipped' | 'learned' | 'helped';
 /** `gif` is the address of a small moving picture chosen for the entry; `skills` are the person's own skills it shows; `projectId` names one of their saved projects. */
-export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string; project?: string; sensitive?: boolean; skills?: string[]; gif?: string; projectId?: string };
+export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string; project?: string; sensitive?: boolean; skills?: string[]; gif?: string; projectId?: string; /** An entry read from a resume: its company, and the months it lies between in place of a day (data/span.ts). */ companyId?: string; span?: { from: string; to: string } };
 
 export const PERSON = { name: 'Asha R.', role: 'Senior Software Engineer', company: 'Quillmate Logistics', goal: 'Staff engineer, platform', initials: 'AR' };
 export const SUMMARY = 'Senior software engineer with 8+ years building backend services and the web apps on top of them, in logistics, health and billing. Strong in TypeScript, Node.js, PostgreSQL and React. Leads migrations and performance work from the first measurement to the release, takes part in on-call, reviews code every day and mentors newer engineers. Now learning Go and system design at larger scale.';
@@ -69,7 +69,7 @@ export function heat(entries: Entry[], real = false) {
   const days = 84;
   return Array.from({ length: days }, (_, i) => {
     const ago = days - 1 - i;
-    const n = entries.filter((e) => e.daysAgo === ago).length;
+    const n = entries.filter((e) => !e.span && e.daysAgo === ago).length;
     return ago > 13 && !real ? [0, 1, 0, 2, 1, 0, 0, 1, 3, 0, 1][(ago * 7) % 11] : n;
   });
 }
@@ -254,7 +254,6 @@ export const CHATS: Chat[] = [
   { id: 'c2', title: 'Summarise last week in three lines', daysAgo: 8, turns: 2 },
   { id: 'c1', title: 'What have I learned about Go?', daysAgo: 13, turns: 4 },
 ];
-export const USAGE = [['Questions to your log today', 6, 30, ''], ['Chats kept', 5, 5, 'the oldest is deleted when you start a new one'], ['Resumes tailored this month', 3, 10, ''], ['Storage for documents', 4.9, 200, 'MB']] as [string, number, number, string][];
 
 // ---- Career roadmap: from what the log shows to the role the person wants ----
 export type Stage = { when: string; title: string; why: string; proof?: string; skills: string[]; project?: { name: string; what: string; tech: string[] }; steps: string[]; done: number };

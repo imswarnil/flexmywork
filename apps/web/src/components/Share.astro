@@ -10,13 +10,13 @@ const linkedin = 'M4.2 8.6h3.3V20H4.2zM5.85 3.2a1.95 1.95 0 1 1 0 3.9 1.95 1.95 
 const mail = 'M3 5.5h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zm1.6 2 7.4 5.3 7.4-5.3zM4 9.5v7h16v-7l-8 5.7z';
 const link = 'M10.6 13.4a4 4 0 0 0 5.66 0l3.2-3.2a4 4 0 0 0-5.66-5.66l-1.1 1.1 1.42 1.42 1.1-1.1a2 2 0 0 1 2.82 2.82l-3.2 3.2a2 2 0 0 1-2.82 0zM13.4 10.6a4 4 0 0 0-5.66 0l-3.2 3.2a4 4 0 0 0 5.66 5.66l1.1-1.1-1.42-1.42-1.1 1.1a2 2 0 0 1-2.82-2.82l3.2-3.2a2 2 0 0 1 2.82 0z';
 const nets = [
-  { k: 'li', name: 'LinkedIn', d: linkedin },
-  { k: 'x', name: 'X', d: siX.path },
-  { k: 'wa', name: 'WhatsApp', d: siWhatsapp.path },
-  { k: 'tg', name: 'Telegram', d: siTelegram.path },
-  { k: 'rd', name: 'Reddit', d: siReddit.path },
-  { k: 'fb', name: 'Facebook', d: siFacebook.path },
-  { k: 'mail', name: 'Email', d: mail },
+  { k: 'li', signal: 'share_linkedin', name: 'LinkedIn', d: linkedin },
+  { k: 'x', signal: 'share_x', name: 'X', d: siX.path },
+  { k: 'wa', signal: 'share_whatsapp', name: 'WhatsApp', d: siWhatsapp.path },
+  { k: 'tg', signal: 'share_telegram', name: 'Telegram', d: siTelegram.path },
+  { k: 'rd', signal: 'share_reddit', name: 'Reddit', d: siReddit.path },
+  { k: 'fb', signal: 'share_facebook', name: 'Facebook', d: siFacebook.path },
+  { k: 'mail', signal: 'share_email', name: 'Email', d: mail },
 ];
 // the post a visitor is about to share, shown so they know what goes out under their name
 const post = 'You know how we forget half of what we did at work by the time we update the resume? This logs it as you go and builds the resume from the real thing.';
@@ -29,13 +29,13 @@ const post = 'You know how we forget half of what we did at work by the time we 
       <p class="plea-p">I am building this alone, with no ad budget. If the idea made sense to you, post it where your people are. One share does more for this project than any ad I could buy.</p>
       <p class="plea-p strong">Pick a platform. The post is already written.</p>
       <div class="plea-row">
-        <button type="button" data-share-native class="plea-main">Share Flexmywork <span aria-hidden="true">→</span></button>
+        <button type="button" data-share-native data-signal="share" class="plea-main">Share Flexmywork <span aria-hidden="true">→</span></button>
         {nets.map((n) => (
-          <a {...{ [`data-share-${n.k}`]: '' }} target={n.k === 'mail' ? undefined : '_blank'} rel="noopener" class="plea-ic" aria-label={`Share on ${n.name}`} title={n.name}>
+          <a {...{ [`data-share-${n.k}`]: '' }} data-signal={n.signal} target={n.k === 'mail' ? undefined : '_blank'} rel="noopener" class="plea-ic" aria-label={`Share on ${n.name}`} title={n.name}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={n.d} /></svg>
           </a>
         ))}
-        <button type="button" data-share-copy class="plea-ic" aria-label="Copy link" title="Copy link">
+        <button type="button" data-share-copy data-signal="share_copy" class="plea-ic" aria-label="Copy link" title="Copy link">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={link} /></svg>
         </button>
       </div>

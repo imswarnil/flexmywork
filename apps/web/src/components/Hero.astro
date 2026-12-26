@@ -11,8 +11,9 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
   <header class="relative mx-auto flex w-full max-w-5xl items-center justify-between px-6 pt-5">
     <a href="/" aria-label="Flexmywork home"><Logo /></a>
     <nav class="flex items-center gap-1 text-sm font-semibold text-soft sm:gap-2">
+      <a href="/pricing" class="nav-link"><NavIcon name="pricing" /><span>Pricing</span></a>
       <a href="/blog" class="nav-link"><NavIcon name="blog" /><span>Blog</span></a>
-      <a href="/leaderboard" class="nav-link"><NavIcon name="board" /><span>Leaderboard</span></a>
+      <a href="/leaderboard" class="nav-link hide-narrow"><NavIcon name="board" /><span>Leaderboard</span></a>
       <a href="/contact" class="nav-link"><NavIcon name="contact" /><span>Contact</span></a>
       <a href="#wall" class="nav-link"><NavIcon name="note" /><span>Leave a note</span></a>
       <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="nav-link icon-only" aria-label="Flexmywork on GitHub" title="GitHub"><NavIcon name="github" /></a>
@@ -52,7 +53,7 @@ const units = ['days', 'hours', 'minutes', 'seconds'];
 
     <div class="rv mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 text-sm text-muted" style="--d:.3s" data-share>
       <span class="mr-1">Know someone who rewrites their resume from memory?</span>
-      <button type="button" data-share-native class="rounded-full bg-ink px-3 py-1 font-semibold text-bg hover:bg-accent">Send it to them</button>
+      <button type="button" data-share-native data-signal="share" class="rounded-full bg-ink px-3 py-1 font-semibold text-bg hover:bg-accent">Send it to them</button>
       <span data-share-msg class="ml-1 text-teal" role="status" aria-live="polite"></span>
     </div>
   </div>

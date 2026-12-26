@@ -7,6 +7,33 @@ const MONO = "ui-monospace, Menlo, Consolas, 'Courier New', monospace";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// ---- A theme: a few things a template may change, over the same layout ----
+// Fonts are ones every mail app has. A picture or a colour outside these cannot be asked for.
+export const FONTS = { system: ["System", FONT], arial: ["Arial", "Arial, Helvetica, sans-serif"], georgia: ["Georgia", "Georgia, 'Times New Roman', serif"], verdana: ["Verdana", "Verdana, Geneva, sans-serif"],
+  trebuchet: ["Trebuchet", "'Trebuchet MS', Helvetica, sans-serif"], tahoma: ["Tahoma", "Tahoma, Geneva, sans-serif"], times: ["Times", "'Times New Roman', Times, serif"], courier: ["Courier", "'Courier New', Courier, monospace"] };
+export const THEME = { accent: C.accent, background: C.bg, width: 660, font: "system", header: true, footer: true };
+const HEX = /^#[0-9a-f]{6}$/i;
+export function cleanTheme(t) {
+  const width = Math.round(Number(t?.width));
+  return { accent: HEX.test(t?.accent || "") ? t.accent.toLowerCase() : THEME.accent, background: HEX.test(t?.background || "") ? t.background.toLowerCase() : THEME.background, width: width >= 480 && width <= 720 ? width : THEME.width,
+    font: Object.hasOwn(FONTS, t?.font || "") ? t.font : THEME.font, header: t?.header !== false, footer: t?.footer !== false };
+}
+const bright = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+// Works on the finished page, and only inside our own tags: everything typed was escaped before, so it holds none.
+function themed(html, t) {
+  const scale = t.width - 660;
+  return html.replace(/<[^>]+>/g, (tag) => {
+    let s = tag;
+    if (t.font !== "system") s = s.replaceAll(FONT, FONTS[t.font][1]);
+    if (bright(t.accent) < 0.18) s = s.replaceAll("#14161b", "#ffffff");   // words on a dark accent turn white
+    if (t.background !== C.bg) s = s.replaceAll(`background:${C.bg}`, `background:${t.background}`).replaceAll(`color:${C.bg}`, `color:${t.background}`);
+    if (t.accent !== C.accent) s = s.replaceAll(C.accent, t.accent);
+    if (scale) s = s.replace(/width="660"/, `width="${t.width}"`).replace("width:660px", `width:${t.width}px`)
+      .replace(/width="(640|572)"/, (_, n) => `width="${Number(n) + scale}"`).replace(/max-width:(640|572)px/, (_, n) => `max-width:${Number(n) + scale}px`);
+    return s;
+  });
+}
+
 const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:17px;line-height:1.62;color:${C.soft};">${html}</p>`;
 
 /**
@@ -27,8 +54,10 @@ const p = (html) => `<p style="margin:16px 0 0;font-family:${FONT};font-size:17p
  * @param {string} o.reason      why this person is getting the email
  * @param {string} [o.siteUrl]
  * @param {string} [o.unsubscribeUrl]
+ * @param {object} [o.theme]     accent, background, width, font, header, footer (see cleanTheme). Left out: as designed.
  */
-export function renderEmail({ subject, preheader, tag = "", heading, paragraphs = [], body, hero, steps = [], stepsTitle = "", features, note, button, signoff = "", reason, siteUrl = "https://flexmywork.com", unsubscribeUrl = "" }) {
+export function renderEmail({ subject, preheader, tag = "", heading, paragraphs = [], body, hero, steps = [], stepsTitle = "", features, note, button, signoff = "", reason, siteUrl = "https://flexmywork.com", unsubscribeUrl = "", theme }) {
+  const look = theme ? cleanTheme(theme) : null, header = look?.header !== false, footer = look?.footer !== false;
   const text = [
     heading, "",
     ...paragraphs.flatMap((t) => [t, ""]),
@@ -39,9 +68,9 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs 
     button ? `${button.label}: ${button.url}` : "",
     "",
     signoff, "",
-    reason,
+    footer ? reason : "",
     unsubscribeUrl ? `Choose which emails you get, or unsubscribe: ${unsubscribeUrl}` : "",
-    "Flexmywork · admin@flexmywork.com",
+    footer ? "Flexmywork · admin@flexmywork.com" : "",
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
 
   const DOTS = [C.accent, "#1fa59c", "#f2b705"];
@@ -92,15 +121,15 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs 
 </head>
 <body style="margin:0;padding:0;background:${C.bg};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.bg};font-size:1px;line-height:1px;">${esc(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};table-layout:fixed;">
   <tr><td align="center" style="padding:28px 12px 44px;">
     <table role="presentation" width="660" cellpadding="0" cellspacing="0" style="width:660px;max-width:100%;">
-      <tr><td style="padding:0 8px 18px;font-family:${FONT};">
+      ${header ? `<tr><td style="padding:0 8px 18px;font-family:${FONT};">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
           <td valign="middle"><a href="${esc(siteUrl)}" style="text-decoration:none;color:${C.ink};"><img src="${esc(siteUrl)}/logo/mark-128.png" width="28" height="28" alt="" style="vertical-align:middle;border:0;width:28px;height:28px;" /><span style="font-size:20px;font-weight:bold;letter-spacing:-0.02em;color:${C.ink};vertical-align:middle;padding-left:6px;">flexmywork</span></a></td>
           <td valign="middle" align="right" style="font-family:${MONO};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};">Log it. Remember it.</td>
         </tr></table>
-      </td></tr>
+      </td></tr>` : ""}
       <tr><td style="background:${C.card};border-radius:28px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           ${hero ? `<tr><td style="padding:10px 10px 0;line-height:0;font-size:0;"><img src="${esc(hero.src)}" width="640" alt="${esc(hero.alt)}" style="display:block;border:0;width:100%;max-width:640px;height:auto;border-radius:20px;" /></td></tr>` : ""}
@@ -137,14 +166,14 @@ export function renderEmail({ subject, preheader, tag = "", heading, paragraphs 
         </table>
       </td></tr>
       <tr><td align="center" style="padding:22px 24px 0;font-family:${FONT};font-size:12.5px;line-height:1.65;color:${C.muted};">
-        ${esc(reason)}
+        ${footer ? esc(reason) : ""}
         ${unsubscribeUrl ? `<a href="${esc(unsubscribeUrl)}" style="color:${C.ink};text-decoration:underline;">Choose which emails you get, or unsubscribe</a>, any time.` : ""}
-        <br />Flexmywork &middot; admin@flexmywork.com
+        ${footer ? "<br />Flexmywork &middot; admin@flexmywork.com" : ""}
       </td></tr>
     </table>
   </td></tr>
 </table>
 </body>
 </html>`;
-  return { subject, html, text };
+  return { subject, html: look ? themed(html, look) : html, text };
 }

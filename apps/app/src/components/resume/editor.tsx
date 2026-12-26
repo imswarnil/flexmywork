@@ -1,201 +1,145 @@
-// The resume editor for the web, on a wide window: the page in the middle at its true proportions,
-// what can be added to it and what is on it on the left, how it looks on the right. Whatever is
-// picked on the page gets a small toolbar floating over it. Every change is kept as you go and can be
-// undone. Printing prints only the page; the copy that prints is laid out the same way as the one
-// on screen.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+// The resume editor for a wide window. The page is the whole point: large, in the middle, written on where
+// it stands. One slim bar on top, one panel at a time at the side, closed until asked for. Everything
+// that can be done to a part of the page floats beside that part (overlay.tsx).
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
+import { SeePro } from '@/components/billing/see-pro';
 import { Icon } from '@/components/icon';
-import { Drop, MenuItem, MenuLabel } from '@/components/popover';
-import { track } from '@/lib/analytics';
-import { PAPERS, fileName, themeOf, toText, type Doc, type ResumeState, type Sel } from '@/data/resume-doc';
+import { MenuItem, MenuLabel } from '@/components/popover';
+import { adviseAll, strength } from '@/data/resume-advice';
+import { PAPERS, isBlock, makeSection, placeSection, themeOf, type Doc, type Sel } from '@/data/resume-doc';
 
-import { ContentPanel } from './content-panel';
-import { DesignPanel } from './design-panel';
-import { FitPanel, linesOver } from './fit';
-import { Library } from './library';
-import { LogPicker, StartDialog, StartPanel } from './dialogs';
-import { Btn, IconBtn, Thumb, useInBrowser, useVars, useWidth } from './parts';
-import { Sheet, type Measure } from './sheet';
-import { Toolbar } from './toolbar';
+import { ContentPanel, LogPanel } from './content-panel';
+import { DesignPanel, tighter } from './design-panel';
+import { KindMenu, Overlay, firstPlace } from './overlay';
+import { Btn, IconBtn, Menu, useVars, useWidth } from './parts';
+import { PrintLayer, printNow, saveText, saveWord } from './print';
+import { freshFor } from './related';
+import { savedLine } from './saved';
+import { Sheet, flushEdits, type Focus, type Measure, type SheetEdit } from './sheet';
+import { TailorPanel } from './tailor-panel';
 import type { Resumes } from './use-resumes';
 
-const MM = 96 / 25.4;
-const STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2];
+const MM = 96 / 25.4, ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+type Panel = 'content' | 'design' | 'tailor';
+const PANELS: { id: Panel; label: string; icon: 'list' | 'droplet' | 'crosshair' }[] = [{ id: 'content', label: 'Content', icon: 'list' }, { id: 'design', label: 'Design', icon: 'droplet' }, { id: 'tailor', label: 'Tailor', icon: 'crosshair' }];
 
-/** The copy of the page that prints. It is always there, off screen, so the browser's own Print works too. */
-export function PrintLayer({ doc, onMeasure }: { doc: Doc; onMeasure?: (m: Measure) => void }) {
-  const here = useInBrowser();
-  if (!here) return null;
-  const paper = PAPERS[doc.design.paper];
-  return createPortal(
-    <div className="rz-print-host" aria-hidden>
-      <main data-printsheet="">
-        <style>{`@media print { @page { size: ${paper.w}mm ${paper.h}mm; margin: 0; } }`}</style>
-        <Sheet doc={doc} onMeasure={onMeasure} />
-      </main>
-    </div>,
-    document.body,
-  );
-}
-export const printNow = () => { if (typeof window !== 'undefined') { track('resume_printed'); window.print(); } };
-export function saveText(doc: Doc) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([toText(doc)], { type: 'text/plain;charset=utf-8' }));
-  link.download = `${fileName(doc)}.txt`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-}
+export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; open: (id: string) => void }) {
+  const { store, state, source, live } = r, doc = r.doc as Doc;
+  const vars = useVars(), [canvasBox, width] = useWidth<HTMLDivElement>(), canvas = canvasBox, paperBox = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<Panel | null>(null), [log, setLog] = useState<{ sec: string; item: string } | null>(null), [zoom, setZoom] = useState<number | null>(null);
+  const [sel, select] = useState<Sel | null>(null), [printed, setPrinted] = useState<Measure>({ pages: 1, over: 0 }), [shown, setShown] = useState(1);
+  const [fitting, setFitting] = useState(false), [fitNote, setFitNote] = useState('');
+  const want = useRef<Focus | null>(null), change = store.change;
 
-/** A resume, small and not editable: the phone editor shows what the page looks like with this. */
-export function Preview({ doc }: { doc: Doc }) {
-  return <div className="re-preview"><Thumb doc={doc} /></div>;
-}
+  const wantFocus = useCallback((id: string, at: number | 'end' = 'end') => { want.current = { id, at }; }, []);
+  const takeFocus = useCallback(() => { const f = want.current; want.current = null; return f; }, []);
+  const edit = useMemo<SheetEdit>(() => ({ change, sel, select, wantFocus, takeFocus }), [change, sel, wantFocus, takeFocus]);
+  const advice = useMemo(() => adviseAll(doc), [doc]), strong = useMemo(() => strength(doc, printed.pages), [doc, printed.pages]);
 
-const editing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+  const paper = PAPERS[doc.design.paper], fit = Math.max(0.4, Math.min(1.18, (width - 176) / (paper.w * MM))), scale = zoom ?? (width ? fit : 1);
+  const step = (by: -1 | 1) => setZoom((by > 0 ? ZOOMS.find((z) => z > scale + 0.01) : [...ZOOMS].reverse().find((z) => z < scale - 0.01)) ?? scale);
+  const saved = savedLine(live, state);
 
-/** Where the resume is kept right now, in a few words. */
-export function savedLine(live: boolean, state: ResumeState): { icon: 'info' | 'check' | 'more-horizontal' | 'cloud' | 'cloud-off' | 'alert-circle'; text: string; retry?: boolean } {
-  if (!live) return { icon: 'info', text: 'Sample person. Kept until you reload.' };
-  if (state.conflict) return { icon: 'alert-circle', text: 'Changed somewhere else. Choose below.' };
-  switch (state.sync) {
-    case 'loading': return { icon: 'more-horizontal', text: 'Reading your account' };
-    case 'waiting': case 'saving': return { icon: 'more-horizontal', text: 'Saving' };
-    case 'saved': return { icon: 'cloud', text: 'Saved to your account' };
-    case 'offline': return { icon: 'cloud-off', text: 'Saved on this device. We will send it when your account can be reached.', retry: true };
-    case 'error': return { icon: 'alert-circle', text: `Saved on this device only. ${state.note || 'Your account did not take it.'}`, retry: true };
-    default: return { icon: state.saved ? 'check' : 'more-horizontal', text: state.saved ? 'Saved on this device' : 'Saving' };
-  }
-}
+  const goTo = (to: Sel) => {
+    select(to);
+    const el = paperBox.current?.querySelector<HTMLElement>(`[data-el="${to.line ?? to.item ?? to.sec}"], [data-sec="${to.sec}"]`), box = to.line ?? (to.item ? `${to.item}:t` : to.sec === 'header' ? 'h:n' : `${to.sec}:t`);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    paperBox.current?.querySelector<HTMLElement>(`[data-edit-id="${box}"]`)?.focus({ preventScroll: true });
+  };
+  // Print, Word and text take what was typed a moment ago too.
+  const fresh = () => { flushEdits(); const s = store.get(); return s.list.find((d) => d.id === s.openId) ?? doc; };
 
-export function CanvasEditor({ r, tabs }: { r: Resumes; tabs?: ReactNode }) {
-  const { doc, store, state, source, live } = r;
-  const vars = useVars();
-  const [rootRef, rootW] = useWidth<HTMLDivElement>();
-  const [stageRef, stageW] = useWidth<HTMLDivElement>();
-  const [sel, select] = useState<Sel | null>(null);
-  const [target, setTarget] = useState<{ sectionId: string; itemId: string } | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [zoom, setZoom] = useState<'fit' | number>('fit');
-  // Two counts of pages: the copy that prints (what the bar and the one-page helper speak of), and the
-  // page on screen, which is a little longer while it shows grey examples that never print.
-  const [measure, setMeasure] = useState<Measure>({ pages: 1, over: 0 });
-  const [drawn, setDrawn] = useState(1);
-  const [tab, setTab] = useState<'add' | 'outline' | 'design'>('add');
-  const focusRef = useRef<string | null>(null);
-  const wantFocus = (id: string) => { focusRef.current = id; };
-  const takeFocus = () => { const id = focusRef.current; focusRef.current = null; return id; };
-
-  // Undo and redo from the keyboard. Inside text the browser's own undo is left alone. Escape lets go of what is picked.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !editing(e.target)) { select(null); return; }
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || editing(e.target)) return;
-      e.preventDefault();
-      if (e.shiftKey) store.redo(); else store.undo();
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const k = e.key.toLowerCase(), typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (k === 'p') { e.preventDefault(); const s = store.get(), d = s.list.find((x) => x.id === s.openId); if (d) printNow(d); }
+      else if (!typing && (k === 'z' || k === 'y')) { e.preventDefault(); flushEdits(); if (k === 'y' || e.shiftKey) store.redo(); else store.undo(); }
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, [store]);
 
-  if (!doc) {
-    return (
-      <div className="re" style={vars} ref={rootRef}>
-        {tabs && <div className="re-bar">{tabs}</div>}
-        <div className="re-first">
-          <div className="re-dialog is-wide">
-            <div className="re-dialog-head"><div><h2>Make your first resume</h2><p>It is built from what you have saved here: your profile, companies, projects, skills and log. Nothing is made up.</p></div></div>
-            <div className="re-dialog-body"><StartPanel source={source} onCreate={store.add} /></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Making it one page: a step, a look at where the words end, the next step. One undo takes it all back.
+  const pages = useRef(1);
+  useEffect(() => { pages.current = printed.pages; }, [printed.pages]);
+  useEffect(() => {
+    if (!fitting) return;
+    const t = setTimeout(() => {
+      const next = pages.current > 1 ? tighter(doc.design) : null;
+      if (next) { change((d) => { d.design = { ...d.design, ...next }; }, 'fit'); return; }
+      setFitNote(pages.current > 1 ? 'This is as tight as it stays readable. Hide an older job or a few lines, or keep two pages.' : 'It fits on one page.');
+      setFitting(false);
+    }, 70);
+    return () => clearTimeout(t);
+  }, [fitting, doc, change]);
 
-  const paper = PAPERS[doc.design.paper];
-  const pages = measure.pages;
-  const two = themeOf(doc.design.theme).columns === 2;
-  const single = rootW > 0 && rootW < 1150;
-  const fit = stageW > 0 ? Math.max(0.3, Math.min(1.25, stageW / (paper.w * MM))) : 0.8;
-  const z = zoom === 'fit' ? fit : zoom;
-  const step = (by: -1 | 1) => { const next = by > 0 ? STEPS.find((s) => s > z + 0.01) : [...STEPS].reverse().find((s) => s < z - 0.01); if (next) setZoom(next); };
-  const change = store.change;
-  const pull = (sectionId: string, itemId: string) => setTarget({ sectionId, itemId });
-  const shown = single ? tab : tab === 'design' ? 'add' : tab;
-  const saved = savedLine(live, state);
-  const over = linesOver(doc, measure);
-  const tabsOf: { id: typeof tab; label: string; icon: 'plus-square' | 'layers' | 'droplet' }[] = [{ id: 'add', label: 'Add', icon: 'plus-square' }, { id: 'outline', label: 'Outline', icon: 'layers' }, ...(single ? [{ id: 'design' as const, label: 'Design', icon: 'droplet' as const }] : [])];
-
+  const makeFit = () => { flushEdits(); setFitNote(''); setFitting(true); };
+  const toggle = (p: Panel) => { setPanel(panel === p && !log ? null : p); setLog(null); };
+  const boxStyle = { '--ed-paper-w': `${paper.w * MM * scale}px`, '--ed-paper-h': `${shown * paper.h * MM * scale}px`, '--ed-zoom': scale, '--ed-w': `${paper.w}mm` } as CSSProperties;
   return (
-    <div className="re" style={vars} ref={rootRef}>
-      <div className="re-bar">
-        <Drop icon="file-text" label="Resumes" width={300} hint="Your resumes" menu={(close) => <>
-          <MenuLabel>Your resumes</MenuLabel>
-          {state.list.map((d) => <MenuItem key={d.id} selected={d.id === doc.id} note={themeOf(d.design.theme).name} onPress={() => { store.open(d.id); select(null); close(); }}>{d.name || 'Untitled resume'}</MenuItem>)}
-          <MenuItem icon="plus" onPress={() => { close(); setStarting(true); }}>New resume</MenuItem>
-          <MenuItem icon="copy" onPress={() => { store.duplicate(doc.id); select(null); close(); }}>Duplicate this one</MenuItem>
-          <MenuItem icon="trash-2" danger onPress={() => { store.remove(doc.id); select(null); close(); }}>Delete this one</MenuItem>
-        </>} />
-        <div className="re-bar-name">
-          <input className="re-name" value={doc.name} aria-label="Resume name" placeholder="Untitled resume" onChange={(e) => store.rename(doc.id, e.target.value)} />
-          <span className="re-saved" role="status">
-            <Icon name={saved.icon} size={11} tone="soft" />
-            <span>{saved.text}</span>
-            {saved.retry && <button type="button" className="re-link" onClick={store.retry}>Try now</button>}
-          </span>
-        </div>
-        {tabs}
-        <div className="re-group">
-          <IconBtn icon="rotate-ccw" label="Undo" disabled={!state.canUndo} onPress={store.undo} />
-          <IconBtn icon="rotate-cw" label="Redo" disabled={!state.canRedo} onPress={store.redo} />
-        </div>
-        <div className="re-group">
-          <IconBtn icon="zoom-out" label="Zoom out" onPress={() => step(-1)} />
-          <button type="button" className="re-zoom-n" title="Fit the page to the window" aria-label={`Zoom ${Math.round(z * 100)} percent. Press to fit the page.`} onClick={() => setZoom('fit')}>{Math.round(z * 100)}%</button>
-          <IconBtn icon="zoom-in" label="Zoom in" onPress={() => step(1)} />
-        </div>
-        <Drop bare width={360} hint="Pages, and what to trim to fit one page"
-          label={(open) => <span className={`re-pages${pages > 1 ? ' is-over' : ''}${open ? ' is-open' : ''}`}><Icon name={pages > 1 ? 'scissors' : 'check-circle'} size={13} tone="soft" /><b>{pages}</b> {pages === 1 ? 'page' : 'pages'}, {paper.label}{pages > 1 && over > 0 ? `, ${over} ${over === 1 ? 'line' : 'lines'} over` : ''}<Icon name={open ? 'chevron-up' : 'chevron-down'} size={13} tone="soft" /></span>}
-          menu={(close) => <div style={vars}><FitPanel doc={doc} measure={measure} change={change} select={(x) => { select(x); close(); }} /></div>} />
-        <Btn icon="download" onPress={() => saveText(doc)} label="Download as plain text">Text</Btn>
-        <Btn main icon="printer" onPress={printNow}>Print or save as PDF</Btn>
+    <div className="ed" style={vars}>
+      <div className="ed-bar">
+        <IconBtn icon="arrow-left" label="All resumes" onPress={() => { flushEdits(); home(); }} />
+        <NameMenu r={r} doc={doc} open={open} />
+        <span className="ed-saved" title={saved.text}><Icon name={saved.icon} size={12} tone="soft" /><span>{saved.text}</span>{saved.retry && <button type="button" className="ed-link" onClick={store.retry}>Try now</button>}<SeePro when={saved.text} /></span>
+        <i className="ed-push" />
+        <IconBtn icon="rotate-ccw" label="Undo" disabled={!state.canUndo} onPress={() => { flushEdits(); store.undo(); }} />
+        <IconBtn icon="rotate-cw" label="Redo" disabled={!state.canRedo} onPress={store.redo} />
+        <i className="ed-rule" />
+        {PANELS.map((p) => <Btn key={p.id} icon={p.icon} on={panel === p.id} onPress={() => toggle(p.id)}>{p.label}</Btn>)}
+        <i className="ed-rule" />
+        <Menu label="Download" className="ed-btn is-main" width={270} button={<><Icon name="download" size={15} color="var(--ed-bg)" /><span>Download</span></>}>
+          {(close) => <>
+            <MenuItem icon="file-text" note="Choose Save as PDF in the window that opens" onPress={() => { close(); printNow(fresh()); }}>PDF</MenuItem>
+            <MenuItem icon="file" note="One column, easy to change" onPress={() => { close(); void saveWord(fresh()); }}>Word</MenuItem>
+            <MenuItem icon="align-left" note="For forms that ask you to paste it" onPress={() => { close(); saveText(fresh()); }}>Plain text</MenuItem>
+          </>}
+        </Menu>
       </div>
-      {live && state.conflict && (
-        <div className="re-clash" role="alert">
-          <Icon name="alert-circle" size={16} color="#b45309" />
-          <span><b>This resume was changed in another tab or on another device.</b> Nothing was overwritten. Load the other one to see it, or keep this one and save it over the other.</span>
-          <Btn small onPress={() => { select(null); store.resolve('theirs'); }}>Load the other one</Btn>
-          <Btn small main onPress={() => store.resolve('mine')}>Keep this one</Btn>
-        </div>
-      )}
-      <div className="re-main">
-        <div className="re-side">
-          <div className="re-tabs" role="tablist">
-            {tabsOf.map((t) => <button type="button" key={t.id} role="tab" className="re-tab" aria-selected={shown === t.id} onClick={() => setTab(t.id)}><Icon name={t.icon} size={13} tone={shown === t.id ? 'text' : 'soft'} />{t.label}</button>)}
+      {state.conflict && <div className="ed-conflict" role="alert"><span>This resume was changed somewhere else since you opened it.</span><Btn small onPress={() => store.resolve('theirs')}>Take the other one</Btn><Btn small main onPress={() => store.resolve('mine')}>Keep this one</Btn></div>}
+      <div className="ed-main">
+        <div className="ed-canvas" ref={canvas} data-sort-scroll="" onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>
+          <div className="ed-paper" ref={paperBox} style={boxStyle}>
+            <div className="ed-paper-in"><Sheet key={doc.id} doc={doc} edit={edit} onMeasure={(m) => setShown(m.pages)} /></div>
+            {Array.from({ length: shown - 1 }, (_, i) => <div className="ed-break" key={i} style={{ top: (i + 1) * paper.h * MM * scale }}><span>Page {i + 2}</span></div>)}
+            <Overlay paper={paperBox} canvas={canvas} doc={doc} source={source} edit={edit} advice={advice} openLog={(sec, item) => { setLog({ sec, item }); setPanel('content'); }} logCount={(id) => { const it = doc.sections.flatMap((s) => s.items).find((i) => i.id === id); return it ? freshFor(doc, it, source).length : 0; }} />
           </div>
-          {shown === 'design' ? <DesignPanel doc={doc} change={change} />
-            : shown === 'outline' ? <ContentPanel doc={doc} source={source} change={change} sel={sel} select={select} pull={pull} />
-              : <Library doc={doc} source={source} change={change} sel={sel} select={select} wantFocus={wantFocus} two={two} />}
+          <div className="ed-under"><Menu label="Add a section" className="ed-add" width={270} button={<><Icon name="plus" size={14} tone="soft" /><span>Add a section</span></>}>{(close) => <KindMenu pick={(kind) => { const s = makeSection(kind, source); if (!isBlock(kind)) wantFocus(firstPlace(s)); change((d) => placeSection(d, s, themeOf(d.design.theme).columns === 2 ? s.column : null, null)); select({ sec: s.id }); close(); }} />}</Menu></div>
         </div>
-        <div className="re-stage" data-sort-scroll="" onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>
-          <div ref={stageRef}>
-            <div className="re-fit" style={{ width: paper.w * MM * z, height: paper.h * MM * z * drawn }}>
-              <div className="re-scale" style={{ transform: `scale(${z})`, ['--rz-zoom' as string]: z }}>
-                <Sheet doc={doc} onMeasure={(m) => setDrawn(m.pages)} edit={{ change, sel, select, pull, wantFocus, takeFocus }} />
-                {Array.from({ length: drawn - 1 }, (_, i) => <div key={i} className="re-break" style={{ top: `${(i + 1) * paper.h}mm` }}><span>Page {i + 2} starts here</span></div>)}
-              </div>
-            </div>
-          </div>
-        </div>
-        {!single && <div className="re-side is-right"><DesignPanel doc={doc} change={change} /></div>}
+        {panel && (
+          <aside className="ed-panel" aria-label={PANELS.find((p) => p.id === panel)?.label}>
+            <div className="ed-panel-head"><h2>{log && panel === 'content' ? 'Content' : PANELS.find((p) => p.id === panel)?.label}</h2><IconBtn icon="x" label="Close this panel" onPress={() => { setPanel(null); setLog(null); }} /></div>
+            {panel === 'content' && (log ? <LogPanel key={log.item} doc={doc} source={source} target={log} edit={edit} back={() => setLog(null)} /> : <ContentPanel doc={doc} source={source} edit={edit} strong={strong} goTo={goTo} />)}
+            {panel === 'design' && <DesignPanel doc={doc} change={change} pages={printed.pages} fit={makeFit} fitNote={fitting ? 'Making it tighter.' : fitNote} />}
+            {panel === 'tailor' && <TailorPanel key={doc.id} doc={doc} source={source} isLive={live} change={change} add={(d) => { store.add(d); open(d.id); }} />}
+          </aside>
+        )}
       </div>
-      <Toolbar doc={doc} sel={sel} select={select} change={change} pull={pull} two={two} wantFocus={wantFocus} />
-      <PrintLayer doc={doc} onMeasure={setMeasure} />
-      {target && <LogPicker doc={doc} source={source} target={target} change={change} onClose={() => setTarget(null)} />}
-      {starting && <StartDialog source={source} onClose={() => setStarting(false)} onCreate={(d) => { store.add(d); setStarting(false); select(null); }} />}
+      <div className="ed-foot">
+        <button type="button" className="ed-strong" onClick={() => { setPanel('content'); setLog(null); }} title="How strong it is, and what to put right"><i style={{ '--ed-pct': `${strong.score}%` } as CSSProperties} />{strong.label}</button>
+        <span>{printed.pages} {printed.pages === 1 ? 'page' : 'pages'}</span>
+        {fitting || fitNote ? <span className="ed-note" role="status">{fitting ? 'Making it tighter.' : fitNote}</span> : printed.pages > 1 && <button type="button" className="ed-link" onClick={makeFit}>Make it one page</button>}<i className="ed-push" />
+        <IconBtn size={14} icon="minus" label="Smaller" onPress={() => step(-1)} /><button type="button" className="ed-zoom" title="Fit to the window" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button><IconBtn size={14} icon="plus" label="Larger" onPress={() => step(1)} />
+      </div>
+      <PrintLayer doc={doc} onMeasure={setPrinted} />
     </div>
+  );
+}
+
+/** The name of the resume: change it, copy it, or go to another version. */
+function NameMenu({ r, doc, open }: { r: Resumes; doc: Doc; open: (id: string) => void }) {
+  const { store, state } = r, others = state.list.filter((d) => d.id !== doc.id);
+  return (
+    <Menu label="Name and versions" className="ed-name" width={300} button={<><b>{doc.name}</b><Icon name="chevron-down" size={14} tone="soft" /></>}>
+      {(close) => <>
+        <MenuLabel>Name</MenuLabel>
+        <form className="ed-rename" onSubmit={(e) => { e.preventDefault(); close(); }}><input className="ed-input" autoFocus defaultValue={doc.name} maxLength={80} aria-label="Name of this resume" onChange={(e) => store.rename(doc.id, e.target.value.trim() || 'Untitled resume')} /></form>
+        <MenuItem icon="copy" note="A second version to change" onPress={() => { close(); store.duplicate(doc.id); const id = store.get().openId; if (id) open(id); }}>Duplicate</MenuItem>
+        {others.length > 0 && <MenuLabel>Other versions</MenuLabel>}
+        {others.slice(0, 12).map((d) => <MenuItem key={d.id} icon="file-text" note={d.job ? `For ${d.job.company || d.job.title}` : undefined} onPress={() => { close(); open(d.id); }}>{d.name}</MenuItem>)}
+      </>}
+    </Menu>
   );
 }

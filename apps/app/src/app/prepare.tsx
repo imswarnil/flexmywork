@@ -10,7 +10,8 @@ import { Drop, MenuItem } from '@/components/popover';
 import { Button, Card, Field, Label, Notice, Pill, Progress, Row, Screen, Segmented, Split, T, Tick, Warn } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { useMore, type Prepare as Prep } from '@/data/more';
-import { KIND, dayLabel } from '@/data/sample';
+import { KIND } from '@/data/sample';
+import { whenOf } from '@/data/span';
 import { lineOf, useLoad } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
@@ -108,7 +109,7 @@ function Themes({ jobId }: { jobId: string }) {
                       <View style={[styles.dot, { backgroundColor: KIND[entry.kind].color }]} />
                       <View style={styles.flex}>
                         <T size="sm">{entry.text}</T>
-                        <Row gap={6}><T size="xs" tone="soft">{dayLabel(entry.daysAgo)} · {KIND[entry.kind].label}{entry.project ? ` · ${entry.project}` : ''}</T>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+                        <Row gap={6}><T size="xs" tone="soft">{whenOf(entry)} · {KIND[entry.kind].label}{entry.project ? ` · ${entry.project}` : ''}</T>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
                       </View>
                       <T size="xs" tone="soft" accessibilityLabel={`Fit ${Math.round(score * 100)} out of 100`}>{Math.round(score * 100)}</T>
                     </View>

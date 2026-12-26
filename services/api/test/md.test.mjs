@@ -95,3 +95,8 @@ test("the welcome email takes words written in the writer, and keeps its own whe
   assert.ok(edited.text.includes("Hello from the console."));
   assert.equal(renderWelcomeEmail({ ...base, edit: { body: "   " } }).html, first.html, "empty words mean the original ones");
 });
+test("a list line that goes on in the next line stays one line of one list", () => {
+  const html = mdEmail("1. One goes\n   on here.\n2. Two");
+  assert.equal((html.match(/<ol/g) || []).length, 1);
+  assert.match(html, /One goes on here\.<\/li>/);
+});

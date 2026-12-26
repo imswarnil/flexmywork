@@ -12,14 +12,13 @@ const call = caller(makeHandler({ jwks, embed: async () => null, tableFor: async
 const NONE = "20200101T000000000Z-000000000000";
 
 let top, inner, offer;
-test("folders sit at the top or one level deep, and are only the person's own", async () => {
+test("folders sit at the top or inside another, and are only the person's own", async () => {
   top = (await call("POST", "/api/folder", { name: "  Northwind   Labs ", owner: BOB })).folder;
   assert.deepEqual([top.name, top.parentId], ["Northwind Labs", undefined]);
   assert.deepEqual(Object.keys(rows.get(`USER#${ADA}|FOLDER#${top.id}`)).sort(), ["createdAt", "id", "name", "pk", "sk", "updatedAt"]);
   inner = (await call("POST", "/api/folder", { name: "Payslips", parentId: top.id })).folder;
   assert.equal(inner.parentId, top.id);
-  assert.equal((await call("POST", "/api/folder", { name: "Deeper", parentId: inner.id })).status, 422, "two levels at most");
-  assert.equal((await call("POST", "/api/folder", { id: top.id, parentId: inner.id })).status, 422, "a folder with folders inside stays at the top");
+  assert.equal((await call("POST", "/api/folder", { id: top.id, parentId: inner.id })).error, "A folder cannot go inside itself.", "nor inside one of its own");
   assert.equal((await call("POST", "/api/folder", { id: inner.id, parentId: inner.id })).status, 422, "not inside itself");
   assert.equal((await call("POST", "/api/folder", { name: "X", parentId: NONE })).status, 422);
   assert.equal((await call("POST", "/api/folder", { name: "X", parentId: top.id }, bob)).status, 422, "Bob cannot put a folder in Ada's");
@@ -68,6 +67,62 @@ test("removing a folder deletes no document, and there are caps", async () => {
   for (let n = rowsOf(ADA, "FOLDER#").length; n < LIMITS.folders; n++) rows.set(`USER#${ADA}|FOLDER#x${n}`, { pk: `USER#${ADA}`, sk: `FOLDER#x${n}`, id: `x${n}`, name: `f${n}` });
   assert.equal((await call("POST", "/api/folder", { name: "One more" })).status, 422, "the cap");
   assert.equal(rowsOf(BOB, "DOC#").length + rowsOf(BOB, "FOLDER#").length, 0);
+});
+
+const made = async (name, parentId) => (await call("POST", "/api/folder", { name, parentId })).folder;
+const wipe = (prefix) => rowsOf(ADA, prefix).forEach((r) => rows.delete(`${r.pk}|${r.sk}`));
+test("folders inside folders: a depth limit that counts what is inside, and no loops", async () => {
+  wipe("FOLDER#"); wipe("DOC#");
+  const line = [await made("L1")];
+  for (let n = 2; n <= LIMITS.folderDepth; n++) line.push(await made(`L${n}`, line.at(-1).id));
+  assert.deepEqual(line.map((f) => f.parentId), [undefined, ...line.slice(0, -1).map((f) => f.id)]);
+  const deep = await call("POST", "/api/folder", { name: "Too deep", parentId: line.at(-1).id });
+  assert.deepEqual([deep.status, deep.error], [422, "Folders can go 5 levels deep, not more."]);
+  for (const under of line.slice(1)) assert.equal((await call("POST", "/api/folder", { id: line[0].id, parentId: under.id })).error, "A folder cannot go inside itself.");
+  assert.equal((await call("POST", "/api/folder", { id: line[0].id, parentId: line[0].id })).status, 422);
+  const other = await made("Other"), inside = await made("Inside other", other.id);
+  assert.equal((await call("POST", "/api/folder", { id: other.id, parentId: line[3].id })).status, 422, "it would fit alone, but it has a folder inside");
+  assert.equal((await call("POST", "/api/folder", { id: other.id, parentId: line[2].id })).folder.parentId, line[2].id);
+  assert.equal((await call("POST", "/api/folder", { id: inside.id, parentId: "" })).folder.parentId, undefined, "back to the top");
+  assert.equal(rowsOf(ADA, "FOLDER#").length, LIMITS.folderDepth + 2, "nothing refused was kept");
+});
+
+test("a loop left by two moves at once does not hang the next call", async () => {
+  wipe("FOLDER#");
+  const a = await made("A"), b = await made("B", a.id);
+  rows.get(`USER#${ADA}|FOLDER#${a.id}`).parentId = b.id;
+  assert.equal((await call("POST", "/api/folder", { name: "C", parentId: a.id })).status, 200);
+  assert.equal((await call("POST", "/api/folder", { id: a.id, parentId: "" })).status, 200, "and it can be undone");
+  rows.get(`USER#${ADA}|FOLDER#${a.id}`).parentId = b.id;
+  assert.equal((await call("POST", "/api/folder-remove", { id: a.id })).status, 200);
+  assert.deepEqual((await call("GET", "/api/docs")).folders.map((f) => [f.name, f.parentId]), [["B", undefined], ["C", b.id]]);
+});
+
+test("removing a folder inside another moves what it held up one level, not to the top", async () => {
+  wipe("FOLDER#"); wipe("DOC#");
+  const a = await made("A"), b = await made("B", a.id), c = await made("C", b.id);
+  const doc = (await call("POST", "/api/doc", { name: "In B", folderId: b.id })).doc, still = (await call("POST", "/api/doc", { name: "In C", folderId: c.id })).doc;
+  const out = await call("POST", "/api/folder-remove", { id: b.id });
+  assert.deepEqual([out.docs, out.folders], [1, 1]);
+  const list = await call("GET", "/api/docs");
+  assert.deepEqual(list.folders.map((f) => [f.name, f.parentId]), [["A", undefined], ["C", a.id]]);
+  assert.deepEqual([list.docs.find((d) => d.id === doc.id).folderId, list.docs.find((d) => d.id === still.id).folderId], [a.id, c.id]);
+  const again = await call("POST", "/api/folder-remove", { id: b.id });
+  assert.deepEqual([again.status, again.docs, again.folders], [200, 0, 0], "removing twice is fine");
+  await call("POST", "/api/folder-remove", { id: a.id }, bob);
+  assert.equal(rowsOf(ADA, "FOLDER#").length, 2, "Bob removes nothing of Ada's");
+});
+
+test("a document can carry the day it runs out", async () => {
+  const doc = (await call("POST", "/api/doc", { name: "Passport", kind: "id", expires: "2031-04-09" })).doc;
+  assert.deepEqual([doc.expires, doc.date], ["2031-04-09", ""]);
+  assert.equal((await call("POST", "/api/doc", { id: doc.id, expires: "2024-02-29" })).doc.expires, "2024-02-29", "alone, and in the past");
+  assert.deepEqual([(await call("POST", "/api/doc", { id: doc.id, name: "Old passport" })).doc].map((d) => [d.name, d.expires]), [["Old passport", "2024-02-29"]], "left alone when not sent");
+  for (const expires of ["2031-02-30", "soon", 5, null, "2200-01-01", "0000-01-01", "+12031-01-01"]) assert.equal((await call("POST", "/api/doc", { id: doc.id, expires })).status, 422, String(expires));
+  const off = (await call("POST", "/api/doc", { id: doc.id, expires: "" })).doc;
+  assert.deepEqual([off.expires, "expires" in rows.get(`USER#${ADA}|DOC#${doc.id}`)], ["", false]);
+  assert.equal((await call("POST", "/api/doc", { id: doc.id })).status, 400, "a change of nothing is still refused");
+  assert.equal((await call("POST", "/api/doc", { id: doc.id, expires: "2031-04-09" }, bob)).status, 400, "Bob cannot");
 });
 
 test("the icon map the app imports is the one the API uses", () => {
