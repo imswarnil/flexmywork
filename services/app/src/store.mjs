@@ -64,7 +64,8 @@ export async function patchAtRev(db, sub, sk, fields, rev) {
   }
 }
 
-export const del = (db, sub, sk) => db.send(new DeleteCommand({ TableName: TABLE, Key: keyOf(sub, sk) }));
+/** Removes a row. True when it was there. */
+export const del = async (db, sub, sk) => !!(await db.send(new DeleteCommand({ TableName: TABLE, Key: keyOf(sub, sk), ReturnValues: "ALL_OLD" }))).Attributes;
 
 const query = (db, sub, prefix, more) => db.send(new QueryCommand({
   TableName: TABLE,

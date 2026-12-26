@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Brand, Spacing } from '@/constants/theme';
-import { KIND, PROFILE, WORK, companyOf, dayLabel, heat, looksSensitive, type Entry, type Kind } from '@/data/sample';
+import { KIND, PROFILE, WORK, companyOf, heat, looksSensitive, type Entry, type Kind } from '@/data/sample';
 import { live as api, type Gif } from '@/data/live';
+import { whenOf } from '@/data/span';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
 import { useTheme } from '@/hooks/use-theme';
@@ -348,7 +349,7 @@ function usePlace(entry: Entry) {
   if (!live) return entry.project ? `${companyOf(entry.project)} · ${entry.project}` : undefined;
   const saved = entry.projectId ? projects.find((p) => p.id === entry.projectId) : undefined;
   // A project that has since been removed: the entry simply has no project.
-  if (!saved) return entry.projectId ? undefined : entry.project || undefined;
+  if (!saved) return (entry.companyId && companies.find((c) => c.id === entry.companyId)?.name) || (entry.projectId ? undefined : entry.project || undefined);
   const company = companies.find((c) => c.id === saved.companyId);
   return company ? `${company.name} · ${saved.name}` : saved.name;
 }
@@ -375,7 +376,7 @@ export function EntryRow({ entry, compact, last, dated }: { entry: Entry; compac
     <View style={styles.entry}>
       <View style={styles.rail}><View style={[styles.node, { backgroundColor: KIND[entry.kind].color }]} />{!last && <View style={[styles.line, { backgroundColor: theme.line }]} />}</View>
       <View style={[styles.entryBody, last && styles.entryLast]}>
-        <Row><Label>{[dated ? dayLabel(entry.daysAgo) : entry.time, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+        <Row><Label>{[dated ? whenOf(entry) : entry.span ? '' : entry.time, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
         <T numberOfLines={compact ? 2 : undefined}>{entry.text}</T>
         {!compact && <EntryMeta entry={entry} />}
         {!compact && entry.gif && <Image source={{ uri: entry.gif }} style={styles.gifShown} contentFit="cover" alt="The GIF on this entry" />}
@@ -390,7 +391,7 @@ export function EntryCard({ entry }: { entry: Entry }) {
   return (
     <Card style={styles.entryCard}>
       <View style={[styles.stripe, { backgroundColor: KIND[entry.kind].color }]} />
-      <Row><Label>{dayLabel(entry.daysAgo)} · {KIND[entry.kind].label}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+      <Row><Label>{whenOf(entry)} · {KIND[entry.kind].label}</Label>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
       <T>{entry.text}</T>
       <View style={styles.grow} />
       {entry.gif && <Image source={{ uri: entry.gif }} style={styles.gifShown} contentFit="cover" alt="The GIF on this entry" />}

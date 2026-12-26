@@ -1,31 +1,50 @@
-// Resumes. On a wide window: a page you write on, with what is on it to the left and how it looks to
-// the right (components/resume/editor). On a phone or a narrow window: the same resume as a list
-// (components/resume/list-editor). A resume is made of the person's own words: typed, or pulled from
-// their log entry by entry. Nothing is written for them.
+// Resumes. First the gallery: three ways in, the ones a person has, and every look (components/resume/home).
+// With `?open=` one of them is open: on a wide window as a page to write on (editor), on a phone as a form
+// with the page a press away (form). A resume is made of the person's own words: typed, brought in from the
+// one they have, or pulled from their log entry by entry. Nothing is written for them.
 //
 // Where resumes are kept: see the note in data/resume-doc.ts (the person's account, with a copy in this
 // browser for when it cannot be reached; a guest's only in memory).
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { CanvasEditor } from '@/components/resume';
-import { ListEditor } from '@/components/resume/list-editor';
+import { CanvasEditor, Home } from '@/components/resume';
+import { FormEditor } from '@/components/resume/form';
 import { useResumes } from '@/components/resume/use-resumes';
-import { Notice, Screen } from '@/components/ui';
+import { Button, Card, Notice, Row, Screen, T } from '@/components/ui';
+import { blankDoc, docFromLog } from '@/data/resume-doc';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
 
+const LEDE = 'Made from your own work, in your own words.';
+
 export default function Resume() {
-  const r = useResumes();
-  const { loading, failed, error, reload } = useStore();
-  const work = useWork();
+  const r = useResumes(), router = useRouter(), { open: want } = useLocalSearchParams<{ open?: string }>();
+  const { loading, failed, error, reload } = useStore(), work = useWork();
   const wide = useWindowDimensions().width >= 900 && Platform.OS === 'web';
+  const { store, state } = r, here = !!want && state.list.some((d) => d.id === want);
+  useEffect(() => { if (here && want) store.open(want); }, [here, want, store]);
+
   // A signed-in person's resume is filled from their saved data: wait for it.
-  if (r.live && (loading || work.loading)) return <Screen title="Resumes" lede="Made from your own log, in your own words."><Notice loading>Loading your log.</Notice></Screen>;
-  if (r.live && failed) return <Screen title="Resumes" lede="Made from your own log, in your own words."><Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} /></Screen>;
+  if (r.live && (loading || work.loading)) return <Screen title="Resumes" lede={LEDE}><Notice loading>Loading your log.</Notice></Screen>;
+  if (r.live && failed) return <Screen title="Resumes" lede={LEDE}><Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} /></Screen>;
   // Nothing in this browser yet: the account may hold some, so wait for it before offering a first one.
-  if (r.live && !r.doc && r.state.sync === 'loading') return <Screen title="Resumes" lede="Made from your own log, in your own words."><Notice loading>Loading your resumes.</Notice></Screen>;
-  if (!wide) return <ListEditor r={r} />;
-  return <View style={styles.fill}><CanvasEditor r={r} /></View>;
+  if (r.live && !state.list.length && state.sync === 'loading') return <Screen title="Resumes" lede={LEDE}><Notice loading>Loading your resumes.</Notice></Screen>;
+
+  // From one open resume to another the page stays, with the panel that was open.
+  const open = (id: string) => { if (here) { store.open(id); router.setParams({ open: id }); } else router.navigate({ pathname: '/resume', params: { open: id } }); };
+  const home = () => router.navigate('/resume');
+  if (here && r.doc) return wide ? <View style={styles.fill}><CanvasEditor r={r} home={home} open={open} /></View> : <FormEditor key={want} r={r} home={home} open={open} />;
+  if (Home) return <ScrollView style={styles.fill}><Home r={r} open={open} importOne={() => router.navigate('/import')} /></ScrollView>;
+  // The iOS and Android apps, until they can draw a page.
+  const start = (fresh: boolean) => { const doc = fresh ? blankDoc(r.source, 'modern', 'My resume') : docFromLog(r.source, undefined, 'My resume'); store.add(doc); open(doc.id); };
+  return (
+    <Screen title="Resumes" lede={LEDE}>
+      <Row><Button icon="edit-3" onPress={() => start(false)}>From my log</Button><Button quiet icon="upload" onPress={() => router.navigate('/import')}>Import</Button><Button quiet icon="file-plus" onPress={() => start(true)}>Start fresh</Button></Row>
+      {state.list.map((d) => <Card key={d.id}><Row style={styles.between}><T bold>{d.name}</T><Button quiet onPress={() => open(d.id)}>Open</Button></Row></Card>)}
+    </Screen>
+  );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1, minHeight: 0 } });
+const styles = StyleSheet.create({ fill: { flex: 1, minHeight: 0 }, between: { justifyContent: 'space-between' } });

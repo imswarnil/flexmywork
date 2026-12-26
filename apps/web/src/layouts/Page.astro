@@ -13,7 +13,7 @@ const hasArt = Astro.slots.has('art');
 // the header's background: the things the product is made of, drawn small and repeated
 const tile = [['blog', 8, 10], ['contact', 70, 22], ['doc', 132, 6], ['check', 38, 70], ['chat', 102, 80], ['folder', 160, 64], ['note', 6, 128], ['idea', 72, 138], ['ai', 136, 124]];
 const crumbLd = crumbs && { '@type': 'BreadcrumbList', '@id': `https://flexmywork.com${path}#crumbs`, itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://flexmywork.com${href === '/' ? '' : href}` })) };
-const menu = [['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
+const menu = [['Pricing', '/pricing', 'pricing'], ['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
 ---
 <Base title={title} description={description} path={path} ogType={ogType} ld={crumbLd ? [crumbLd, ...ld] : ld} published={published} modified={modified} image={image} imageAlt={imageAlt}>
   <div class="flex min-h-screen flex-col">
@@ -21,9 +21,9 @@ const menu = [['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'
       <div class="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-3.5">
         <a href="/" aria-label="Flexmywork home"><Logo size={28} /></a>
         <nav class="flex items-center gap-1 text-sm font-medium text-soft sm:gap-2">
-          {menu.map(([label, href, icon]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined} class="nav-link aria-[current]:bg-card aria-[current]:text-ink"><NavIcon name={icon} /><span>{label}</span></a>)}
+          {menu.map(([label, href, icon]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined} class:list={['nav-link aria-[current]:bg-card aria-[current]:text-ink', icon === 'board' && 'hide-narrow']}><NavIcon name={icon} /><span>{label}</span></a>)}
           <a href="https://github.com/imswarnil/flexmywork" rel="noopener" class="nav-link icon-only hide-narrow" aria-label="Flexmywork on GitHub" title="GitHub"><NavIcon name="github" /></a>
-          <a href="/" class="ml-1 whitespace-nowrap rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-accent">Join<span class="max-[480px]:hidden"> the list</span></a>
+          <a href="/" data-signal="join_open" class="ml-1 whitespace-nowrap rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-accent">Join<span class="max-[480px]:hidden"> the list</span></a>
         </nav>
       </div>
     </header>

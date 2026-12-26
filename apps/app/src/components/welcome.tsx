@@ -1,7 +1,7 @@
 // The first run. A new account (no name, no entries) gets three short steps: who you are, a first
 // entry, and, if you have one, a resume to fill the rest from. Every step can be skipped, and it is
 // shown once: this browser remembers that this account has seen it. Never shown to a guest.
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -25,6 +25,7 @@ const keep = (id: string) => { try { localStorage.setItem(keyOf(id), '1'); } cat
 export function Welcome() {
   const theme = useTheme();
   const router = useRouter();
+  const importing = usePathname().startsWith('/import');   // someone reading in a resume is not interrupted
   const live = useLive();
   const { user } = useSession();
   const { profile, entries, loading, failed, saveProfile, add, error } = useStore();
@@ -35,10 +36,10 @@ export function Welcome() {
   const id = user?.id;
   const isNew = live && Platform.OS === 'web' && !!id && !loading && !failed && !profile.name.trim() && entries.length === 0;
   useEffect(() => {
-    if (!isNew || !id || step || seen(id)) return;
+    if (!isNew || importing || !id || step || seen(id)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- opens once, when a new account has loaded
     setStep('name'); keep(id); track('welcome_shown');
-  }, [isNew, id, step]);
+  }, [isNew, importing, id, step]);
   if (!step) return null;
   const at = STEPS.indexOf(step);
   const set = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setProblem(null); };

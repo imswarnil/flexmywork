@@ -8,6 +8,7 @@ import { Brand, BottomTabInset, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLive } from '@/lib/session';
 
+import { SeePro } from './billing/see-pro';
 import { Flexa } from './flexa';
 import type { FlexaMood } from './flexa-drawing';
 import { Icon, type IconName } from './icon';
@@ -78,7 +79,7 @@ export function Notice({ title, children, loading, error, onRetry, action, icon,
 /** A line that says something went wrong, where it happened. */
 export function Warn({ children }: { children: ReactNode }) {
   const theme = useTheme();
-  return <View style={[styles.warn, { backgroundColor: theme.warnBg }]} accessibilityRole="alert"><Icon name="alert-triangle" size={14} color={theme.warnText} style={styles.warnIcon} /><T size="sm" style={[styles.flex, { color: theme.warnText }]}>{children}</T></View>;
+  return <View style={[styles.warn, { backgroundColor: theme.warnBg }]} accessibilityRole="alert"><Icon name="alert-triangle" size={14} color={theme.warnText} style={styles.warnIcon} /><View style={[styles.flex, styles.warnText]}><T size="sm" style={{ color: theme.warnText }}>{children}</T><SeePro when={children} /></View></View>;
 }
 /** A line that says something went well, where it happened. */
 export function Done({ children }: { children: ReactNode }) {
@@ -235,6 +236,7 @@ const styles = StyleSheet.create({
   accent: { color: Brand.orange },
   noticeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   warnIcon: { marginTop: 2 },
+  warnText: { gap: 4 },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
   notice: { alignItems: 'center', paddingVertical: Spacing.four, gap: Spacing.two },

@@ -1,0 +1,9 @@
+---
+// The short answers about paying. The page also hands them to search engines (FAQPage), word for word.
+import { QUESTIONS } from '../../data/pricing';
+---
+<section class="asked" aria-labelledby="asked-title">
+  <h2 id="asked-title">Questions about paying</h2>
+  <dl>{QUESTIONS.map((f) => <div><dt>{f.q}</dt><dd>{f.a}</dd></div>)}</dl>
+  <p>Something else? <a href="/contact">Write to us</a>. The full rules are in the <a href="/terms">terms</a>.</p>
+</section>

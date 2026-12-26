@@ -226,7 +226,7 @@ const beats = [
         ))}
         <div class="flm-prog">{beats.map((_, i) => <i><b data-a={`pg${i}`}></b></i>)}</div>
       </div>
-      <button type="button" class="flm-play" data-toggle aria-label="Pause the animation"><span aria-hidden="true"></span></button>
+      <button type="button" class="flm-play" data-toggle data-signal="film_pause" aria-label="Pause the animation"><span aria-hidden="true"></span></button>
     </div>
 
     <!-- the same story in words: read by screen readers, and shown when motion is off -->
@@ -455,6 +455,7 @@ const beats = [
     const stop = (yes: boolean) => {
       stopped = yes;
       film.classList.toggle('stopped', yes);
+      btn.dataset.signal = yes ? 'film_play' : 'film_pause'; // what the next press will do
       btn.setAttribute('aria-label', yes ? 'Play the animation' : 'Pause the animation');
       run();
     };

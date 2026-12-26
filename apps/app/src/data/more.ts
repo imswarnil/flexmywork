@@ -182,6 +182,7 @@ export function makeSampleMore(): More {
   };
 
   let notifications: Notification[] = [
+    { id: 'n4', kind: 'talk', title: 'Mira Holt wrote to you from your website', body: 'Hello Asha. We are hiring a staff engineer for our platform team.', screen: 'inbox', ref: 't1', read: false, createdAt: timeOf(95) },
     { id: 'n3', kind: 'match', title: 'A new opening matches a dream role', body: 'Platform Engineer at Sample SaaS Co matches "Staff Engineer, Platform".', screen: 'jobs', ref: 'w0', read: false, createdAt: timeOf(42) },
     { id: 'n2', kind: 'support', title: 'The team answered', body: 'Yes, a private entry stays out of every resume. Open Help to read the reply.', screen: 'support', ref: '', read: false, createdAt: timeOf(60 * 5) },
     { id: 'n1', kind: 'resume', title: 'Your resume was read', body: 'We sorted it into 4 jobs, 1 degree and 24 skills. Tick what to add.', screen: 'resume', ref: '', read: true, createdAt: timeOf(60 * 24 * 3) },

@@ -54,12 +54,19 @@ export async function accountList(who) {
   return json(200, { ok: true, more, accounts: accounts.map(({ sub, ...a }) => ({ ...a, you: isSelf(who, { id: a.id, sub, email: a.email }), locked: a.groups.includes(PROTECTED) })) });
 }
 
-const isSelf = (who, a) => !!who && ((!!a.sub && a.sub === who.sub) || a.id === who["cognito:username"] || (!!a.email && a.email.toLowerCase() === String(who.email || "").toLowerCase()));
+export const isSelf = (who, a) => !!who && ((!!a.sub && a.sub === who.sub) || a.id === who["cognito:username"] || (!!a.email && a.email.toLowerCase() === String(who.email || "").toLowerCase()));
 const known = (id) => typeof id === "string" && /^\S{1,128}$/.test(id);
 async function find(id) {
   if (!known(id)) return null;
-  try { const u = await pool.send(new AdminGetUserCommand({ UserPoolId: POOL, Username: id })); return { id: u.Username, sub: attr(u, "sub"), email: attr(u, "email"), status: status(u) }; }
+  try { const u = await pool.send(new AdminGetUserCommand({ UserPoolId: POOL, Username: id })); return { id: u.Username, sub: attr(u, "sub"), email: attr(u, "email"), status: status(u), created: iso(u.UserCreateDate) }; }
   catch (err) { if (err?.name === "UserNotFoundException") return null; throw err; }
+}
+/** The account of one address with its groups, or null. A failure goes up: "could not ask" must not read as "has none". */
+export async function byEmail(email) {
+  const a = await find(email);
+  if (!a?.id || a.email.toLowerCase() !== email) return null;
+  const groups = (await pool.send(new AdminListGroupsForUserCommand({ UserPoolId: POOL, Username: a.id, Limit: 60 }))).Groups || [];
+  return { ...a, groups: groups.map((g) => g.GroupName).sort() };
 }
 // Before an account is disabled or removed: never your own, never an owner's. If the groups cannot be
 // read the error goes up and nothing is changed.

@@ -135,8 +135,8 @@ const jsonLd = {
   <body>
     <slot />
     {live && (
-      <div class="consent" data-consent hidden role="dialog" aria-label="Analytics">
-        <p>We count visits without cookies. May we use cookies, with Google Analytics, to recognise you when you come back? <a href="/privacy">How it works</a></p>
+      <div class="consent" data-consent hidden role="dialog" aria-label="May we remember this browser?">
+        <p>We count every visit without knowing who it was. May we also remember this browser? Then we can see which pages you read and what you press, and link that to your email address if you give us one. This uses cookies and Google Analytics. <a href="/privacy">How it works</a></p>
         <div><button type="button" data-consent-no>No thanks</button><button type="button" class="yes" data-consent-yes>Allow</button></div>
       </div>
     )}
@@ -156,14 +156,16 @@ const jsonLd = {
     )}
     <script>
       // tell our own counter that a page is open: once per visit, then once a minute while it is on screen.
-      // Only a count is kept. Nothing about the visitor is sent or stored.
+      // Only counts are kept. The mark in the tab says that this visit was counted, and nothing more.
       import { postJson } from '../lib/api';
+      import { startSignals, cameFrom } from '../lib/signals';
       // `from`: the site the visitor came from (its name only), or the `utm_source` of the link they followed
-      const from = new URLSearchParams(location.search).get('utm_source') || (document.referrer ? new URL(document.referrer).hostname : '');
-      const ping = (first: boolean) => postJson('/api/hit', first ? { first, from } : { first }).catch(() => {});
+      const from = cameFrom();
+      const ping = (first: boolean) => postJson('/api/hit', first ? { first, from, page: location.pathname } : { first }).catch(() => {});
       let seen = false;
       try { seen = sessionStorage.getItem('fmw-visit') === '1'; sessionStorage.setItem('fmw-visit', '1'); } catch { /* counts as a new visit */ }
       ping(!seen);
+      startSignals();
       setInterval(() => { if (document.visibilityState === 'visible') ping(false); }, 60000);
     </script>
     <script is:inline>

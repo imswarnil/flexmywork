@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates the support chat's table once: flexmywork-support. NOT RUN YET. Safe to run again: each step
+# Creates the support chat's table once: flexmywork-support. Safe to run again: each step
 # is skipped when its result exists. Creating a table needs rights the everyday deploy user may not have.
 #   AWS_PROFILE=<administrator profile> infra/create-support-table.sh
 #

@@ -1,15 +1,14 @@
-import { readFileSync, readdirSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import { consolePosts } from './src/lib/console-posts.mjs';
 
-// The sitemap gives a "last changed" date only where we know the real one: a blog post's `date`.
+// The sitemap gives a "last changed" date only where we know the real one: when a blog post was last saved.
 // A date that moves on every build teaches search engines to ignore all of them.
-const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-const changed = {};
-for (const f of readdirSync(new URL('./src/content/blog/', import.meta.url)).filter((n) => n.endsWith('.md'))) {
-  const date = (read(`./src/content/blog/${f}`).match(/^date:\s*(\S+)/m) || [])[1];
-  if (date) changed[`/blog/${f.slice(0, -3)}`] = new Date(date).toISOString();
+async function changed(path) {
+  if (!path.startsWith('/blog/')) return {};
+  const post = (await consolePosts()).posts.find((p) => p?.slug === path.slice(6)), at = new Date(post?.updatedAt || post?.date || NaN);
+  return Number.isNaN(+at) ? {} : { lastmod: at.toISOString() };
 }
 
 // Static marketing site -> S3 + CloudFront. English only (i18n removed for now).
@@ -23,10 +22,10 @@ export default defineConfig({
     // /brand/* are internal review pages (logo options, social images): never in the sitemap
     filter: (page) => !page.includes('/brand/') && !page.includes('/unsubscribe') && !page.includes('/404'),
     // one spelling of every address, the same as the page's canonical link: no slash at the end
-    serialize(item) {
+    async serialize(item) {
       const url = new URL(item.url);
       const path = url.pathname.replace(/\/$/, '');
-      return { url: path ? url.origin + path : item.url, ...(changed[path] && { lastmod: changed[path] }) };
+      return { url: path ? url.origin + path : item.url, ...(await changed(path)) };
     },
   })],
   vite: { plugins: [tailwindcss()] },

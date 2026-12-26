@@ -25,8 +25,8 @@ type Inbox = {
 };
 const Ctx = createContext<Inbox | null>(null);
 
-const LINK: Record<string, string> = { jobs: '/dream', resume: '/import', plan: '/roadmap', documents: '/documents' };
-const note = (n: Notification): Note => ({ id: n.id, kind: n.kind, title: n.title, text: n.body ?? '', at: n.createdAt, read: !!n.read, link: LINK[n.screen] });
+const LINK: Record<string, string> = { jobs: '/dream', resume: '/import', plan: '/roadmap', documents: '/documents', inbox: '/inbox' };
+const note = (n: Notification): Note => ({ id: n.id, kind: n.kind, title: n.title, text: n.body ?? '', at: n.createdAt, read: !!n.read, link: n.screen === 'inbox' && n.ref ? `/inbox?talk=${encodeURIComponent(n.ref)}` : LINK[n.screen] });
 
 export function InboxProvider({ children }: { children: ReactNode }) {
   const more = useMore();

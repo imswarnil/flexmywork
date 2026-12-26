@@ -1,278 +1,376 @@
-// Documents in folders. A document is a name, a kind and a note, with the file itself (PDF, DOCX,
-// PNG or JPEG, kept in the person's own private folder), a link to wherever they keep it, or both.
-// Folders go two levels deep. Removing a folder never removes a
-// document. A signed-in person's are saved through the API; a guest's are made up and kept in memory.
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+// Documents: a file manager for the papers of a working life. Folders are tiles in the middle, with
+// their files under them; the tree is on the left of a wide window, details open on the right only
+// when asked for. Files are dropped anywhere. The parts are in `components/files/`; the data is
+// `data/documents` (the API for a signed-in person, made-up files for a guest, who sends nothing).
+import { useIsFocused } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Linking, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/forms';
+import '@/components/files/files.css';
 import { FileButton, canPickFiles } from '@/components/file-button';
-import { Icon, type IconName } from '@/components/icon';
-import { Drop, MenuItem, MenuLabel } from '@/components/popover';
-import { DateField } from '@/components/date-field';
-import { Button, Card, Field, Label, Notice, Outside, Pill, Progress, Row, Screen, Segmented, Split, T, Warn } from '@/components/ui';
-import { UploadRows, openFile, useUploads } from '@/components/upload';
-import { Brand, Spacing } from '@/constants/theme';
-import { DOC_KINDS, DOC_KIND_NAME, useMore, type Doc, type DocKind, type Folder } from '@/data/more';
-import { FILE_RULES, sizeText, useNext, type FileRow } from '@/data/next';
-import { lineOf, useLoad } from '@/data/use-load';
-import { useWork } from '@/data/work';
+import { FolderBadge, today } from '@/components/files/art';
+import { focusKey, useDesk, type Point } from '@/components/files/desk';
+import { Details } from '@/components/files/details';
+import { download } from '@/components/files/download';
+import { DocItem, FolderItem, ListHead, Shelf, StarterItem, type FolderInfo, type Hands } from '@/components/files/items';
+import { QuickLook } from '@/components/files/look';
+import { ActionMenu, Ask, MoveWindow, NameWindow, type Action } from '@/components/files/menu';
+import { ALL, SOON, SORTS, childrenOf, expiryOf, fileNameFor, guessKind, matches, missingStarters, pathOf, sortDocs, starterIn, starterOf, starterPlace, under } from '@/components/files/rules';
+import { Crumbs, SpaceUsed, Tree } from '@/components/files/side';
+import { TransferPanel } from '@/components/files/transfers';
+import { docKey, folderKey, idOfKey, isFolder, things, useFiles } from '@/components/files/use-files';
+import { useKept } from '@/components/files/use-kept';
+import { useTransfers } from '@/components/files/use-transfers';
+import { Icon } from '@/components/icon';
+import { Drop, IconButton, MenuItem, Sheet } from '@/components/popover';
+import { Button, Card, Field, Label, Notice, Pill, Row, Screen, Segmented, T } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import type { Doc } from '@/data/documents';
+import { DOC_KINDS, DOC_KIND_NAME, type DocKind } from '@/data/more';
+import { FILE_RULES, useWorkData } from '@/data/next';
+import { lineOf } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { track } from '@/lib/analytics';
 import { useLive } from '@/lib/session';
 
-const SORTS = ['Newest', 'Name', 'Kind'] as const;
-const KIND_ICON: Record<DocKind, IconName> = { offer: 'mail', payslip: 'dollar-sign', certificate: 'award', letter: 'file-text', review: 'star', id: 'credit-card', resume: 'user', contract: 'edit-3', other: 'file' };
-const KIND_TONE: Record<DocKind, string> = { offer: Brand.orange, payslip: Brand.teal, certificate: Brand.sun, letter: '#2456c9', review: '#7a3fb0', id: '#5d616b', resume: Brand.orange, contract: '#2456c9', other: '#5d616b' };
-const NONE = '__none';
-const day = (iso: string) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-
-type Draft = { id?: string; name: string; kind: DocKind; folderId: string; link: string; date: string; companyId: string; tags: string; note: string; fileId: string };
-const blank = (folderId = ''): Draft => ({ name: '', kind: 'other', folderId, link: '', date: '', companyId: '', tags: '', note: '', fileId: '' });
-
-function DocForm({ start, folders, files, canUpload, onFile, onSave, onCancel }: { start: Draft; folders: Folder[]; files: Map<string, FileRow>; canUpload: boolean; onFile: (row: FileRow) => void; onSave: (d: Draft) => Promise<string | null>; onCancel: () => void }) {
-  const work = useWork();
-  const next = useNext();
-  const [f, setF] = useState(start);
-  // A file sent from this form and then not kept (replaced, taken off, or the form closed) is removed again.
-  const drop = (id: string) => { if (id && id !== start.fileId) next.removeFile(id).catch(() => {}); };
-  const uploads = useUploads('document', (row) => { onFile(row); setF((now) => { drop(now.fileId); return { ...now, fileId: row.id, name: now.name.trim() ? now.name : row.name.replace(/\.[a-z0-9]+$/i, '') }; }); });
-  const file = files.get(f.fileId);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const set = (patch: Partial<Draft>) => setF({ ...f, ...patch });
-  const save = async () => {
-    if (!f.name.trim()) return setProblem('Give the document a name.');
-    if (f.link.trim() && !/^https?:\/\//i.test(f.link.trim())) return setProblem('The link has to start with https:// or http://.');
-    setSaving(true); setProblem(null);
-    const said = await onSave(f);
-    if (said) { setProblem(said); setSaving(false); }
-  };
-  const cancel = () => { drop(f.fileId); onCancel(); };
-  const folderName = folders.find((x) => x.id === f.folderId)?.name ?? 'No folder';
-  const companyName = work.companies.find((c) => c.id === f.companyId)?.name ?? 'No company';
-  return (
-    <Card>
-      <Label>{f.id ? 'Change this document' : 'Add a document'}</Label>
-      <View style={formStyles.grid}>
-        <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={120} placeholder="Like: Offer letter, 2026" autoFocus box={formStyles.half} />
-        <Field label="Link to where you keep it (optional)" value={f.link} onChangeText={(link) => set({ link })} maxLength={300} autoCapitalize="none" placeholder="https://" box={formStyles.half} />
-      </View>
-      {canUpload && (
-        <View style={styles.fileBox}>
-          <T size="xs" tone="soft">The file (optional). {FILE_RULES.document.says}.</T>
-          {f.fileId !== '' && (
-            <Row style={styles.fileRow}>
-              <Icon name="paperclip" size={15} tone="soft" />
-              <View style={styles.flex}><T size="sm" bold numberOfLines={1}>{file?.name ?? 'A file'}</T>{file && <T size="xs" tone="soft">{sizeText(file.size)}</T>}</View>
-              <FileButton name="doc-file" quiet icon="refresh-cw" accept={FILE_RULES.document.types} disabled={uploads.busy || !canPickFiles} onFiles={(picked) => uploads.send(picked.slice(0, 1))}>Replace</FileButton>
-              <Button quiet icon="x" label="Take the file off this document" onPress={() => { drop(f.fileId); set({ fileId: '' }); }}>Take off</Button>
-            </Row>
-          )}
-          {f.fileId === '' && uploads.items.length === 0 && <Row><FileButton name="doc-file" quiet accept={FILE_RULES.document.types} disabled={!canPickFiles} onFiles={(picked) => uploads.send(picked.slice(0, 1))}>Upload a file</FileButton></Row>}
-          <UploadRows items={uploads.items} onRetry={uploads.retry} onDismiss={uploads.dismiss} />
-        </View>
-      )}
-      <Choice label="Kind" options={DOC_KINDS} value={f.kind} onChange={(k) => set({ kind: k || 'other' })} names={(k) => DOC_KIND_NAME[k]} />
-      <Row>
-        <Drop icon="folder" hint="Folder" width={260} label={folderName} menu={(close) => <>
-          <MenuItem selected={!f.folderId} onPress={() => { set({ folderId: '' }); close(); }}>No folder</MenuItem>
-          {folders.map((x) => <MenuItem key={x.id} selected={f.folderId === x.id} onPress={() => { set({ folderId: x.id }); close(); }}>{x.name}</MenuItem>)}
-        </>} />
-        {work.companies.length > 0 && <Drop icon="briefcase" hint="Company" width={260} label={companyName} menu={(close) => <>
-          <MenuItem selected={!f.companyId} onPress={() => { set({ companyId: '' }); close(); }}>No company</MenuItem>
-          {work.companies.map((c) => <MenuItem key={c.id} selected={f.companyId === c.id} onPress={() => { set({ companyId: c.id }); close(); }}>{c.name}</MenuItem>)}
-        </>} />}
-      </Row>
-      <View style={formStyles.grid}>
-        <DateField label="Its date (optional)" value={f.date} onChange={(date) => set({ date })} box={formStyles.third} />
-        <Field label="Tags, with commas (optional)" value={f.tags} onChangeText={(tags) => set({ tags })} autoCapitalize="none" placeholder="visa, 2026" box={formStyles.half} />
-      </View>
-      <Field label="Note (optional)" value={f.note} onChangeText={(note) => set({ note })} maxLength={1000} tall placeholder="What it is, where the paper copy is, when it runs out" />
-      <FormBar onSave={save} onCancel={cancel} saving={saving || uploads.busy} problem={problem} saveLabel={f.id ? 'Save' : 'Add document'} />
-    </Card>
-  );
-}
+const VIEWS = ['Grid', 'List'] as const;
+const ORDER = { Newest: 'Newest first', Name: 'By name', Kind: 'By kind', Size: 'Largest first' } as const;
+const SHOWN = ['yes', 'no'] as const;
+const NONE: never[] = [];
+const still = { dataSet: { still: '' } } as object;   // beside the files: no selection starts here
+type Open = { what: 'folder'; into: string; moving?: string[] } | { what: 'link'; into: string } | { what: 'move'; keys: string[] } | { what: 'remove'; keys: string[] };
 
 export default function Documents() {
   const theme = useTheme();
-  const more = useMore();
-  const next = useNext();
   const isLive = useLive();
-  const work = useWork();
-  const { data, setData, loading, error, reload } = useLoad(() => more.docs());
-  const [folder, setFolder] = useState<string | null>(null);     // null: all, NONE: in no folder
+  const width = useWindowDimensions().width;
+  const narrow = width < 640, treeFits = width >= 1080, panelFits = width >= 1280;
+  const desk = useFiles();
+  const up = useTransfers(desk);
+  const { companies } = useWorkData();
+  const [place, setPlace] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [anchor, setAnchor] = useState<string>();
+  const [picking, setPicking] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [q, setQ] = useState('');
   const [kind, setKind] = useState<DocKind | null>(null);
-  const [sort, setSort] = useState<(typeof SORTS)[number]>('Newest');
-  const [form, setForm] = useState<Draft | null>(null);
-  const [naming, setNaming] = useState<{ id?: string; parentId?: string; name: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const stored = useLoad(() => next.files('document'));
-  const [fresh, setFresh] = useState<FileRow[]>([]);
-  const files = new Map([...(stored.data?.files ?? []), ...fresh].map((x) => [x.id, x]));
-  const canUpload = stored.data?.on !== false && !stored.error;
-  const used = stored.data ? { bytes: stored.data.used.bytes + fresh.reduce((a, x) => a + x.size, 0), max: stored.data.max.bytes } : null;
-  const folders = data?.folders ?? [];
-  const docs = data?.docs ?? [];
-  const tops = folders.filter((f) => !f.parentId || !folders.some((x) => x.id === f.parentId));
-  const inside = (id: string) => folders.filter((f) => f.parentId === id);
-  const picked = folders.find((f) => f.id === folder);
-  const under = (id: string) => [id, ...inside(id).map((f) => f.id)];
-  const shown = docs
-    .filter((d) => (folder === null ? true : folder === NONE ? !d.folderId : under(folder).includes(d.folderId ?? '')) && (!kind || d.kind === kind))
-    .sort((a, b) => (sort === 'Name' ? a.name.localeCompare(b.name) : sort === 'Kind' ? a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name) : (b.date || b.createdAt).localeCompare(a.date || a.createdAt)));
-  const kinds = DOC_KINDS.filter((k) => docs.some((d) => d.kind === k));
+  const [view, setView] = useKept('fmw-files-view', VIEWS, 'Grid');
+  const [sort, setSort] = useKept('fmw-files-sort', SORTS, 'Newest');
+  const [ideas, setIdeas] = useKept('fmw-files-ideas', SHOWN, 'yes');
+  const [flip, setFlip] = useState(false);
+  const [menu, setMenu] = useState<{ at: Point; key: string | null } | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [look, setLook] = useState<string | null>(null);
+  const [details, setDetails] = useState<string | null>(null);
+  const dirty = useRef(false);
+  const [onDirty] = useState(() => (d: boolean) => { dirty.current = d; });
+  const [hover, setHover] = useState<{ into: string | null } | null>(null);
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const focused = useIsFocused();
 
-  const saveDoc = async (f: Draft) => {
-    try {
-      const before = docs.find((d) => d.id === f.id)?.fileId ?? '';
-      const one = await more.saveDoc({ id: f.id, name: f.name.trim(), kind: f.kind, folderId: f.folderId, link: f.link.trim(), date: f.date, fileId: f.fileId, companyId: isLive ? f.companyId : undefined, tags: listOf(f.tags).map((t) => t.replace(/^#/, '').toLowerCase()).slice(0, 10), note: f.note.trim() });
-      setData({ folders, docs: f.id ? docs.map((d) => (d.id === one.id ? one : d)) : [one, ...docs] });
-      // The file it held before is not needed any more.
-      if (before && before !== f.fileId) next.removeFile(before).catch(() => {});
-      track('doc_saved', { is_new: !f.id, kind: one.kind, with_link: !!one.link, with_file: !!one.fileId });
-      setForm(null);
-      return null;
-    } catch (e) { return lineOf(e); }
-  };
-  const moveDoc = async (d: Doc, to: string) => {
-    setProblem(null);
-    try { const one = await more.saveDoc({ id: d.id, folderId: to }); setData({ folders, docs: docs.map((x) => (x.id === one.id ? one : x)) }); track('doc_saved', { is_new: false, kind: one.kind, with_link: !!one.link }); }
-    catch (e) { setProblem(lineOf(e)); }
-  };
-  const removeDoc = async (d: Doc) => {
-    try { await more.removeDoc(d.id); if (d.fileId && !isLive) next.removeFile(d.fileId).catch(() => {}); setData({ folders, docs: docs.filter((x) => x.id !== d.id) }); track('doc_removed'); return null; }
-    catch (e) { return lineOf(e); }
-  };
-  const saveFolder = async () => {
-    if (!naming) return;
-    const name = naming.name.trim();
-    if (!name) return setNaming(null);
-    setProblem(null);
-    try {
-      const one = await more.saveFolder(naming.id ? { id: naming.id, name } : { name, parentId: naming.parentId });
-      setData({ folders: (naming.id ? folders.map((f) => (f.id === one.id ? one : f)) : [...folders, one]).sort((a, b) => a.name.localeCompare(b.name)), docs });
-      track('folder_saved', { is_new: !naming.id });
-      if (!naming.id) setFolder(one.id);
-      setNaming(null);
-    } catch (e) { setProblem(lineOf(e)); }
-  };
-  const removeFolder = async (id: string) => {
-    try {
-      await more.removeFolder(id);
-      setData({ folders: folders.filter((f) => f.id !== id).map((f) => (f.parentId === id ? { ...f, parentId: undefined } : f)), docs: docs.map((d) => (d.folderId === id ? { ...d, folderId: undefined } : d)) });
-      track('folder_removed'); setFolder(null);
-      return null;
-    } catch (e) { return lineOf(e); }
-  };
+  const folders = desk.data?.folders ?? NONE, docs = desk.data?.docs ?? NONE;
+  const files = useMemo(() => new Map((desk.data?.files ?? []).map((f) => [f.id, f])), [desk.data?.files]);
+  const canUpload = desk.data?.on !== false;
+  const row = narrow || view === 'List';
 
-  const row = (id: string | null, name: string, n: number, icon: IconName, deep?: boolean) => (
-    <Pressable key={id ?? 'all'} onPress={() => { setFolder(id); setNaming(null); }} accessibilityRole="button" accessibilityState={{ selected: folder === id }}
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.folder, deep && styles.deep, (folder === id || hovered) && { backgroundColor: theme.backgroundSelected }]}>
-      <Icon name={icon} size={15} tone={folder === id ? 'text' : 'soft'} /><T size="sm" bold={folder === id} style={styles.flex} numberOfLines={1}>{name}</T><T size="xs" tone="soft">{n}</T>
-    </Pressable>
+  // ---- Where we are, and what is here ----
+  // A placeholder that has become a real folder, or a folder that is gone, is read as what it is now.
+  const starter = starterIn(place);
+  const real = starter ? folders.find((f) => f.name.trim().toLowerCase() === starter.name.toLowerCase()) : undefined;
+  const here = real ? real.id : place.startsWith('*') || folders.some((f) => f.id === place) ? place : '';
+  const ghost = real ? undefined : starter;
+  const nameOf = (id?: string) => (id ? folders.find((f) => f.id === id)?.name : undefined) ?? 'Documents';
+  const hereName = ghost?.name ?? (here === ALL ? 'All files' : here === SOON ? 'Runs out soon' : nameOf(here));
+  const into = here === ALL || here === SOON ? '' : ghost ? starterPlace(ghost.name) : here;
+  const companyOf = (d: Doc) => companies.find((c) => c.id === d.companyId)?.name ?? '';
+  const isSoon = (d: Doc) => { const e = expiryOf(d.expires, today()); return !!e && e.state !== 'later'; };
+  const sizeOf = (d: Doc) => files.get(d.fileId ?? '')?.size ?? 0;
+  const inOrder = (all: Doc[]) => sortDocs(all, sort, flip, sizeOf);
+  const finding = q.trim() !== '' || kind !== null;
+  const scope = here.startsWith('*') || !here ? null : under(folders, here);
+  const infoOf = (folder: FolderInfo['folder'], where?: string): FolderInfo => ({ folder, where, files: docs.filter((d) => d.folderId === folder.id).length, folders: childrenOf(folders, folder.id).length });
+  const nice = (a: FolderInfo['folder'], b: FolderInfo['folder']) => a.name.localeCompare(b.name, undefined, { numeric: true });
+
+  let shownFolders: FolderInfo[] = [];
+  const sections: { title: string; docs: Doc[]; where?: boolean }[] = [];
+  if (finding) {
+    const inScope = docs.filter((d) => (!kind || d.kind === kind) && (here === SOON ? isSoon(d) : !scope || scope.includes(d.folderId ?? '')) && !ghost);
+    sections.push({ title: 'Found', where: true, docs: inOrder(inScope.filter((d) => matches(d, q, `${DOC_KIND_NAME[d.kind]} ${companyOf(d)} ${nameOf(d.folderId)} ${files.get(d.fileId ?? '')?.name ?? ''}`))) });
+    if (!kind && here !== SOON) shownFolders = folders.filter((f) => f.id !== here && (!scope || scope.includes(f.id)) && matches({ name: f.name, note: '', tags: [] }, q)).sort(nice).map((f) => infoOf(f, `In ${nameOf(f.parentId)}`));
+  } else if (here === ALL) sections.push({ title: 'All files', where: true, docs: inOrder(docs) });
+  else if (here === SOON) sections.push({ title: 'Runs out soon', where: true, docs: [...docs].filter(isSoon).sort((a, b) => a.expires.localeCompare(b.expires)) });
+  else if (!ghost) {
+    shownFolders = childrenOf(folders, here).sort(nice).map((f) => infoOf(f));
+    const loose = docs.filter((d) => (here ? d.folderId === here : !d.folderId || !folders.some((f) => f.id === d.folderId)));
+    if (loose.length) sections.push({ title: here ? 'Files' : 'Not in a folder', docs: inOrder(loose) });
+    // At the top, the newest from every folder too, so a file added yesterday is one step away.
+    const recent = here ? [] : sortDocs(docs.filter((d) => !loose.includes(d)), 'Newest', false, sizeOf).slice(0, 6);
+    if (recent.length) sections.push({ title: 'Recently added', docs: recent, where: true });
+  }
+  const starters = !here && !ghost && !finding && ideas === 'yes' ? missingStarters(folders) : [];
+  // In the grid the placeholders stand beside the real folders. In a list with files they go last, so the files stay near.
+  const ideasLast = row && sections.length > 0;
+  const shownDocs = sections.flatMap((s) => s.docs);
+  const order = [...shownFolders.map((f) => folderKey(f.folder.id)), ...shownDocs.map((d) => docKey(d.id))];
+  const chosen = picked.filter((k) => order.includes(k));
+  const pickedSet = new Set(chosen);
+  const soonCount = docs.filter(isSoon).length;
+  const empty = !finding && order.length === 0;
+
+  // ---- Doing things ----
+  const go = (to: string) => { setPlace(to); setPicked([]); setPicking(false); setRenaming(null); setQ(''); setKind(null); };
+  const docOf = (key: string) => (isFolder(key) ? undefined : docs.find((d) => d.id === idOfKey(key)));
+  const nameOfKey = (key: string) => docOf(key)?.name ?? nameOf(idOfKey(key));
+  const say = (text: string, bad = false) => desk.setSaid({ text, bad });
+  const pick = (keys: string[]) => {
+    setPicked(keys);
+    const one = keys.length === 1 ? docOf(keys[0]) : undefined;
+    if (one && details && panelFits && !dirty.current) setDetails(one.id);   // the open panel follows the selection
+  };
+  const openKey = (key: string) => {
+    if (isFolder(key)) { go(idOfKey(key)); return; }
+    const d = docOf(key);
+    if (!d) return;
+    if (!d.fileId && d.link) Linking.openURL(d.link).catch(() => {}); else setLook(d.id);
+  };
+  const save = async (some: Doc[]) => {
+    let bad: string | null = null;
+    for (const d of some.filter((x) => x.fileId)) {
+      const f = files.get(d.fileId!);
+      try { await download(await desk.repo.fileUrl(d.fileId!), fileNameFor(d.name, f?.type ?? '', f?.name)); } catch (e) { bad = lineOf(e); }
+    }
+    if (bad) say(bad, true);
+  };
+  const copyLink = async (d: Doc) => {
+    try { await navigator.clipboard.writeText(d.link); say('Link copied.'); } catch { say('The browser did not let us copy it. Open the details and copy it from there.', true); }
+  };
+  const addFiles = (list: File[], to: string | null, left = 0) => {
+    if (!canUpload) { say('Files are not switched on yet. You can add a link for now.', true); return; }
+    if (left) say('Whole folders cannot be added yet. Open the folder and drop the files in it.', true);
+    if (list.length) up.start(list, to ?? into);
+  };
+  const finishRename = (key: string, name: string | null) => { setRenaming(null); if (name !== null) desk.rename(key, name); if (Platform.OS === 'web') setTimeout(() => focusKey(key), 30); };
+  const tick = (key: string) => { setPicking(true); setAnchor(key); pick(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]); };
+
+  /** The same actions for the right click, the "more" button, the phone's sheet and the bar over a selection. */
+  const actionsFor = (keys: string[]): Action[] => {
+    const some = keys.map(docOf).filter((d): d is Doc => !!d), one = keys.length === 1 ? keys[0] : null, d = some[0];
+    const out: Action[] = [];
+    if (one) out.push({ label: 'Open', icon: d ? (d.fileId ? 'eye' : 'external-link') : 'folder', run: () => openKey(one) });
+    if (some.some((x) => x.fileId)) out.push({ label: keys.length > 1 ? 'Download the files' : 'Download', icon: 'download', run: () => { save(some); } });
+    if (one) out.push({ label: 'Rename', icon: 'edit-2', run: () => setRenaming(one) });
+    out.push({ label: 'Move to', icon: 'corner-up-right', run: () => setOpen({ what: 'move', keys }) });
+    if (one && !d) out.push({ label: 'New folder inside', icon: 'folder-plus', run: () => setOpen({ what: 'folder', into: idOfKey(one) }) });
+    if (one && d?.link) out.push({ label: 'Copy link', icon: 'link', run: () => { copyLink(d); } });
+    if (one && d) out.push({ label: 'Details', icon: 'info', run: () => setDetails(d.id) });
+    out.push({ label: 'Remove', icon: 'trash-2', danger: true, run: () => setOpen({ what: 'remove', keys }) });
+    return out;
+  };
+  const pageActions: Action[] = [
+    { label: 'New folder', icon: 'folder-plus', run: () => setOpen({ what: 'folder', into }) },
+    { label: 'Add a link', icon: 'link', run: () => setOpen({ what: 'link', into }) },
+    ...(order.length ? [{ label: narrow ? 'Select' : 'Select all', icon: 'check-square' as const, run: () => { setPicking(true); if (!narrow) pick(order); } }] : []),
+    // On a phone the order lives in this menu, so the line above the files stays one line.
+    ...(narrow && docs.length > 1 ? SORTS.map((k) => ({ label: `Order: ${ORDER[k].toLowerCase()}`, icon: k === sort ? 'check' as const : 'bar-chart-2' as const, run: () => { setSort(k); setFlip(false); } })) : []),
+    { label: ideas === 'yes' ? 'Hide suggested folders' : 'Show suggested folders', icon: ideas === 'yes' ? 'eye-off' : 'eye', run: () => setIdeas(ideas === 'yes' ? 'no' : 'yes') },
+  ];
+
+  const step = (key: string, extend: boolean) => {
+    if (!extend || !anchor) { setAnchor(key); pick([key]); return; }
+    const a = order.indexOf(anchor), b = order.indexOf(key);
+    pick(a < 0 ? [key] : order.slice(Math.min(a, b), Math.max(a, b) + 1));
+  };
+  const last = chosen.at(-1);
+  useDesk(root, {
+    on: focused && !open && !look && !menu && !renaming,
+    selected: chosen,
+    onClick: (key, how) => {
+      if (how.touch && !picking) { openKey(key); return; }
+      if (how.flip || how.touch) { setAnchor(key); pick(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]); return; }
+      if (how.span) { step(key, true); return; }
+      if (isFolder(key)) { openKey(key); return; }
+      setAnchor(key); setPicking(false); pick([key]);
+    },
+    onOpen: openKey, onHold: tick, onBox: pick, onClear: () => { pick([]); setPicking(false); },
+    can: (keys, to) => !desk.cannotMove(keys, to) && !keys.includes(folderKey(to)),
+    liftText: (keys) => (keys.length === 1 ? nameOfKey(keys[0]) : `${keys.length} selected`),
+    onMove: (keys, to) => { desk.move(keys, to); pick([]); },
+    onHover: setHover, onFiles: addFiles,
+    onMenu: (key, at) => { if (key && !chosen.includes(key)) { setAnchor(key); pick([key]); } setMenu({ at, key }); },
+    onStep: step,
+    onKey: (what) => {
+      if (what === 'all') { pick(order); return; }
+      if (what === 'undo') { desk.undo(); return; }
+      if (what === 'escape') { if (chosen.length || picking) { pick([]); setPicking(false); } else if (details) setDetails(null); return; }
+      if (!last) return;
+      if (what === 'open') openKey(last);
+      if (what === 'rename' && chosen.length === 1) setRenaming(last);
+      if (what === 'remove') setOpen({ what: 'remove', keys: chosen });
+    },
+  });
+  // What was said goes away by itself; something with an undo stays a little longer.
+  const { said, setSaid } = desk;
+  useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(null), said.undo || said.bad ? 9000 : 4000); return () => clearTimeout(t); }, [said, setSaid]);
+
+  const hands: Hands = { picked: pickedSet, reach: last ?? order[0], picking, renaming, narrow, onTick: tick, onRenamed: finishRename, onOpen: openKey, onHold: tick, onMore: (key, at) => setMenu({ at, key }) };
+  const uploadButton = (words: string, name: string, quiet = false) => <FileButton name={name} multiple quiet={quiet} accept={FILE_RULES.document.types} disabled={!canUpload || !canPickFiles || !desk.data} onFiles={(all) => addFiles(all, null)}>{words}</FileButton>;
+  const shown = details ? docs.find((d) => d.id === details) : undefined;
+  const whereOf = (d: Doc) => pathOf(folders, d.folderId ?? '').map((f) => f.name).join(' / ') || 'Documents';
+  const panel = shown && <Details key={`${shown.id}|${shown.name}|${shown.kind}`} doc={shown} file={files.get(shown.fileId ?? '')} where={whereOf(shown)} companies={companies} desk={desk} canUpload={canUpload} onDirty={onDirty} onClose={panelFits ? () => setDetails(null) : undefined} />;
+  const looked = look ? docs.find((d) => d.id === look) : undefined;
+  const lookList = looked && !shownDocs.some((d) => d.id === looked.id) ? [looked] : shownDocs.filter((d) => d.fileId || d.id === look);
+  const space = desk.data?.space;
+  const guestNote = isLive ? undefined : 'Guest mode: what you add stays in this tab and is sent nowhere.';
+  const asked = open?.what === 'remove' ? open.keys : NONE as string[];
+  const askedDocs = asked.map(docOf).filter((d): d is Doc => !!d), askedFolders = asked.filter(isFolder);
+  const hoverName = hover ? (hover.into === null ? hereName === 'All files' || hereName === 'Runs out soon' ? 'Documents' : hereName : starterIn(hover.into)?.name ?? nameOf(hover.into)) : '';
+
+  const dropArea = (title: string, text: string, icon: ReactNode) => (
+    <View style={[styles.drop, narrow && styles.dropNarrow, { borderColor: theme.line, backgroundColor: theme.backgroundElement }]}>
+      {icon}
+      <T bold size="lg" style={styles.center}>{title}</T>
+      <T size="sm" tone="soft" style={[styles.center, styles.tip]}>{text}</T>
+      <Row style={styles.dropRow}>{uploadButton('Choose files', 'doc-empty')}<Button quiet icon="link" onPress={() => setOpen({ what: 'link', into })}>Add a link</Button></Row>
+      <T size="xs" tone="soft" style={styles.center}>{canUpload ? `${canPickFiles && !narrow ? 'Or drop them here. ' : ''}${FILE_RULES.document.says}.` : 'Files are not switched on yet. You can add links for now.'}</T>
+    </View>
   );
-  const title = folder === null ? 'All documents' : folder === NONE ? 'In no folder' : picked?.name ?? 'All documents';
+  const ideasHead = (text: string) => <Row style={styles.between}><Label>{text}</Label><Pill icon="eye-off" label="Hide the suggested folders" onPress={() => setIdeas('no')}>Hide suggestions</Pill></Row>;
+  const starterItems = starters.map((s) => <StarterItem key={s.name} starter={s} row={row} onOpen={() => go(starterPlace(s.name))} />);
+  const kindsHere = DOC_KINDS.filter((k) => docs.some((d) => d.kind === k));
 
   return (
-    <Screen title="Documents" lede="Offer letters, payslips and certificates, sorted into folders and ready when a new job asks for them."
-      action={<Row><Button quiet icon="folder-plus" onPress={() => setNaming({ name: '' })}>New folder</Button><Button icon="plus" onPress={() => setForm(blank(picked?.id))}>Add a document</Button></Row>}>
-      {loading && !data ? <Notice loading>Loading your documents.</Notice> : error && !data ? <Notice error={error} onRetry={reload} /> : (
-        <Split sideWidth={300}
-          side={<>
-            <Card>
-              <Label>Folders</Label>
-              <View>
-                {row(null, 'All documents', docs.length, 'layers')}
-                {tops.map((f) => [row(f.id, f.name, docs.filter((d) => under(f.id).includes(d.folderId ?? '')).length, folder === f.id ? 'folder-minus' : 'folder'), ...inside(f.id).map((c) => row(c.id, c.name, docs.filter((d) => d.folderId === c.id).length, 'corner-down-right', true))])}
-                {docs.some((d) => !d.folderId) && row(NONE, 'In no folder', docs.filter((d) => !d.folderId).length, 'inbox')}
-              </View>
-              {naming && (
-                <Row style={styles.nowrap}>
-                  <Field accessibilityLabel="Folder name" value={naming.name} onChangeText={(name) => setNaming({ ...naming, name })} onSubmitEditing={saveFolder} maxLength={80} placeholder={naming.parentId ? 'Name of the folder inside' : 'Folder name'} autoFocus box={styles.flex} />
-                  <Button onPress={saveFolder}>Save</Button>
-                </Row>
-              )}
-              {picked && !naming && (
-                <Row>
-                  <Pill icon="edit-2" onPress={() => setNaming({ id: picked.id, name: picked.name })}>Rename</Pill>
-                  {!picked.parentId && <Pill icon="folder-plus" onPress={() => setNaming({ parentId: picked.id, name: '' })}>Folder inside</Pill>}
-                </Row>
-              )}
-              {picked && !naming && <RemoveAsk key={picked.id} what={`the folder ${picked.name}`} note="Its documents are kept and move out of the folder." onRemove={() => removeFolder(picked.id)} />}
-              {folders.length === 0 && !naming && <T size="xs" tone="soft">No folders yet. Make one for each kind of paper you keep.</T>}
-            </Card>
-            <Card>
-              <Row gap={6}><Icon name="lock" size={14} tone="soft" /><Label>{canUpload ? 'Files and links, only yours' : 'Names and links'}</Label></Row>
-              {canUpload
-                ? <T size="sm" tone="soft">Upload the file itself ({FILE_RULES.document.says}), add a link to where you keep it, or both. A file sits in your own private folder: nobody else can open it, and each time you open it we make an address that works for five minutes.</T>
-                : <T size="sm" tone="soft">Files are not switched on yet. For now a document is its name, a note and a link to where you keep the file. Only you see this list.</T>}
-              {canUpload && used && <View style={styles.used}><Progress value={used.bytes / used.max} /><T size="xs" tone="soft">{sizeText(used.bytes)} of {sizeText(used.max)} used{isLive ? '' : '. Guest mode: a file you pick stays in this tab.'}</T></View>}
-            </Card>
-          </>}>
-          {form && <DocForm key={form.id ?? 'new'} start={form} folders={folders} files={files} canUpload={canUpload} onFile={(row) => setFresh((all) => [...all, row])} onSave={saveDoc} onCancel={() => setForm(null)} />}
-          {problem && <Warn>{problem}</Warn>}
-          <Row style={styles.between}>
-            <View><T size="lg" bold>{title}</T><T size="xs" tone="soft">{shown.length} {shown.length === 1 ? 'document' : 'documents'}{kind ? `, ${DOC_KIND_NAME[kind].toLowerCase()} only` : ''}</T></View>
-            <Segmented options={SORTS} value={sort} onChange={setSort} />
-          </Row>
-          {kinds.length > 1 && <Row><Pill selected={!kind} onPress={() => setKind(null)}>Every kind</Pill>{kinds.map((k) => <Pill key={k} icon={KIND_ICON[k]} selected={kind === k} onPress={() => setKind(kind === k ? null : k)}>{DOC_KIND_NAME[k]}</Pill>)}</Row>}
-          {shown.length === 0 ? (
-            docs.length === 0
-              ? <Notice icon="folder" title="No documents yet." action={<Button icon="plus" onPress={() => setForm(blank(picked?.id))}>Add a document</Button>}>Add the first one: its name, what kind it is, and the file or a link to where it lives.</Notice>
-              : <Notice icon="inbox" title="Nothing here." action={<Button quiet onPress={() => { setFolder(null); setKind(null); }}>Show every document</Button>}>No document is in this folder with that kind.</Notice>
-          ) : (
-            <View style={styles.grid}>
-              {shown.map((d) => {
-                const where = folders.find((f) => f.id === d.folderId);
-                const company = work.companies.find((c) => c.id === d.companyId);
-                return (
-                  <Card key={d.id} style={styles.doc}>
-                    <Row style={styles.docHead} gap={Spacing.two + 2}>
-                      <View style={[styles.badge, { backgroundColor: KIND_TONE[d.kind] }]}><Icon name={KIND_ICON[d.kind]} size={16} color="#fff" /></View>
-                      <View style={styles.flex}><T bold numberOfLines={2}>{d.name}</T><T size="xs" tone="soft" numberOfLines={1}>{[DOC_KIND_NAME[d.kind], day(d.date), company?.name].filter(Boolean).join(' · ')}</T></View>
-                    </Row>
-                    {d.note !== '' && <T size="sm" tone="soft" numberOfLines={3}>{d.note}</T>}
-                    {d.tags.length > 0 && <Row>{d.tags.map((t) => <Pill key={t} icon="hash">{t}</Pill>)}</Row>}
-                    <View style={styles.grow} />
-                    <Row gap={6} style={styles.nowrap}><Icon name="folder" size={12} tone="soft" /><T size="xs" tone="soft" numberOfLines={1} style={styles.flex}>{where?.name ?? 'In no folder'}</T></Row>
-                    <Row>
-                      {d.fileId && <Pill icon="paperclip" label={`Open the file of ${d.name}`} onPress={async () => { setProblem(null); const said = await openFile(next.fileUrl, d.fileId!); if (said) setProblem(said); }}>{files.get(d.fileId) ? `Open file, ${sizeText(files.get(d.fileId)!.size)}` : 'Open file'}</Pill>}
-                      {d.link !== '' && <Outside href={d.link}>{d.fileId ? 'Link' : 'Open'}</Outside>}
-                      <View style={styles.grow} />
-                      <Drop bare hint={`Move ${d.name}`} width={240} label={<Pill icon="corner-up-right">Move</Pill>} menu={(close) => <>
-                        <MenuLabel>Move to</MenuLabel>
-                        {d.folderId && <MenuItem icon="inbox" onPress={() => { close(); moveDoc(d, ''); }}>No folder</MenuItem>}
-                        {folders.filter((f) => f.id !== d.folderId).map((f) => <MenuItem key={f.id} icon="folder" onPress={() => { close(); moveDoc(d, f.id); }}>{f.name}</MenuItem>)}
-                        {folders.length === 0 && <T size="xs" tone="soft" style={styles.menuNote}>Make a folder first.</T>}
-                      </>} />
-                      <Pill icon="edit-2" label={`Change ${d.name}`} onPress={() => setForm({ id: d.id, name: d.name, kind: d.kind, folderId: d.folderId ?? '', link: d.link, date: d.date, companyId: d.companyId ?? '', tags: d.tags.join(', '), note: d.note, fileId: d.fileId ?? '' })}>Edit</Pill>
-                    </Row>
-                    <RemoveAsk what={d.name} onRemove={() => removeDoc(d)} />
-                  </Card>
-                );
-              })}
+    <View ref={root} style={styles.page} {...({ dataSet: picking ? { picking: '' } : {} } as object)}>
+      <Screen title="Documents" lede={narrow ? 'Your papers, private and in one place.' : 'Offer letters, payslips, certificates and IDs. Private, in one place, ready when a new job asks for them.'}
+        action={<Row>
+          <Button quiet icon="folder-plus" onPress={() => setOpen({ what: 'folder', into })} disabled={!desk.data}>New folder</Button>
+          {uploadButton('Upload files', 'doc-files')}
+        </Row>}>
+        {desk.loading && !desk.data ? <Notice loading>Loading your documents.</Notice> : desk.error && !desk.data ? <Notice error={desk.error} onRetry={desk.reload} /> : (
+          <View style={styles.columns} {...({ dataSet: { canvas: '' } } as object)}>
+            {treeFits && <View style={styles.side} {...still}>
+              <Card pad={false} style={styles.treeCard}><Tree folders={folders} place={here} soon={soonCount} all={docs.length} count={(id) => { const deep = under(folders, id); return docs.filter((d) => deep.includes(d.folderId ?? '')).length; }} onGo={go} /></Card>
+              {space && <SpaceUsed space={space} note={guestNote} />}
+            </View>}
+            <View style={styles.main}>
+              <Row style={styles.bar} gap={Spacing.two + 2}>
+                <View style={[styles.crumbs, narrow && styles.whole]}><Crumbs folders={folders} place={ghost ? place : here} onGo={go} /></View>
+                {chosen.length > 0 || picking ? (
+                  // The path stays where it is, so things can still be dropped on it while they are picked.
+                  <Row gap={Spacing.two} style={[styles.picked, narrow && styles.whole, { backgroundColor: theme.backgroundSelected }]}>
+                    <IconButton icon="x" size={30} label="Clear the selection" onPress={() => { pick([]); setPicking(false); }} />
+                    <T size="sm" bold style={narrow && styles.flex} accessibilityLiveRegion="polite">{chosen.length} selected</T>
+                    {chosen.length < order.length && <Pill onPress={() => pick(order)}>Select all</Pill>}
+                    {chosen.length > 0 && actionsFor(chosen).filter((a) => /^(Move|Download|Remove|Details)/.test(a.label)).map((a) => (width < 1280 || panel || chosen.length === 1 ? <IconButton key={a.label} icon={a.icon} size={32} label={a.label} onPress={a.run} /> : <Button key={a.label} quiet danger={a.danger} icon={a.icon} onPress={a.run}>{a.label.replace(' the files', '')}</Button>))}
+                  </Row>
+                ) : (
+                  <>
+                  <View style={[styles.search, narrow && styles.searchNarrow]}>
+                    <View style={styles.searchIcon} pointerEvents="none"><Icon name="search" size={14} tone="soft" /></View>
+                    <Field accessibilityLabel={`Search in ${hereName}`} value={q} onChangeText={setQ} placeholder={narrow ? 'Search' : here && !here.startsWith('*') ? `Search in ${hereName}` : 'Search documents'} maxLength={80} style={styles.searchBox} onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') setQ(''); }} />
+                    {q !== '' && <View style={styles.searchClear}><IconButton icon="x" size={26} label="Clear the search" onPress={() => setQ('')} /></View>}
+                  </View>
+                  {kindsHere.length > 1 && <Drop icon="filter" width={210} hint={`Kind: ${kind ? DOC_KIND_NAME[kind] : 'every kind'}`} label={kind ? DOC_KIND_NAME[kind] : 'Every kind'} menu={(close) => <>
+                    <MenuItem selected={!kind} onPress={() => { setKind(null); close(); }}>Every kind</MenuItem>
+                    {kindsHere.map((k) => <MenuItem key={k} selected={kind === k} onPress={() => { setKind(k); setPicked([]); close(); }}>{DOC_KIND_NAME[k]}</MenuItem>)}
+                  </>} />}
+                  {docs.length > 1 && !narrow && <Drop icon="bar-chart-2" width={190} hint={`Order: ${sort}${flip ? ', turned round' : ''}`} label={ORDER[sort]} menu={(close) => <>
+                    {SORTS.map((s) => <MenuItem key={s} selected={sort === s} onPress={() => { setSort(s); setFlip(false); close(); }}>{ORDER[s]}</MenuItem>)}
+                    <MenuItem icon="repeat" onPress={() => { setFlip(!flip); close(); }}>Turn the order round</MenuItem>
+                  </>} />}
+                  {!narrow && <Segmented options={VIEWS} value={view} onChange={setView} icons={{ Grid: 'grid', List: 'list' }} compact />}
+                  <Drop bare hint="More for this page" width={230} label={<View style={styles.dots}><Icon name="more-horizontal" size={18} tone="soft" /></View>} menu={(close) => pageActions.map((a) => <MenuItem key={a.label} icon={a.icon} onPress={() => { close(); a.run(); }}>{a.label}</MenuItem>)} />
+                  </>
+                )}
+              </Row>
+
+              {empty && !here && !ghost && dropArea(narrow ? 'Add your first papers' : 'Drop your first papers here', starters.length ? 'We name and sort each one from its file, and you can change it. Or start with a folder below.' : 'Offer letters, payslips, certificates, IDs. Only you can open them.', <Icon name="upload-cloud" size={30} tone="soft" />)}
+
+              {(shownFolders.length > 0 || (starters.length > 0 && !ideasLast)) && <View style={styles.section}>
+                {starters.length > 0 && !ideasLast ? ideasHead(shownFolders.length ? 'Folders' : 'Folders to start with') : <Label>Folders</Label>}
+                <Shelf row={row} label="Folders" after={ideasLast || !starters.length ? undefined : starterItems}>{shownFolders.length ? shownFolders.map((f) => <FolderItem key={f.folder.id} info={f} hands={hands} row={row} />) : undefined}</Shelf>
+              </View>}
+
+              {sections.filter((s) => s.docs.length > 0).map((s, i) => <View key={s.title} style={styles.section}>
+                <Row style={styles.between}><Label>{finding ? `${things(s.docs.length)} found` : s.title}</Label></Row>
+                {row && !narrow && i === 0 && !(sections.length > 1 && !here) && here !== SOON && <ListHead sort={sort} flip={flip} onSort={(k) => { if (k === sort) setFlip(!flip); else { setSort(k); setFlip(false); } }} />}
+                <Shelf row={row} label={s.title}>{s.docs.map((d) => <DocItem key={d.id} doc={d} file={files.get(d.fileId ?? '')} where={s.where ? nameOf(d.folderId) : undefined} hands={hands} row={row} />)}</Shelf>
+              </View>)}
+
+              {empty && (ghost || (here && !here.startsWith('*'))) && dropArea(ghost ? ghost.name : `${hereName} is empty`, (ghost ?? starterOf(hereName))?.tip ?? 'Add files to it, or drag some here from another folder.', <FolderBadge name={hereName} size={52} starter={!!ghost} />)}
+              {empty && here === ALL && <Notice icon="layers" title="No files yet." action={uploadButton('Upload files', 'doc-all')}>Everything you add shows up here, whichever folder it is in.</Notice>}
+              {empty && here === SOON && <Notice icon="clock" title="Nothing runs out soon.">Set the day a passport, visa or certificate runs out in its details, and it shows up here three months before.</Notice>}
+              {finding && order.length === 0 && <Notice icon="search" title="Nothing found." action={<Button quiet onPress={() => { setQ(''); setKind(null); }}>Show everything here</Button>}>{q.trim() ? `No document or folder in ${hereName} matches “${q.trim()}”${kind ? ` with the kind ${DOC_KIND_NAME[kind]}` : ''}.` : `There is no ${DOC_KIND_NAME[kind!].toLowerCase()} in ${hereName}.`}</Notice>}
+
+              {ideasLast && starters.length > 0 && <View style={styles.section}>{ideasHead('More folders you may want')}<Shelf row={row} label="Folders" after={starterItems} /></View>}
+              {!treeFits && space && <SpaceUsed space={space} note={guestNote} />}
             </View>
-          )}
-        </Split>
-      )}
-    </Screen>
+            {panelFits && panel && <View style={styles.panel} {...still}><Card>{panel}</Card></View>}
+          </View>
+        )}
+      </Screen>
+
+      {hover && <View pointerEvents="none" style={[styles.over, { borderColor: '#ff5a1f' }]}><View style={[styles.overSays, { backgroundColor: theme.text }]}><Icon name="upload-cloud" size={16} color={theme.background} /><T size="sm" bold style={{ color: theme.background }}>Drop to add to {hoverName}</T></View></View>}
+      {said && <View {...({ dataSet: { rise: '' } } as object)} role={said.bad ? 'alert' : 'status'} style={[styles.said, up.items.length > 0 && (narrow ? styles.saidHigh : styles.saidLeft), { backgroundColor: theme.text }]}>
+        <Icon name={said.bad ? 'alert-triangle' : 'check'} size={15} color={theme.background} />
+        <T size="sm" style={[styles.saidText, { color: theme.background }]}>{said.text}</T>
+        {said.undo && <T size="sm" bold accessibilityRole="button" onPress={() => { desk.undo(); }} style={[styles.undo, { color: theme.background }]}>Undo</T>}
+        <T size="sm" accessibilityRole="button" accessibilityLabel="Close this message" onPress={() => setSaid(null)}><Icon name="x" size={14} color={theme.background} /></T>
+      </View>}
+      <TransferPanel up={up} desk={desk} narrow={narrow} />
+
+      <ActionMenu at={menu?.at ?? null} sheet={narrow} onClose={() => setMenu(null)} title={menu?.key ? (chosen.length > 1 && chosen.includes(menu.key) ? `${chosen.length} selected` : nameOfKey(menu.key)) : undefined} actions={menu ? (menu.key ? actionsFor(chosen.length > 1 && chosen.includes(menu.key) ? chosen : [menu.key]) : pageActions) : []} />
+      {!panelFits && panel && <Sheet open onClose={() => setDetails(null)} title="Details" icon="info" width={380}><View style={styles.sheetPad}>{panel}</View></Sheet>}
+      {open?.what === 'folder' && <NameWindow sheet={narrow} title={open.into && !open.into.startsWith('*') ? `New folder in ${nameOf(open.into)}` : 'New folder'} yes={open.moving ? 'Make it and move here' : 'Make folder'} placeholder="Like: Visa papers" onClose={() => setOpen(null)}
+        run={async (name) => { const one = await desk.newFolder(name, open.into); if (typeof one === 'string') return one; if (open.moving) { await desk.move(open.moving, one.id); pick([]); } else say(`Made ${one.name}.`); return null; }} />}
+      {open?.what === 'link' && <NameWindow sheet={narrow} link title="Add a link" yes="Add it" placeholder="Like: Reference letter" onClose={() => setOpen(null)}
+        run={async (name, link) => { try { await desk.addDoc({ name, link, kind: guessKind(name, hereName) }, open.into); say('Added.'); return null; } catch (e) { return lineOf(e); } }} />}
+      {open?.what === 'move' && <MoveWindow sheet={narrow} title={open.keys.length === 1 ? `Move ${nameOfKey(open.keys[0])}` : `Move ${open.keys.length} to`} folders={folders} onClose={() => setOpen(null)}
+        from={fromOf(open.keys)} problem={(to) => desk.cannotMove(open.keys, to)} onMove={(to) => { desk.move(open.keys, to); pick([]); }} onNew={() => setOpen({ what: 'folder', into: '', moving: open.keys })} />}
+      {open?.what === 'remove' && <Ask sheet={narrow} title={asked.length === 1 ? `Remove ${nameOfKey(asked[0])}?` : `Remove ${askedFolders.length === 0 ? things(asked.length) : askedDocs.length === 0 ? things(asked.length, 'folder') : `these ${asked.length}`}?`} yes="Remove" busyText="Removing."
+        text={[askedDocs.some((d) => d.fileId) && (askedDocs.length === 1 ? 'The file is deleted for good. This cannot be undone.' : `${things(askedDocs.length)} ${askedDocs.length === 1 ? 'is' : 'are'} deleted for good. This cannot be undone.`), askedDocs.length > 0 && !askedDocs.some((d) => d.fileId) && 'Only our note of it goes. What it links to stays where it is.', askedFolders.length > 0 && `${askedFolders.length === 1 ? 'The folder goes' : 'The folders go'}. What is inside is kept and moves up one step.`].filter(Boolean).join(' ')}
+        run={() => desk.remove(asked)} onClose={() => { setOpen(null); }} />}
+      {looked && <QuickLook docs={lookList} id={looked.id} files={files} fileUrl={desk.repo.fileUrl} narrow={narrow} onGo={(id) => { setLook(id); if (!narrow) { pick([docKey(id)]); setAnchor(docKey(id)); } }} onClose={() => { setLook(null); if (Platform.OS === 'web') setTimeout(() => focusKey(docKey(looked.id)), 30); }} onDownload={(d) => { save([d]); }} onDetails={(d) => { setLook(null); setDetails(d.id); }} />}
+    </View>
   );
+
+  /** The one folder all of these are in, or a mark that fits none. */
+  function fromOf(keys: string[]) {
+    const all = new Set(keys.map((k) => (isFolder(k) ? folders.find((f) => f.id === idOfKey(k))?.parentId : docOf(k)?.folderId) ?? ''));
+    return all.size === 1 ? [...all][0] : '*many';
+  }
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  grow: { flex: 1 },
-  nowrap: { flexWrap: 'nowrap' },
-  between: { justifyContent: 'space-between', gap: Spacing.three },
-  folder: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7, paddingHorizontal: Spacing.two, borderRadius: 10 },
-  deep: { marginLeft: Spacing.three },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  doc: { flexGrow: 1, flexBasis: 260, maxWidth: 420 },
-  docHead: { flexWrap: 'nowrap', alignItems: 'flex-start' },
-  badge: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  menuNote: { padding: Spacing.two + 2 },
-  fileBox: { gap: Spacing.two },
-  fileRow: { flexWrap: 'wrap', alignItems: 'center' },
-  used: { gap: 4 },
+  page: { flex: 1, minHeight: 0 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three + 4 },
+  side: { width: 226, gap: Spacing.two + 4 },
+  treeCard: { padding: 6 },
+  main: { flex: 1, minWidth: 0, gap: Spacing.three + 4, minHeight: 480, paddingBottom: Spacing.five },
+  panel: { width: 292 },
+  bar: { minHeight: 46, alignItems: 'center' },
+  picked: { borderRadius: 14, paddingHorizontal: Spacing.two, paddingVertical: 4, minHeight: 42 },
+  crumbs: { flexGrow: 1, flexShrink: 1, minWidth: 140 },
+  whole: { flexBasis: '100%' },
+  search: { width: 200, justifyContent: 'center' },
+  searchNarrow: { flexGrow: 1, width: 150 },
+  searchIcon: { position: 'absolute', left: 12, zIndex: 1 },
+  searchBox: { paddingLeft: 34, paddingRight: 32, paddingVertical: 7, borderRadius: 999, fontSize: 13 },
+  searchClear: { position: 'absolute', right: 6 },
+  dots: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  section: { gap: Spacing.two + 4 },
+  between: { justifyContent: 'space-between' },
+  drop: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 20, alignItems: 'center', gap: Spacing.two + 2, paddingVertical: 28, paddingHorizontal: Spacing.four },
+  dropNarrow: { paddingVertical: Spacing.four },
+  dropRow: { justifyContent: 'center', paddingVertical: 4 },
+  tip: { maxWidth: 440 },
+  center: { textAlign: 'center' },
+  over: { ...StyleSheet.absoluteFill, margin: 8, borderWidth: 2, borderStyle: 'dashed', borderRadius: 18, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: Spacing.four, zIndex: 35 },
+  overSays: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 999, paddingVertical: 10, paddingHorizontal: Spacing.three + 4 },
+  said: { position: 'absolute', bottom: Spacing.three, alignSelf: 'center', maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, borderRadius: 14, paddingVertical: 10, paddingHorizontal: Spacing.three, zIndex: 32 },
+  saidLeft: { alignSelf: 'flex-start', left: Spacing.three, maxWidth: '50%' },
+  saidHigh: { bottom: undefined, top: Spacing.two },
+  saidText: { flexShrink: 1 },
+  undo: { textDecorationLine: 'underline' },
+  sheetPad: { flex: 1, padding: Spacing.three, ...({ overflowY: 'auto' } as object) },
 });

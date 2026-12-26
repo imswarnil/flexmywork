@@ -1,0 +1,13 @@
+{
+  "about": "The one place where our prices are written. The site and the app read them here. They are only shown: what a person pays is the price of the product in the Dodo dashboard, so change both. The limits are enforced by services/app/src/plan-limits.mjs, and a test there fails when the two differ. When Pro can be bought, set open to true.",
+  "open": false,
+  "plan": "Pro",
+  "prices": {
+    "monthly": { "usd": 9, "inr": 399 },
+    "yearly": { "usd": 84, "inr": 3499 }
+  },
+  "limits": {
+    "free": { "resumes": 1, "imports": 1, "fileMB": 50, "dreamRoles": 3, "siteQuestions": 20, "claudeCalls": 20 },
+    "pro": { "resumes": 20, "imports": 20, "fileMB": 2048, "dreamRoles": 20, "siteQuestions": 500, "claudeCalls": 2000 }
+  }
+}

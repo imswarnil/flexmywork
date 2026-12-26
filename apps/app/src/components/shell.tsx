@@ -33,7 +33,7 @@ export function ago(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined });
 }
 
-const NOTE_ICON: Record<string, IconName> = { support: 'message-square', match: 'briefcase', dream: 'star', plan: 'map', resume: 'file-text', welcome: 'smile', system: 'info' };
+const NOTE_ICON: Record<string, IconName> = { support: 'message-square', talk: 'mail', match: 'briefcase', dream: 'star', plan: 'map', resume: 'file-text', welcome: 'smile', system: 'info' };
 const round = (name: Appearance): IconName => (name === 'system' ? 'monitor' : name === 'light' ? 'sun' : 'moon');
 const APPEARANCE_NAME: Record<Appearance, string> = { system: 'Same as this device', light: 'Light', dark: 'Dark' };
 

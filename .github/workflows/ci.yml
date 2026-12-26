@@ -37,6 +37,8 @@ jobs:
         run: pnpm --filter @flexmywork/admin-api test
       - name: App API tests
         run: pnpm --filter @flexmywork/app-api test
+      - name: Billing tests
+        run: pnpm --filter @flexmywork/billing-api test
       - name: App type check
         run: pnpm --filter @flexmywork/app typecheck
       - name: App tests

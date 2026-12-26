@@ -33,7 +33,7 @@ test("a person who never saved a site has sensible choices and a preview", async
   const got = await call("GET", "/api/site");
   assert.equal(got.status, 200);
   assert.deepEqual([got.site.handle, got.site.published, got.site.theme, got.site.sections.experience, got.site.sections.log], ["", false, "paper", { show: true, items: "all" }, { show: false, items: [] }]);
-  assert.deepEqual(got.themes, ["paper", "ink", "mono", "serif", "bold", "grid"]);
+  assert.deepEqual(got.themes, ["paper", "ink", "mono", "serif", "bold", "grid", "side", "poster"]);
   assert.deepEqual([got.preview.name, got.preview.experience.length, got.preview.entries], ["Ada L.", 2, []]);
   assert.equal((await call("POST", "/api/site-publish", { published: true })).status, 422, "no handle yet");
 });
@@ -73,14 +73,14 @@ test("the published page holds only what was chosen, and never what is private o
   const got = await page("ADA-L");
   assert.equal(got.status, 200);
   const p = got.page;
-  assert.deepEqual(Object.keys(p).sort(), ["about", "entries", "experience", "handle", "headline", "links", "name", "place", "projects", "publishedAt", "skills", "theme"]);
+  assert.deepEqual(Object.keys(p).sort(), ["about", "accent", "certificates", "contact", "education", "entries", "experience", "find", "font", "handle", "headline", "links", "name", "order", "place", "projects", "publishedAt", "skills", "theme"]);
   assert.deepEqual([p.handle, p.theme, p.name, p.place], ["ada-l", "ink", "Ada L.", "Pune"]);
   assert.equal(p.headline, "Engineer at a global freight firm", "a confidential name is replaced inside text too");
   assert.deepEqual(p.links, ["https://example.com/ada", "github.com/ada-example"], "web addresses only: no mailto, no email address, no phone, no script, nothing with a quote in it");
   assert.equal(p.about, "I build things.\nWrite to or .");
   assert.deepEqual(p.experience.map((c) => [c.company, c.role, c.start, c.projects.map((x) => x.name)]), [["Northwind Labs", "Senior Engineer", "2022-01", ["Settlement job"]], ["a global freight firm", "Engineer", "2019-03", ["a project at a global freight firm"]]]);
   assert.deepEqual(p.experience[1].projects[0], { name: "a project at a global freight firm", about: "Tracking for a global freight firm carriers.", tech: [], links: [] });
-  assert.deepEqual(p.projects, [{ name: "Bird feeder cam", about: "Counts birds.", tech: [], links: [] }]);
+  assert.deepEqual(p.projects, [{ name: "Bird feeder cam", about: "Counts birds.", tech: [], links: [], slug: "bird-feeder-cam" }]);
   assert.deepEqual(p.skills, [{ name: "Go", level: "advanced", icon: "go" }]);
   assert.deepEqual(p.entries, [{ date: shipped.date, text: "Rebuilt the settlement job. Ask me at .", kind: "shipped", tags: ["speed"], skills: ["Go"], project: "Settlement job" }], "the private one and the confidential one are not there");
   for (const leak of ["Acme", "Vault", "Salary", "@", ADA, "USER#", shipped.id, open.id, "example.com/pr", '"sub"', "mailto", "5550100", "javascript", "onmouseover", "data:"]) assert.ok(!got.text.includes(leak), leak);

@@ -13,7 +13,7 @@ import { useWork } from '@/data/work';
 import { useLive } from '@/lib/session';
 
 const open = (entries: Entry[], projectId: (e: Entry) => string | undefined): SrcEntry[] =>
-  entries.filter((e) => !e.sensitive).map((e) => ({ id: e.id, date: isoDay(e.daysAgo), text: e.text, kind: e.kind, projectId: projectId(e), tags: e.tags, skills: e.skills ?? [] }));
+  entries.filter((e) => !e.sensitive).map((e) => ({ id: e.id, date: e.span ? '' : isoDay(e.daysAgo), text: e.text, kind: e.kind, projectId: projectId(e), companyId: e.companyId, tags: e.tags, skills: e.skills ?? [] }));
 
 export function useSource(): Source {
   const live = useLive();
@@ -27,7 +27,7 @@ export function useSource(): Source {
         companies: work.companies.map((c) => ({ id: c.id, name: publicName(c), role: c.role, start: c.start, end: c.end, place: c.place, industry: c.industry, confidential: c.confidential })),
         // The richer fields are read when the API has them. Pictures are left out: a resume prints none.
         projects: work.projects.map((p) => ({ id: p.id, name: p.name, companyId: p.companyId || undefined, about: p.about, links: p.links, tech: p.tech, role: p.role, start: p.start, end: p.end, summary: p.summary, highlights: [...(p.highlights ?? []), ...(p.outcome?.trim() ? [p.outcome.trim()] : [])] })),
-        education: profile.education ?? [],
+        education: profile.education ?? [], languages: profile.languages ?? [], certificates: profile.certificates ?? [],
         skills: work.skills.filter((s) => s.level || !s.wantToLearn).map((s) => s.name),
         skillRows: work.skills.filter((s) => s.level || !s.wantToLearn).map((s) => ({ id: s.id, name: s.name, level: s.level })),
         entries: open(entries, (e) => e.projectId), privateCount,
@@ -42,7 +42,7 @@ export function useSource(): Source {
       companies,
       projects: PROJECT_INFO.filter((p) => p.name !== 'Learning').map((p) => ({ id: slug(p.name), name: p.name, companyId: p.type === 'Side project' ? undefined : slug(p.company), about: p.what, links: p.links.filter((l) => l.includes('.')), tech: p.tech })),
       skills: PROFILE.skills,
-      education: profile.education ?? [],
+      education: profile.education ?? [], languages: profile.languages ?? [], certificates: profile.certificates ?? [],
       skillRows: PROFILE.skills.map((name) => ({ id: slug(name), name })),
       entries: open(entries, (e) => (e.project ? slug(e.project) : undefined)), privateCount,
     };
@@ -50,7 +50,7 @@ export function useSource(): Source {
 }
 
 /** The sample person's resume, as the editor's document. Lines that came from a log entry keep the day of that entry. */
-export function sampleDocs(source: Source): Doc[] {
+export function sampleDocs(source: Pick<Source, 'entries'>): Doc[] {
   const day = (id?: string) => { const e = id ? source.entries.find((x) => x.id === id) : undefined; return e ? { id: e.id, date: e.date } : undefined; };
   const line = (l: { text: string; from?: string }) => bullet(l.text, day(l.from));
   const sections: Sec[] = RESUME.sections.map((s) => {
@@ -68,6 +68,6 @@ export function sampleDocs(source: Source): Doc[] {
     if (kind === 'custom' || kind === 'achievements') sec.column = 'side';
     return sec;
   });
-  const general: Doc = { id: newId('r'), name: 'General resume', updatedAt: Date.now(), design: designFor('modern'), header: { name: RESUME.name, title: RESUME.title, contact: RESUME.contact.map((c) => bullet(c.text)) }, sections };
+  const general: Doc = { id: newId('r'), name: 'General resume', updatedAt: Date.now(), design: designFor('modern'), v: 2, header: { name: RESUME.name, title: RESUME.title, contact: RESUME.contact.map((c) => bullet(c.text)) }, sections };
   return [general];
 }

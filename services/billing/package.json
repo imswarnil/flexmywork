@@ -1,0 +1,20 @@
+{
+  "name": "@flexmywork/billing-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Payments: checkout, the customer portal and the webhook of Dodo Payments. The only function that holds the payment key.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "local": "node test/local.mjs",
+    "pack": "node pack.mjs"
+  },
+  "dependencies": {
+    "dodopayments": "2.68.0"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0",
+    "standardwebhooks": "1.0.0"
+  }
+}

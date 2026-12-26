@@ -9,21 +9,24 @@
 //
 // Until the person presses Allow: PostHog only, no cookie and nothing stored in the browser (the
 // visitor id lives in memory and is new on every load). After Allow: the id is remembered, so one
-// person counts once, and Google Analytics is loaded too. Without a yes, Google gets nothing.
+// person counts once, Google Analytics is loaded too, and the steps of the visit are kept with the
+// person's email address on our side (signals.ts). Without a yes, Google gets nothing and no steps are kept.
 // The two values below are public identifiers, the same ones the public site uses; not secrets.
 // If what is collected changes, change the privacy page on the public site too.
 import { Platform } from 'react-native';
 
 import { config } from './config';
+import { actionDone, finishForgetting, forgetMe, pageSeen, watchTab } from './signals';
 
 const POSTHOG_KEY = 'phc_oQ5a9VTZgzd4NoADLdQDXPhogjis2kAHhVVCnzJq6q7p';
 const POSTHOG_URL = 'https://us.i.posthog.com/i/v0/e/';
 const GA_ID = 'G-F728YY46JH';
-const KEY = 'fmw-analytics';      // 'yes' | 'no'
+// A new name since December 2026: the question now covers more. An old "no" is still a no; an old "yes" is asked again.
+const KEY = 'fmw-consent', OLD_KEY = 'fmw-analytics';      // 'yes' | 'no'
 const WHO = 'fmw-analytics-id';   // kept only after a yes
 
 /** The pages of the app. A page view carries one of these, never the address itself. */
-export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/dream', '/prepare', '/website'] as const;
+export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/plan-billing', '/dream', '/prepare', '/website', '/inbox'] as const;
 export type RouteName = (typeof ROUTES)[number] | 'other';
 type Mode = 'guest' | 'account' | 'sample';
 
@@ -74,6 +77,11 @@ export type Events = {
   resume_printed: undefined;
   website_handle_saved: undefined;
   website_published: { published: boolean };
+  // The chat on the public page: that it was set up or used, never a question, an answer or who wrote.
+  website_chat_changed: { ask: boolean; write: boolean };
+  website_answer_saved: { is_new: boolean };
+  website_talk_answered: undefined;
+  website_talk_state: { state: 'open' | 'closed' | 'blocked' | 'reported' | 'removed' };
   resume_applied: { profile: boolean; companies: number; projects: number; skills: number };
   // Documents: names, notes, links and files in folders.
   folder_saved: { is_new: boolean };
@@ -127,11 +135,15 @@ export const analyticsOn = () =>
   Platform.OS === 'web' && process.env.NODE_ENV === 'production' && typeof location !== 'undefined' && location.hostname === config.analyticsHost;
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
-export const choice = (): 'yes' | 'no' | null => { const c = analyticsOn() ? read(KEY) : null; return c === 'yes' || c === 'no' ? c : null; };
+export const choice = (): 'yes' | 'no' | null => {
+  if (!analyticsOn()) return null;
+  const c = read(KEY);
+  return c === 'yes' || c === 'no' ? c : read(OLD_KEY) === 'no' ? 'no' : null;
+};
 
 const newId = () => { try { return crypto.randomUUID(); } catch { return `${Date.now()}-${Math.random().toString(16).slice(2)}`; } };
 let memoryId: string | null = null;
-/** A random id for this visit. Remembered only after a yes; it is never tied to the account. */
+/** A random id for PostHog. Remembered only after a yes; it is never tied to the account. */
 function visitor(): string {
   if (choice() === 'yes') {
     let id = read(WHO);
@@ -144,6 +156,16 @@ function visitor(): string {
 /** The page without its query or fragment, which could hold something a person typed. */
 const page = () => location.origin + location.pathname;
 
+const googleOff = (off: boolean) => { (window as unknown as Record<string, boolean>)[`ga-disable-${GA_ID}`] = off; };
+/** What was left in this browser after an earlier yes: the remembered id and Google's cookies. */
+function clearTheirs() {
+  try { localStorage.removeItem(WHO); } catch { /* storage is off */ }
+  const host = location.hostname;
+  for (const c of document.cookie.split('; ')) {
+    const name = c.split('=')[0];
+    if (/^_ga/.test(name)) for (const d of ['', host, `.${host}`, `.${host.split('.').slice(-2).join('.')}`]) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${d ? `; domain=${d}` : ''}`;
+  }
+}
 function loadGoogle() {
   if (window.gtag) return;
   window.dataLayer = window.dataLayer || [];
@@ -169,21 +191,29 @@ export function track<N extends EventName>(name: N, ...details: Events[N] extend
       }),
     }).catch(() => {});
   } catch { /* counting must never break the app */ }
+  if (choice() !== 'yes') return;
+  if (name === 'page_viewed' && props.mode === 'account') pageSeen(String(props.route));
+  else if (name === 'account_deleted') forgetMe();
+  else if (name !== 'website_published' || props.published) actionDone(name);
   window.gtag?.('event', name, { ...props, page_location: page() });
 }
 
 /** Call once when the app opens: loads Google Analytics if the person said yes earlier. */
 export function startAnalytics() {
-  if (analyticsOn() && choice() === 'yes') loadGoogle();
+  if (!analyticsOn()) return;
+  if (choice() === 'yes') loadGoogle(); else clearTheirs();
+  watchTab();
+  void finishForgetting();
 }
 
 export function decide(yes: boolean) {
   if (!analyticsOn()) return;
   try {
     localStorage.setItem(KEY, yes ? 'yes' : 'no');
-    if (!yes) localStorage.removeItem(WHO);
+    localStorage.removeItem(OLD_KEY);
   } catch { /* asked again next time */ }
-  if (yes) loadGoogle();
+  googleOff(!yes);
+  if (yes) { loadGoogle(); pageSeen(routeName(location.pathname)); } else { forgetMe(); clearTheirs(); }
   track('analytics_choice', { allowed: yes });
 }
 

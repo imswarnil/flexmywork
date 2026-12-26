@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "description": "The shapes of Flexmywork's data, shared by the app, the admin panel and the API.",
-  "exports": { ".": "./src/model.ts" }
+  "exports": { ".": "./src/model.ts", "./pricing.json": "./pricing.json" }
 }

@@ -1,10 +1,12 @@
 // The plain facts about Flexmywork, kept in one place. The homepage questions (Faq.astro), their FAQPage
 // data, the Organization and SoftwareApplication data (Base.astro) and the two files for AI assistants
 // (pages/llms.txt.ts, pages/llms-full.txt.ts) are all built from this file, so they cannot drift apart.
+import { OPEN, PRICE_LINE } from './pricing';
+
 export const ABOUT = 'Flexmywork is a work log. You write down what you really did, a line a day. It reads your log as its memory of you and builds resumes and learning plans and finds your documents from it. It never invents.';
 export const WHO = 'Anyone with a job who has to describe their work later: in a resume, a performance review, a promotion case or an interview.';
 export const STATUS = 'Not open yet. Today the site is a waitlist. The first version opens on 1 January 2027 with the work log. Resumes built from the log come after launch.';
-export const PRICING = 'Open source. The code is free to host yourself. A paid hosted version is planned. No price has been published.';
+export const PRICING = `Free for the whole work log, with export. A Pro plan raises the limits on resumes, space and dream roles. ${PRICE_LINE}${OPEN ? '' : ' Pro is not on sale yet: it opens after launch.'} The code is open source and free to host yourself.`;
 export const REPO = 'https://github.com/imswarnil/flexmywork';
 export const EMAIL = 'admin@flexmywork.com';
 
@@ -15,7 +17,7 @@ export const faqs: { q: string; a: string }[] = [
   { q: 'Does Flexmywork make things up?', a: 'No. We match a job description against entries you wrote. If you never did something, it is not in your log and it does not go in your resume.' },
   { q: 'What can I keep in it?', a: 'Daily work notes, things you learned, projects, and documents such as offer letters, payslips, certificates and appraisals, so you can find them in seconds.' },
   { q: 'Can it tell me what to study for a role?', a: 'That is the plan. Given a target role or company, it compares what the role asks for with what your log shows you have done, and points at the gaps.' },
-  { q: 'Is Flexmywork free?', a: 'The code is free to host yourself. A paid hosted version is planned for people who do not want to run it. No price has been published yet.' },
+  { q: 'Is Flexmywork free?', a: `The whole work log is free, with no limit on how much you write, and so is export. A Pro plan adds more resumes, more space and more dream roles. ${PRICE_LINE}${OPEN ? '' : ' Pro opens after launch, so nobody can buy it yet.'} The code is also free to host yourself.` },
   { q: 'Is Flexmywork open source?', a: 'Yes. The code is public on GitHub under the MIT licence, and you can host it yourself. The Flexmywork name and logo are not part of that licence.' },
   { q: 'When does it open?', a: 'The first version opens on 1 January 2027 with the work log. Resumes built from your log come after that. Join the waitlist on this page and we will email you the day it opens.' },
 ];

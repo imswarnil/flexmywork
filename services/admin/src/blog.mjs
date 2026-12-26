@@ -6,6 +6,7 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, DeleteCommand, GetCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { esc } from "../../api/src/emails/layout.mjs";
+import { fenced, videoOf, columnsOf, pick, LINE_LINK, COLOURS, ALIGNS, SPACES } from "../../api/src/emails/md.mjs";
 import { storePicture, PICTURE_TYPES } from "./manage.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
@@ -14,7 +15,14 @@ const MAX_POST = 60 * 1024;
 const SLUG_RE = /^[a-z0-9-]{3,80}$/, DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MEDIA_RE = /^https:\/\/flexmywork\.com\/media\/[A-Za-z0-9][A-Za-z0-9/_.-]*$/;
 const RESERVED = ["index"];   // /blog/index is the list of posts
-const NO_TOKEN = "Published posts appear on the site by themselves within half an hour.";
+const NOTE = "Published posts appear on the site by themselves, usually within 40 minutes.";
+// The site looks for changed posts by itself at these minutes of each hour (the schedule in deploy-web.yml),
+// and a build takes a few minutes. GitHub may start a run late, so this is what we expect, not a promise.
+const CHECK_MINUTES = [7, 37], BUILD_MINUTES = 8;
+export function rebuildInfo(lastAt, now = Date.now()) {
+  const hour = Math.floor(now / 3600000) * 3600000, next = [...CHECK_MINUTES, CHECK_MINUTES[0] + 60].map((m) => hour + m * 60000).find((t) => t > now);
+  return { ready: !!process.env.GITHUB_DISPATCH_TOKEN, auto: true, everyMinutes: 30, nextAt: new Date(next).toISOString(), expectedBy: new Date(next + BUILD_MINUTES * 60000).toISOString(), lastAt: lastAt || null, note: NOTE };
+}
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 
@@ -22,7 +30,7 @@ const json = (statusCode, obj) => ({ statusCode, headers: { "content-type": "app
 const bad = (error) => json(400, { ok: false, error });
 const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const media = (url) => MEDIA_RE.test(url) && !url.includes("..");
-const picture = (url) => media(String(url).replace(/#wide$/, ""));   // a picture in the text may ask to be shown wide
+const picture = (url) => media(String(url).replace(/#(wide|full)$/, ""));   // a picture in the text may ask to be shown wide, or across the page
 const key = (slug) => `#post#${slug}`;
 const row = async (k) => (await db.send(new GetCommand({ TableName: TABLE, Key: { email: k } }))).Item;
 const slugFrom = (title) => title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
@@ -52,6 +60,8 @@ function bodyProblem(body) {
   for (const m of text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) if (!picture(m[1])) return "Pictures in a post must be uploaded here first (flexmywork.com/media/).";
   for (const m of text.matchAll(/\]\(\s*<?([^)\s>]*)/g)) if (!/^(https:\/\/|mailto:|\/(?!\/)|#)/i.test(m[1])) return "Links must start with https://, mailto:, / or #.";
   if (/^ {0,3}\[[^\]]+\]:/m.test(text)) return "Write links as [words](address).";
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) { const f = fenced(lines, i); if (!f) continue; if (f.name === "video" && !videoOf(f.lines)) return "A video needs a YouTube address on its first line."; i = f.next - 1; }
   if (/<[a-zA-Z\/!?]/.test(text)) return "Write the post in Markdown, without HTML tags. Put code between backticks.";
   return "";
 }
@@ -98,7 +108,7 @@ export async function postLive(body) {
 /** `site: true` adds the posts the live site shows (`sitePosts`), without their text. */
 export async function postList({ site: withSite = false } = {}) {
   const [posts, meta, live] = await Promise.all([postRows(), row("#posts"), withSite ? sitePosts() : undefined]);
-  return json(200, { ok: true, posts, rebuild: { ready: !!process.env.GITHUB_DISPATCH_TOKEN, lastAt: meta?.rebuildAt || null },
+  return json(200, { ok: true, posts, rebuild: rebuildInfo(meta?.rebuildAt),
     ...(withSite ? { sitePosts: live && live.map(({ body, ...p }) => p) } : {}) });
 }
 
@@ -164,7 +174,7 @@ export async function postImport(body) {
   // what the console would refuse on a save is said now, and the post is kept as a draft until it is put right
   const title = clean(hit.title, 200), description = clean(hit.description, 400), tag = clean(hit.tag, 30) || "Notes";
   const date = DATE_RE.test(hit.date) ? hit.date : new Date().toISOString().slice(0, 10);
-  const problem = title.length < 3 || title.length > 90 ? "The title needs 3 to 90 characters." : description.length < 60 || description.length > 165 ? `The description needs 60 to 165 characters. It has ${description.length}.`
+  const problem = title.length < 7 || title.length > 57 ? "The title needs 7 to 57 characters." : description.length < 80 || description.length > 165 ? `The description needs 80 to 165 characters. It has ${description.length}.`
     : Buffer.byteLength(text) > MAX_POST ? "The post is too long (60 KB at most)." : bodyProblem(text);
   if (problem) notes.push("Before it can be saved again: " + problem);
   const status = notes.length ? "draft" : "published", now = new Date().toISOString();
@@ -182,8 +192,10 @@ export async function postImport(body) {
 // from the title. `from` (optional) is the address a draft had before, to give it a new one.
 export async function postWrite(body) {
   const title = clean(body.title, 200), description = clean(body.description, 400), tag = clean(body.tag, 30) || "Notes";
+  // scripts/check-site.mjs lets a page title be 20 to 70 characters, and the site adds " · Flexmywork"
+  if (body.status === "published" && (title.length < 7 || title.length > 57)) return bad("The title needs 7 to 57 characters before it can be published.");
   if (title.length < 3 || title.length > 90) return bad("The title needs 3 to 90 characters.");
-  if (description.length < 60 || description.length > 165) return bad(`The description needs 60 to 165 characters. It has ${description.length}.`);
+  if (description.length < 80 || description.length > 165) return bad(`The description needs 80 to 165 characters. It has ${description.length}.`);
   const date = body.date ? String(body.date) : new Date().toISOString().slice(0, 10);
   if (!DATE_RE.test(date) || Number.isNaN(Date.parse(date))) return bad("The date must look like 2027-01-31.");
   if (!["draft", "published"].includes(body.status)) return bad("A post is a draft or published.");
@@ -214,7 +226,7 @@ export async function postWrite(body) {
   }));
   if (old) await db.send(new DeleteCommand({ TableName: TABLE, Key: { email: key(from) } }));
   if (body.status === "published" || have?.status === "published") await published();
-  return json(200, { ok: true, post: shape(out.Attributes) });
+  return json(200, { ok: true, post: shape(out.Attributes), rebuild: rebuildInfo((await row("#posts"))?.rebuildAt) });
 }
 
 export async function postRemove(body) {
@@ -232,7 +244,7 @@ export async function postRemove(body) {
 const inline = (s) => {
   const code = [];
   return esc(s).replace(/`([^`]+)`/g, (_, c) => `\u0000${code.push(c) - 1}\u0000`)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => picture(src) ? `<img src="${src.replace(/#wide$/, "")}" alt="${alt}" loading="lazy" />` : alt)
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => picture(src) ? `<img src="${src.replace(/#(wide|full)$/, "")}" alt="${alt}" loading="lazy" />` : alt)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, url) => `<a href="${/^(https:\/\/|mailto:)/i.test(url) ? url : "#"}" target="_blank" rel="noopener noreferrer">${words}</a>`)
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
@@ -240,17 +252,19 @@ const inline = (s) => {
 };
 // A paragraph that is a block of its own: a picture (with the line under it as its caption), a gallery of
 // two or three, a button, a link as a card, or a table. Written by the console's writer (infra/admin/js/markdown.js).
-const PIC = /^!\[([^\]]*)\]\(([^)\s]+)\)$/, CAPTION = /^\*([^*]+)\*$/;
+const PIC = /^!\[([^\]]*)\]\(([^)\s]+)\)$/, LINKED = /^\[(!\[[^\]]*\]\([^)\s]+\))\]\((https:\/\/[^)\s"'<>]+|\/(?!\/)[^)\s"'<>]*)\)$/, CAPTION = /^\*([^*]+)\*$/;
 const BUTTON = /^\[\*\*([^\]*]+)\*\*\]\(((?:https:\/\/|\/(?!\/))[^)\s"'<>]*)\)$/, CARD = /^\[([^\]]+)\]\((https:\/\/[^)\s"'<>]+)\)$/;
 const TROW = /^\|.*\|$/, TSEP = /^\|(\s*:?-{1,}:?\s*\|)+$/;
 const cells = (line) => line.replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 function special(t) {
   const last = t[t.length - 1], cap = t.length > 1 && !PIC.test(last) ? last.match(CAPTION) : null, main = cap ? t.slice(0, -1) : t;
-  const pics = main.map((l) => l.match(PIC)), under = cap ? `<figcaption>${esc(cap[1])}</figcaption>` : "";
-  const img = (m) => `<img src="${m[2].replace(/#wide$/, "")}" alt="${esc(m[1])}" loading="lazy" />`;
-  if (pics.every((m) => m && picture(m[2])) && pics.length <= 3) return pics.length === 1 ? `<figure${/#wide$/.test(pics[0][2]) ? ' class="wide"' : ""}>${img(pics[0])}${under}</figure>` : `<figure class="gallery n${pics.length}"><div>${pics.map(img).join("")}</div>${under}</figure>`;
+  const link = main.length === 1 ? main[0].match(LINKED) : null;   // a picture that is a link
+  const pics = (link ? [link[1]] : main).map((l) => l.match(PIC)), under = cap ? `<figcaption>${esc(cap[1])}</figcaption>` : "";
+  const img = (m) => `<img src="${m[2].replace(/#(wide|full)$/, "")}" alt="${esc(m[1])}" loading="lazy" />`;
+  const size = pics[0]?.[2].match(/#(wide|full)$/)?.[1], out = (html) => (link ? `<a href="${/^https:/.test(link[2]) ? esc(link[2]) : "#"}" target="_blank" rel="noopener noreferrer">${html}</a>` : html);
+  if (pics.every((m) => m && picture(m[2])) && pics.length <= 3) return pics.length === 1 ? `<figure${size ? ` class="fig-${size}"` : ""}>${out(img(pics[0]))}${under}</figure>` : `<figure class="gallery n${pics.length}"><div>${pics.map(img).join("")}</div>${under}</figure>`;
   let m;
-  if (t.length === 1 && (m = t[0].match(BUTTON))) return `<p class="cta"><a href="${/^https:/.test(m[2]) ? esc(m[2]) : "#"}" target="_blank" rel="noopener noreferrer">${esc(m[1])}</a></p>`;
+  if (t.length === 1 && (m = t[0].match(BUTTON))) return `<p class="cta"><a class="btn" href="${/^https:/.test(m[2]) ? esc(m[2]) : "#"}" target="_blank" rel="noopener noreferrer">${esc(m[1])}</a></p>`;
   if (main.length === 1 && (m = main[0].match(CARD))) return `<a class="linkcard" href="${esc(m[2])}" target="_blank" rel="noopener noreferrer"><b>${esc(m[1])}</b>${cap ? `<span>${esc(cap[1])}</span>` : ""}<small>${esc(m[2].replace(/^https:\/\//, "").split(/[/?#]/)[0])}</small></a>`;
   if (t.length >= 2 && t.every((l) => TROW.test(l)) && TSEP.test(t[1])) {
     const n = cells(t[0]).length, row = (l, tag) => `<tr>${Array.from({ length: n }, (_, i) => `<${tag}>${inline(cells(l)[i] ?? "")}</${tag}>`).join("")}</tr>`;
@@ -258,7 +272,27 @@ function special(t) {
   }
   return "";
 }
-export function mdPage(text) {
+// The blocks with a start and an end (md.mjs reads them for emails). Colours and align are class names.
+function container({ name, words, lines }) {
+  const t = lines.map((l) => l.trim()).filter(Boolean), colour = (base) => ` is-${pick(words, COLOURS, base)}`, to = (base) => ` to-${pick(words, ALIGNS, base)}`;
+  if (name === "space") return `<div class="space space-${pick(words, SPACES, "medium")}" aria-hidden="true"></div>`;
+  if (name === "title") return t.length ? `<div class="title-band${colour("ink")}${to("left")}"><h2>${esc(t[0].replace(/^#{1,4}\s+/, ""))}</h2>${t.length > 1 ? `<p>${t.slice(1).map(esc).join("<br />")}</p>` : ""}</div>` : "";
+  if (name === "video") {
+    // Nothing is asked from YouTube until it is pressed: the site's script swaps the link for a player.
+    const v = videoOf(lines);
+    return v ? `<figure class="video" data-video="${v.id}" data-title="${esc(v.title)}"><a href="https://www.youtube-nocookie.com/embed/${v.id}" target="_blank" rel="noopener noreferrer">${v.cover && picture(v.cover.src) ? `<img src="${esc(v.cover.src)}" alt="${esc(v.cover.alt)}" loading="lazy" />` : ""}<span class="play" aria-hidden="true">&#9654;</span><span>${esc(v.title)}</span></a></figure>` : "";
+  }
+  if (name === "cols") return `<div class="cols">${columnsOf(lines).map((l) => `<div>${mdPage(l.join("\n"), true)}</div>`).join("")}</div>`;
+  if (name === "card") return `<div class="card${colour("plain")}">${mdPage(lines.join("\n"), true)}</div>`;
+  if (name === "button") {
+    const m = t.length === 1 && t[0].replace(/^\[\*\*([^\]*]+)\*\*\]/, "[$1]").match(/^\[([^\]]+)\]\((https:\/\/[^)\s"'<>]+|\/(?!\/)[^)\s"'<>]*)\)$/);
+    return m ? `<p class="cta${to("center")}"><a class="btn${colour("ink")}" href="${/^https:/.test(m[2]) ? esc(m[2]) : "#"}" target="_blank" rel="noopener noreferrer">${esc(m[1])}</a></p>` : "";
+  }
+  if (name === "social") { const links = t.map((l) => l.match(LINE_LINK)).filter(Boolean).slice(0, 8); return links.length ? `<p class="social${to("center")}">${links.map((m) => `<a href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">${esc(m[1])}</a>`).join(" ")}</p>` : ""; }
+  return "";
+}
+/** `nested`: the inside of a card or a column, where blocks do not start again. */
+export function mdPage(text, nested = false) {
   const out = [];
   let list = "", para = [], quote = [], fence = null;
   const flush = () => {
@@ -273,9 +307,14 @@ export function mdPage(text) {
     }
     if (list) { out.push(`</${list}>`); list = ""; }
   };
-  for (const raw of String(text ?? "").replace(/\u0000/g, "").split("\n")) {
-    const line = raw.trimEnd();
+  const lines = String(text ?? "").replace(/\u0000/g, "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i], line = raw.trimEnd();
     let m;
+    if (!nested && !fence && line.startsWith(":::")) {
+      const f = fenced(lines, i), html = f && container(f);
+      if (html) { flush(); out.push(html); i = f.next - 1; continue; }
+    }
     if (fence) { if (/^\s*```/.test(line)) { out.push(`<pre><code>${esc(fence.join("\n"))}</code></pre>`); fence = null; } else fence.push(raw); }
     else if (/^\s*```/.test(line)) { flush(); fence = []; }
     else if (!line.trim()) flush();
@@ -287,13 +326,18 @@ export function mdPage(text) {
       if (para.length || quote.length || (list && list !== kind)) flush();
       if (!list) { list = kind; out.push(`<${kind}>`); }
       out.push(`<li>${inline(m[2])}</li>`);
-    } else { if (list || quote.length) flush(); para.push(line); }
+    } else if (list && /^\s{2,}\S/.test(line)) out.push(out.pop().replace(/<\/li>$/, () => ` ${inline(line.trim())}</li>`));   // a list line that goes on, set in, on the next line
+    else { if (list || quote.length) flush(); para.push(line); }
   }
   if (fence) out.push(`<pre><code>${esc(fence.join("\n"))}</code></pre>`);
   flush();
   return out.join("\n");
 }
-const CSS = "body{margin:0;background:#f6f4ee;color:#4a4e57;font:17px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1,h2,h3,h4,strong{color:#14161a}h1{font-size:2.2rem;line-height:1.08;letter-spacing:-.03em;margin:0 0 1.2rem}h2{font-size:1.5rem;line-height:1.2;margin:2.2rem 0 0}h3,h4{font-size:1.15rem;margin:1.6rem 0 0}p,ul,ol,blockquote,pre{margin:1rem 0 0}img{display:block;max-width:100%;height:auto;border-radius:14px;margin:.5rem 0}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 1.5rem}a{color:#14161a;font-weight:600}blockquote{border-left:3px solid #ff5a1f;padding-left:1rem}blockquote p{margin:0}code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid #dedad0;border-radius:6px;padding:.1em .35em}pre{background:#14161a;color:#f6f4ee;border-radius:14px;padding:1rem;overflow:auto}pre code{background:none;border:0;padding:0;color:inherit}hr{border:0;border-top:1px solid #dedad0;margin:2rem 0}figure{margin:1.5rem 0 0}figcaption{margin-top:.4rem;font-size:.9rem;color:#6b6f78;text-align:center}figure.wide{margin-left:-1.25rem;margin-right:-1.25rem}figure.wide img{border-radius:0}.gallery div{display:grid;gap:.5rem;grid-template-columns:1fr 1fr}.gallery.n3 div{grid-template-columns:1fr 1fr 1fr}.gallery img{width:100%;height:100%;aspect-ratio:4/3;object-fit:cover;margin:0}.callout{margin:1.2rem 0 0;border-radius:14px;background:#fff3e6;padding:.9rem 1.1rem;color:#14161a}.callout b{font:700 .7rem ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:#ff5a1f}.callout p{margin:.25rem 0 0}.cta{text-align:center;margin-top:1.6rem}.cta a{display:inline-block;border-radius:99px;background:#14161a;color:#fff;padding:.8rem 1.7rem;text-decoration:none;font-weight:700}.linkcard{display:grid;gap:.2rem;margin:1.2rem 0 0;border:1px solid #dedad0;border-radius:14px;background:#fff;padding:.9rem 1.1rem;text-decoration:none}.linkcard b{color:#14161a}.linkcard span{font-weight:400;color:#4a4e57;font-size:.95rem}.linkcard small{font:.75rem ui-monospace,Menlo,monospace;color:#7b7f88}table{width:100%;border-collapse:collapse;margin:1.2rem 0 0;font-size:.95rem}th,td{border-bottom:1px solid #dedad0;padding:.5rem .6rem;text-align:left;vertical-align:top}th{color:#14161a;font-size:.85rem}";
+const CSS = "body{margin:0;background:#f6f4ee;color:#4a4e57;font:17px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1,h2,h3,h4,strong{color:#14161a}h1{font-size:2.2rem;line-height:1.08;letter-spacing:-.03em;margin:0 0 1.2rem}h2{font-size:1.5rem;line-height:1.2;margin:2.2rem 0 0}h3,h4{font-size:1.15rem;margin:1.6rem 0 0}p,ul,ol,blockquote,pre{margin:1rem 0 0}img{display:block;max-width:100%;height:auto;border-radius:14px;margin:.5rem 0}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 1.5rem}a{color:#14161a;font-weight:600}blockquote{border-left:3px solid #ff5a1f;padding-left:1rem}blockquote p{margin:0}code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid #dedad0;border-radius:6px;padding:.1em .35em}pre{background:#14161a;color:#f6f4ee;border-radius:14px;padding:1rem;overflow:auto}pre code{background:none;border:0;padding:0;color:inherit}hr{border:0;border-top:1px solid #dedad0;margin:2rem 0}figure{margin:1.5rem 0 0}figcaption{margin-top:.4rem;font-size:.9rem;color:#6b6f78;text-align:center}figure.fig-wide,figure.fig-full{margin-left:-1.25rem;margin-right:-1.25rem}figure.fig-wide img,figure.fig-full img{border-radius:0}.gallery div{display:grid;gap:.5rem;grid-template-columns:1fr 1fr}.gallery.n3 div{grid-template-columns:1fr 1fr 1fr}.gallery img{width:100%;height:100%;aspect-ratio:4/3;object-fit:cover;margin:0}.callout{margin:1.2rem 0 0;border-radius:14px;background:#fff3e6;padding:.9rem 1.1rem;color:#14161a}.callout b{font:700 .7rem ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:#ff5a1f}.callout p{margin:.25rem 0 0}.cta{text-align:center;margin-top:1.6rem}.cta a{display:inline-block;border-radius:99px;background:#14161a;color:#fff;padding:.8rem 1.7rem;text-decoration:none;font-weight:700}.linkcard{display:grid;gap:.2rem;margin:1.2rem 0 0;border:1px solid #dedad0;border-radius:14px;background:#fff;padding:.9rem 1.1rem;text-decoration:none}.linkcard b{color:#14161a}.linkcard span{font-weight:400;color:#4a4e57;font-size:.95rem}.linkcard small{font:.75rem ui-monospace,Menlo,monospace;color:#7b7f88}table{width:100%;border-collapse:collapse;margin:1.2rem 0 0;font-size:.95rem}th,td{border-bottom:1px solid #dedad0;padding:.5rem .6rem;text-align:left;vertical-align:top}th{color:#14161a;font-size:.85rem}"
+  + ".is-ink{background:#14161a;color:#fff}.is-accent{background:#ff5a1f;color:#14161a}.is-teal{background:#1fa59c;color:#14161a}.is-sun{background:#f2b705;color:#14161a}.is-paper{background:#fff3e6;color:#14161a}.is-plain{background:#fff;color:#14161a;border:1px solid #dedad0}.to-left{text-align:left}.to-center{text-align:center}.to-right{text-align:right}"
+  + ".cta .btn.is-accent,.cta .btn.is-teal,.cta .btn.is-sun,.cta .btn.is-paper,.cta .btn.is-plain{color:#14161a}.cta .btn.is-accent{background:#ff5a1f}.cta .btn.is-teal{background:#1fa59c}.cta .btn.is-sun{background:#f2b705}.cta .btn.is-paper{background:#fff3e6}.cta .btn.is-plain{background:#fff}.cta.to-left{text-align:left}.cta.to-right{text-align:right}"
+  + ".title-band{border-radius:18px;padding:1.8rem 1.5rem;margin:1.5rem 0 0}.title-band h2{margin:0;color:inherit;font-size:1.9rem;letter-spacing:-.03em}.title-band p{margin:.4rem 0 0}.card{border-radius:14px;padding:.3rem 1.2rem 1.2rem;margin:1.4rem 0 0}.card.is-ink :is(h2,h3,h4,strong,a){color:#fff}.cols{display:grid;gap:1.4rem;grid-template-columns:1fr 1fr;margin:.6rem 0 0}@media(max-width:560px){.cols{grid-template-columns:1fr}}.space-small{height:12px}.space-medium{height:28px}.space-large{height:56px}.social a{margin:0 .5rem}"
+  + ".video a{display:grid;gap:.6rem;border-radius:14px;overflow:hidden;background:#14161a;color:#fff;text-decoration:none;padding:1.2rem;text-align:center;justify-items:center}.video img{margin:0;width:100%}.video .play{display:grid;place-items:center;width:3.4rem;height:3.4rem;border-radius:99px;background:#ff5a1f;color:#14161a}";
 export async function postPreview(body) {
   const text = String(body.body ?? "");
   if (Buffer.byteLength(text) > MAX_POST) return bad("The post is too long (60 KB at most).");
@@ -306,12 +350,12 @@ export async function postPreview(body) {
 
 // ---- Rebuild the site now ----
 // Asks GitHub to run the site's deploy workflow, when a token for that is kept in this function's
-// settings (scripts/set-github-token.sh). Without one the workflow's own half-hourly check does it.
+// settings (scripts/set-github-token.sh). Without one the workflow's own half-hourly check does it, and we say when.
 // The token is never logged or returned.
 export async function siteRebuild() {
   const token = process.env.GITHUB_DISPATCH_TOKEN;
-  if (!token) return json(422, { ok: false, error: NO_TOKEN });
   const meta = await row("#posts");
+  if (!token) return json(200, { ok: true, asked: false, rebuild: rebuildInfo(meta?.rebuildAt) });   // nothing to set up: the site's own check does it
   if (meta?.rebuildAt && Date.now() - new Date(meta.rebuildAt).getTime() < 60000) return bad("A rebuild was asked for a moment ago. It takes a few minutes.");
   let status = 0;
   try {
@@ -328,5 +372,5 @@ export async function siteRebuild() {
   }
   const at = new Date().toISOString();
   await db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#posts" }, UpdateExpression: "SET rebuildAt = :t", ExpressionAttributeValues: { ":t": at } }));
-  return json(200, { ok: true, rebuild: { ready: true, lastAt: at } });
+  return json(200, { ok: true, asked: true, rebuild: rebuildInfo(at) });
 }

@@ -20,7 +20,8 @@ const bad = (error) => json(400, { ok: false, error });
 const pk = (id) => (typeof id === "string" && ID_RE.test(id) ? `USER#${id}` : null);
 const gone = (err) => err?.name === "ConditionalCheckFailedException";
 const shape = (t) => ({ id: String(t.pk).slice(5), email: t.email || "", status: ["open", "answered", "closed"].includes(t.status) ? t.status : "open", lastAt: t.lastAt || t.updatedAt || "", lastFrom: t.lastFrom === "team" ? "team" : "person",
-  unread: t.unreadForTeam === true, seen: t.unreadForPerson !== true, count: t.count || 0, createdAt: t.createdAt || "" });
+  unread: t.unreadForTeam === true, seen: t.unreadForPerson !== true, count: t.count || 0, createdAt: t.createdAt || "",
+  lastText: typeof t.lastText === "string" && t.lastTextAt && t.lastTextAt === t.lastAt ? t.lastText : null });   // null: not known without a look
 
 /** Every thread, newest first. */
 export async function threadRows() {
@@ -31,7 +32,23 @@ export async function threadRows() {
 export async function supportUnread() {
   try { return (await threadRows()).filter((t) => t.unread).length; } catch (err) { console.error("support count error", err?.name || "error"); return null; }
 }
-export const supportList = async () => json(200, { ok: true, threads: await threadRows() });
+// The last words of a thread, for the list. An answer from here leaves them on the thread (`lastText`, with the
+// time they belong to); when the person wrote since, only the newest message of that thread is read. At most
+// MAX_LOOKS threads are looked into, the newest ones; past that `lastText` is "".
+const PEEK = 120, MAX_LOOKS = 60;
+const peek = (t) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, PEEK);
+/** `names(addresses)` gives a Map of the names we know (users.mjs). */
+export async function supportList(names) {
+  const threads = await threadRows(), missing = threads.filter((t) => t.lastText === null && t.lastAt).slice(0, MAX_LOOKS), last = new Map();
+  for (let i = 0; i < missing.length; i += 12) await Promise.all(missing.slice(i, i + 12).map(async (t) => {
+    try {
+      const out = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: "pk = :p AND begins_with(sk, :m)", ExpressionAttributeValues: { ":p": pk(t.id), ":m": "MSG#" }, ScanIndexForward: false, Limit: 1 }));
+      last.set(t.id, peek(out.Items?.[0]?.text));
+    } catch (err) { console.error("support peek error", err?.name || "error"); }
+  }));
+  const known = names ? await names(threads.map((t) => t.email)) : new Map();
+  return json(200, { ok: true, threads: threads.map((t) => ({ ...t, name: known.get(t.email.toLowerCase()) || "", lastText: t.lastText ?? last.get(t.id) ?? "" })) });
+}
 
 async function messages(key) {
   const out = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: "pk = :p AND begins_with(sk, :m)", ExpressionAttributeValues: { ":p": key, ":m": "MSG#" }, ScanIndexForward: false, Limit: MAX_MESSAGES }));
@@ -46,7 +63,8 @@ export async function supportThread(body) {
   if (!key) return bad("Unknown thread.");
   try {
     const thread = await change(key, "SET unreadForTeam = :f", { ":f": false });
-    return json(200, { ok: true, thread: shape(thread), messages: await messages(key) });
+    const all = await messages(key);
+    return json(200, { ok: true, thread: { ...shape(thread), lastText: peek(all.at(-1)?.text) }, messages: all });
   } catch (err) { if (gone(err)) return bad("Unknown thread."); throw err; }
 }
 /** { id, text } answers. The person sees it in the app, with a notification. */
@@ -59,8 +77,8 @@ export async function supportReply(body) {
   const at = new Date().toISOString(), id = randomBytes(6).toString("hex");
   try {
     // the thread first: a message is never put under a person who has no thread
-    const thread = await change(key, "SET #s = :s, lastAt = :t, lastFrom = :team, lastTeamAt = :t, unreadForPerson = :yes, unreadForTeam = :no, updatedAt = :t ADD #c :one",
-      { ":s": "answered", ":t": at, ":team": "team", ":yes": true, ":no": false, ":one": 1 }, { "#s": "status", "#c": "count" });
+    const thread = await change(key, "SET #s = :s, lastAt = :t, lastFrom = :team, lastTeamAt = :t, unreadForPerson = :yes, unreadForTeam = :no, updatedAt = :t, lastText = :x, lastTextAt = :t ADD #c :one",
+      { ":s": "answered", ":t": at, ":team": "team", ":yes": true, ":no": false, ":one": 1, ":x": peek(text) }, { "#s": "status", "#c": "count" });
     await db.send(new PutCommand({ TableName: TABLE, Item: { pk: key, sk: `MSG#${at}#${id}`, id, at, from: "team", text } }));
     return json(200, { ok: true, thread: shape(thread), message: { id, at, from: "team", text } });
   } catch (err) { if (gone(err)) return bad("Unknown thread."); throw err; }

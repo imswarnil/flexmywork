@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The Claude connector's way in. NOT RUN YET: read docs/connector.md first. Safe to run again.
+# The Claude connector's way in. It has been run once; docs/connector.md says how it all fits. Safe to run again.
+# infra/connector-easy.sh comes after it: that is what lets a person connect with only the address.
 #   AWS_PROFILE=<administrator profile> infra/create-connector.sh
 # Run infra/create-app-api.sh before it (that writes what the function's role may do).
 #
@@ -41,7 +42,7 @@ fi
 echo "    client id: $CLIENT"
 
 echo "==> Function"
-(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs)
+(cd "$ROOT/services" && zip -q "$TMP/app.zip" app/index.mjs app/src/*.mjs app/src/mcp/*.mjs api/src/token.mjs api/src/gif.mjs api/src/giphy.mjs api/src/signals.mjs api/src/captcha.mjs)
 if ! aws lambda get-function --function-name "$FN" >/dev/null 2>&1; then
   aws logs create-log-group --log-group-name "/aws/lambda/$FN" 2>/dev/null || true
   aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 30
@@ -56,7 +57,7 @@ aws lambda get-function-configuration --function-name "$FN" --query "Environment
 CLIENT="$CLIENT" python3 - "$TMP/main.json" "$TMP/own.json" "$TMP/env.json" "$TMP/edge" <<'PY'
 import json, os, secrets, sys
 main = json.load(open(sys.argv[1])) or {}; own = json.load(open(sys.argv[2])) or {}
-v = {k: main[k] for k in ("TABLE_NAME", "DATA_ROLE_ARN", "EMBED_MODEL", "EMBED_REGION") if k in main}
+v = {k: main[k] for k in ("TABLE_NAME", "DATA_ROLE_ARN", "EMBED_MODEL", "EMBED_REGION", "PLAN_LIMITS", "BILLING_ENVIRONMENT") if k in main}
 v.update(CONNECTOR_ONLY="1", CONNECTOR_CLIENT=os.environ["CLIENT"], EDGE_SECRET=own.get("EDGE_SECRET") or secrets.token_urlsafe(32))
 json.dump({"Variables": v}, open(sys.argv[3], "w")); open(sys.argv[4], "w").write(v["EDGE_SECRET"])
 PY

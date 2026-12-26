@@ -9,6 +9,7 @@ import { lineOf } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
+import { SeePro } from './billing/see-pro';
 import { Icon } from './icon';
 import { Progress, T } from './ui';
 
@@ -54,7 +55,7 @@ export function UploadRows({ items, onRetry, onDismiss }: { items: Sending[]; on
           <View style={styles.flex}>
             <T size="sm" numberOfLines={1}>{i.name}</T>
             {i.error
-              ? <T size="xs" style={{ color: theme.danger }} accessibilityRole="alert">{i.error}</T>
+              ? <><T size="xs" style={{ color: theme.danger }} accessibilityRole="alert">{i.error}</T><SeePro when={i.error} /></>
               : <><Progress value={i.part} /><T size="xs" tone="soft">{i.part >= 1 ? 'Checking.' : `Sending, ${Math.round(i.part * 100)}% of ${sizeText(i.size)}`}</T></>}
           </View>
           {i.error && <Pressable onPress={() => onRetry(i.key)} accessibilityRole="button" accessibilityLabel={`Try ${i.name} again`} hitSlop={8}><Icon name="refresh-cw" size={15} /></Pressable>}

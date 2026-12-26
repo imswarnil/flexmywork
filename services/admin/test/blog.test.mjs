@@ -36,7 +36,7 @@ mock.method(S3Client.prototype, "send", async (cmd) => { kept.push(cmd.input); r
 const blog = await import("../src/blog.mjs");
 const { makeHandler } = await import("../src/handler.mjs");
 const read = (res) => ({ status: res.statusCode, ...JSON.parse(res.body) });
-const post = (extra = {}) => ({ title: "How a work log helps", description: "A short note on why writing down what you did each day pays back later.", tag: "Notes", date: "2027-01-05", cover: "", coverAlt: "", body: "## Why\n\nBecause memory fades.\n\n![a desk](https://flexmywork.com/media/2027/01/desk-ab12cd.png)", status: "draft", ...extra });
+const post = (extra = {}) => ({ title: "How a work log helps", description: "A short note on why writing down what you did each day pays back later, when you need it.", tag: "Notes", date: "2027-01-05", cover: "", coverAlt: "", body: "## Why\n\nBecause memory fades.\n\n![a desk](https://flexmywork.com/media/2027/01/desk-ab12cd.png)", status: "draft", ...extra });
 const write = async (extra) => read(await blog.postWrite(post(extra)));
 
 test("the blog routes need a token like every other", async () => {
@@ -48,7 +48,8 @@ test("the blog routes need a token like every other", async () => {
 test("a post is checked before it is kept", async () => {
   assert.equal((await write({ title: "Hi" })).status, 400);
   assert.equal((await write({ title: "x".repeat(91) })).status, 400);
-  assert.match((await write({ description: "Too short." })).error, /60 to 165/);
+  assert.match((await write({ description: "Too short." })).error, /80 to 165/);
+  assert.match((await write({ title: "A".repeat(58), status: "published" })).error, /7 to 57/, "a longer title would stop the site build");
   assert.equal((await write({ date: "5 January" })).status, 400);
   assert.equal((await write({ status: "live" })).status, 400);
   assert.equal((await write({ slug: "Not A Slug" })).status, 400);
@@ -104,7 +105,9 @@ test("the preview escapes everything and carries no script", async () => {
 
 test("a rebuild needs the token, asks GitHub once and never shows the token", async () => {
   const none = read(await blog.siteRebuild());
-  assert.deepEqual([none.status, none.error], [422, "Published posts appear on the site by themselves within half an hour."]);
+  assert.deepEqual([none.status, none.asked, none.rebuild.ready, none.rebuild.auto], [200, false, false, true], "publishing works without the token");
+  assert.match(none.rebuild.note, /by themselves/);
+  assert.ok(none.rebuild.nextAt > new Date().toISOString() && none.rebuild.expectedBy > none.rebuild.nextAt);
   assert.equal(asked.length, 0);
   process.env.GITHUB_DISPATCH_TOKEN = "secret-token-value";
   github = 401;
@@ -201,7 +204,11 @@ test("a clean file post is published from the console at once, so nothing change
   const short = { ...file, slug: "short-one", description: "Too short." };
   blog.forgetSite(); siteAnswer = { ok: true, posts: [short] };
   const two = read(await blog.postImport({ slug: short.slug }));
-  assert.deepEqual([two.post.status, /description needs 60 to 165/.test(two.notes[0])], ["draft", true], "what a save would refuse is said, and it waits as a draft");
+  assert.deepEqual([two.post.status, /description needs 80 to 165/.test(two.notes[0])], ["draft", true], "what a save would refuse is said, and it waits as a draft");
 });
 
+test("a list line that goes on in the next line stays one line of one list", () => {
+  assert.equal(blog.mdPage("1. **One** goes\n   on here $& so.\n2. Two\n\nAfter."), "<ol>\n<li><strong>One</strong> goes on here $&amp; so.</li>\n<li>Two</li>\n</ol>\n<p>After.</p>");
+  assert.match(blog.mdPage("- a\nnot set in"), /<\/ul>\n<p>not set in<\/p>/);
+});
 test("after the import tests the site is forgotten again", () => { blog.forgetSite(); siteAnswer = null; });

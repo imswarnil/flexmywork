@@ -3,52 +3,14 @@ import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { SESv2Client } from "@aws-sdk/client-sesv2";
+import { makeDb } from "./fake.mjs";
 
-const rows = new Map();
+const db = makeDb();
+const rows = db.table("flexmywork-newsletter"), cases = db.table("flexmywork-contact");
 const sent = [];
-const messages = [];
-let contactToday = 0;
+const messagesOf = () => [...cases.values()].filter((m) => m.createdAt);
 mock.method(SESv2Client.prototype, "send", async (cmd) => { sent.push(cmd.input); return {}; });
-mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
-  const i = cmd.input, name = cmd.constructor.name;
-  if (i.TableName === "flexmywork-contact") {
-    if (name === "PutCommand") { messages.push({ ...i.Item }); return {}; }
-    if (contactToday >= i.ExpressionAttributeValues[":max"]) throw Object.assign(new Error("cap"), { name: "ConditionalCheckFailedException" });
-    contactToday += 1; return {};
-  }
-  if (name === "PutCommand") {
-    if (rows.has(i.Item.email)) throw Object.assign(new Error("exists"), { name: "ConditionalCheckFailedException" });
-    rows.set(i.Item.email, { ...i.Item }); return {};
-  }
-  if (name === "GetCommand") return { Item: rows.get(i.Key.email) };
-  if (name === "UpdateCommand") {
-    const row = rows.get(i.Key.email);
-    const v = i.ExpressionAttributeValues || {};
-    if (i.ConditionExpression?.includes("#s = :active") && row?.status !== "active") throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
-    if (i.ConditionExpression?.includes("score < :s") && row.score >= v[":s"]) throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
-    if (v[":one"] instanceof Set) {   // a vote: a set of card ids on the voter's row
-      const have = new Set(row?.items || []), id = v[":id"], del = i.UpdateExpression.startsWith("DELETE");
-      const fine = del ? have.has(id) : (!row?.items || (have.size < v[":most"] && !have.has(id)));
-      if (!fine) throw Object.assign(new Error("no"), { name: "ConditionalCheckFailedException" });
-      del ? have.delete(id) : have.add(id);
-      rows.set(i.Key.email, { ...(row || {}), items: have, expiresAt: v[":x"] }); return {};
-    }
-    if (v[":n"] !== undefined) { const f = i.ExpressionAttributeNames["#v"]; const r0 = row || {}; r0[f] = (r0[f] || 0) + v[":n"]; rows.set(i.Key.email, r0); return {}; }
-    if (!row) { rows.set(i.Key.email, {}); }
-    const r = rows.get(i.Key.email);
-    if (v[":inc"]) { const f = i.ExpressionAttributeNames["#f"]; r[f] = (r[f] || 0) + v[":inc"]; }
-    if (v[":m"]) { r.message = v[":m"]; r.gif = v[":g"]; r.wall = "1"; r.noteAt = v[":t"]; }
-    if (v[":u"]) { r.status = "unsubscribed"; delete r.wall; }
-    if (v[":a"]) r.status = "active";
-    if (v[":tp"]) r.topics = v[":tp"];
-    if (v[":max"]) { if ((r.n || 0) >= v[":max"]) throw Object.assign(new Error("cap"), { name: "ConditionalCheckFailedException" }); r.n = (r.n || 0) + 1; }
-    if (v[":seg"]) r.segments = new Set([...(r.segments || []), ...v[":seg"]]);
-    if (v[":s"]) r.score = v[":s"];
-    return {};
-  }
-  if (name === "QueryCommand") return { Items: [...rows.values()].filter((r) => r.wall).map((r) => ({ email: r.email, message: r.message, gif: r.gif, noteAt: r.noteAt })) };
-  throw new Error("unexpected " + name);
-});
+mock.method(DynamoDBDocumentClient.prototype, "send", (cmd) => db.send(cmd));
 
 process.env.VOTE_SALT = "test-salt";
 process.env.SETTINGS_TTL_MS = "0";
@@ -149,24 +111,26 @@ test("a contact message is stored, the owner is told, and the list grows only wh
   assert.equal((await call("POST", "/api/contact", { ...good, email: "nope" })).status, 400);
   assert.equal((await call("POST", "/api/contact", { ...good, message: "hi" })).status, 400);
   assert.equal((await call("POST", "/api/contact", { ...good, website: "x" })).status, 200);
-  assert.equal(messages.length, 0);
+  assert.equal(messagesOf().length, 0);
 
   const before = sent.length;
   assert.equal((await call("POST", "/api/contact", { ...good, topic: "made-up" })).status, 200);
+  const messages = messagesOf();
   assert.equal(messages.length, 1);
   assert.deepEqual([messages[0].email, messages[0].topic, messages[0].newsletter, messages[0].status], ["grace@example.com", "other", false, "new"]);
   assert.equal(sent.length, before + 1);
   assert.deepEqual(sent.at(-1).Destination.ToAddresses, ["admin@flexmywork.com"]);
   assert.deepEqual(sent.at(-1).ReplyToAddresses, ["grace@example.com"]);
-  assert.equal(rows.has("grace@example.com"), false);
+  assert.equal(rows.get("grace@example.com").status, "none", "known to us, not on the list");
 
   assert.equal((await call("POST", "/api/contact", { ...good, newsletter: true })).status, 200);
   assert.equal(rows.get("grace@example.com").status, "active");
   assert.equal(rows.get("grace@example.com").source, "contact");
 
-  contactToday = 1e9;
+  cases.get(`#day#${new Date().toISOString().slice(0, 10)}`).n = 200;
   assert.equal((await call("POST", "/api/contact", good)).status, 429);
-  assert.equal(messages.length, 2);
+  assert.equal(messagesOf().length, 2);
+  cases.get(`#day#${new Date().toISOString().slice(0, 10)}`).n = 2;
 });
 
 test("visits, sign-ups and people here now are counted, with nothing about the visitor kept", async () => {
@@ -181,7 +145,7 @@ test("visits, sign-ups and people here now are counted, with nothing about the v
   assert.equal(after.visits, before.visits + 1);
   assert.equal(after.signups, before.signups + 1);
   assert.ok(after.live >= 2);
-  assert.deepEqual(Object.keys(rows.get("#stats")).sort(), ["signups", "visits"]);
+  assert.deepEqual(Object.keys(rows.get("#stats")).sort(), ["email", "signups", "visits"]);
 });
 
 test("a visitor has one vote, can move it, and cannot fake another address", async () => {

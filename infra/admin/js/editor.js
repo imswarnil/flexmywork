@@ -1,609 +1,328 @@
-// The writer: one block editor, shared by the blog, the newsletter and the email templates.
+// The writer: one block editor for everything we write. Newsletters, email templates, journey emails, blog posts, an
+// email to one person, an answer to a case, a changelog entry.
 //
-// What is kept and sent is Markdown, nothing else. The page is only a way to write it: every block is read
-// back into Markdown by markdown.js, a block that was not touched is written back exactly as it came in,
-// and what is typed or pasted goes onto the page as text, never as markup. Bold, italic and links are the
-// browser's own editing commands on plain elements; the elements are read back as ** * and [ ]( ).
+//   const w = writer({ mount, kind: 'email' | 'blog', value, onChange })
 //
-//   const w = writer({ kind: 'blog' | 'email', value, onChange, preview, tokens })
-//   w.el            the node to put on the page
-//   w.value()       the Markdown
-//   w.problems()    what must be fixed before saving, as sentences (a picture without its words)
-//   w.setState(s)   'saved' | 'dirty' | 'saving': the mark at the top left
-//   w.poke()        draw the preview again (something outside the text changed)
-//   tokens          words in {braces} that are filled in when an email is sent, offered under the text
+//   mount        an element: the writer is put in it (it is emptied first). Leave it out and put w.el on the page yourself.
+//   kind         which reader the words are for. An email has no code, tables or small headings.
+//   value        Markdown to begin with. What comes out is Markdown too; a block that was not touched comes out exactly as it went in.
+//   onChange     (md) => {}      after every change
+//   stored       true when what is opened is already saved. Without it the mark says "Not saved yet" until `save` has run; without `save` there is no mark.
+//   save         async (md) => {}   saves by itself 2 seconds after the last change, and shows Saving, Saved, or why not. A `return false` means "not now".
+//   preview      async (md) => html   the real email or page, from the API. With it there is a preview: computer, phone, light, dark.
+//   tokens       ['{name}', '{first}']   words that are filled in when it is sent, offered in the tool bar
+//   full         true: the big layout, with the blocks on the left and the settings on the right. It fills its mount, so give the mount
+//                a height (a page calls full(true) from shell.js). Without it: a small one, for a card or a drawer, with a button that opens the big one.
+//   top          nodes above the paper: the line in the inbox
+//   head, foot   nodes above and below the words, on the paper: a title, a cover
+//   bar          { left: [nodes], right: [nodes] }   the page's own buttons, in the writer's top bar (big layout only)
+//   theme        { accent, background, width, font, header, footer }   how the paper looks (emails). w.setTheme(theme) changes it.
+//   aside        [[name, icon, () => nodes]]   more tabs at the right, such as the settings of a post
+//   placeholder  the words shown in an empty text
 //
-// Keys: Enter a new block, Shift Enter a new line, / a list of blocks. Ctrl or Cmd with B, I, K (link),
-// E (code), Z (undo), Shift Z (redo), F (find and replace); with Alt and 0, 2 or 3: text, heading, small
-// heading. Alt Up and Alt Down move the block. The handle beside a block drags it; with the handle in
-// focus, Up and Down move the block and Delete removes it. Typing **words**, *words* or `words` marks them.
-import { h, icon, button, seg, pill, input, kbd, num, say, fail } from './ui.js';
-import { parse, serialize, runs, inline, words, minutes, linkOk, TEXT_TYPES, TONES } from './markdown.js';
-import { choosePicture, upload, pictureIn } from './picture.js';
+//   w.el   w.value()   w.set(md)   w.focus()   w.poke() draws the preview again   w.flush() saves now, if something is waiting
+//   w.problems()   what must be fixed before saving, as sentences. The first is brought into view; problems(true) only tells.
+//   w.setState('saved' | 'dirty' | 'saving', hint)   the mark at the top, for a page that saves by itself without `save`
+//   w.dirty()      true while something is not saved     w.stop()  the page is left: no more saving
+//
+// Keys: / the blocks, Enter a new block, Shift Enter a new line. Ctrl or Cmd with B, I, K (link), E (code), Z, Shift Z, F (find);
+// with Alt and 0, 2, 3: text, heading, small heading. Alt Up and Down move a block. The handle beside a block drags it, and opens its menu.
+// The sheet itself is writer/sheet.js, the blocks and their settings writer/blocks.js, saved components writer/components.js.
+import { h, icon, fill, button, iconButton, menu, menuButton, seg, input, kbd, num, say, fail, float, modal } from './ui.js';
+import { parse, words, minutes, linkOk } from './markdown.js';
+import { pictureIn } from './picture.js';
+import { sheet, isText, sel, rangeIn, offsetIn, rangeOf, tame, textOf } from './writer/sheet.js';
+import { BLOCKS, MENU, make, settings, nameOf, wrong } from './writer/blocks.js';
+import { components, saveComponent, askChange, savedPanel } from './writer/components.js';
 
-// key: [name, icon, one line about it, other words it is found by]
-const BLOCKS = {
-  p: ['Text', 'text', 'A plain paragraph', 'paragraph words'], h2: ['Heading', 'heading', 'A big line that starts a part', 'title h2'], h3: ['Small heading', 'heading', 'A smaller line inside a part', 'subtitle h3'],
-  ul: ['List', 'list', 'Points, in any order', 'bullets'], ol: ['Numbered list', 'numbered', 'Steps, one after another', 'steps ordered'], quote: ['Quote', 'quote', 'Words someone said', 'blockquote'],
-  callout: ['Callout', 'callout', 'A note that stands out', 'note tip important box'],
-  pic: ['Picture', 'pictures', 'From the library, or a new one', 'image photo'], gallery: ['Gallery', 'gallery', 'Two or three pictures side by side', 'images photos'],
-  button: ['Button', 'cta', 'One big link to press', 'cta link'], card: ['Link card', 'link', 'A link shown as a card', 'embed bookmark url'],
-  hr: ['Divider', 'divider', 'A line between two parts', 'rule line'], code: ['Code', 'code', 'Shown exactly as typed', 'snippet'], table: ['Table', 'table', 'Rows and columns', 'grid'],
-};
-const MENU = { blog: ['p', 'h2', 'h3', 'ul', 'ol', 'quote', 'callout', 'pic', 'gallery', 'button', 'card', 'hr', 'code', 'table'], email: ['p', 'h2', 'ul', 'ol', 'quote', 'callout', 'pic', 'gallery', 'button', 'card', 'hr'] };
-const PLACE = { p: 'Write, or press / for a list of blocks', h: 'Heading', ul: 'List item', ol: 'List item', quote: 'Quote', callout: 'What should stand out' };
-const NAME = { p: 'Paragraph', h: 'Heading', ul: 'List item', ol: 'Numbered list item', quote: 'Quote', callout: 'Callout' };
-const BLOCKY = /^(#{1,4}\s|[-*]\s|\d+\.\s|>\s?|```|\||!\[[^\]]*\]\(https:|\[[^\]]+\]\(https:[^)\s]*\)$)/;
-const WEB = /^https:\/\/[^\s)"'<>]+$/;
-const KEYS = [['/', 'A list of blocks'], ['Enter', 'A new block'], ['Shift Enter', 'A new line in the same block'], ['Ctrl B, I', 'Bold, italic'], ['Ctrl K', 'A link on the chosen words'], ['Ctrl E', 'Code (blog)'],
-  ['Ctrl Alt 0, 2, 3', 'Text, heading, small heading'], ['Alt ↑, Alt ↓', 'Move the block'], ['Ctrl Z, Ctrl Shift Z', 'Undo, redo'], ['Ctrl F', 'Find and replace'], ['# - 1. > --- ```', 'Typed at the start of a block, they make that block'], ['**words** *words* `words`', 'Bold, italic, code as you type'], ['Esc', 'Close what is open, or leave focus']];
-const isText = (b) => TEXT_TYPES.includes(b.type);
-const make = (type, more) => ({ type, text: '', gap: null, raw: null, ...more });
-// a paragraph that was wrapped at a line width in its file is shown as the one paragraph it is
-const shown = (b) => (b.type === 'p' && b.raw && b.raw.length > 1 && !b.raw.some((l) => /( {2}|\\)$/.test(l) || /^\s*\|/.test(l) || /<[a-zA-Z\/!]/.test(l)) ? String(b.text).replace(/\s*\n\s*/g, ' ') : b.text);
+const KEYS = [['/', 'The blocks'], ['Enter', 'A new block'], ['Shift Enter', 'A new line in the same block'], ['Ctrl B, I', 'Bold, italic'], ['Ctrl K', 'A link on the chosen words'], ['Ctrl E', 'Code (blog)'],
+  ['Ctrl Alt 0, 2, 3', 'Text, heading, small heading'], ['Alt ↑, Alt ↓', 'Move the block'], ['Ctrl Z, Ctrl Shift Z', 'Undo, redo'], ['Ctrl F', 'Find and replace'], ['# - 1. > ---', 'Typed at the start of a block, they make that block'], ['**words** *words*', 'Bold and italic as you type'], ['Shift, press the handle', 'Choose several blocks'], ['Esc', 'Close what is open']];
+const painted = window.CSS && CSS.highlights && window.Highlight ? CSS.highlights : null;   // found words are painted, not selected
+const FONTS = { system: '', arial: 'Arial, Helvetica, sans-serif', georgia: "Georgia, 'Times New Roman', serif", verdana: 'Verdana, Geneva, sans-serif', trebuchet: "'Trebuchet MS', Helvetica, sans-serif", tahoma: 'Tahoma, Geneva, sans-serif', times: "'Times New Roman', Times, serif", courier: "'Courier New', Courier, monospace" };
 
-// ---- the caret ----
-const sel = () => window.getSelection();
-const rangeIn = (ed) => { const s = sel(); if (!s.rangeCount) return null; const r = s.getRangeAt(0); return ed.contains(r.commonAncestorContainer) ? r : null; };
-const span = (ed, r, after) => { const x = document.createRange(); x.selectNodeContents(ed); if (after) x.setStart(r.endContainer, r.endOffset); else x.setEnd(r.startContainer, r.startOffset); return x; };
-const atStart = (ed) => { const r = rangeIn(ed); return !!r && r.collapsed && span(ed, r, false).toString().length === 0; };
-const atEnd = (ed) => { const r = rangeIn(ed); return !!r && r.collapsed && span(ed, r, true).toString().length === 0; };
-const caret = (ed, end) => { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(!end); const s = sel(); s.removeAllRanges(); s.addRange(r); };
-// a place in a block's text, counted in characters: where the caret is, and a range between two places
-const textNodes = (ed) => { const out = [], w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); while (w.nextNode()) out.push(w.currentNode); return out; };
-const offsetIn = (ed) => { const r = rangeIn(ed); return r ? span(ed, r, false).toString().length : null; };
-const pointAt = (ed, n) => { let left = n; for (const t of textNodes(ed)) { if (left <= t.data.length) return [t, left]; left -= t.data.length; } return [ed, ed.childNodes.length]; };
-const rangeOf = (ed, from, to) => { const r = document.createRange(), a = pointAt(ed, from), b = pointAt(ed, to); r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]); return r; };
-// is the caret on the first (or last) line of the block? Told from where it is drawn.
-const onEdge = (ed, last) => {
-  const r = rangeIn(ed); if (!r) return false;
-  const c = r.getClientRects()[0], box = ed.getBoundingClientRect(), line = parseFloat(getComputedStyle(ed).lineHeight) || 24;
-  if (!c) return last ? atEnd(ed) : atStart(ed);
-  return last ? c.bottom > box.bottom - line * 0.8 : c.top < box.top + line * 0.8;
-};
-const marks = window.CSS && CSS.highlights && window.Highlight ? CSS.highlights : null;   // found words are painted, not selected
+export function writer({ mount, kind = 'blog', value = '', onChange = () => {}, save = null, stored = false, preview = null, tokens = [], full = false, top: above = null, head = null, foot = null, bar: own = {}, theme = null, aside = [], beside = null, view = '', placeholder = '' }) {
+  let S, picked = [], anchor = null, fl = null, at = 0, keys = [], drag = null, fresh = null, timer, look = { width: '', dark: false }, last = '', side = 'block', mode = 'write', big = full, linkUp = false;
+  const ctx = { kind };   // what the sheet and the blocks may ask of the writer
 
-export function writer({ kind = 'blog', value = '', onChange = () => {}, preview = null, tokens = [], view = '', beside = null }) {
-  const first = parse(value, kind), tail = first.length ? first.tail : 0;
-  const col = h('div', { class: 'wr-col', role: 'group', 'aria-label': 'The text, block by block' });
-  const rows = () => [...col.children];
-  let menu = null, kept = null, drag = null, timer, mode = view || (preview && window.innerWidth >= 1180 ? 'both' : 'write'), look = { width: '', dark: false };
-
-  // ---- reading a block back from the page: elements become marks, text stays text ----
-  const read = (node, mark = {}, out = []) => {
-    for (const n of node.childNodes) {
-      if (n.nodeType === 3) { const t = n.data.replace(/​/g, '').replace(/ /g, ' '); if (t) out.push({ text: t, ...mark }); continue; }
-      if (n.nodeType !== 1) continue;
-      const t = n.tagName, st = n.style || {}, m = { ...mark };
-      if (t === 'BR') { out.push({ text: '\n' }); continue; }
-      if (t === 'STRONG' || t === 'B' || /^(bold|[6-9]00)$/.test(st.fontWeight || '')) m.b = true;
-      if (t === 'EM' || t === 'I' || st.fontStyle === 'italic') m.i = true;
-      if (t === 'CODE' && kind === 'blog') m.code = true;
-      if (t === 'A') { const url = n.dataset.href || n.getAttribute('href') || ''; if (linkOk(url, kind)) m.href = url; }
-      read(n, m, out);
-      if (t === 'DIV' || t === 'P') out.push({ text: '\n' });
-    }
-    return out;
+  // ---- which block is picked ----
+  const rows = () => S.rows(), top = (el) => (el?._s?.inside ? el._s.row : el);
+  ctx.pick = (el, more = false) => {
+    if (more && anchor?.isConnected && !el._s.inside) { const all = rows(), a = all.indexOf(top(anchor)), b = all.indexOf(el); picked = all.slice(Math.min(a, b), Math.max(a, b) + 1); }
+    else { if (picked.length === 1 && picked[0] === el) return; picked = el ? [el] : []; anchor = el; }
+    root.querySelectorAll('.blk.picked').forEach((x) => x.classList.remove('picked')); picked.forEach((x) => x.classList.add('picked'));
+    root.classList.toggle('several', picked.length > 1);
+    ctx.panel();
   };
-  const textOf = (ed) => inline(read(ed)).replace(/\n+$/, '');
-  // putting a block's Markdown on the page: text nodes inside plain elements
-  const node = (r) => { let n = document.createTextNode(r.text); if (r.code) n = h('code', null, n); if (r.b) n = h('strong', null, n); if (r.i) n = h('em', null, n); if (r.href) n = h('a', { 'data-href': r.href, title: r.href }, n); return n; };
-  const fill = (ed, text) => { ed.textContent = ''; ed.append(...runs(text, kind).map(node)); };
-  // a link the browser made carries a real address; it is kept as data, so a click in the text never leaves the page
-  const tame = (ed) => { for (const a of ed.querySelectorAll('a[href]')) { const url = a.getAttribute('href'); a.removeAttribute('href'); a.dataset.href = url; a.title = url; } for (const x of ed.querySelectorAll('strong:empty, em:empty, b:empty, i:empty, a:empty, code:empty, span:empty')) x.remove(); };
+  const chosen = () => picked.filter((x) => x.isConnected);
 
-  // ---- the blocks ----
-  const labelled = (word, el) => h('label', null, h('span', null, word), el);
-  const removeBtn = (el) => button('Remove', 'quiet sm', () => drop(el), 'trash');
-  const body = (b, el) => {
-    const touch = () => { b.raw = null; changed(); };
-    if (isText(b)) {
-      const ed = h('div', { class: 'blk-text', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': NAME[b.type], 'data-ph': PLACE[b.type], spellcheck: 'true' });
-      fill(ed, shown(b)); el._ed = ed;
-      // a callout says what kind it is; a press moves it on to the next kind
-      const tone = h('button', { class: 'blk-tone', type: 'button', title: 'Change the kind of callout', onclick: () => { const all = Object.keys(TONES); b.tone = all[(all.indexOf(b.tone) + 1) % all.length]; el.dataset.tone = b.tone; tone.textContent = TONES[b.tone]; b.raw = null; changed(false, true); } }, TONES[b.tone] || TONES.note);
-      el._tone = tone;
-      return [tone, ed];
-    }
-    if (b.type === 'pic') {
-      const img = h('img', { src: b.url, alt: '' });
-      const alt = input({ value: b.alt || '', maxlength: 160, placeholder: 'What the picture shows. Needed.', 'aria-label': 'What the picture shows' });
-      const cap = input({ value: b.caption || '', maxlength: 200, placeholder: 'A line under the picture, if you want one', 'aria-label': 'Line under the picture' });
-      const need = () => el.classList.toggle('need', !alt.value.trim());
-      const wide = seg([['', 'Normal'], ['wide', 'Wide']], b.wide ? 'wide' : '', (v) => { b.wide = v === 'wide'; el.classList.toggle('wide', b.wide); touch(); }, 'How wide the picture is');
-      alt.addEventListener('input', () => { b.alt = alt.value; need(); touch(); });
-      cap.addEventListener('input', () => { b.caption = cap.value; touch(); });
-      need(); el._first = alt; el.classList.toggle('wide', !!b.wide);
-      return h('figure', { class: 'blk-pic' }, img, h('div', { class: 'blk-fields' },
-        labelled('Shows', alt), labelled('Caption', cap),
-        h('div', { class: 'bar' }, wide, h('small', { class: 'warn' }, 'Write what the picture shows. It is read aloud to people who cannot see it.'), h('span', { class: 'grow' }),
-          button('Replace', 'sm', async () => { const p = await choosePicture('Replace the picture', { alt: b.alt, url: b.url }); if (!p) return; b.url = p.url; b.alt = p.alt; img.src = p.url; alt.value = p.alt; need(); touch(); }, 'pictures'),
-          removeBtn(el))));
-    }
-    if (b.type === 'gallery') {
-      b.pics = b.pics || [];
-      const grid = h('div', { class: 'blk-gal' }), cap = input({ value: b.caption || '', maxlength: 200, placeholder: 'A line under the pictures, if you want one', 'aria-label': 'Line under the pictures' });
-      const add = async (at) => { const p = await choosePicture(at == null ? 'Add a picture to the gallery' : 'Replace the picture', at == null ? {} : { alt: b.pics[at].alt, url: b.pics[at].url }); if (!p) return; if (at == null) b.pics.push({ url: p.url, alt: p.alt }); else b.pics[at] = { url: p.url, alt: p.alt }; draw(); touch(); };
-      const draw = () => {
-        grid.textContent = ''; grid.dataset.n = Math.min(3, b.pics.length + 1);
-        grid.append(...b.pics.map((p, i) => {
-          const alt = input({ value: p.alt || '', maxlength: 160, placeholder: 'What it shows. Needed.', 'aria-label': `What picture ${i + 1} shows` });
-          alt.addEventListener('input', () => { p.alt = alt.value; cell.classList.toggle('need', !alt.value.trim()); touch(); });
-          const cell = h('div', { class: 'gal-cell' + (String(p.alt || '').trim() ? '' : ' need') }, h('img', { src: p.url, alt: '' }), alt,
-            h('div', { class: 'bar' }, button('Replace', 'quiet sm', () => add(i)), i > 0 && button('Move left', 'quiet sm', () => { b.pics.splice(i - 1, 0, b.pics.splice(i, 1)[0]); draw(); touch(); }), button('Take out', 'quiet sm', () => { b.pics.splice(i, 1); draw(); touch(); })));
-          return cell;
-        }), ...(b.pics.length < 3 ? [h('button', { class: 'gal-add', type: 'button', onclick: () => add().catch(fail) }, icon('plus', 18), b.pics.length ? 'Add a picture' : 'Choose the first picture')] : []));
-        el._first = grid.querySelector('input, button');
-      };
-      cap.addEventListener('input', () => { b.caption = cap.value; touch(); });
-      draw();
-      return h('div', { class: 'blk-box' }, grid, h('div', { class: 'blk-fields' }, labelled('Caption', cap),
-        h('div', { class: 'bar' }, h('small', null, 'Two or three pictures, side by side. One alone is shown as a picture.'), h('span', { class: 'grow' }), removeBtn(el))));
-    }
-    if (b.type === 'hr') { const line = h('div', { class: 'blk-hr', tabindex: '0', role: 'separator', 'aria-label': 'Divider. Press Delete to remove it.' }, h('hr')); el._first = line; return line; }
-    if (b.type === 'code') {
-      const lang = input({ value: b.lang || '', maxlength: 20, placeholder: 'Language, for example js', 'aria-label': 'Language of the code', spellcheck: 'false' });
-      const box = h('textarea', { class: 'blk-code', rows: '3', spellcheck: 'false', placeholder: 'Code, shown exactly as typed', 'aria-label': 'Code' }); box.value = b.text || '';
-      const grow = () => { box.rows = Math.max(3, box.value.split('\n').length); };
-      lang.addEventListener('input', () => { b.lang = lang.value; touch(); });
-      box.addEventListener('input', () => { b.text = box.value; grow(); touch(); });
-      box.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); box.setRangeText('  ', box.selectionStart, box.selectionEnd, 'end'); box.dispatchEvent(new Event('input', { bubbles: true })); } });
-      grow(); el._first = box;
-      return h('div', { class: 'blk-codebox' }, h('div', { class: 'bar' }, lang, h('span', { class: 'grow' }), removeBtn(el)), box);
-    }
-    if (b.type === 'table') {
-      b.rows = b.rows && b.rows.length ? b.rows : [['', ''], ['', '']];
-      const grid = h('div', { class: 'blk-table', role: 'grid', 'aria-label': 'Table. The first row is the heading row.' });
-      const cols = () => b.rows[0].length;
-      const draw = (at) => {
-        grid.textContent = ''; grid.style.setProperty('--cols', cols());
-        b.rows.forEach((r, y) => r.forEach((v, x) => {
-          const c = h('input', { type: 'text', value: v, class: y ? '' : 'th', 'aria-label': y ? `Row ${y}, column ${x + 1}` : `Heading of column ${x + 1}`, placeholder: y ? '' : 'Heading' });
-          c.addEventListener('input', () => { b.rows[y][x] = c.value; touch(); });
-          c.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (y === b.rows.length - 1) { b.rows.push(r.map(() => '')); draw([y + 1, x]); touch(); } else grid.children[(y + 1) * cols() + x].focus(); });
-          grid.append(c);
-        }));
-        el._first = grid.firstChild;
-        if (at) grid.children[at[0] * cols() + at[1]]?.focus();
-      };
-      const act = (label, run, off) => { const x = button(label, 'quiet sm', () => { run(); draw(); touch(); sizes(); }); x._off = off; return x; };
-      const acts = [act('Add a row', () => b.rows.push(b.rows[0].map(() => ''))), act('Add a column', () => b.rows.forEach((r) => r.push('')), () => cols() >= 6),
-        act('Remove the last row', () => b.rows.pop(), () => b.rows.length <= 2), act('Remove the last column', () => b.rows.forEach((r) => r.pop()), () => cols() <= 1)];
-      const sizes = () => acts.forEach((x) => { x.disabled = !!x._off?.(); });
-      draw(); sizes();
-      return h('div', { class: 'blk-box' }, grid, h('div', { class: 'bar' }, ...acts, h('span', { class: 'grow' }), removeBtn(el)));
-    }
-    if (b.type === 'card') {
-      const url = h('input', { type: 'url', value: b.url || '', maxlength: 300, placeholder: 'https://', 'aria-label': 'Where the card goes', spellcheck: 'false' });
-      const title = input({ value: b.title || '', maxlength: 120, placeholder: 'The title on the card', 'aria-label': 'Title on the card' });
-      const about = input({ value: b.about || '', maxlength: 200, placeholder: 'One line about it, if you want one', 'aria-label': 'Line about the link' });
-      const lookT = h('b'), lookA = h('span'), lookH = h('small');
-      const show = () => { lookT.textContent = title.value.trim() || 'Title'; lookA.textContent = about.value.trim(); lookA.hidden = !about.value.trim(); lookH.textContent = (url.value.trim().replace(/^https:\/\//, '').split(/[/?#]/)[0]) || 'the address'; };
-      url.addEventListener('input', () => { b.url = url.value.trim(); show(); touch(); }); title.addEventListener('input', () => { b.title = title.value; show(); touch(); }); about.addEventListener('input', () => { b.about = about.value; show(); touch(); });
-      show(); el._first = b.url ? title : url;
-      return h('div', { class: 'blk-box' }, h('div', { class: 'blk-card' }, lookT, lookA, lookH), h('div', { class: 'blk-fields' }, labelled('Link', url), labelled('Title', title), labelled('About', about),
-        h('div', { class: 'bar' }, h('small', null, 'A link shown as a card. The link starts with https://.'), h('span', { class: 'grow' }), removeBtn(el))));
-    }
-    // a button: one big link
-    const label = input({ value: b.label || '', maxlength: 40, placeholder: 'Words on the button', 'aria-label': 'Words on the button' });
-    const url = h('input', { type: kind === 'blog' ? 'text' : 'url', value: b.url || '', maxlength: 300, placeholder: kind === 'blog' ? 'https://, or /a-page-on-the-site' : 'https://flexmywork.com', 'aria-label': 'Where the button goes', spellcheck: 'false' });
-    const lookB = h('span', { class: 'blk-cta' }), show = () => { lookB.textContent = label.value.trim() || 'Button'; };
-    label.addEventListener('input', () => { b.label = label.value; show(); touch(); });
-    url.addEventListener('input', () => { b.url = url.value.trim(); touch(); });
-    show(); el._first = label;
-    return h('div', { class: 'blk-box blk-button' }, lookB, h('div', { class: 'blk-fields' }, labelled('Words', label), labelled('Link', url),
-      h('div', { class: 'bar' }, h('span', { class: 'grow' }), removeBtn(el))));
+  // ---- after every change ----
+  const md = () => S.md();
+  ctx.changed = (el, shape, step, inner) => {
+    if (!S) return;
+    count(); poke(); record(step, el); if (find.open) refind(true); if (side === 'outline') drawAside(); onChange(md());
+    if (el?._b?.comp && !hist.off) askChange(ctx, el, S, el._b.comp);
+    if (shape && inner && !inner.isConnected) ctx.pick(null);
+    if (save) { state('dirty', 'Saving by itself in a moment.'); wait = true; clearTimeout(timerSave); timerSave = setTimeout(keep, 2000); }
   };
-  const row = (b) => {
-    const el = h('div', { class: 'blk', 'data-type': b.type });
-    el._b = b;
-    if (b.type === 'h') el.dataset.level = b.level || 2;
-    if (b.type === 'callout') el.dataset.tone = b.tone = TONES[b.tone] ? b.tone : 'note';
-    el.append(h('div', { class: 'blk-side' },
-      h('button', { class: 'blk-add', type: 'button', title: 'Add a block below', 'aria-label': 'Add a block below', onclick: () => { const n = after(el, make('p')); focus(n); openMenu(n, true); } }, icon('plus', 16)),
-      h('button', { class: 'blk-grip', type: 'button', draggable: 'true', title: 'Drag to move', 'aria-label': 'Move this block. Drag it, or press the Up and Down arrows. Delete removes it.' }, icon('grip', 16))),
-      h('div', { class: 'blk-main' }, body(b, el)));
-    return el;
-  };
-  const after = (ref, b) => { const el = row(b); if (ref) ref.after(el); else col.prepend(el); return el; };
-  const focus = (el, end = false) => { if (!el) return; if (el._ed) caret(el._ed, end); else el._first?.focus(); };
-  // there is always a place to type: a text block at the end
-  const ensure = () => { const last = col.lastElementChild; if (!last || !isText(last._b)) { const el = row(make('p')); col.append(el); return el; } return last; };
-  const drop = (el) => { const next = el.nextElementSibling, near = el.previousElementSibling || next; if (next?._b.type === 'ol') next._b.mark = null; el.remove(); closeMenu(); ensure(); changed(true); focus(near?.isConnected ? near : rows()[0], true); };
-  const move = (el, by) => {
-    const to = by < 0 ? el.previousElementSibling : el.nextElementSibling;
-    if (!to) return false;
-    if (by < 0) to.before(el); else to.after(el);
-    if (el._b.type === 'ol') el._b.mark = null;
-    ensure(); changed(true); return true;
-  };
-  // turn a text block into another kind of text block, keeping its words
-  const turn = (el, type, level) => {
-    const b = el._b; b.type = type; b.raw = null; b.mark = null; b.indent = '';
-    if (type === 'h') { b.level = level || 2; el.dataset.level = b.level; } else delete el.dataset.level;
-    if (type === 'callout') { b.tone = TONES[b.tone] ? b.tone : 'note'; el.dataset.tone = b.tone; el._tone.textContent = TONES[b.tone]; } else delete el.dataset.tone;
-    el.dataset.type = type; el._ed.dataset.ph = PLACE[type]; el._ed.setAttribute('aria-label', NAME[type]);
-    b.text = textOf(el._ed); changed(true);
-  };
-  const swap = (el, b) => { const n = row(b); el.replaceWith(n); return n; };
+  ctx.touched = (el) => { if (!el?._ed) return; tame(el._ed); el._b.raw = null; el._b.text = textOf(el._ed, kind); el._s.changed(el, false); };
 
-  // numbers of a numbered list. A list that was not touched keeps the numbers it came with.
-  const tidy = () => {
-    let run = [];
-    const close = () => {
-      if (run.some((r) => !r._b.mark)) { const from = parseInt(run[0]._b.mark, 10) || 1; run.forEach((r, i) => { const want = from + i + '.'; if (r._b.mark !== want) { r._b.mark = want; r._b.raw = null; } }); }
-      for (const r of run) r.querySelector('.blk-main').dataset.n = r._b.mark; run = [];
-    };
-    for (const r of rows()) { const b = r._b; if (b.type === 'ol' && (!run.length || (run[0]._b.indent || '') === (b.indent || ''))) run.push(r); else { close(); if (b.type === 'ol') run.push(r); } }
-    close();
-  };
-
-  // ---- what the host is told, and the numbers at the top ----
-  // An empty block at the end is only a place to type, and a block with nothing in it yet is not part of the text.
-  const hollow = (b) => (b.type === 'gallery' && !(b.pics || []).length) || (b.type === 'button' && !b.label && !b.url) || (b.type === 'card' && !b.title && !b.url);
-  const md = () => { const list = rows().map((r) => r._b).filter((b) => !hollow(b)); while (list.length && list[list.length - 1].type === 'p' && !list[list.length - 1].raw && !list[list.length - 1].text) list.pop(); return serialize(list, list.length ? tail : 0); };
-  const stats = h('span', { class: 'wr-stats' }), state = pill('done', 'Saved');
-  const count = () => { const n = words(md()); stats.textContent = `${num(n)} ${n === 1 ? 'word' : 'words'} · ${minutes(md())} min to read`; };
-  const frame = preview && h('iframe', { class: 'mail', title: 'Preview', sandbox: '' });
-  // a dark look, as mail apps that darken every email show it: the colours turned over, pictures left alone
-  const DARK = '<style>html{filter:invert(1) hue-rotate(180deg);background:#fff}img{filter:invert(1) hue-rotate(180deg)}</style>';
-  let lastHtml = '';
-  const paintFrame = () => { if (frame) frame.srcdoc = look.dark ? (lastHtml.includes('</head>') ? lastHtml.replace('</head>', DARK + '</head>') : DARK + lastHtml) : lastHtml; };
-  const poke = (wait = 600) => { if (!preview || mode === 'write') return; clearTimeout(timer); timer = setTimeout(async () => { try { lastHtml = await preview(md()); paintFrame(); } catch { /* keeps the last preview */ } }, wait); };
+  // ---- saving by itself ----
+  let wait = false, saving = null, timerSave, over = false, unsaved = false;
+  const stateEl = h('span', { class: 'wr-state', role: 'status', hidden: '' });
+  const state = (s, hint = '') => { unsaved = s !== 'saved'; stateEl.hidden = false; stateEl.dataset.s = s; fill(stateEl, h('i'), s === 'saved' ? 'Saved' : s === 'saving' ? 'Saving' : 'Not saved yet'); stateEl.dataset.tip = hint; };
+  async function keep() {
+    clearTimeout(timerSave); if (over || !save || !wait) return saving; if (saving) { await saving; return keep(); }
+    wait = false; state('saving');
+    saving = (async () => { try { const r = await save(md()); if (r === false || typeof r === 'string') state('dirty', r || 'Not saved yet.'); else if (!wait) state('saved', 'Saved at ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '.'); } catch (e) { if (e.message !== 'signed out') { state('dirty', e.message); stateEl.classList.add('bad'); setTimeout(() => stateEl.classList.remove('bad'), 4000); } } })();
+    await saving; saving = null;
+  }
 
   // ---- undo and redo: the whole text is kept at each step, so moving, adding and removing blocks come back too ----
   const hist = { past: [], next: [], now: null, key: '', at: 0, off: false };
-  const whereNow = () => { const el = document.activeElement?.closest?.('.blk'), i = el ? rows().indexOf(el) : -1; return { i, off: i >= 0 && el._ed && document.activeElement === el._ed ? offsetIn(el._ed) : null }; };
-  const take = () => ({ blocks: rows().map((r) => { const { _n, ...b } = r._b; return structuredClone(b); }), where: whereNow() });
-  const record = (whole) => {
+  const whereNow = () => { const el = document.activeElement?.closest?.('.blk'), t = el && S.el.contains(el) ? top(el) : null, i = t ? rows().indexOf(t) : -1; return { i, off: i >= 0 && t._ed && document.activeElement === t._ed ? offsetIn(t._ed) : null }; };
+  const take = (el) => { const where = whereNow(); if (where.i < 0 && el) where.i = rows().indexOf(el); return { blocks: rows().map((r) => { const { _n, ...b } = r._b; return structuredClone(b); }), where }; };
+  const record = (whole, el) => {
     if (hist.off) return;
-    const snap = take(), key = whole ? '' : 't' + snap.where.i, t = Date.now();
+    const snap = take(el), key = whole ? '' : 't' + snap.where.i, t = Date.now();
     if (!whole && key === hist.key && t - hist.at < 1200) { hist.now = snap; hist.at = t; return; }   // one run of typing is one step
-    if (hist.now) hist.past.push(hist.now);
-    if (hist.past.length > 200) hist.past.shift();
+    if (hist.now) hist.past.push(hist.now); if (hist.past.length > 200) hist.past.shift();
     hist.now = snap; hist.next = []; hist.key = key; hist.at = t; steps();
   };
   const restore = (snap) => {
-    hist.off = true; closeMenu();
-    col.textContent = '';
-    for (const b of snap.blocks) col.append(row(structuredClone(b)));
-    ensure(); tidy(); count(); poke(); outline(); refind();
-    hist.off = false; hist.key = ''; onChange();
-    const el = rows()[snap.where.i] || col.lastElementChild;
-    if (el?._ed && snap.where.off != null) { el._ed.focus(); const r = rangeOf(el._ed, snap.where.off, snap.where.off), s = sel(); s.removeAllRanges(); s.addRange(r); } else focus(el, true);
+    hist.off = true; ctx.closeMenu();
+    S.el.textContent = ''; for (const b of snap.blocks) S.el.append(S.row(structuredClone(b)));
+    S.ensure(); S.tidy(); picked = []; const el = rows()[snap.where.i] || rows().at(-1);
+    ctx.changed(el, false, false); hist.off = false; hist.key = '';
+    if (el?._ed && snap.where.off != null) { el._ed.focus({ preventScroll: true }); const r = rangeOf(el._ed, snap.where.off, snap.where.off), s = sel(); s.removeAllRanges(); s.addRange(r); } else ctx.pick(el);
     el?.scrollIntoView({ block: 'nearest' });
   };
   const undo = () => { if (!hist.past.length) return; hist.next.push(hist.now); hist.now = hist.past.pop(); restore(hist.now); steps(); };
   const redo = () => { if (!hist.next.length) return; hist.past.push(hist.now); hist.now = hist.next.pop(); restore(hist.now); steps(); };
-  const tip = (name, title, run, keys) => { const b = h('button', { class: 'wr-tool', type: 'button', title: title + (keys ? ` (${keys})` : ''), 'aria-label': title, onclick: run }, icon(name, 16)); return b; };
-  const undoB = tip('undo', 'Undo', undo, 'Ctrl Z'), redoB = tip('redo', 'Redo', redo, 'Ctrl Shift Z');
+  const tool = (ic, name, run, k) => { const b = h('button', { class: 'wr-tool', type: 'button', 'aria-label': name, 'data-tip': name + (k ? ` (${k})` : ''), onclick: run }, icon(ic, 17)); return b; };
+  const undoB = tool('undo', 'Undo', undo, 'Ctrl Z'), redoB = tool('redo', 'Redo', redo, 'Ctrl Shift Z');
   function steps() { undoB.disabled = !hist.past.length; redoB.disabled = !hist.next.length; }
 
-  // shape: blocks were added, moved or removed. step: this change is one undo step of its own.
-  function changed(shape, step = shape) {
-    if (shape) for (const r of rows()) r._b.gap = null;   // blocks moved: the usual space between them, so two never run together
-    tidy(); count(); poke(); record(step); outline(); if (find.open) refind(true); onChange();
+  // ---- the blocks: opened with / in an empty block, or with the + beside one ----
+  ctx.fits = (type) => MENU.inside.includes(type) || type === 'h';
+  ctx.closeMenu = () => { fl?.close(false); fl = null; };
+  ctx.menu = (el, word = '', plus = false) => {
+    const w = word.toLowerCase().trim(), inside = el._s.inside, saved = inside ? [] : components.now().filter((c) => w && (c.name + ' saved').toLowerCase().includes(w)).slice(0, 5);
+    keys = [...(inside ? MENU.inside : MENU[kind]).filter((k) => BLOCKS[k].slice(0, 4).join(' ').toLowerCase().includes(w)), ...saved];
+    if (!inside) components.load();
+    const list = h('div', { class: 'blk-menu', role: 'listbox', 'aria-label': 'Blocks' }, keys.length ? keys.map((k, i) => { const c = typeof k === 'object', [name, ic, text] = c ? [k.name, 'component', 'Saved component'] : BLOCKS[k];
+      return h('button', { type: 'button', role: 'option', 'aria-selected': String(i === 0), onmousedown: (e) => e.preventDefault(), onclick: () => choose(k, el) }, h('i', null, icon(ic, 17)), h('span', null, h('b', null, name), h('small', null, text))); }) : h('p', null, 'No block by that name.'));
+    ctx.closeMenu(); at = 0; fl = float(plus ? el : el._ed || el, list, { back: false, onClose: () => { fl = null; } }); fl.row = el;
+  };
+  ctx.menuKeys = (e, el) => {
+    if (!fl || fl.row !== el || !['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(e.key) || !keys.length) return false;
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Enter' || e.key === 'Tab') choose(keys[at], el); else { at = (at + (e.key === 'ArrowDown' ? 1 : keys.length - 1)) % keys.length; [...fl.panel.children].forEach((b, n) => b.setAttribute('aria-selected', String(n === at))); fl.panel.children[at].scrollIntoView({ block: 'nearest' }); }
+    return true;
+  };
+  function choose(k, el) {
+    ctx.closeMenu(); if (el._ed) { el._ed.textContent = ''; el._b.text = ''; el._b.raw = null; }
+    if (typeof k === 'object') return putSaved(k, el); ctx.add(k, el);
   }
+  // add(key, after): a new block after that one, or in its place when it is empty. A small sheet takes only what fits in it.
+  ctx.add = (k, el, before = false) => {
+    const [type, level] = k === 'h2' ? ['h', 2] : k === 'h3' ? ['h', 3] : [k], b = make(type, level ? { level } : {}), T = b.type;
+    let ref = el || (chosen().length ? chosen().at(-1) : null), s = ref?._s || S;
+    if (s.inside && !MENU.inside.includes(k)) { ref = s.row; s = S; }
+    if (ref?._ed && isText(b) && !before && !textOf(ref._ed, kind) && ref._b.type === 'p') { s.turn(ref, T, level); s.focus(ref); return ref; }
+    const [n] = s.put([b], ref, before); s.focus(n); ctx.pick(n); n.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (T === 'pic' || T === 'gallery') n.querySelector('.blk-hole')?.click();
+    else if (!isText(b) && ['button', 'video', 'card', 'social'].includes(T)) ctx.panel(true);
+    return n;
+  };
+  const putSaved = (c, el, before = false) => { const tag = { id: c.id, name: c.name, n: Math.random().toString(36).slice(2) }; const made = S.put(parse(c.body, kind).map((b) => ({ ...b, raw: null, gap: null, comp: tag })), top(el) || top(chosen().at(-1)), before); ctx.pick(made[0]); made[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); say(`"${c.name}" is in.`); };
+  ctx.putSaved = putSaved;
 
-  // ---- the list of blocks: opened with / in an empty block, or with the + beside a block ----
-  function closeMenu() { if (menu) { menu.el.remove(); menu = null; } }
-  function openMenu(el, plus, word = '') {
-    closeMenu();
-    const w = word.toLowerCase().trim(), keys = MENU[kind].filter((k) => BLOCKS[k].join(' ').toLowerCase().includes(w));
-    const list = h('div', { class: 'blk-menu', role: 'listbox', 'aria-label': 'Blocks' }, keys.length ? keys.map((k, i) => h('button', { type: 'button', role: 'option', 'aria-selected': String(i === 0), onmousedown: (e) => e.preventDefault(), onclick: () => choose(k) },
-      h('i', null, icon(BLOCKS[k][1], 18)), h('span', null, h('b', null, BLOCKS[k][0]), h('small', null, BLOCKS[k][2])))) : h('p', { class: 'muted' }, 'No block by that name. Press Escape to go on writing.'));
-    el.querySelector('.blk-main').append(list);
-    menu = { el: list, row: el, keys, at: 0, plus };
-    if (list.getBoundingClientRect().bottom > window.innerHeight) list.scrollIntoView({ block: 'nearest' });
-  }
-  const menuAt = (i) => { if (!menu.keys.length) return; menu.at = (i + menu.keys.length) % menu.keys.length; [...menu.el.children].forEach((b, n) => b.setAttribute('aria-selected', String(n === menu.at))); menu.el.children[menu.at].scrollIntoView({ block: 'nearest' }); };
-  async function choose(key) {
-    const el = menu ? menu.row : null; closeMenu();
-    if (!el || !key) return;
-    el._ed.textContent = ''; el._b.text = '';
-    const [type, level] = key === 'h2' ? ['h', 2] : key === 'h3' ? ['h', 3] : [key];
-    if (TEXT_TYPES.includes(type)) { turn(el, type, level); focus(el); return; }
-    if (type === 'pic') {
-      const p = await choosePicture('Put a picture in the text');
-      if (!p) { focus(el); return; }
-      const n = swap(el, make('pic', { url: p.url, alt: p.alt, caption: '', wide: false })); focus(ensure() === n ? n : n.nextElementSibling || n); changed(true); return;
-    }
-    const n = swap(el, make(type, { code: { lang: '' }, gallery: { pics: [], caption: '' }, button: { label: '', url: '' }, card: { title: '', url: '', about: '' }, table: { rows: [['', ''], ['', '']] } }[type] || {}));
-    const last = ensure(); changed(true);
-    focus(type === 'hr' ? (n.nextElementSibling && isText(n.nextElementSibling._b) ? n.nextElementSibling : last) : n);
-  }
+  // ---- what can be done with the picked blocks ----
+  const copies = (list) => list.map((r) => { const { raw, _n, comp, ...b } = structuredClone(r._b); return { ...b, raw: null, gap: null, mark: null }; });
+  ctx.remove = () => { const list = chosen(); if (!list.length) return; if (list.length === 1) return list[0]._s.drop(list[0]); const near = list[0].previousElementSibling; list.forEach((x) => x.remove()); S.ensure(); S.changed(near || rows()[0], true); ctx.pick(near || rows()[0]); };
+  const duplicate = () => { const list = chosen(); if (!list.length) return; const made = list[0]._s.put(copies(list), list.at(-1)); ctx.pick(made[0]); };
+  const shift = (by) => { const list = chosen(); if (!list.length) return; const s = list[0]._s; if (list.length === 1) return void s.move(list[0], by); const edge = by < 0 ? list[0].previousElementSibling : list.at(-1).nextElementSibling; if (!edge) return; if (by < 0) list.at(-1).after(edge); else list[0].before(edge); S.changed(list[0], true); };
+  const keepIt = async () => { const list = chosen().map(top); if (!list.length) return; const c = await saveComponent(list.map((r) => r._b), kind); if (!c) return; const tag = { id: c.id, name: c.name, n: Math.random().toString(36).slice(2) }; list.forEach((r) => { r._b.comp = tag; }); ctx.panel(); if (side === 'saved') drawLib(); };
+  ctx.blockMenu = (el, anchorEl) => {
+    if (!chosen().includes(el)) ctx.pick(el);
+    const one = chosen().length === 1, b = el._b, kinds = kind === 'blog' ? ['p', 'h2', 'h3', 'ul', 'ol', 'quote', 'callout'] : ['p', 'h2', 'ul', 'ol', 'quote', 'callout'];
+    menu(anchorEl, [...(one && isText(b) ? [{ title: 'Turn into' }, ...kinds.map((k) => ({ label: BLOCKS[k][0], icon: BLOCKS[k][1], on: (b.type === 'h' ? 'h' + Math.min(3, b.level || 2) : b.type) === k ? true : undefined, run: () => { k[0] === 'h' ? el._s.turn(el, 'h', +k[1]) : el._s.turn(el, k); el._s.focus(el, true); ctx.panel(); } })), '-'] : []),
+      { label: 'Move up', icon: 'up', run: () => shift(-1) }, { label: 'Move down', icon: 'down', run: () => shift(1) }, { label: 'Duplicate', icon: 'duplicate', run: duplicate }, { label: 'Save as a component', icon: 'component', run: keepIt }, '-', { label: one ? 'Delete' : `Delete ${chosen().length} blocks`, icon: 'trash', danger: true, run: ctx.remove }]);
+  };
 
   // ---- bold, italic, code, links and headings on the chosen words ----
-  const touched = (el) => { if (!el?._ed) return; tame(el._ed); el._b.raw = null; el._b.text = textOf(el._ed); changed(); };
-  const here = () => { const s = sel(); if (!s.rangeCount) return null; const n = s.getRangeAt(0).commonAncestorContainer, ed = (n.nodeType === 1 ? n : n.parentElement)?.closest('.blk-text'); return ed && col.contains(ed) ? ed.closest('.blk') : null; };
-  const format = (cmd) => { const el = here(); if (!el || (cmd === 'bold' && el._b.type === 'h')) return; /* a heading is bold already */ document.execCommand('styleWithCSS', false, false); document.execCommand(cmd); touched(el); };
+  const here = () => { const s = sel(); if (!s.rangeCount) return null; const n = s.getRangeAt(0).commonAncestorContainer, ed = (n.nodeType === 1 ? n : n.parentElement)?.closest('.blk-text'); return ed && S.el.contains(ed) ? ed.closest('.blk') : null; };
   const within = (tag) => { const s = sel(); if (!s.rangeCount) return null; const n = s.getRangeAt(0).startContainer; return (n.nodeType === 1 ? n : n.parentElement)?.closest(tag); };
-  const code = () => {
-    const el = here(), s = sel(); if (!el || kind !== 'blog') return;
-    const inside = within('code');
+  ctx.format = (cmd) => { const el = here(); if (!el) return say('Choose some words first.'); if (cmd === 'bold' && el._b.type === 'h') return; /* a heading is bold already */ document.execCommand('styleWithCSS', false, false); document.execCommand(cmd); ctx.touched(el); place(); };
+  ctx.code = () => {
+    const el = here(), s = sel(); if (!el || kind !== 'blog') return; const inside = within('code');
     if (inside && el.contains(inside)) inside.replaceWith(document.createTextNode(inside.textContent));
     else if (!s.isCollapsed) { const r = s.getRangeAt(0), c = h('code', null, r.toString()); r.deleteContents(); r.insertNode(c); s.selectAllChildren(c); }
-    touched(el);
+    ctx.touched(el);
   };
-  const heading = (level) => { const el = here(); if (!el) return; const r = rangeIn(el._ed)?.cloneRange(); if (!level || (el._b.type === 'h' && (el._b.level || 2) === level)) turn(el, 'p'); else turn(el, 'h', level); if (r) { const s = sel(); s.removeAllRanges(); s.addRange(r); } place(); };
-  const bar = h('div', { class: 'wr-bar', role: 'toolbar', 'aria-label': 'Format the chosen words', hidden: '' });
-  const tool = (label, title, run, cls = '', on = false) => h('button', { type: 'button', class: cls, title, 'aria-label': title, 'aria-pressed': String(!!on), onmousedown: (e) => e.preventDefault(), onclick: run }, label);
-  const tools = () => {
-    const b = here()?._b, lv = b?.type === 'h' ? b.level || 2 : 0;
-    bar.textContent = '';
-    bar.append(tool('B', 'Bold (Ctrl B)', () => format('bold'), 'b', !!within('strong, b')), tool('I', 'Italic (Ctrl I)', () => format('italic'), 'i', !!within('em, i')), kind === 'blog' && tool(icon('code', 16), 'Code (Ctrl E)', code, '', !!within('code')), tool(icon('link', 16), 'Link (Ctrl K)', linking, '', !!within('a')),
-      h('i', { class: 'sep' }), tool(kind === 'blog' ? 'H2' : 'H', 'Heading', () => heading(2), 'word', lv === 2), kind === 'blog' && tool('H3', 'Small heading', () => heading(3), 'word', lv === 3));
-  };
-  function linking() {
-    const el = here(), s = sel(); if (!el || s.isCollapsed) return;
-    kept = s.getRangeAt(0).cloneRange();
-    const now = within('a'), box = h('input', { type: 'text', placeholder: kind === 'blog' ? 'https://, or /a-page-on-the-site' : 'https://', 'aria-label': 'Where the link goes', value: now?.dataset.href || '', spellcheck: 'false' });
-    const back = () => { const x = sel(); x.removeAllRanges(); x.addRange(kept); };
-    const done = () => { kept = null; tools(); place(); };
-    const apply = () => {
-      const url = box.value.trim();
-      if (!linkOk(url, kind)) { box.focus(); return say(kind === 'blog' ? 'A link starts with https://, mailto:, / or #.' : 'A link in an email starts with https:// or mailto:.', true); }
-      back(); document.execCommand('createLink', false, url); touched(el); done();
-    };
+  ctx.heading = (level) => { const el = here(); if (!el) return; const r = rangeIn(el._ed)?.cloneRange(), s = el._s; if (!level || (el._b.type === 'h' && (el._b.level || 2) === level)) s.turn(el, 'p'); else s.turn(el, 'h', level); if (r) { const x = sel(); x.removeAllRanges(); x.addRange(r); } place(); ctx.panel(); };
+  const tools = h('div', { class: 'wr-bar', role: 'toolbar', 'aria-label': 'Format the chosen words', hidden: '' });
+  const mark = (inside, name, run, on = false) => { const b = h('button', { type: 'button', 'aria-label': name, 'data-tip': name, 'aria-pressed': String(!!on), onmousedown: (e) => e.preventDefault(), onclick: run }, inside); return b; };
+  const drawTools = () => { const b = here()?._b, lv = b?.type === 'h' ? b.level || 2 : 0; fill(tools, mark(icon('bold', 16), 'Bold (Ctrl B)', () => ctx.format('bold'), within('strong, b')), mark(icon('italic', 16), 'Italic (Ctrl I)', () => ctx.format('italic'), within('em, i')), kind === 'blog' && mark(icon('code', 16), 'Code (Ctrl E)', ctx.code, within('code')), mark(icon('link', 16), 'Link (Ctrl K)', ctx.linking, within('a')), h('i', { class: 'sep' }), mark(icon('heading', 16), 'Heading', () => ctx.heading(2), lv === 2), kind === 'blog' && mark('H3', 'Small heading', () => ctx.heading(3), lv === 3)); };
+  ctx.linking = () => {
+    const el = here(), s = sel(); if (!el || s.isCollapsed) return say('Choose the words for the link first.');
+    const keepR = s.getRangeAt(0).cloneRange(), now = within('a'), box = h('input', { type: 'text', placeholder: kind === 'blog' ? 'https://, or /a-page' : 'https://', 'aria-label': 'Where the link goes', spellcheck: 'false' }); box.value = now?.dataset.href || ''; linkUp = true;
+    const back = () => { const x = sel(); el._ed.focus({ preventScroll: true }); x.removeAllRanges(); x.addRange(keepR); }, done = () => { linkUp = false; place(); };
+    const apply = () => { const url = box.value.trim(); if (!linkOk(url, kind)) { box.focus(); return say(kind === 'blog' ? 'A link starts with https://, mailto:, / or #.' : 'A link in an email starts with https:// or mailto:.', true); } back(); document.execCommand('createLink', false, url); ctx.touched(el); done(); };
     box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); apply(); } if (e.key === 'Escape') { e.preventDefault(); back(); done(); } });
-    bar.textContent = '';
-    bar.append(box, tool('Add', 'Add the link', apply, 'word'), now && tool('Remove', 'Remove the link', () => { back(); document.execCommand('unlink'); touched(el); done(); }, 'word'));
-    box.focus(); box.select();
-  }
-  function place() {
-    if (kept) return;   // the address of a link is being typed
-    const el = here(), s = sel();
-    if (!el || s.isCollapsed || !s.toString().trim() || document.activeElement !== el._ed) { bar.hidden = true; return; }
-    tools();
-    const r = s.getRangeAt(0).getBoundingClientRect();
-    bar.hidden = false;
-    bar.style.left = Math.max(8, Math.min(window.innerWidth - bar.offsetWidth - 8, r.left + r.width / 2 - bar.offsetWidth / 2)) + 'px';
-    bar.style.top = (r.top > 56 ? r.top - bar.offsetHeight - 8 : r.bottom + 8) + 'px';
-  }
-  const watch = () => { if (!root.isConnected) return document.removeEventListener('selectionchange', watch); place(); };
-  bar.addEventListener('focusout', (e) => { if (kept && !bar.contains(e.relatedTarget)) { kept = null; tools(); bar.hidden = true; } });
-  // **words**, *words* and `words`, marked the moment the closing mark is typed
-  const AUTO = [[/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$/, 'strong'], [/(?<![*\w])\*([^*\s](?:[^*]*[^*\s])?)\*$/, 'em'], ...(kind === 'blog' ? [[/`([^`]+)`$/, 'code']] : [])];
-  const autoMark = (el) => {
-    const s = sel(), n = s.anchorNode;
-    if (!s.isCollapsed || !n || n.nodeType !== 3 || n.parentElement.closest('code')) return false;
-    const before = n.data.slice(0, s.anchorOffset);
-    for (const [re, tag] of AUTO) {
-      const m = before.match(re); if (!m) continue;
-      if (tag === 'strong' && el._b.type === 'h') continue;
-      const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, s.anchorOffset); r.deleteContents();
-      const made = h(tag, null, m[1]), gap = document.createTextNode('​');   // the caret lands after the mark, not inside it
-      r.insertNode(gap); r.insertNode(made);
-      const c = document.createRange(); c.setStart(gap, 1); c.collapse(true); s.removeAllRanges(); s.addRange(c);
-      return true;
-    }
-    return false;
+    place(true); fill(tools, box, mark(icon('check', 16), 'Add the link', apply), now && mark(icon('trash', 16), 'Take the link off', () => { back(); document.execCommand('unlink'); ctx.touched(el); done(); })); box.focus(); box.select();
   };
-
-  // ---- pictures that are pasted or dropped: uploaded, put in as a block, and the words asked for ----
-  async function addFile(f, el, before = false) {
-    say('Uploading the picture');
-    try {
-      const url = await upload(f), b = make('pic', { url, alt: '', caption: '', wide: false });
-      let n;
-      if (el?.isConnected && el._ed && !textOf(el._ed) && el._b.type === 'p') n = swap(el, b);
-      else { n = row(b); const ref = el?.isConnected ? el : ensure(); if (before) ref.before(n); else ref.after(n); }
-      ensure(); changed(true); focus(n);
-      say('Picture added. Write what it shows.');
-    } catch (e) { fail(e); }
+  tools.addEventListener('focusout', (e) => { if (linkUp && !tools.contains(e.relatedTarget)) { linkUp = false; hideTools(); } });
+  const hideTools = () => { if (tools.hidden) return; tools.hidden = true; if (tools.matches(':popover-open')) tools.hidePopover(); };
+  function place(stay = false) {
+    if (linkUp && !stay) return;   // the address of a link is being typed
+    const el = here(), s = sel();
+    if (!el || s.isCollapsed || !s.toString().trim() || (!stay && document.activeElement !== el._ed)) { hideTools(); return; }
+    if (!stay) drawTools(); tools.hidden = false; tools.setAttribute('popover', 'manual'); if (!tools.matches(':popover-open')) tools.showPopover();
+    const r = s.getRangeAt(0).getBoundingClientRect();
+    tools.style.left = Math.max(8, Math.min(innerWidth - tools.offsetWidth - 8, r.left + r.width / 2 - tools.offsetWidth / 2)) + 'px'; tools.style.top = (r.top > 120 ? r.top - tools.offsetHeight - 8 : r.bottom + 8) + 'px';
   }
-  const mark = (el, before) => { for (const r of col.querySelectorAll('.over-a, .over-b')) r.classList.remove('over-a', 'over-b'); if (el) el.classList.add(before ? 'over-a' : 'over-b'); };
-  const under = (e) => { const el = e.target.closest?.('.blk') || rows().reduce((best, r) => (Math.abs(r.getBoundingClientRect().top - e.clientY) < Math.abs((best || r).getBoundingClientRect().top - e.clientY) ? r : best || r), null); if (!el) return [null, false]; const box = el.getBoundingClientRect(); return [el, e.clientY < box.top + box.height / 2]; };
-
-  // ---- keys ----
-  function split(el) {
-    const ed = el._ed, b = el._b, r = rangeIn(ed); if (!r) return;
-    r.deleteContents();
-    if (!textOf(ed) && b.type !== 'p') return turn(el, 'p');   // Enter on an empty list item or heading ends it
-    if (atStart(ed) && textOf(ed)) { const n = row(make(b.type === 'ul' || b.type === 'ol' ? b.type : 'p', { indent: b.indent || '' })); el.before(n); changed(true); return; }
-    const rest = span(ed, r, true).extractContents();
-    const n = after(el, make(b.type === 'ul' || b.type === 'ol' ? b.type : 'p', b.type === 'ul' ? { mark: b.mark, indent: b.indent } : { indent: b.type === 'ol' ? b.indent : '' }));
-    n._ed.append(rest); tame(n._ed); tame(ed); n._ed.normalize(); ed.normalize();
-    b.raw = null; b.text = textOf(ed); n._b.text = textOf(n._ed);
-    caret(n._ed, false); changed(true);
-  }
-  function back(el) {
-    const ed = el._ed, b = el._b, prev = el.previousElementSibling;
-    if (b.type !== 'p') return turn(el, 'p');
-    if (!prev) return;
-    if (!prev._ed) { if (!textOf(ed) && rows().length > 1) { el.remove(); ensure(); changed(true); } focus(prev); return; }
-    const p = prev._ed;
-    while (p.lastChild && p.lastChild.nodeName === 'BR') p.lastChild.remove();
-    const at = p.childNodes.length;
-    p.append(...ed.childNodes); el.remove();
-    const r = document.createRange(); r.setStart(p, at); r.collapse(true);
-    p.focus(); const s = sel(); s.removeAllRanges(); s.addRange(r);
-    prev._b.raw = null; prev._b.text = textOf(p); changed(true);
-  }
-  col.addEventListener('keydown', (e) => {
-    const el = e.target.closest('.blk'); if (!el) return;
-    if (menu && menu.row === el && ['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(e.key)) {
-      e.preventDefault(); e.stopPropagation();
-      if (e.key === 'Escape') closeMenu(); else if (e.key === 'Enter' || e.key === 'Tab') choose(menu.keys[menu.at]).catch(fail); else menuAt(menu.at + (e.key === 'ArrowDown' ? 1 : -1));
-      return;
-    }
-    const up = e.key === 'ArrowUp', down = e.key === 'ArrowDown';
-    if (e.target.classList.contains('blk-grip')) {
-      if (up || down) { e.preventDefault(); move(el, up ? -1 : 1); e.target.focus(); }
-      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); drop(el); }
-      return;
-    }
-    if (e.altKey && !e.metaKey && !e.ctrlKey && (up || down)) { e.preventDefault(); const inText = e.target === el._ed, r = inText && rangeIn(el._ed)?.cloneRange(); if (move(el, up ? -1 : 1)) { if (r) { el._ed.focus(); const s = sel(); s.removeAllRanges(); s.addRange(r); } else e.target.focus(); } return; }
-    if (e.target.classList.contains('blk-hr')) {
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); drop(el); }
-      else if (e.key === 'Enter') { e.preventDefault(); focus(after(el, make('p'))); changed(true); }
-      else if (up || down) { e.preventDefault(); focus(up ? el.previousElementSibling : el.nextElementSibling, up); }
-      return;
-    }
-    const ed = el._ed; if (!ed || e.target !== ed) return;
-    if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && ['Digit0', 'Digit2', 'Digit3'].includes(e.code)) { e.preventDefault(); heading(e.code === 'Digit0' ? 0 : e.code === 'Digit3' && kind === 'blog' ? 3 : 2); return; }
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
-      const k = e.key.toLowerCase();
-      if (k === 'b') { e.preventDefault(); format('bold'); }
-      else if (k === 'i') { e.preventDefault(); format('italic'); }
-      else if (k === 'e' && kind === 'blog') { e.preventDefault(); code(); }
-      else if (k === 'k' && !sel().isCollapsed) { e.preventDefault(); place(); linking(); }   // with no words chosen, Ctrl K is the search box
-      return;
-    }
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); closeMenu(); if (e.shiftKey && ['p', 'quote', 'callout'].includes(el._b.type)) { document.execCommand('insertLineBreak'); } else if (!e.shiftKey) split(el); return; }
-    if (e.key === 'Backspace' && atStart(ed)) { e.preventDefault(); closeMenu(); back(el); return; }
-    if (e.key === 'Delete' && atEnd(ed) && el.nextElementSibling?._ed) { e.preventDefault(); const next = el.nextElementSibling; if (next._b.type !== 'p') turn(next, 'p'); caret(next._ed, false); back(next); return; }   // joins the next block onto this one
-    if (up && onEdge(ed, false) && el.previousElementSibling) { e.preventDefault(); focus(el.previousElementSibling, true); }
-    else if (down && onEdge(ed, true) && el.nextElementSibling) { e.preventDefault(); focus(el.nextElementSibling, false); }
-  });
-  col.addEventListener('input', (e) => {
-    const el = e.target.closest('.blk'), ed = el?._ed;
-    if (!ed || e.target !== ed) return;   // the other blocks listen for themselves
-    const b = el._b;
-    if (e.inputType === 'insertText' && (e.data === '*' || e.data === '`')) autoMark(el);
-    let t = textOf(ed);
-    if (b.type === 'p') {
-      // the usual Markdown starts, typed at the beginning of an empty block, make that block
-      const raw = ed.textContent.replace(/ /g, ' ').replace(/​/g, '');
-      const to = /^#{1,2} $/.test(raw) ? ['h', 2] : raw === '### ' ? ['h', kind === 'blog' ? 3 : 2] : /^[-*] $/.test(raw) ? ['ul'] : /^1[.)] $/.test(raw) ? ['ol'] : raw === '> ' ? ['quote'] : null;
-      if (to) { ed.textContent = ''; closeMenu(); turn(el, to[0], to[1]); caret(ed, false); return; }
-      if (raw === '---' || (kind === 'blog' && raw === '```')) { ed.textContent = ''; menu = { row: el, el: h('i') }; choose(raw === '---' ? 'hr' : 'code'); return; }
-      if (/^\/[a-z0-9 ]*$/i.test(t)) openMenu(el, false, t.slice(1)); else if (menu && (t || !menu.plus)) closeMenu();
-    }
-    b.raw = null; b.text = t; changed();
-  });
-  col.addEventListener('paste', (e) => {
-    const el = e.target.closest('.blk'), f = pictureIn(e.clipboardData);
-    if (f) { e.preventDefault(); addFile(f, el); return; }
-    if (!el?._ed || e.target.closest('.blk-text') !== el._ed) return;   // a box inside a block takes plain text by itself
-    e.preventDefault();
-    const text = (e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
-    if (!text) return;
-    // an address pasted on chosen words makes them a link; alone in an empty block it becomes a card
-    if (WEB.test(text) && !sel().isCollapsed) { document.execCommand('createLink', false, text); touched(el); return; }
-    if (WEB.test(text) && !textOf(el._ed) && el._b.type === 'p') { const n = swap(el, make('card', { url: text, title: '', about: '' })); ensure(); closeMenu(); changed(true); focus(n); say('Made a link card. Give it a title, or remove it and paste again inside a sentence.'); return; }
-    if (!text.includes('\n') && !BLOCKY.test(text)) { document.execCommand('insertText', false, text); return; }
-    // several lines, or Markdown: each part becomes its own block, after this one
-    const empty = !textOf(el._ed);
-    let at = el;
-    for (const b of parse(text, kind)) at = after(at, { ...b, gap: null });
-    if (empty) el.remove();
-    closeMenu(); ensure(); changed(true); focus(at, true);
-  });
-  col.addEventListener('dragstart', (e) => { const g = e.target.closest?.('.blk-grip'); if (!g) return e.preventDefault(); drag = g.closest('.blk'); drag.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.setDragImage(drag, 24, 12); });
-  col.addEventListener('dragend', () => { drag?.classList.remove('drag'); drag = null; mark(null); });
-  const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-  const insert = (t) => { const el = here() || ensure(); if (!here()) focus(el, true); document.execCommand('insertText', false, t); };
-  const page = h('div', { class: 'wr-page' }, col,
-    tokens.length ? h('p', { class: 'wr-hint tokens' }, 'Filled in when it is sent: ', tokens.map((t) => h('button', { type: 'button', class: 'chip', title: 'Put ' + t + ' where the caret is', onmousedown: (e) => e.preventDefault(), onclick: () => insert(t) }, t))) : null,
-    h('p', { class: 'wr-hint' }, 'Press / for a list of blocks. Choose words to make them bold, italic, a link or a heading. Paste or drop a picture anywhere.'));
-  page.addEventListener('dragover', (e) => { if (!drag && !files(e)) return; e.preventDefault(); const [el, before] = under(e); mark(el && el !== drag ? el : null, before); });
-  page.addEventListener('dragleave', (e) => { if (!page.contains(e.relatedTarget)) mark(null); });
-  page.addEventListener('drop', (e) => {
-    if (!drag && !files(e)) return;
-    e.preventDefault(); mark(null);
-    const [el, before] = under(e);
-    if (drag) { if (el && el !== drag) { if (before) el.before(drag); else el.after(drag); if (drag._b.type === 'ol') drag._b.mark = null; ensure(); changed(true); } return; }
-    const f = pictureIn(e.dataTransfer); if (f) addFile(f, el, before); else fail(new Error('Only PNG, JPG, WebP and GIF pictures.'));
-  });
-  page.addEventListener('click', (e) => { if (e.target === page || e.target === col) focus(ensure(), true); });   // a press on the empty paper under the text
-
-  // ---- the outline: every heading, as a list to jump from ----
-  const outBox = h('nav', { class: 'wr-out', 'aria-label': 'Outline of the headings', hidden: '' });
-  function outline() {
-    if (outBox.hidden) return;
-    const heads = rows().filter((r) => r._b.type === 'h' && String(r._b.text || '').trim());
-    outBox.textContent = '';
-    outBox.append(h('b', null, 'Outline'), ...(heads.length ? heads.map((r) => h('button', { type: 'button', 'data-level': r._b.level || 2, onclick: () => { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); focus(r, true); } }, r._ed.textContent)) : [h('p', { class: 'muted' }, 'No headings yet. Type ## and a space at the start of a block to make one.')]));
-  }
-  const outB = tip('outline', 'Outline of the headings', () => { outBox.hidden = !outBox.hidden; outB.setAttribute('aria-pressed', String(!outBox.hidden)); root.classList.toggle('outlined', !outBox.hidden); outline(); });
+  const watch = () => { if (!root.isConnected) { document.removeEventListener('selectionchange', watch); return; } place(); };
 
   // ---- find and replace, across every text block ----
   const find = { open: false, hits: [], at: 0 };
-  const fq = h('input', { type: 'search', placeholder: 'Find', 'aria-label': 'Find in the text', spellcheck: 'false' }), fr = h('input', { type: 'text', placeholder: 'Replace with', 'aria-label': 'Replace with', spellcheck: 'false' });
-  const fn = h('span', { class: 'muted', role: 'status' }), fcase = h('button', { type: 'button', class: 'wr-tool word', 'aria-pressed': 'false', title: 'Match capital letters', onclick: () => { fcase.setAttribute('aria-pressed', String(fcase.getAttribute('aria-pressed') !== 'true')); refind(); } }, 'Aa');
-  function refind(keep) {
-    const q = fq.value, exact = fcase.getAttribute('aria-pressed') === 'true';
-    find.hits = [];
-    if (find.open && q) for (const r of rows()) { if (!r._ed) continue; const text = exact ? r._ed.textContent : r._ed.textContent.toLowerCase(), want = exact ? q : q.toLowerCase(); for (let i = text.indexOf(want); i >= 0; i = text.indexOf(want, i + want.length)) find.hits.push({ el: r, from: i, to: i + q.length }); }
-    find.at = keep ? Math.min(find.at, Math.max(0, find.hits.length - 1)) : 0;
-    paintFind(!keep);
-  }
+  const fq = h('input', { type: 'search', placeholder: 'Find', 'aria-label': 'Find in the text', spellcheck: 'false' }), fr = input({ placeholder: 'Replace with', 'aria-label': 'Replace with', spellcheck: 'false' }), fn = h('span', { class: 'muted', role: 'status' });
+  const textRows = () => [...S.el.querySelectorAll('.blk')].filter((r) => r._ed);
+  function refind(stay) { const want = fq.value.toLowerCase(); find.hits = []; if (find.open && want) for (const r of textRows()) { const t = r._ed.textContent.toLowerCase(); for (let i = t.indexOf(want); i >= 0; i = t.indexOf(want, i + want.length)) find.hits.push({ el: r, from: i, to: i + want.length }); } find.at = stay ? Math.min(find.at, Math.max(0, find.hits.length - 1)) : 0; paintFind(!stay); }
   function paintFind(show) {
-    const hit = find.hits[find.at];
-    fn.textContent = !fq.value ? '' : find.hits.length ? `${find.at + 1} of ${num(find.hits.length)}` : 'Not found';
-    if (marks) { marks.delete('wr-find'); marks.delete('wr-find-now'); if (find.hits.length) { marks.set('wr-find', new Highlight(...find.hits.map((x) => rangeOf(x.el._ed, x.from, x.to)))); marks.set('wr-find-now', new Highlight(rangeOf(hit.el._ed, hit.from, hit.to))); } }
-    for (const r of col.querySelectorAll('.found')) r.classList.remove('found');
-    if (hit) { hit.el.classList.add('found'); if (show) hit.el.scrollIntoView({ block: 'center' }); }
+    const hit = find.hits[find.at]; fn.textContent = !fq.value ? '' : find.hits.length ? `${find.at + 1} of ${num(find.hits.length)}` : 'Not found';
+    if (painted) { painted.delete('wr-find'); painted.delete('wr-find-now'); if (find.hits.length) { painted.set('wr-find', new Highlight(...find.hits.map((x) => rangeOf(x.el._ed, x.from, x.to)))); painted.set('wr-find-now', new Highlight(rangeOf(hit.el._ed, hit.from, hit.to))); } }
+    if (hit && show) hit.el.scrollIntoView({ block: 'center' });
   }
-  const step = (by) => { if (!find.hits.length) return; find.at = (find.at + by + find.hits.length) % find.hits.length; paintFind(true); };
-  const swapHit = (x) => { const r = rangeOf(x.el._ed, x.from, x.to); r.deleteContents(); if (fr.value) r.insertNode(document.createTextNode(fr.value)); x.el._ed.normalize(); tame(x.el._ed); x.el._b.raw = null; x.el._b.text = textOf(x.el._ed); };
-  const replaceOne = () => { const x = find.hits[find.at]; if (!x) return; swapHit(x); changed(false, true); refind(true); paintFind(true); };
-  const replaceAll = () => { const n = find.hits.length; if (!n) return; for (const x of [...find.hits].reverse()) swapHit(x); changed(false, true); refind(); say(`Replaced ${num(n)} ${n === 1 ? 'place' : 'places'}. Undo puts them back.`); };
-  const findBar = h('div', { class: 'wr-find', role: 'search', 'aria-label': 'Find and replace', hidden: '' }, h('span', { class: 'search' }, icon('search'), fq), fn, tip('up', 'The one before', () => step(-1), 'Shift Enter'), tip('down', 'The next one', () => step(1), 'Enter'), fcase,
-    h('i', { class: 'sep' }), fr, button('Replace', 'sm', replaceOne), button('Replace all', 'sm', replaceAll), h('span', { class: 'grow' }), tip('close', 'Close', () => openFind(false), 'Esc'));
-  function openFind(on) {
-    find.open = on; findBar.hidden = !on; findB.setAttribute('aria-pressed', String(on));
-    if (on) { const s = sel().toString(); if (s && !s.includes('\n') && here()) fq.value = s; refind(); fq.focus(); fq.select(); } else { refind(); }
-  }
+  const step = (by) => { if (find.hits.length) { find.at = (find.at + by + find.hits.length) % find.hits.length; paintFind(true); } };
+  const swapHit = (x) => { const r = rangeOf(x.el._ed, x.from, x.to); r.deleteContents(); if (fr.value) r.insertNode(document.createTextNode(fr.value)); x.el._ed.normalize(); ctx.touched(x.el); };
+  const findBar = h('div', { class: 'wr-find', role: 'search', 'aria-label': 'Find and replace', hidden: '' }, h('span', { class: 'search' }, icon('search', 15), fq), fn, tool('up', 'The one before', () => step(-1)), tool('down', 'The next one', () => step(1)), fr,
+    button('Replace', 'sm', () => { const x = find.hits[find.at]; if (x) { swapHit(x); refind(true); } }), button('All', 'sm', () => { const n = find.hits.length; if (!n) return; [...find.hits].reverse().forEach(swapHit); refind(); say(`Replaced ${num(n)} ${n === 1 ? 'place' : 'places'}. Undo puts them back.`); }), h('span', { class: 'grow' }), tool('close', 'Close', () => openFind(false)));
+  function openFind(on) { find.open = on; findBar.hidden = !on; if (on) { const t = sel().toString(); if (t && !t.includes('\n') && here()) fq.value = t; refind(); fq.focus(); fq.select(); } else refind(); }
   fq.addEventListener('input', () => refind());
-  findBar.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); openFind(false); focus(find.hits[find.at]?.el || ensure(), true); } else if (e.key === 'Enter' && e.target === fq) { e.preventDefault(); step(e.shiftKey ? -1 : 1); } else if (e.key === 'Enter' && e.target === fr) { e.preventDefault(); replaceOne(); } });
-  const findB = tip('search', 'Find and replace', () => openFind(!find.open), 'Ctrl F');
+  findBar.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); openFind(false); } else if (e.key === 'Enter' && e.target === fq) { e.preventDefault(); step(e.shiftKey ? -1 : 1); } });
 
-  // ---- the keys, as a list ----
-  const keysBox = h('div', { class: 'wr-keys', hidden: '' }, h('b', null, 'Keys'), h('dl', null, KEYS.flatMap(([k, t]) => [h('dt', null, kbd(k)), h('dd', null, t)])), h('p', { class: 'muted' }, 'On a Mac, Cmd in place of Ctrl. Every block can be moved and removed from its handle with the keyboard: Tab to the handle, then the arrows or Delete.'));
-  const keysB = tip('keys', 'Keys', () => { keysBox.hidden = !keysBox.hidden; keysB.setAttribute('aria-pressed', String(!keysBox.hidden)); });
+  // ---- the left side: blocks to press or drag, and saved components ----
+  const lib = h('aside', { class: 'wr-lib', 'aria-label': 'Blocks' }), libBody = h('div', { class: 'wr-lib-body' }); let libTab = 'blocks';
+  const block = (k) => { const [name, ic, text] = BLOCKS[k], b = h('button', { type: 'button', class: 'wr-block', draggable: 'true', 'data-tip': text, 'data-side': 'right', 'data-block': k, onclick: () => { ctx.add(k); if (small()) root.classList.remove('lib-up'); } }, icon(ic, 19), h('span', null, name)); b.addEventListener('dragstart', (e) => { fresh = { key: k }; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', ''); }); b.addEventListener('dragend', () => { fresh = null; markDrop(null); }); return b; };
+  const libQ = h('input', { type: 'search', placeholder: 'Find a block', 'aria-label': 'Find a block' }); libQ.addEventListener('input', () => drawLib());
+  function drawLib() {
+    if (libTab === 'saved') return fill(libBody, savedPanel(ctx, { drag: (c) => { fresh = { saved: c }; }, end: () => { fresh = null; markDrop(null); }, put: (c) => { putSaved(c); if (small()) root.classList.remove('lib-up'); } }));
+    const w = libQ.value.toLowerCase().trim(), all = MENU[kind].filter((k) => BLOCKS[k].slice(0, 4).join(' ').toLowerCase().includes(w));
+    fill(libBody, h('div', { class: 'search' }, icon('search', 15), libQ), ...['Words', 'Media', 'Links', 'Layout', 'More'].map((g) => { const list = all.filter((k) => BLOCKS[k][4] === g); return list.length ? h('section', null, h('h3', null, g), h('div', { class: 'wr-blocks' }, list.map(block))) : null; }), !all.length && h('p', { class: 'muted small' }, 'No block by that name.')); }
+  const libSeg = seg([['blocks', 'Blocks'], ['saved', 'Saved']], 'blocks', (v) => { libTab = v; drawLib(); }, 'What to add');
+  lib.append(h('header', null, libSeg, h('span', { class: 'grow' }), h('span', { class: 'wr-x' }, tool('close', 'Close', () => root.classList.remove('lib-up')))), libBody);
 
-  // ---- the frame: state and numbers, what to show, and the full-width mode ----
-  const setMode = (v) => { mode = v; root.dataset.mode = v; poke(0); };
-  const wide = button('Focus', 'quiet', () => { const on = root.classList.toggle('focus'); document.body.classList.toggle('writing', on); wide.lastChild.textContent = on ? 'Leave focus' : 'Focus'; if (on && mode === 'both') { setMode('write'); modes?.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === 'write'))); } }, 'focus');
-  wide.title = 'Only the text, full width. Escape leaves it.';
-  const modes = preview && seg([['write', 'Write'], ['both', 'Side by side'], ['read', 'Preview']], mode, setMode, 'What to show');
-  const viewBar = preview && h('div', { class: 'wr-viewbar' }, h('span', { class: 'muted' }, kind === 'email' ? 'As it arrives' : 'As the site shows it'), h('span', { class: 'grow' }),
-    seg([['', 'Desktop'], ['phone', 'Phone']], '', (v) => { look.width = v; frame.className = 'mail ' + v; }, 'Width of the preview'),
-    kind === 'email' && seg([['', 'Light'], ['dark', 'Dark']], '', (v) => { look.dark = v === 'dark'; root.classList.toggle('darkview', look.dark); paintFrame(); }, 'Light or dark'));
-  const root = h('div', { class: 'wr', 'data-mode': mode, 'data-kind': kind },
-    h('div', { class: 'wr-top' }, state, stats, h('span', { class: 'grow' }), h('div', { class: 'wr-tools', role: 'toolbar', 'aria-label': 'Writing tools' }, undoB, redoB, findB, outB, keysB), modes, wide),
-    findBar, keysBox,
-    h('div', { class: 'wr-panes' }, h('div', { class: 'wr-main' }, outBox, page), preview && h('div', { class: 'wr-view' }, viewBar, beside, frame, kind === 'email' && h('p', { class: 'wr-darknote muted' }, 'Dark shows the email the way mail apps that darken every email do. It is a close guess, not the exact picture.'))), bar);
+  // ---- the right side: the picked block, the preview, the outline, and the page's own tabs ----
+  const panel = h('aside', { class: 'wr-side', 'aria-label': 'Settings' }), panelBody = h('div', { class: 'wr-side-body' }), tabBar = h('div', { class: 'tabs', role: 'tablist' });
+  const TABS = [['block', 'Block', 'sliders'], ...aside.map(([name, ic], i) => ['own' + i, name, ic]), ...(preview ? [['look', 'Preview', 'eye']] : []), ['outline', 'Outline', 'outline']];
+  const made = {};
+  const show = (id) => { side = id; [...tabBar.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); root.dataset.side = id; drawAside(); if (id === 'look') poke(0); };
+  tabBar.append(...TABS.map(([id, name, ic]) => h('button', { type: 'button', role: 'tab', 'data-id': id, 'aria-selected': 'false', 'aria-label': name, 'data-tip': TABS.length > 3 && id === 'outline' ? name : null, onclick: () => show(id) }, id === 'outline' ? icon(ic, 16) : name)));
+  function drawAside() {
+    if (side === 'look') { if (!panelBody.contains(sideLook)) fill(panelBody, sideLook); return; }
+    if (side.startsWith('own')) { made[side] ||= h('div', { class: 'stack-y' }, aside[+side.slice(3)][2]()); return fill(panelBody, made[side]); }
+    if (side === 'outline') { const heads = rows().filter((r) => (r._b.type === 'h' && String(r._b.text || '').trim()) || (r._b.type === 'title' && r._b.big)); return fill(panelBody, heads.length ? h('nav', { class: 'wr-out', 'aria-label': 'Outline' }, heads.map((r) => h('button', { type: 'button', 'data-level': r._b.level || 2, onclick: () => { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); S.focus(r, true); } }, r._ed ? r._ed.textContent : r._b.big))) : h('p', { class: 'muted small' }, 'No headings yet. Each one shows here, to jump to.')); }
+    ctx.panel();
+  }
+  ctx.panel = (openIt = false) => {
+    if (openIt && small()) root.classList.add('side-up'); if (openIt && side !== 'block') return show('block'); if (side !== 'block') return;
+    const list = chosen();
+    if (!list.length) return fill(panelBody, h('div', { class: 'wr-none' }, icon('visit', 22), h('b', null, 'Press a block'), h('p', null, 'Its settings show here. Drag blocks in from the left, or press / while you write.')), beside);
+    const several = list.length > 1, r = list[0], b = r._b, meta = nameOf(b);
+    if (panelBody.contains(document.activeElement) && panelBody.dataset.for === String(r._id) && document.activeElement.matches('input, textarea')) return;   // being typed in
+    panelBody.dataset.for = String(r._id ||= Math.random());
+    fill(panelBody, h('div', { class: 'wr-what' }, h('span', { class: 'panel-ic' }, icon(several ? 'layers' : meta[1], 17)), h('div', null, h('b', null, several ? `${list.length} blocks` : meta[0]), h('small', null, several ? 'Moved, copied and saved together' : r._s.inside ? h('button', { type: 'button', class: 'link', onclick: () => ctx.pick(r._s.row) }, `Inside: ${nameOf(r._s.row._b)[0].toLowerCase()}`) : meta[2]))),
+      b.comp && !several && h('p', { class: 'note-box small' }, icon('component', 15), h('span', null, 'From the saved component ', h('b', null, b.comp.name), '. A change here stays here, unless you say so.')),
+      !several && h('div', { class: 'wr-set' }, settings(b, { W: ctx, row: r })),
+      h('div', { class: 'wr-do' }, tool('up', 'Move up', () => shift(-1)), tool('down', 'Move down', () => shift(1)), tool('duplicate', 'Duplicate', duplicate), !r._s.inside && tool('component', 'Save as a component', () => keepIt().catch(fail)), h('span', { class: 'grow' }), tool('trash', several ? 'Delete these' : 'Delete', ctx.remove)), beside && !several && isText(b) && beside);
+  };
+
+  // ---- the preview: the real thing, from the API ----
+  const frameOf = () => h('iframe', { class: 'mail', title: 'Preview', sandbox: '', tabindex: '-1' }), sideFrame = frameOf(), bigFrame = frameOf(), looks = [];
+  const lookBar = () => { const el = h('div', { class: 'wr-lookbar' }, seg([['', '', 'computer', 'On a computer'], ['phone', '', 'phone', 'On a phone']], look.width, (v) => { look.width = v; looks.forEach((x) => x.sync()); }, 'Which screen'), seg([['', '', 'sun', 'Light'], ['dark', '', 'moon', 'As apps that darken emails show it']], look.dark ? 'dark' : '', (v) => { look.dark = v === 'dark'; looks.forEach((x) => x.sync()); paint(); }, 'Light or dark'), h('span', { class: 'muted' }, kind === 'email' ? 'As it arrives' : 'As the site shows it')); el.sync = () => { el.children[0].set(look.width); el.children[1].set(look.dark ? 'dark' : ''); }; looks.push(el); return el; };
+  const sideLook = h('div', { class: 'wr-look' }, preview && lookBar(), h('div', { class: 'wr-frame' }, sideFrame)), bigLook = h('div', { class: 'wr-look big' }, preview && lookBar(), h('div', { class: 'wr-frame' }, bigFrame));
+  // a computer's width is shown whole, made smaller to fit. A phone is 390 wide.
+  const fit = () => { for (const f of [sideFrame, bigFrame]) { const box = f.parentNode, w = box.clientWidth, t = box.clientHeight; if (!w || !t) continue; const phone = look.width === 'phone', want = phone ? Math.min(390, w) : Math.max(720, w), by = phone ? 1 : Math.min(1, w / want); f.style.width = want + 'px'; f.style.height = t / by + 'px'; f.style.transform = `translateX(${Math.max(0, (w - want * by) / 2)}px) scale(${by})`; } };
+  const sized = new ResizeObserver(fit); sized.observe(sideFrame.parentNode); sized.observe(bigFrame.parentNode);
+  // a dark look, as mail apps that darken every email show it: the colours turned over, pictures left alone
+  const DARK = '<style>html{filter:invert(1) hue-rotate(180deg);background:#fff}img{filter:invert(1) hue-rotate(180deg)}</style>';
+  const paint = () => { const out = !look.dark ? last : kind === 'blog' ? last.replace(/<html/, '<html data-theme="dark"').replace('</head>', DARK + '</head>') : last.includes('</head>') ? last.replace('</head>', DARK + '</head>') : DARK + last; for (const f of [sideFrame, bigFrame]) { if (f.isConnected) f.srcdoc = out; f.closest('.wr-look').classList.toggle('phone', look.width === 'phone'); f.closest('.wr-look').classList.toggle('dark', look.dark); } fit(); };
+  looks.forEach((x) => { const old = x.sync; x.sync = () => { old(); paint(); }; });
+  function poke(ms = 500) { if (!preview || (mode === 'write' && side !== 'look')) return; clearTimeout(timer); timer = setTimeout(async () => { root.classList.add('looking'); try { last = await preview(md()); paint(); } catch (e) { if (!last && e.message !== 'signed out') { last = `<p style="font:15px sans-serif;padding:24px;color:#5a5d66">${'The preview could not be made just now.'}</p>`; paint(); } } root.classList.remove('looking'); }, ms); }
+
+  // ---- the paper ----
+  const paper = h('div', { class: 'wr-paper' }), stage = h('div', { class: 'wr-stage' }, h('div', { class: 'wr-desk' }, paper), bigLook);
+  const small = () => root.clientWidth < 1000 || !big;
+  const setTheme = (t) => { const x = { accent: '#ff5a1f', background: '#f6f4ee', width: 660, font: 'system', header: true, footer: true, ...t }; if (kind !== 'email') { x.width = 760; x.background = '#ffffff'; } root.style.setProperty('--theme-accent', x.accent); root.style.setProperty('--theme-bg', x.background); root.style.setProperty('--theme-w', x.width + 'px'); root.style.setProperty('--theme-font', FONTS[x.font] || (kind === 'email' ? 'system-ui, -apple-system, "Segoe UI", sans-serif' : 'var(--font)'));
+    const c = x.accent.match(/\w\w/g).map((v) => parseInt(v, 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); root.style.setProperty('--theme-on', 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 0.18 ? '#ffffff' : '#14161b'); root.classList.toggle('no-header', !x.header); root.classList.toggle('no-footer', !x.footer); };
+  const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  const markDrop = (el, before) => { S.el.querySelectorAll('.over-a, .over-b').forEach((r) => r.classList.remove('over-a', 'over-b')); if (el) el.classList.add(before ? 'over-a' : 'over-b'); };
+  const under = (e) => { const el = rows().reduce((best, r) => { const m = r.getBoundingClientRect(), d = e.clientY < m.top ? m.top - e.clientY : e.clientY > m.bottom ? e.clientY - m.bottom : 0; return !best || d < best[1] ? [r, d] : best; }, null)?.[0]; if (!el) return [null, false]; const m = el.getBoundingClientRect(); return [el, e.clientY < m.top + m.height / 2]; };
+  stage.addEventListener('dragstart', (e) => { const g = e.target.closest?.('.blk-grip'); if (!g) return e.preventDefault(); const el = g.closest('.blk'); drag = chosen().length > 1 && chosen().includes(el) ? chosen() : [el]; setTimeout(() => drag?.forEach((x) => x.classList.add('drag'))); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.setDragImage(el, 24, 12); });
+  stage.addEventListener('dragend', () => { drag?.forEach((x) => x.classList.remove('drag')); drag = null; markDrop(null); });
+  stage.addEventListener('dragover', (e) => { if (!drag && !fresh && !files(e)) return; e.preventDefault(); const [el, before] = under(e); markDrop(el && !(drag || []).includes(el) ? el : null, before); });
+  stage.addEventListener('dragleave', (e) => { if (!stage.contains(e.relatedTarget)) markDrop(null); });
+  stage.addEventListener('drop', (e) => {
+    if (!drag && !fresh && !files(e)) return; e.preventDefault(); e.stopPropagation(); markDrop(null); const [el, before] = under(e);
+    if (drag) { if (el && !drag.includes(el)) { if (before) el.before(...drag); else el.after(...drag); drag.forEach((x) => { if (x._b.type === 'ol') x._b.mark = null; x.classList.remove('drag'); }); const moved = drag[0]; drag = null; S.ensure(); S.changed(moved, true); ctx.pick(moved); } return; }
+    if (fresh) { const f = fresh; fresh = null; if (f.saved) putSaved(f.saved, el, before); else ctx.add(f.key, el, before); return; }
+    const f = pictureIn(e.dataTransfer); if (f) S.addFile(f, el, before); else fail(new Error('Only PNG, JPG, WebP and GIF pictures.'));
+  });
+  stage.addEventListener('mousedown', (e) => { const el = e.target.closest('.blk'); if (el && !el._ed && !e.target.closest('.blk-side')) { e.shiftKey ? (e.preventDefault(), ctx.pick(top(el), true)) : ctx.pick(el); } });
+  stage.addEventListener('click', (e) => { if (e.target === paper || e.target === S.el) S.focus(S.ensure(), true); else if (e.target.classList.contains('wr-desk')) { ctx.pick(null); } });   // a press on the empty paper under the words
+
+  // ---- the frame ----
+  const statsEl = h('span', { class: 'wr-stats' }), count = () => { const n = words(md()); statsEl.textContent = kind === 'blog' ? `${num(n)} ${n === 1 ? 'word' : 'words'} · ${minutes(md())} min` : `${num(n)} ${n === 1 ? 'word' : 'words'}`; };
+  const setMode = (v) => { mode = v; root.dataset.mode = v; modeSeg?.set(v); if (v === 'read') poke(0); };
+  const modeSeg = preview && seg([['write', 'Write', 'edit'], ['read', 'Preview', 'eye']], 'write', setMode, 'Write or preview');
+  const insert = (t) => { const el = here() || (chosen()[0]?._ed ? chosen()[0] : S.ensure()); if (!here()) S.focus(el, true); document.execCommand('insertText', false, t); };
+  const tokenB = tokens.length ? menuButton('Fill in', () => [{ title: 'Filled in when it is sent' }, ...tokens.map((t) => ({ label: t, icon: 'code2', run: () => insert(t) }))], { icon: 'code2', kind: 'quiet sm' }) : null;
+  if (tokenB) tokenB.addEventListener('mousedown', (e) => e.preventDefault());
+  const libB = tool('plus', 'Blocks', () => { if (small() && big) { root.classList.remove('side-up'); root.classList.toggle('lib-up'); } else if (!big) { const el = chosen()[0] ? top(chosen()[0]) : S.ensure(), n = el._ed && !textOf(el._ed, kind) ? el : S.after(el, make('p')); S.focus(n); ctx.menu(n, '', true); } else { root.classList.toggle('no-lib'); libB.setAttribute('aria-pressed', String(!root.classList.contains('no-lib'))); } });
+  const sideB = tool('sliders', 'Settings of the block', () => { if (small()) { root.classList.remove('lib-up'); root.classList.toggle('side-up'); } else { root.classList.toggle('no-side'); sideB.setAttribute('aria-pressed', String(!root.classList.contains('no-side'))); } });
+  const moreB = iconButton('More', 'more', () => menu(moreB, [{ label: 'Find and replace', icon: 'search', keys: 'Ctrl F', run: () => openFind(true) }, { label: 'Copy as Markdown', icon: 'copy', run: () => navigator.clipboard.writeText(md()).then(() => say('Copied.')) }, { label: 'Keys', icon: 'keys', run: keysHelp }], { side: 'end' }), 'quiet sm');
+  const keysHelp = () => { const m = modal('Keys while writing', 'small'); m.show(m.head, h('div', { class: 'stack-y tight' }, KEYS.map(([k, t]) => h('div', { class: 'key-row' }, h('span', null, t), kbd(k)))), h('p', { class: 'muted small' }, 'On a Mac, Cmd in place of Ctrl.')); };
+  const growB = !full && tool('focus', 'Write on a full page', () => grow());
+  const grow = () => {
+    big = !big; growB.replaceChildren(icon(big ? 'close' : 'focus', 17)); growB.dataset.tip = big ? 'Back to the page' : 'Write on a full page';
+    root.classList.toggle('big', big); document.body.classList.toggle('writing', big);
+    if (big) { root.setAttribute('popover', 'manual'); root.showPopover(); } else { if (root.matches(':popover-open')) root.hidePopover(); root.removeAttribute('popover'); setMode('write'); }
+    drawLib(); drawAside();
+  };
+  const root = h('div', { class: 'wr' + (full ? ' big' : ''), 'data-kind': kind, 'data-mode': 'write', 'data-side': 'block' },
+    h('div', { class: 'wr-top' }, full && own.left, h('div', { class: 'wr-tools' }, libB, undoB, redoB), tokenB, h('span', { class: 'grow' }), h('span', { class: 'wr-info' }, statsEl, stateEl), modeSeg, h('div', { class: 'wr-tools' }, sideB, moreB, growB), full && own.right && h('div', { class: 'wr-own' }, own.right)),
+    findBar, h('div', { class: 'wr-body' }, lib, stage, h('div', { class: 'wr-side-wrap' }, panel)), tools);
+  panel.append(h('header', null, tabBar, h('span', { class: 'wr-x' }, tool('close', 'Close', () => root.classList.remove('side-up')))), panelBody);
   root.addEventListener('keydown', (e) => {
-    const mod = (e.metaKey || e.ctrlKey) && !e.altKey, k = e.key.toLowerCase();
-    if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
-    if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    const mod = (e.metaKey || e.ctrlKey) && !e.altKey, k = e.key.toLowerCase(), box = e.target.matches('input, textarea') && !e.target.closest('.wr-paper');
+    if (mod && k === 'z' && !box) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; } if (mod && k === 'y' && !box) { e.preventDefault(); redo(); return; }
     if (mod && k === 'f' && !e.shiftKey) { e.preventDefault(); openFind(true); return; }
-    if (e.key === 'Escape' && !e.defaultPrevented && !menu) {
-      if (!keysBox.hidden) { e.preventDefault(); keysB.click(); }
-      else if (root.classList.contains('focus')) { e.preventDefault(); wide.click(); }
-    }
+    if (mod && k === 's') { e.preventDefault(); keep(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && chosen().length && !box && !e.target.isContentEditable && !e.target.closest('input, textarea') && !e.target.classList.contains('blk-grip') && (e.target.closest('.blk, .wr-stage') || e.target === root)) { e.preventDefault(); ctx.remove(); return; }
+    if (e.key === 'Escape' && !e.defaultPrevented) { if (root.classList.contains('lib-up') || root.classList.contains('side-up')) { e.preventDefault(); e.stopPropagation(); root.classList.remove('lib-up', 'side-up'); } else if (!full && big) { e.preventDefault(); e.stopPropagation(); grow(); } else if (picked.length > 1) ctx.pick(picked[0]); }
   });
   document.addEventListener('selectionchange', watch);
-  col.addEventListener('focusout', () => setTimeout(() => { if (menu && !col.contains(document.activeElement)) closeMenu(); }, 150));
 
-  for (const b of first) col.append(row(b));
-  ensure(); tidy(); count(); poke(0);
-  hist.now = take(); steps();
+  ctx.root = root; S = sheet(ctx, { value });
+  // an email on the big paper: our name above, the card with the words, and the lines every email ends with
+  const mailTop = () => h('div', { class: 'mail-top', 'aria-hidden': 'true' }, h('span', null, h('span', { class: 'mark' }, h('i'), h('i'), h('i')), 'flexmywork'), h('small', null, 'Log it. Remember it.'));
+  const mailEnd = () => h('div', { class: 'mail-end', 'aria-hidden': 'true' }, h('span', { class: 'mail-reason' }, 'Why you get this email. '), h('u', null, 'Choose which emails you get, or unsubscribe'), h('span', { class: 'mail-reason' }, h('br'), 'Flexmywork · admin@flexmywork.com'));
+  const inner = [head, S.el, foot].flat().filter(Boolean);
+  paper.append(...[above].flat().filter(Boolean), ...(kind === 'email' && full ? [mailTop(), h('div', { class: 'mail-card' }, inner), mailEnd()] : inner)); if (placeholder && rows()[0]?._ed) rows()[0]._ed.dataset.ph = placeholder;
+  setTheme(theme); drawLib(); show('block'); count(); hist.now = take(); steps();
+  // nothing was typed yet, so leaving is fine in every case; the mark only says what is true
+  if (save) state(stored ? 'saved' : 'dirty', stored ? 'Nothing has changed since it was opened.' : 'It saves by itself once you write.'); unsaved = false;
+  if (view === 'read' && preview) setMode('read');
+  if (mount) fill(mount, root);
 
   return {
-    el: root, value: md, poke,
-    problems: () => {
-      const out = [], see = (r, sentence, el) => { if (!out.length) (el || r._first)?.focus(); out.push(sentence); };
-      for (const r of rows()) {
-        const b = r._b;
-        if (b.type === 'pic' && !String(b.alt || '').trim()) see(r, 'A picture has no words yet. Write what it shows.');
-        if (b.type === 'gallery' && (b.pics || []).some((p) => !String(p.alt || '').trim())) see(r, 'A picture in a gallery has no words yet. Write what it shows.', r.querySelector('.gal-cell.need input'));
-        if (b.type === 'button' && !hollow(b)) {
-          if (!String(b.label || '').trim()) see(r, 'A button has a link but no words.');
-          else if (!(kind === 'blog' ? /^(https:\/\/|\/(?!\/))[^\s)"'<>]*$/ : WEB).test(b.url || '')) see(r, kind === 'blog' ? 'A button needs a link that starts with https:// or /.' : 'A button needs a link that starts with https://.');
-        }
-        if (b.type === 'card' && !hollow(b)) {
-          if (!WEB.test(b.url || '')) see(r, 'A link card needs a link that starts with https://.');
-          else if (!String(b.title || '').trim()) see(r, 'A link card needs a title.');
-        }
-      }
-      return out;
-    },
-    focus: () => focus(rows()[0], true),
+    el: root, value: md, poke, setTheme, dirty: () => unsaved, flush: async () => { if (wait) await keep(); else await saving; }, stop: () => { over = true; clearTimeout(timerSave); clearTimeout(timer); sized.disconnect(); ctx.closeMenu(); document.body.classList.remove('writing'); },
+    touch: () => ctx.changed(null, false, false), show, preview: () => setMode('read'),
+    set: (v) => { S.el.textContent = ''; for (const b of parse(v, kind)) S.el.append(S.row(b)); S.ensure(); S.tidy(); picked = []; ctx.changed(rows()[0], true); drawAside(); },
+    problems: (quiet = false) => { const out = []; const see = (s) => s.live().forEach((b) => { const w = wrong(b, kind); if (w) { if (!out.length && !quiet) { const r = s.rows().find((x) => x._b === b); if (r) { ctx.pick(r); r.scrollIntoView({ block: 'center' }); ctx.panel(true); } } out.push(w); } }); see(S); for (const r of rows()) for (const c of r.querySelectorAll('.wr-col.inside')) { const inner = [...c.children].find((x) => x._s)?._s; if (inner) see(inner); } return out; },
+    focus: () => S.focus(rows()[0], true),
     // s: 'saved' | 'dirty' | 'saving'. hint: one line said on hover, such as when it was saved.
-    setState: (s, hint = '') => { state.className = 'pill ' + (s === 'saved' ? 'published' : s === 'saving' ? 'sending' : 'draft'); state.textContent = s === 'saved' ? 'Saved' : s === 'saving' ? 'Saving' : 'Not saved yet'; state.title = hint; },
+    setState: state,
   };
 }

@@ -4,6 +4,7 @@ import { LIMITS } from "./limits.mjs";
 import { cleanGif } from "../../api/src/gif.mjs";
 import { ID } from "./store.mjs";
 import { HANDLE, FILE_KINDS } from "./scope.mjs";
+import { USES } from "./siteask.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
 export class Refused extends Error {
@@ -15,7 +16,7 @@ export const KINDS = ["shipped", "learned", "helped"];
 
 // Real key formats only. The app warns on softer signs (the word "password", a long number); the API
 // refuses what is certainly a key, so one pasted by mistake is never stored.
-const SECRETS = [
+export const SECRETS = [
   /\b(AKIA|ASIA)[0-9A-Z]{16}\b/,                                   // AWS access key id
   /\b[sr]k_live_[0-9A-Za-z]{10,}/,                                 // Stripe live key
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,                            // private key block
@@ -26,7 +27,7 @@ const SECRETS = [
   /\bbearer\s+[0-9A-Za-z._~+\/=-]{20,}/i,                          // "Bearer <token>"
 ];
 // A long unbroken run that mixes capitals, small letters and digits: a token, not a word or a commit id.
-const LONG = /[0-9A-Za-z_+=-]{40,}/g;
+export const LONG = /[0-9A-Za-z_+=-]{40,}/g;
 export function looksSecret(text) {
   if (SECRETS.some((re) => re.test(text))) return true;
   return (text.match(LONG) || []).some((run) => /[a-z]/.test(run) && /[A-Z]/.test(run) && /[0-9]/.test(run));
@@ -73,6 +74,14 @@ const links = (v, max = LIMITS.links) => list(v, max, LIMITS.linkLength, "Links"
 function block(v, max, what) {
   if (typeof v !== "string") throw new Refused(`${what} must be text.`);
   const text = v.replace(/\r\n?/g, "\n").replace(CONTROL, "").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (text.length > max) throw new Refused(`${what} is too long. Keep it under ${max} characters.`);
+  return text;
+}
+
+/** The text of a page as it stood: where a line starts and a wide gap in it (a date or a town at the right edge) say what belongs together. */
+function layout(v, max, what) {
+  if (typeof v !== "string") throw new Refused(`${what} must be text.`);
+  const text = v.replace(/\r\n?/g, "\n").replace(CONTROL, "").replace(/\t/g, "   ").replace(/ {4,}/g, (g, at, all) => (at === 0 || all[at - 1] === "\n" ? g.slice(0, 12) : "   ")).replace(/ +\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   if (text.length > max) throw new Refused(`${what} is too long. Keep it under ${max} characters.`);
   return text;
 }
@@ -138,6 +147,14 @@ export function entryFields(body, { create }) {
   return guard(out);
 }
 
+/** The months an imported point of work lies between. "" for the end is "now". No day is ever made up from it. */
+export function spanFields(body) {
+  const dateFrom = month(body.from ?? "", "The start"), dateTo = month(body.to ?? "", "The end");
+  if (!dateFrom && !dateTo) throw new Refused("Say roughly when this was: the year is enough.");
+  if (dateFrom && dateTo && dateTo < dateFrom.slice(0, dateTo.length)) throw new Refused("The end is before the start.");
+  return { dateFrom: dateFrom || dateTo, dateTo };
+}
+
 /** Where the person studied: each a school or a degree, and when. */
 function education(v) {
   if (!Array.isArray(v) || v.length > LIMITS.education) throw new Refused(`Education: a list of up to ${LIMITS.education}.`);
@@ -159,6 +176,8 @@ export function profileFields(body) {
   if (body.about !== undefined) out.about = block(body.about, LIMITS.about, "The about text");
   if (body.links !== undefined) out.links = links(body.links, LIMITS.profileLinks);
   if (body.education !== undefined) out.education = education(body.education);
+  if (body.languages !== undefined) out.languages = list(body.languages, LIMITS.languages, LIMITS.language, "Languages");
+  if (body.certificates !== undefined) out.certificates = list(body.certificates, LIMITS.certificates, LIMITS.certificate, "Certificates");
   if (body.avatar !== undefined) out.avatar = id(body.avatar, "That picture is no longer here.");   // a file of kind avatar; "" takes it off
   return guard(some(out));
 }
@@ -275,7 +294,7 @@ export function jobFields(body, { create }) {
 }
 
 export function resumeFields(body) {
-  const out = { name: oneLine(body.name ?? "", LIMITS.resumeName, "The file name"), text: block(body.text ?? "", LIMITS.resumeText, "The resume") };
+  const out = { name: oneLine(body.name ?? "", LIMITS.resumeName, "The file name"), text: layout(body.text ?? "", LIMITS.resumeText, "The resume") };
   if (!out.text) throw new Refused("We could not read any text in that file.");
   return guard(out);
 }
@@ -348,7 +367,12 @@ export function docFields(body, { create }) {
 }
 
 // ---- The website: a handle, a theme, and what is shown ----
-export const THEMES = ["paper", "ink", "mono", "serif", "bold", "grid"];
+export const THEMES = ["paper", "ink", "mono", "serif", "bold", "grid", "side", "poster"];
+/** "theme" is the theme's own. The page's own file, apps/app/public/p/p.js, knows the same names. */
+export const SITE_FONTS = ["theme", "grotesk", "sans", "space", "serif", "book", "mono"];
+export const SITE_ACCENTS = ["theme", "orange", "teal", "blue", "violet", "rose", "green", "gold"];
+/** The parts of the page that can be put in another order. The top is always the top. */
+export const SITE_ORDER = ["about", "experience", "projects", "log", "skills", "education", "contact"];
 /** Words that can never be a handle: our own pages and names, and words a stranger could pass off as us. */
 export const RESERVED = new Set(["about", "account", "accounts", "admin", "administrator", "api", "app", "apps", "assets", "auth", "billing", "blog", "board", "careers", "changelog",
   "claude", "contact", "dashboard", "docs", "download", "email", "faq", "feedback", "flexa", "flexmywork", "guide", "guides", "help", "home", "index", "info", "jobs", "legal",
@@ -390,10 +414,65 @@ export function siteFields(body) {
     if (s.projects !== undefined) out.sections.projects = section(s.projects, "Projects", { ids: ID });
     if (s.skills !== undefined) out.sections.skills = section(s.skills, "Skills", { ids: SKILL_ID });
     if (s.log !== undefined) out.sections.log = section(s.log, "Entries", { ids: ID, all: false, max: LIMITS.siteEntries });
+    if (s.education !== undefined) out.sections.education = section(s.education, "Education");
+    if (s.certificates !== undefined) out.sections.certificates = section(s.certificates, "Certificates", { ids: ID, all: false, max: LIMITS.siteCertificates });
+    if (s.cases !== undefined) out.sections.cases = section(s.cases, "Project pages");
+    if (s.contact !== undefined) out.sections.contact = section(s.contact, "Contact");
+    if (s.photo !== undefined) out.sections.photo = section(s.photo, "Your picture");
+    if (s.pictures !== undefined) out.sections.pictures = section(s.pictures, "Pictures", { ids: ID, all: false, max: LIMITS.sitePictures });
+    if (s.open !== undefined) out.sections.open = { ...section(s.open, "Open to work"), looking: block(s.open.looking ?? "", LIMITS.siteLooking, "What you look for") };
+    if (s.resume !== undefined) out.sections.resume = { ...section(s.resume, "Resume"), fileId: id(s.resume.fileId ?? "", "That file is no longer here.") };
     if (!Object.keys(out.sections).length) delete out.sections;
   }
-  return some(out);
+  if (body.font !== undefined) { if (!SITE_FONTS.includes(body.font)) throw new Refused("Unknown font."); out.font = body.font; }
+  if (body.accent !== undefined) { if (!SITE_ACCENTS.includes(body.accent)) throw new Refused("Unknown colour."); out.accent = body.accent; }
+  if (body.order !== undefined) {
+    if (!Array.isArray(body.order) || !body.order.every((x) => SITE_ORDER.includes(x))) throw new Refused("The order: a list of the sections.");
+    out.order = [...new Set([...body.order, ...SITE_ORDER])];   // every section once, the ones left out at the end
+  }
+  if (body.find !== undefined) out.find = yesNo(body.find, "Search engines");
+  if (body.chat !== undefined) out.chat = siteChat(body.chat);
+  return guard(some(out));
 }
+/** The chat on the page: on or off, writing to the person, what answers may use, and the prepared answers. Only what is sent changes. */
+function siteChat(v) {
+  if (!obj(v)) throw new Refused("The chat: its settings.");
+  const out = {};
+  if (v.ask !== undefined) out.ask = yesNo(v.ask, "Questions");
+  if (v.write !== undefined) out.write = yesNo(v.write, "Messages");
+  if (v.use !== undefined) {
+    if (!Array.isArray(v.use) || !v.use.every((x) => USES.includes(x))) throw new Refused("What the answers may use: a list of sections.");
+    out.use = [...new Set(v.use)];
+  }
+  if (v.answers !== undefined) {
+    if (!Array.isArray(v.answers) || v.answers.length > LIMITS.siteAnswers || !v.answers.every(obj)) throw new Refused(`Prepared answers: up to ${LIMITS.siteAnswers}.`);
+    out.answers = v.answers.map((a) => ({ q: oneLine(a.q ?? "", LIMITS.siteQuestion, "The question"), a: block(a.a ?? "", LIMITS.siteAnswer, "The answer") }));
+    if (out.answers.some((a) => !a.q || !a.a)) throw new Refused("A prepared answer needs a question and an answer.");
+    if (new Set(out.answers.map((a) => a.q.toLowerCase())).size !== out.answers.length) throw new Refused("Two prepared answers have the same question.");
+  }
+  return out;
+}
+// ---- What a visitor of a public page sends ----
+export function visitorQuestion(body) {
+  const q = oneLine(body.q ?? "", LIMITS.askChars, "The question");
+  if (!q) throw new Refused("Write a question first.");
+  return q;
+}
+export function visitorText(body) {
+  const text = block(body.text ?? "", LIMITS.talkText, "The message");
+  if (!text) throw new Refused("Write something first.");
+  return text;
+}
+export function visitorCard(body) {
+  const name = oneLine(body.name ?? "", LIMITS.talkName, "Your name"), company = oneLine(body.company ?? "", LIMITS.talkCompany, "The company");
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!name) throw new Refused("Write your name first.");
+  // one plain address: nothing that could add a second one, or a header, to an email we send
+  if (email.length > 160 || !/^[a-z0-9_][a-z0-9._+'-]*@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email)) throw new Refused("Please enter a valid email.");
+  return { name, company, email };
+}
+/** What the person answers. Unlike a visitor's text it is checked for keys: it goes to a stranger. */
+export const replyText = (body) => guard({ text: visitorText(body) }).text;
 export { NOT_FREE };
 
 // ---- A watch: a company, the titles wanted there, and its careers page ----

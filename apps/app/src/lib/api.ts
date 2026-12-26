@@ -13,6 +13,11 @@ export class ApiError extends Error {
   constructor(message: string, status = 0) { super(message); this.name = 'ApiError'; this.status = status; }
 }
 
+// Lines the server sent because a limit of the plan was met. A page shows them like any other problem, and
+// `SeePro` (components/billing/see-pro) puts the way to the plan under them.
+const planLines = new Set<string>();
+export const isPlanLine = (line: unknown) => typeof line === 'string' && [...planLines].some((l) => line.includes(l));
+
 async function sha256Hex(text: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   // Browsers have this. Phones do not yet: it comes with phone sign-in (expo-crypto).
@@ -40,6 +45,7 @@ async function send<T>(method: 'GET' | 'POST', path: string, data?: unknown): Pr
   try { json = await res.json(); } catch { /* an empty or non-JSON answer */ }
   if (!res.ok) {
     const said = (json as { error?: unknown } | null)?.error;
+    if (typeof said === 'string' && said && (json as { code?: unknown }).code === 'plan') planLines.add(said);
     throw new ApiError(typeof said === 'string' && said ? said : res.status === 401 ? 'Please sign in again.' : 'Something went wrong. Try again.', res.status);
   }
   return json as T;

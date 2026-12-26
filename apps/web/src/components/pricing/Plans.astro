@@ -1,0 +1,41 @@
+---
+// The two plans side by side, with a switch between paying by the month and by the year.
+// Without scripts the yearly price is written under the monthly one, so nothing is hidden.
+import NavIcon from '../NavIcon.astro';
+import { OPEN, PLANS, PRICE } from '../../data/pricing';
+const [free, pro] = PLANS;
+---
+<section class="plans" data-pricing aria-label="The two plans">
+  <div class="switch" role="group" aria-label="How to pay for Pro">
+    <button type="button" data-period="monthly" aria-pressed="false">Monthly</button>
+    <button type="button" data-period="yearly" aria-pressed="true">Yearly <span>save {PRICE.saved}</span></button>
+  </div>
+  <div class="plan-grid">
+    <article class="plan">
+      <h2>{free.name}</h2>
+      <p class="plan-line">{free.line}</p>
+      <p class="plan-price"><strong>$0</strong></p>
+      <p class="plan-note">No card needed.</p>
+      <a class="plan-go quiet" href="/" data-signal="join_open">Join the list</a>
+      <ul>{free.points.map((p) => <li>{p}</li>)}</ul>
+    </article>
+    <article class="plan pro">
+      <h2>{pro.name}{!OPEN && <span class="soon">Opens after launch</span>}</h2>
+      <p class="plan-line">{pro.line}</p>
+      <div data-price="yearly">
+        <p class="plan-price"><strong>{PRICE.yearlyAMonth}</strong> a month</p>
+        <p class="plan-note">{PRICE.yearly} paid once a year, before tax. {PRICE.yearlyInr} in India.</p>
+      </div>
+      <div data-price="monthly">
+        <p class="plan-price"><strong>{PRICE.monthly}</strong> a month</p>
+        <p class="plan-note">Paid every month, before tax. {PRICE.monthlyInr} in India.</p>
+      </div>
+      {OPEN
+        ? <a class="plan-go" href="https://app.flexmywork.com/plan-billing">Get Pro</a>
+        : <a class="plan-go" href="/" data-signal="join_open">Tell me when it opens</a>}
+      <p class="plan-all"><NavIcon name="note" /> Everything in Free, and:</p>
+      <ul>{pro.points.map((p) => <li>{p}</li>)}</ul>
+    </article>
+  </div>
+</section>
+<script>import '../../scripts/pricing';</script>

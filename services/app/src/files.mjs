@@ -8,6 +8,7 @@ import { Refused, fileFields } from "./check.mjs";
 import { FILE_KINDS } from "./scope.mjs";
 import { ID, newId, get, put, patch, del, all, bump } from "./store.mjs";
 import { measure } from "./usage.mjs";
+import { room, limitFor } from "./plan-gate.mjs";
 
 const GONE = "That file is no longer here.", OFF = "Files are not switched on yet.";
 export const fileWire = (r) => ({ id: r.id, kind: r.kind, name: r.name, type: r.type, size: r.size, status: r.status === "ready" ? "ready" : "pending", createdAt: r.createdAt });
@@ -66,14 +67,16 @@ export async function filesRead(ctx, { kind } = {}) {
   if (kind !== undefined && !FILE_KINDS.includes(kind)) throw new Refused("Unknown kind of file.", 400);
   const isOn = !!(await bucket(ctx)), rows = await rowsOf(ctx);
   return { on: isOn, files: rows.filter((r) => !kind || r.kind === kind).map(fileWire), used: used(rows),
-    max: { count: LIMITS.files, bytes: LIMITS.fileBytes, perKind: LIMITS.fileBytesFor } };
+    max: { count: LIMITS.files, bytes: await limitFor(ctx, "fileBytes", LIMITS.fileBytes), perKind: LIMITS.fileBytesFor } };
 }
 
 export async function fileStart(ctx, body) {
   const { db, sub } = ctx, f = fileFields(body), files = await on(ctx);
   const have = used(await rowsOf(ctx));
   if (have.count >= LIMITS.files) throw new Refused(`You can keep up to ${LIMITS.files} files. Remove one first.`);
-  if (have.bytes + f.size > LIMITS.fileBytes) throw new Refused(`That would go past your ${Math.round(LIMITS.fileBytes / 1024 / 1024)} MB of files. Remove some first.`);
+  await room(ctx, "fileBytes", have.bytes, f.size);
+  const most = await limitFor(ctx, "fileBytes", LIMITS.fileBytes);
+  if (have.bytes + f.size > most) throw new Refused(`That would go past your ${Math.round(most / 1024 / 1024)} MB of files. Remove some first.`);
   if (!(await bump(db, sub, "files", LIMITS.fileStartsPerDay))) throw new Refused(`That is ${LIMITS.fileStartsPerDay} uploads today, which is the limit. Add the next one tomorrow.`, 429);
   const now = new Date().toISOString(), row = { ...f, id: newId(now), status: "pending", createdAt: now };
   await put(db, sub, `FILE#${row.id}`, row, { fresh: true });

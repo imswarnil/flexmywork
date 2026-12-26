@@ -3,6 +3,7 @@
 // Each card that is not shipped has a vote button: one vote per visitor (three with an account, in the app).
 import Page from '../layouts/Page.astro';
 import { items, shipped } from '../data/board';
+import '../styles/blocks.css';
 const KIND = { plan: 'Plan', idea: 'Idea', fix: 'Fix' };
 const cols = [
   { id: 'later', title: 'Later', cards: items.filter((i) => i.state === 'later') },
@@ -14,7 +15,7 @@ const cols = [
   <div class="mx-auto max-w-6xl">
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div><p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-[#d9450f]">Roadmap</p><p class="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em]">What we are building.</p></div>
-      <button type="button" class="rounded-full bg-ink px-5 py-2.5 font-semibold text-white hover:bg-accent" data-idea-open>+ Send an idea</button>
+      <button type="button" class="rounded-full bg-ink px-5 py-2.5 font-semibold text-white hover:bg-accent" data-idea-open data-signal="idea_open">+ Send an idea</button>
     </div>
     <div class="board">
       {cols.map((c) => (
@@ -69,6 +70,14 @@ const cols = [
   .col h3 { margin-top: 0.25rem; font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; line-height: 1.15; letter-spacing: -0.02em; }
   .col p { margin-top: 0.25rem; font-size: 0.86rem; line-height: 1.35; color: var(--soft); }
   .col li.card { display: flex; gap: 0.6rem; align-items: flex-start; justify-content: space-between; }
+  .col li.card > div { flex: 1 1 0; min-width: 0; }
+  .col li.card:has(.card-cover, .more) { flex-wrap: wrap; }
+  .card-cover { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.6rem; }
+  .card .more { flex: 1 1 100%; min-width: 0; border-top: 1px solid var(--line); padding-top: 0.5rem; font-size: 0.86rem; }
+  .card .more summary { cursor: pointer; font-weight: 600; } .card .more summary:hover { color: #d9450f; }
+  .card .more > * + * { margin-top: 0.6rem; } .card .more :is(ul, ol) { display: block; padding-left: 1.1rem; list-style: disc; } .card .more ol { list-style: decimal; }
+  .card .more li { border: 0; background: none; box-shadow: none; padding: 0; border-radius: 0; color: var(--soft); } .card .more :is(p, li) a { margin: 0; font-size: inherit; }
+  .card .more img { max-width: 100%; border-radius: 0.6rem; } .card .more .video a { display: grid; margin: 0; min-height: 8rem; padding: 0.9rem; text-decoration: none; }
   .vote { flex: none; display: grid; justify-items: center; gap: 0.1rem; min-width: 2.6rem; border: 1px solid var(--line); border-radius: 0.75rem; background: #fff; padding: 0.35rem 0.4rem 0.3rem; color: var(--muted); cursor: pointer; transition: transform 0.15s, background 0.15s, color 0.15s, border-color 0.15s; }
   .vote b { font-family: var(--font-display); font-size: 0.95rem; line-height: 1; color: var(--ink); }
   .vote:hover { border-color: var(--ink); color: var(--ink); transform: translateY(-1px); }
@@ -92,7 +101,10 @@ const cols = [
 
 <script>
   import { postJson } from '../lib/api';
+  import { el, facts, more, picture } from '../lib/board-view';
+  import { wireVideos } from '../lib/video';
   import { watchCaptcha, captchaToken, resetCaptcha } from '../lib/captcha';
+  wireVideos();
   // Votes. The counts come from the API; which cards are yours is kept in this browser and corrected
   // by the API's answer, since the API is what counts one vote per visitor.
   const board = document.querySelector<HTMLElement>('.board')!;
@@ -129,7 +141,6 @@ const cols = [
   });
 
   // The cards as saved in the admin console, when there are any. Built with text nodes only.
-  const el = (tag: string, text?: string, cls?: string) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
   fetch('/api/board').then((r) => r.json()).then((d) => {
     if (!d?.board) return;
     const fill = (col: string, cards: HTMLElement[]) => {
@@ -137,14 +148,19 @@ const cols = [
       sec.querySelector('ul')!.replaceChildren(...cards); sec.querySelector('h2 em')!.textContent = String(cards.length);
     };
     for (const col of ['later', 'planned', 'building']) fill(col, d.board.roadmap.filter((c: any) => c.state === col).map((c: any) => {
-      const li = el('li', '', 'card'), text = el('div'), vote = el('button', '', 'vote') as HTMLButtonElement, count = el('b', '0');
+      const li = el('li', '', 'card'), text = el('div'), vote = el('button', '', 'vote'), count = el('b', '0');
       text.append(el('small', c.release || ''), el('h3', c.title), el('p', c.note));
       vote.type = 'button'; vote.dataset.vote = c.id; vote.setAttribute('aria-label', `Vote for ${c.title}`); count.dataset.count = '';
       vote.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5l7 8H5z" fill="currentColor" /></svg>'; vote.append(count);
-      li.append(text, vote); return li;
+      const cover = picture(c.cover, '', 'card-cover'), line = facts(c), rest = more(c);
+      if (cover) li.append(cover);
+      if (line) text.append(line);
+      li.append(text, vote);
+      if (rest) li.append(rest);
+      return li;
     }));
     fill('shipped', d.board.changelog.map((s: any) => {
-      const li = el('li'), a = el('a', 'In the changelog →') as HTMLAnchorElement; a.href = `/changelog#${s.id}`;
+      const li = el('li'), a = el('a', 'In the changelog →'); a.href = `/changelog#${s.id}`;
       li.append(el('small', s.date), el('h3', s.title), el('p', s.points?.[0] || ''), a); return li;
     }));
     paint();

@@ -12,31 +12,47 @@
 <title>Flexmywork admin</title>
 <meta name="color-scheme" content="light dark">
 <script src="/js/theme.js"></script>
+<link rel="preload" href="/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/css/shell.css">
+<link rel="stylesheet" href="/css/writer.css">
+<link rel="stylesheet" href="/css/email.css">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/people.css">
+<link rel="modulepreload" href="/js/main.js">
 </head>
 <body>
+<!-- Flexa writes while the console wakes up. js/flexa.js has the same drawing for the pages. -->
+<div class="boot" id="boot" role="status" aria-label="Opening the console">
+  <span class="flexa" data-mood="write"><svg viewBox="0 0 120 132" aria-hidden="true" focusable="false"><ellipse cx="60" cy="118" rx="26" ry="3.5" fill="#14161a" opacity=".14"/><path class="fx-line" d="M18 127q7 -7 14 0t14 0t14 0t14 0t14 0t14 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" pathLength="100"/><g class="fx-body"><path class="fx-arm" d="M22 62q-10 -2 -12 -12M98 62q10 -2 12 -12" fill="none" stroke="var(--fx-limb, #14161a)" stroke-width="5" stroke-linecap="round"/><ellipse cx="47" cy="111" rx="9" ry="5" fill="#14161a"/><ellipse cx="73" cy="111" rx="9" ry="5" fill="#14161a"/><path d="M32 20h46l20 20v58a10 10 0 0 1 -10 10h-56a10 10 0 0 1 -10 -10v-68a10 10 0 0 1 10 -10z" fill="#fffdf8" stroke="#14161a" stroke-width="3.2" stroke-linejoin="round"/><path d="M36 86h30M36 95h44" stroke="#d9d3c4" stroke-width="3.4" stroke-linecap="round"/><path d="M78 20v12a8 8 0 0 0 8 8h12z" fill="#ff5a1f" stroke="#14161a" stroke-width="3.2" stroke-linejoin="round"/><g class="fx-eyes"><circle cx="44" cy="57" r="5.6" fill="#14161a"/><circle cx="76" cy="57" r="5.6" fill="#14161a"/><circle cx="45.8" cy="55" r="1.9" fill="#fff"/><circle cx="77.8" cy="55" r="1.9" fill="#fff"/></g><path d="M51 65h18a9 9 0 0 1-18 0z" fill="#14161a"/><path d="M55 71q5-3.5 10 0-5 4-10 0z" fill="#ff8a8a"/></g></svg></span>
+</div>
 <div class="door" id="door" hidden>
   <main>
     <div class="door-flexa" id="door-flexa" aria-hidden="true"></div>
     <h1>Flexmywork admin</h1>
-    <p class="tag">Log what you did.<br><span>We remember the rest.</span></p>
     <p id="door-note">For the team only.</p>
-    <button class="go" id="signin" type="button">Sign in</button>
+    <button class="btn pri" id="signin" type="button">Sign in</button>
     <small>Password, then a code sent to your email.</small>
   </main>
 </div>
 <div class="shell" id="shell" hidden>
-  <aside class="side">
+  <aside class="side" id="side">
     <div class="brand">
-      <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div>Flexmywork<small>Admin console</small></div>
-      <button class="btn sm" id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-name">Flexmywork</span>
+      <button class="btn quiet only sm" id="side-shut" type="button" aria-label="Close the menu"></button>
     </div>
     <button class="find" id="find" type="button" aria-label="Search everything" aria-keyshortcuts="/ Control+K Meta+K"></button>
     <nav id="nav" aria-label="Sections"></nav>
-    <div class="who"><span id="who"></span><button class="link" id="signout" type="button">Sign out</button></div>
+    <button class="who" id="account" type="button" aria-haspopup="menu" aria-expanded="false"></button>
   </aside>
-  <div class="main"><div id="view" aria-live="polite"></div></div>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main id="view"></main>
+  </div>
 </div>
 <script type="module" src="/js/main.js"></script>
 </body>

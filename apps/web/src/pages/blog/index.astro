@@ -17,7 +17,7 @@ const ld = [
 <Page icon="blog" title="Flexmywork blog: notes from building a work log" description={description} path="/blog" ld={ld} kicker="Blog" heading="Notes from the build." lede="Why a work log matters, what shipped, and what was learned along the way." wide crumbs={[['Home', '/'], ['Blog', '/blog']]}>
   {!first && <p class="text-soft">The first note is being written.</p>}
   {first && (
-    <a href={`/blog/${first.id}`} class="post-card group grid overflow-hidden md:grid-cols-[1fr_1.05fr]">
+    <a href={`/blog/${first.id}`} data-signal="blog_open" class="post-card group grid overflow-hidden md:grid-cols-[1fr_1.05fr]">
       <div class="relative min-h-60 md:order-2">{first.data.cover
         ? <img src={first.data.cover} alt={first.data.coverAlt} width="1200" height="675" decoding="async" class="absolute inset-0 h-full w-full object-cover" />
         : <Cover seed={first.data.title} icon={forTag(first.data.tag)} class="absolute inset-0 h-full w-full" />}</div>
@@ -32,7 +32,7 @@ const ld = [
   {rest.length > 0 && (
     <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {rest.map((p) => (
-        <a href={`/blog/${p.id}`} class="post-card group flex flex-col overflow-hidden">
+        <a href={`/blog/${p.id}`} data-signal="blog_open" class="post-card group flex flex-col overflow-hidden">
           {p.data.cover
             ? <img src={p.data.cover} alt={p.data.coverAlt} width="640" height="360" loading="lazy" decoding="async" class="h-40 w-full object-cover" />
             : <Cover seed={p.data.title} icon={forTag(p.data.tag)} class="h-40 w-full" />}

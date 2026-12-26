@@ -10,9 +10,13 @@ import { folderWire, docWire } from "./docs.mjs";
 import { siteWire, siteForget } from "./site.mjs";
 import { watchWire } from "./watch.mjs";
 import { supportAll, supportForget } from "./support.mjs";
+import { talksAll, talksForget } from "./sitechat.mjs";
 import { fileWire, readyFile, urlOf, dropFile, filesForget } from "./files.mjs";
 import { resumesAll } from "./rdocs.mjs";
 import { goalWire } from "./goals.mjs";
+import { settingsExport } from "./mcp/settings.mjs";
+import { room, usedThisMonth, countMonth, nothingCharging } from "./plan-gate.mjs";
+import { personForget, profileChanged } from "./person.mjs";
 
 export { profileWire, companyWire, projectWire, skillWire, jobWire, skillId };
 
@@ -34,14 +38,19 @@ export async function meWrite(ctx, body) {
     old = (await get(db, sub, "PROFILE"))?.avatar;
   }
   const profile = await patch(db, sub, "PROFILE", f);
+  profileChanged(ctx);
   if (old && old !== profile.avatar) await dropFile(ctx, old);   // the picture it replaced is not kept
   return { ...profileWire(profile), avatarUrl: await avatarUrl(ctx, profile) };
 }
 
 // ---- Resume: the text the app read from a PDF or DOCX. One per person; a new one replaces the old. ----
-export async function resumeWrite({ db, sub }, body) {
-  const f = resumeFields(body), savedAt = new Date().toISOString();
+export async function resumeWrite(ctx, body) {
+  const { db, sub } = ctx, f = resumeFields(body), savedAt = new Date().toISOString();
+  // the same text again (a second try) is not another import
+  const again = (await get(db, sub, "RESUME"))?.text === f.text;
+  if (!again) await room(ctx, "imports", await usedThisMonth(ctx, "imports"));
   await put(db, sub, "RESUME", { name: f.name, text: f.text, savedAt });
+  if (!again) await countMonth(ctx, "imports");
   const parsed = parseResume(f.text);
   const n = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
   await note({ db, sub }, { kind: "resume", title: "Your resume was read", screen: "resume",
@@ -84,7 +93,7 @@ export async function resumeApply(ctx, body) {
 
   const now = new Date().toISOString(), made = { profile: null, companies: [], projects: [], skills: [] };
   const filled = (f) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ""));
-  if (profile) made.profile = profileWire(await patch(db, sub, "PROFILE", profile));
+  if (profile) { made.profile = profileWire(await patch(db, sub, "PROFILE", profile)); profileChanged(ctx); }
   const rows = [...haveCompanies];
   for (const c of newCompanies) {
     const row = { ...filled(c), id: newId(), createdAt: now, updatedAt: now };
@@ -114,17 +123,18 @@ export async function exportAll(ctx, { before } = {}) {
   if (before !== undefined && (typeof before !== "string" || !ID.test(before))) throw new Refused("Invalid request.", 400);
   let rest = {}, room = LIMITS.exportChars;
   if (before === undefined) {
-    const [profile, companies, projects, skills, jobs, resume, folders, docs, site, watches, plan, prep, files, goals] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"),
+    const [profile, companies, projects, skills, jobs, resume, folders, docs, site, watches, plan, prep, files, goals, claude] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"),
       all(db, sub, "SKILL#"), all(db, sub, "JOB#"), get(db, sub, "RESUME"), all(db, sub, "FOLDER#"), all(db, sub, "DOC#"), get(db, sub, "SITE"), all(db, sub, "WATCH#"), get(db, sub, "PLAN"), all(db, sub, "PREP#"),
-      all(db, sub, "FILE#"), all(db, sub, "GOAL#")]);
+      all(db, sub, "FILE#"), all(db, sub, "GOAL#"), get(db, sub, "CLAUDE")]);
     // the support chat is in its own table, which may not be there yet: the copy is still given without it
     const support = await supportAll({ db, sub }).catch((err) => { console.error("export error", err?.name || "error"); return []; });
+    const talks = await talksAll(ctx).catch((err) => { console.error("export error", err?.name || "error"); return []; });
     rest = { exportedAt: new Date().toISOString(), profile: profileWire(profile), companies: companies.map(companyWire), projects: projects.map(projectWire), skills: skills.map(skillWire),
       jobs: jobs.map((j) => jobWire(j, true)), resume: resume ? { name: resume.name || "", text: resume.text, savedAt: resume.savedAt } : null,
       folders: folders.map(folderWire), docs: docs.map(docWire), site: siteWire(site), watches: watches.map(watchWire), planDone: plan?.done || {},
-      prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support,
+      prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support, talks,
       files: files.map(fileWire),   // what each file is, never its bytes
-      goals: goals.map(goalWire) };
+      goals: goals.map(goalWire), claude: settingsExport(claude) };
     room -= bytes(rest);
     // resume documents, whole while they fit in half of one answer; one that does not fit has `doc: null` and is read on its own
     rest.resumes = await resumesAll(ctx, Math.min(room, LIMITS.exportChars / 2));
@@ -149,10 +159,18 @@ export async function exportAll(ctx, { before } = {}) {
 export async function accountRemove(ctx, body) {
   const { db, sub } = ctx;
   if (body.confirm !== "delete my account") throw new Refused('Type "delete my account" to confirm.');
+  await nothingCharging(ctx);   // nobody is left paying for an account that is gone
   const until = Date.now() + LIMITS.removeMs;
   // Files first: a file's row is what says where its bytes are, so no row goes before the bytes it names.
   if (!(await filesForget(ctx, until))) return { done: false, next: "again" };
-  await siteForget({ db, sub });   // first, while the row that names the handle is still there: the page comes down and the handle is free
+  // Then the page, while the row that names its handle is still there: it comes down with its pictures, and the handle is free.
+  if (!(await siteForget(ctx))) return { done: false, next: "again" };
+  // The talks from their page, on both sides: nobody's private link opens anything after this.
+  try { if (!(await talksForget(ctx, until))) return { done: false, next: "again" }; }
+  catch (err) {
+    console.error("remove error", err?.name || "error");
+    if (!["ResourceNotFoundException", "AccessDeniedException"].includes(err?.name)) return { done: false, next: "again" };
+  }
   // The support chat too. If its table cannot be reached, the rest is still removed and the call is to be made again.
   let cleared = true;
   try { cleared = await supportForget({ db, sub }, until); }
@@ -160,6 +178,8 @@ export async function accountRemove(ctx, body) {
     console.error("remove error", err?.name || "error");
     cleared = ["ResourceNotFoundException", "AccessDeniedException"].includes(err?.name);   // no such table, or no way into it: this person never wrote there
   }
+  // What the app wrote on their row in the master table, and the journeys tied to it: before SEEN, which names them, goes.
+  if (!(await personForget(ctx, until))) return { done: false, next: "again" };
   for (;;) {
     const { items } = await page(db, sub, "", { limit: 100 });   // every row of this person, whatever it is
     if (!items.length) return cleared ? { done: true, next: "sign-out" } : { done: false, next: "again" };

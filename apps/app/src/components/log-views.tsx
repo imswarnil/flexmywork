@@ -63,7 +63,7 @@ export function Timeline({ entries }: { entries: Entry[] }) {
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** A month of the log. Each day shows what was written on it; press one to read it and add to it. */
-export function Calendar({ entries, more, onMore }: { entries: Entry[]; /** Older entries are not loaded yet. */ more?: boolean; onMore?: () => void }) {
+export function Calendar({ entries, undated = 0, more, onMore }: { entries: Entry[]; /** How many came from a resume and so are on no day. */ undated?: number; /** Older entries are not loaded yet. */ more?: boolean; onMore?: () => void }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 720;
   const today = midnight();
@@ -123,6 +123,7 @@ export function Calendar({ entries, more, onMore }: { entries: Entry[]; /** Olde
         </View>
         <Row gap={Spacing.three}>
           {(Object.keys(KIND) as Kind[]).map((x) => <Row key={x} gap={5}><View style={[styles.dot, { backgroundColor: KIND[x].color }]} /><T size="xs" tone="soft">{KIND[x].label}</T></Row>)}
+          {undated > 0 && <T size="xs" tone="soft">{undated} from your resume {undated === 1 ? 'has' : 'have'} no day and {undated === 1 ? 'is' : 'are'} in the list</T>}
           {more && onMore && <Pressable onPress={onMore} accessibilityRole="button" style={styles.older}><T size="xs" bold style={styles.accent}>Load older entries</T></Pressable>}
         </Row>
       </Card>

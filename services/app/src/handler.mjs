@@ -7,11 +7,13 @@
 //
 // Table flexmywork-app: pk USER#<sub>; sk PROFILE, ENTRY#<id>, COMPANY#<id>, PROJECT#<id>, SKILL#<id>,
 // JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>,
-// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, GOAL#<id>.
+// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, GOAL#<id>, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), SEEN (the days the app
+// was opened and the browsers tied to the account).
 // Bucket flexmywork-app-files-<account>: users/<sub>/<kind>/<id>.<ending>, reached only with that person's sign-in.
 // An id starts with the time it was made, so the newest page is one query and an edit never moves the
 // row. The table is reached only through scope.mjs, as that one person. One kind of row sits outside
 // every person: HANDLE#<handle> / SITE, the copy of a published page (site.mjs says how it is kept safe).
+// Table flexmywork-sitechat: talks with people who wrote on a public page (sitechat.mjs says who may touch what).
 // Table flexmywork-support: pk USER#<sub>; sk THREAD, MSG#<time>#<id>. Shared with the admin API.
 //
 //   handler.mjs  who is asking, which route, the answer        store.mjs   the few ways the table is read and written
@@ -19,15 +21,19 @@
 //   log.mjs      entries, GIF search, search and reindex       embed.mjs   embeddings (Bedrock) and scoring
 //   people.mjs   profile, resume, export, removing the account  resume.mjs  a resume's text as a structure
 //   work.mjs     companies, projects, skills, jobs, links      fetch.mjs, html.mjs, page.mjs   reading a page by its link
-//   usage.mjs    feature counts                                mcp.mjs, bearer.mjs   the Claude connector
+//   usage.mjs    feature counts                                mcp.mjs, mcp/, bearer.mjs, oauth.mjs, redact.mjs   the Claude connector
 //   docs.mjs     folders and documents                         site.mjs    the public page and its handle
 //   watch.mjs    dream roles and careers pages                 careers.mjs the openings on a careers page
 //   plan.mjs     the roadmap, from the person's own rows       prepare.mjs getting ready for an interview
 //   notes.mjs    notifications                                 support.mjs the chat with the team
 //   wires.mjs    rows as the app gets them                     icons.mjs   technology names and their icons
+//   import.mjs   bringing in a resume: read, confirm, undo     propose.mjs what a resume could become (pure), resume-words.mjs its words
 //   rdocs.mjs    resume documents from the editor              goals.mjs   goals and their steps
 //   files.mjs    the person's files                            bucket.mjs, sign.mjs   signed addresses into their folder
-//   ask.mjs      ask your log: quotes, counted
+//   sitechat.mjs the chat on a public page   siteask.mjs   its answers, from the published copy only
+//   sitemedia.mjs, sitepicture.mjs   the pictures of a public page   siteletter.mjs   the one email it sends
+//   plan-limits.mjs, plan-gate.mjs   what each plan may add, and the plan a person is on
+//   ask.mjs      ask your log: quotes, counted                 person.mjs  the person's row in the master table, and journeys
 //
 // Status codes: never 403 or 404, which CloudFront turns into a page. 401 sign in, 400 bad request, 422 refused,
 // 429 too many today. Logs hold route names and error names only: never text, names, addresses or ids.
@@ -44,8 +50,11 @@ import * as people from "./people.mjs";
 import * as work from "./work.mjs";
 import { active, called } from "./usage.mjs";
 import { mcp, metadata } from "./mcp.mjs";
+import * as claude from "./mcp/settings.mjs";
 import * as docs from "./docs.mjs";
 import * as site from "./site.mjs";
+import * as sitechat from "./sitechat.mjs";
+import { mediaFor as realMediaFor } from "./sitemedia.mjs";
 import * as watch from "./watch.mjs";
 import * as plan from "./plan.mjs";
 import * as prepare from "./prepare.mjs";
@@ -53,9 +62,13 @@ import * as notes from "./notes.mjs";
 import * as support from "./support.mjs";
 import * as files from "./files.mjs";
 import * as rdocs from "./rdocs.mjs";
+import * as imports from "./import.mjs";
 import * as goals from "./goals.mjs";
+import { billingRead } from "./plan-gate.mjs";
 import { ask } from "./ask.mjs";
 import { filesFor as realFilesFor } from "./bucket.mjs";
+import * as person from "./person.mjs";
+import { whereOf } from "../../api/src/signals.mjs";
 
 const json = (statusCode, obj) => ({
   statusCode,
@@ -67,10 +80,11 @@ const json = (statusCode, obj) => ({
 const READ = {
   me: people.meRead, entries: (ctx, q) => log.entriesRead(ctx, { before: q.before }), export: (ctx, q) => people.exportAll(ctx, { before: q.before }), resume: people.resumeRead,
   companies: work.companiesRead, projects: work.projectsRead, skills: work.skillsRead, jobs: work.jobsRead, job: work.jobRead,
-  docs: docs.docsRead, site: site.siteRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }),
+  docs: docs.docsRead, site: site.siteRead, "site-stats": sitechat.statsRead, talks: sitechat.talksRead, talk: sitechat.talkRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }),
   notifications: notes.notificationsRead, support: support.supportRead,
-  resumes: rdocs.resumesRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
-  project: work.projectRead, goals: goals.goalsRead,
+  resumes: rdocs.resumesRead, imports: imports.importsRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
+  billing: billingRead,
+  project: work.projectRead, goals: goals.goalsRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead,
 };
 const WRITE = {
   me: people.meWrite, "account-remove": people.accountRemove, resume: people.resumeWrite, "resume-apply": people.resumeApply,
@@ -78,23 +92,26 @@ const WRITE = {
   company: work.companyWrite, "company-remove": work.companyRemove, project: work.projectWrite, "project-remove": work.projectRemove,
   skill: work.skillWrite, "skill-remove": work.skillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
   doc: docs.docWrite, "doc-remove": docs.docRemove, folder: docs.folderWrite, "folder-remove": docs.folderRemove,
-  site: site.siteWrite, "site-publish": site.sitePublish, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-check": watch.watchCheck,
+  site: site.siteWrite, "site-publish": site.sitePublish, "site-question-remove": sitechat.questionRemove,
+  "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-check": watch.watchCheck,
   "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "notifications-read": notes.notificationsMark,
   support: support.supportWrite, "support-read": support.supportMark,
   "resume-doc": rdocs.resumeDocWrite, "resume-doc-remove": rdocs.resumeDocRemove,
+  "import-read": imports.importRead, "import-save": imports.importSave, "import-undo": imports.importUndo,
   "file-start": files.fileStart, "file-done": files.fileDone, "file-remove": files.fileRemove,
   ask: (ctx, body) => ask(ctx, body),   // as the app: the connector has no way to this route
-  goal: goals.goalWrite, "goal-step": goals.goalStep, "goal-remove": goals.goalRemove,
+  signal: person.signal,
+  goal: goals.goalWrite, "goal-step": goals.goalStep, "goal-remove": goals.goalRemove, "claude-settings": claude.settingsWrite,
 };
 
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Everything but `jwks` has a real default; tests pass their own. */
-export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), filesFor = realFilesFor } = {}) => async (event) => {
+export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
-  const deps = { embed, gifSearch, fetchPage };
+  const deps = { embed, gifSearch, fetchPage, letter, captcha };
 
   // The connector's own way in (infra/create-connector.sh): CloudFront adds a header only it knows.
   const edge = process.env.EDGE_SECRET;
@@ -109,7 +126,7 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
   // sign-in can read nothing but the one row a handle names (site.mjs).
   if (method === "GET" && route === "public") {
     try {
-      const out = await site.publicRead(publicTable(), event?.queryStringParameters || {});
+      const out = await site.publicRead(publicTable(), event?.queryStringParameters || {}, sitechat.viewed(publicTable()));
       called("GET public");
       return { ...json(200, { ok: true, ...out }), headers: { "content-type": "application/json", "cache-control": `public, max-age=${LIMITS.publicCacheSeconds}`, "x-content-type-options": "nosniff" } };
     } catch (err) {
@@ -119,7 +136,37 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
     }
   }
 
+  // A visitor of a published page asks it something or writes to its person. No token is read and no person is
+  // taken on: the function's own sign-in has no way to anyone's rows (sitechat.mjs).
+  if (method === "POST" && Object.hasOwn(sitechat.OPEN, route)) {
+    try {
+      const text = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
+      let body = null;
+      if (text.length <= LIMITS.visitorBytes) try { body = JSON.parse(text); } catch { /* said below */ }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json(400, { ok: false, error: "Invalid request." });
+      const out = await sitechat.visitor(route, publicTable(), event, deps, body);
+      called(`POST ${route}`);
+      return json(200, { ok: true, ...out });
+    } catch (err) {
+      if (err instanceof Refused) return json(err.status, { ok: false, error: err.message, ...err.more });
+      console.error("app error", route, err?.name || "error");
+      return json(500, { ok: false, error: "That did not work. Try again." });
+    }
+  }
+
   const who = await checkToken(event?.headers?.["x-fmw-token"], { clients: [APP_CLIENT], jwks });
+  // No was pressed: the rows of that browser go, signed in or not (person.mjs).
+  if (method === "POST" && route === "forget-visitor") {
+    try {
+      const email = who && scope.SUB.test(who.sub) ? scope.personEmail(who) : "";
+      const out = await person.forget(signalsTable(), JSON.parse(String(event.body || "{}").slice(0, 1000)) || {}, email ? { db: await tableFor(who.sub, email), person: email } : null);
+      return json(200, { ok: true, ...out });
+    } catch (err) {
+      if (err instanceof Refused || err instanceof SyntaxError) return json(400, { ok: false, error: "Invalid request." });
+      console.error("app error", route, err?.name || "error");
+      return json(500, { ok: false, error: "That did not work. Try again." });
+    }
+  }
   if (!who || !scope.SUB.test(who.sub)) return json(401, { ok: false, error: "Sign in again." });
   const sub = who.sub;
 
@@ -135,12 +182,14 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
         if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("not an object");
       } catch { return json(400, { ok: false, error: "Invalid request." }); }
     }
-    const db = await tableFor(sub);
+    const email = scope.personEmail(who);
+    const db = await tableFor(sub, email);
     await active(db, sub);
-    let folder;
+    let folder, shelf;
     // `files()` is the files bucket as this one person (null while files are off), asked for once and only when a route needs it
-    const ctx = { db, sub, deps, email: who.email, files: () => (folder ||= filesFor(sub)) };   // the address is used by the support chat only, and never logged
+    const ctx = { db, sub, deps, email: who.email, files: () => (folder ||= filesFor(sub)), media: () => (shelf ||= mediaFor(sub)), own: publicTable, person: email, where: whereOf(event), signals: signalsTable };   // the address is used by the support chat only, and never logged
     const out = await run(ctx, input);
+    if (method === "GET" && route === "me") await person.opened(ctx, out);
     if (method === "POST") await site.refresh(ctx, route, input);   // a published page follows what it was made from
     called(`${method} ${route}`);
     return json(200, { ok: true, ...out });

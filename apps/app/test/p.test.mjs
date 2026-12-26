@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 const box = { URL };
-vm.runInNewContext(readFileSync(new URL('../public/p/p.js', import.meta.url), 'utf8'), box);
-const { handleFrom, safeLink, when, day, toModel, sayFor } = box.FmwPage;
+const read = (file) => readFileSync(new URL(`../public/p/${file}`, import.meta.url), 'utf8');
+for (const file of ['p.js', 'chat.js']) vm.runInNewContext(read(file), box);
+const { handleFrom, projectFrom, safeLink, media, when, day, toModel, caseOf, sayFor, THEMES, VERSION } = box.FmwPage;
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
 test('the handle comes from the path, then from ?h=', () => {
@@ -20,8 +21,16 @@ test('the handle comes from the path, then from ?h=', () => {
   assert.equal(handleFrom('/p/asha', '?h=other'), 'asha');
 });
 
+test('a project has an address of its own under the handle', () => {
+  assert.equal(handleFrom('/p/asha/tracking-api', ''), 'asha');
+  assert.equal(projectFrom('/p/asha/tracking-api', ''), 'tracking-api');
+  assert.equal(projectFrom('/p/asha/Tracking-API/', ''), 'tracking-api');
+  assert.equal(projectFrom('/p/', '?h=asha&project=pagewatch'), 'pagewatch');
+  for (const path of ['/p/asha', '/p/asha/', '/p/asha/%3Cb%3E', '/p/asha/..%2Fx', '/p/asha/-x']) assert.equal(projectFrom(path, ''), '', path);
+});
+
 test('a handle that cannot be one is no handle', () => {
-  for (const [path, search] of [['/p/', ''], ['/p/asha/more', ''], ['/p/asha/more', '?h=asha'], ['/p/ab', ''], ['/p/-asha', ''], ['/p/a--b', ''], ['/p/a_b', ''], ['/p/%3Cscript%3E', ''], ['/p/%E0%A4%A', ''], ['/p/', '?h=../me'], ['/p/' + 'a'.repeat(31), ''], ['/log', '']]) {
+  for (const [path, search] of [['/p/', ''], ['/p/asha/tool/more', ''], ['/p/asha/tool/more', '?h=asha'], ['/p/ab', ''], ['/p/-asha', ''], ['/p/a--b', ''], ['/p/a_b', ''], ['/p/%3Cscript%3E', ''], ['/p/%E0%A4%A', ''], ['/p/', '?h=../me'], ['/p/' + 'a'.repeat(31), ''], ['/log', '']]) {
     assert.equal(handleFrom(path, search), '', `${path}${search}`);
   }
 });
@@ -68,9 +77,72 @@ test('the answer becomes a page with only safe parts', () => {
   assert.deepEqual(m.entries, [{ date: '3 Mar 2026', machineDate: '2026-03-03', text: 'Shipped the ledger.', kind: 'Shipped', project: 'Ledger', tags: ['a', 'b', 'c', 'd'] }]);
   assert.equal(m.title, 'Asha Rao · Builds billing systems');
   assert.match(m.description, /^Asha Rao\. Builds billing systems\./);
-  assert.deepEqual(m.nav.map((n) => n.id), ['work', 'projects', 'skills', 'log']);
+  assert.deepEqual(m.nav.map((n) => n.id), ['experience', 'projects', 'log', 'skills']);
   assert.equal('extra' in m, false);
   assert.equal('handle' in m, false);
+});
+
+const OURS = '/p/media/0123456789abcdef/0123456789abcdef01234567.png';
+test('a picture is one of ours, and the preview may also show the person their own file', () => {
+  assert.equal(media(OURS), OURS);
+  assert.equal(media(OURS.replace('.png', '.pdf')), '', 'a file to download is not a picture');
+  assert.equal(media(OURS.replace('.png', '.pdf'), false, 'pdf'), OURS.replace('.png', '.pdf'));
+  const signed = 'https://files-bucket.s3.ap-south-1.amazonaws.com/users/x/avatar/y.png?X-Amz-Signature=z';
+  for (const bad of [signed, 'https://example.com/x.png', '//example.com/x.png', '/p/media/../x.png', '/api/me', 'data:image/svg+xml,<svg>', 'javascript:alert(1)', '', null, {}]) assert.equal(media(bad), '', String(bad));
+  assert.equal(media(signed, true), signed);
+  for (const bad of ['https://example.com/x.png', 'javascript:alert(1)', 'data:text/html,x', '//example.com/x.png']) assert.equal(media(bad, true), '', bad);
+});
+
+test('projects with a page of their own', () => {
+  const tool = { name: 'Tracking API', slug: 'tracking-api', about: 'What customers use.', role: 'Lead', summary: 'One line.', highlights: ['Webhooks', 7], outcome: 'Fewer calls.', start: '2025-01', end: '', status: 'building', teamSize: 4, cover: OURS, images: [{ src: OURS, caption: 'A screen' }, { src: 'https://example.com/x.png' }], tech: ['Go'], links: ['https://example.com/a', 'javascript:x', 'https://example.com/b'], linkNames: ['Code', '', 'Site'] };
+  const m = plain(toModel({ name: 'Asha R.', experience: [{ company: 'Quillmate', role: 'Lead', start: '2024', projects: [tool, { name: 'Plain one' }] }], projects: [{ name: 'Side', slug: 'side' }, { name: 'Small' }] }));
+  assert.deepEqual(m.cards.map((c) => c.name), ['Tracking API', 'Side', 'Small'], 'each once: the ones with a page, then the rest');
+  const c = caseOf(m, 'tracking-api');
+  assert.deepEqual([c.at, c.role, c.when, c.status, c.team, c.cover, c.highlights, c.images], ['Quillmate', 'Lead', '2025 to now', 'Being built', '4 people', OURS, ['Webhooks'], [{ src: OURS, caption: 'A screen' }]]);
+  assert.deepEqual(c.links.map((l) => l.label), ['Code', 'Site']);
+  assert.equal(caseOf(m, 'nope'), null);
+  assert.equal(caseOf(m, ''), null);
+  assert.equal('slug' in m.cards[2], false);
+  assert.equal(caseOf(toModel({ projects: [{ name: 'x', slug: '../me' }] }), '../me'), null);
+});
+
+test('sections come in the chosen order, and only the ones with something in them', () => {
+  const page = { name: 'A', about: 'x', skills: [{ name: 'Go' }], education: [{ school: 'S', degree: 'D', start: '2014', end: '2018' }], certificates: [{ name: 'C', date: '2020-05-01' }], contact: true };
+  assert.deepEqual(plain(toModel({ ...page, order: ['contact', 'skills', 'nope', 'skills'] }).sections), ['contact', 'skills', 'about', 'education']);
+  assert.deepEqual(plain(toModel(page).sections), ['about', 'skills', 'education', 'contact']);
+  assert.deepEqual(plain(toModel(page).education), [{ title: 'D', at: 'S', when: '2014 to 2018' }]);
+  assert.deepEqual([toModel({ ...page, find: true }).find, toModel(page).find, toModel({ ...page, find: true }, true).find], [true, false, false], 'search engines only when the person said so');
+  assert.deepEqual(plain(toModel({ open: { looking: 'A role' } }).open), { looking: 'A role' });
+  assert.equal(toModel({}).open, null);
+});
+
+test('every look the page can be given is in the style sheet, and nothing in the page is inline', () => {
+  const css = read('p.css'), html = read('index.html');
+  for (const t of THEMES.filter((x) => x !== 'paper')) assert.ok(css.includes(`.ws-t-${t} {`), t);
+  assert.equal(/<script(?![^>]*src=)|<style|\sstyle=|\son\w+=/i.test(html), false);
+  assert.match(html, /Content-Security-Policy/);
+  assert.deepEqual([...html.matchAll(/\?v=(\d+)/g)].map((m) => m[1]), [VERSION, VERSION], 'the numbers move together');
+  for (const file of ['p.js', 'chat.js']) assert.equal(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|document\.cookie/.test(read(file)), false, file);
+});
+
+const { parts, sourceOf, clock, wrong } = box.FmwChat;
+test('in a talk only plain web addresses become links', () => {
+  const cut = (t) => plain(parts(t, safeLink));
+  assert.deepEqual(cut('See https://example.com/a. Thanks'), [{ text: 'See ' }, { text: 'example.com/a', href: 'https://example.com/a' }, { text: '. Thanks' }]);
+  for (const t of ['javascript:alert(1)', '<a href=x>', 'https://x', 'https://me:pw@example.com', 'plain']) assert.deepEqual(cut(t), [{ text: t }], t);
+  assert.deepEqual(cut(null), []);
+});
+test('an answer says where it is from', () => {
+  assert.equal(sourceOf({ kind: 'entry', date: '2026-03-03', where: 'Ledger' }, day), '3 Mar 2026 · Ledger');
+  assert.equal(sourceOf({ kind: 'project', title: 'Tracking API', where: 'Quillmate' }, day), 'Tracking API · Quillmate');
+  assert.equal(sourceOf({ kind: 'skill' }, day), 'Skill');
+  assert.equal(clock('nope', day), '');
+  assert.match(clock('2026-03-03T10:05:00Z', day), /^\d{1,2} Mar 2026, \d\d:\d\d$/);
+});
+test('the form says what is missing', () => {
+  const f = { name: 'Rae', email: 'rae@example.com', text: 'Hello' };
+  assert.equal(wrong(f), '');
+  for (const bad of [{ name: ' ' }, { email: 'x' }, { email: 'a@b, c@d.co' }, { text: '' }]) assert.notEqual(wrong({ ...f, ...bad }), '');
 });
 
 test('an unknown theme is paper, and a broken answer is an empty page', () => {

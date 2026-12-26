@@ -7,23 +7,54 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { ISSUER, APP_CLIENT } from "../../api/src/token.mjs";
 import { makeFiles } from "../src/bucket.mjs";
+import { makeDb } from "../../api/test/fake.mjs";
+import { PERSON_FIELDS } from "../src/scope.mjs";
 
 export const rows = new Map();   // the app table: "pk|sk" -> row
 export const support = new Map();   // the support table, the same way
+export const sitechat = new Map();  // the talks of public pages, the same way
+export const plans = new Map();     // the billing table: written by the billing function, only read here
 export const asked = [];         // every call: who the client was made for, and the partition it named
 const denied = () => Object.assign(new Error("denied"), { name: "AccessDeniedException" });
 const failed = () => Object.assign(new Error("condition"), { name: "ConditionalCheckFailedException" });
 const kept = (row) => Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined));   // as the real client drops what is undefined
 
-export const fakeTable = (sub) => ({
+export const people = new Map();    // the master table: email -> row
+export const signals = new Map();   // counts and journeys: "pk|sk" -> row
+const shared = makeDb({ "flexmywork-newsletter": people, "flexmywork-signals": signals });
+/** The function's own sign-in on the signals table: rows of one browser only, as its role says. */
+export const fakeSignals = () => ({
+  async send(cmd) {
+    const i = cmd.input, pk = String(i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues?.[":pk"] ?? "");
+    if (i.TableName !== "flexmywork-signals" || !pk.startsWith("V#")) throw denied();
+    return shared.send(cmd);
+  },
+});
+// one person's row in the master table: a change of the listed fields, on the row of their own email, reading nothing
+const personRow = (email, cmd) => {
+  const i = cmd.input, named = [i.UpdateExpression, i.ConditionExpression].join(" ").match(/#?\b[A-Za-z]\w*/g) || [];
+  const fields = named.map((n) => i.ExpressionAttributeNames?.[n] ?? n).filter((n) => !["SET", "REMOVE", "ADD", "DELETE", "contains", "size", "OR", "AND", "if_not_exists", "attribute_exists", "attribute_not_exists"].includes(n) && !(`:${n}` in (i.ExpressionAttributeValues || {}) && !Object.values(i.ExpressionAttributeNames || {}).includes(n)));
+  if (!email || cmd.constructor.name !== "UpdateCommand" || i.Key.email !== email || i.ReturnValues || !fields.every((f) => PERSON_FIELDS.includes(f))) throw denied();
+  return shared.send(cmd);
+};
+export const fakeTable = (sub, email) => ({
   async send(cmd) {
     const i = cmd.input, name = cmd.constructor.name;
+    if (i.TableName === "flexmywork-newsletter") return personRow(email, cmd);
     const pk = i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues?.[":pk"];
     asked.push({ sub, name, pk, table: i.TableName });
-    if (i.TableName !== "flexmywork-app" && i.TableName !== "flexmywork-support") throw denied();
-    const rows = i.TableName === "flexmywork-support" ? support : appRows;
+    if (i.TableName === "flexmywork-billing" && name === "GetCommand" && pk === `USER#${sub}`) return run(plans, cmd, pk);   // their own plan: got, never written
+    const rows = { "flexmywork-app": appRows, "flexmywork-support": support, "flexmywork-sitechat": sitechat }[i.TableName];
+    if (!rows) throw denied();
+    const door = i.TableName !== "flexmywork-app" && pk === `DROP#${sub}`;   // what strangers left for this person
     const handle = i.TableName === "flexmywork-app" && typeof pk === "string" && pk.startsWith("HANDLE#") && (name === "PutCommand" || name === "DeleteCommand");
-    if ((pk !== `USER#${sub}` && !handle) || (i.ExclusiveStartKey && i.ExclusiveStartKey.pk !== pk)) throw denied();
+    if ((pk !== `USER#${sub}` && !handle && !door) || (i.ExclusiveStartKey && i.ExclusiveStartKey.pk !== pk)) throw denied();
+    return run(rows, cmd, pk);
+  },
+});
+/** One call on one table in memory. Who may make it is decided before. */
+function run(rows, cmd, pk) {
+    const i = cmd.input, name = cmd.constructor.name;
     const at = (k) => `${k.pk}|${k.sk}`;
     const N = (n) => i.ExpressionAttributeNames?.[n] ?? n, V = (v) => i.ExpressionAttributeValues[v];
     const holds = (row) => {
@@ -39,7 +70,7 @@ export const fakeTable = (sub) => ({
     };
     if (name === "GetCommand") { const row = rows.get(at(i.Key)); return { Item: row && { ...row } }; }
     if (name === "PutCommand") { if (!holds(rows.get(at(i.Item)))) throw failed(); rows.set(at(i.Item), kept(i.Item)); return {}; }
-    if (name === "DeleteCommand") { if (!holds(rows.get(at(i.Key)))) throw failed(); rows.delete(at(i.Key)); return {}; }
+    if (name === "DeleteCommand") { if (!holds(rows.get(at(i.Key)))) throw failed(); const Attributes = rows.get(at(i.Key)); rows.delete(at(i.Key)); return i.ReturnValues === "ALL_OLD" ? { Attributes } : {}; }
     if (name === "UpdateCommand") {
       const old = rows.get(at(i.Key));
       if (!holds(old)) throw failed();
@@ -65,8 +96,7 @@ export const fakeTable = (sub) => ({
       return { Items: page.map((r) => ({ ...r })), LastEvaluatedKey: list.length > page.length ? { pk, sk: page.at(-1).sk } : undefined };
     }
     throw new Error("unexpected " + name);
-  },
-});
+}
 
 const appRows = rows;
 
@@ -91,11 +121,16 @@ export function upload(url, size) {
   if (!u.searchParams.get("X-Amz-SignedHeaders").split(";").includes("content-length")) throw new Error("the length is not signed");
   objects.set(decodeURIComponent(u.pathname.slice(1)), size);
 }
-/** The function's own sign-in: one HANDLE# row of the app table by its exact key, and nothing else. */
+/** The function's own sign-in: one HANDLE# row of the app table by its exact key; in the sitechat table its own shelves, and a new row at a door. */
 export const fakePublic = () => ({
   async send(cmd) {
     const i = cmd.input, name = cmd.constructor.name;
     asked.push({ sub: null, name, pk: i.Key?.pk, table: i.TableName });
+    if (i.TableName === "flexmywork-sitechat") {
+      const own = String(i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues?.[":pk"]);
+      if (!/^(LINK|DESK|SEEN)#/.test(own) && !(name === "PutCommand" && own.startsWith("DROP#") && !i.ReturnValues)) throw denied();
+      return structuredClone(run(sitechat, cmd, own));
+    }
     if (name !== "GetCommand" || i.TableName !== "flexmywork-app" || !String(i.Key?.pk).startsWith("HANDLE#")) throw denied();
     const row = rows.get(`${i.Key.pk}|${i.Key.sk}`);
     return { Item: row && structuredClone(row) };

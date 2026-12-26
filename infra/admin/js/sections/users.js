@@ -1,120 +1,144 @@
-// Users: everyone on the newsletter list. Not the people who can sign in (that is Accounts). The API still calls them people (routes people, person, person-remove).
-// A press on a row opens the person: what the list knows of them, and what can be changed. Tick rows to
-// change many at once. A filter worth keeping can be saved as a segment. The whole list leaves the
-// console only as a file the owner asks for.
-import { h, num, when, day, pill, chips, button, pick, dataTable, drawer, facts, sure, ask, say, later, download, icon } from '../ui.js';
+// Users: one list of everyone we know (the newsletter, accounts, the guestbook, the contact form). The numbers on top
+// and the short lists under them are filters: a press shows those people. A row opens the user as a whole page
+// (people/user-page.js), at an address like #users/<address>.
+import { h, icon, num, fill, day, chips, button, select, multi, stat, stats, card, bars, dataTable, sure, ask, say, undo, later, download, rangePick, range, countryName, input, field, modal } from '../ui.js';
 import { api, claims } from '../api.js';
 import { open, actions } from '../shell.js';
+import { STAGES, LIST, ACCOUNT, DEVICE, stagePill, planPill, place, deviceLine, time, who, fits, filterWords, sourceName, nameOf, invited, titleCase } from './people/bits.js';
+import { actionsFor } from './people/user-actions.js';
+import { userPage, goTab } from './people/user-page.js';
 
 const isOwner = () => (claims(sessionStorage.getItem('id') || '')?.['cognito:groups'] || []).includes('owner');
-const people = (n) => (n === 1 ? 'one user' : `${num(n)} users`);
-const F = { status: 0, what: 1, source: 2, note: 3 };   // where each filter sits in the table
+const people = (n) => (n === 1 ? 'one person' : `${num(n)} people`);
+// kept while the console is open, so coming back from a user finds the list as it was
+const kept = { f: {}, order: [] };
+const TILE = { total: 'users', list: 'mail', accounts: 'accounts', active: 'ok', inactive: 'moon', never: 'eyeoff', premium: 'premium', premiumIdle: 'wait', power: 'trigger', new: 'plus', left: 'signout' };
+const HINT = { active: 'in the last 7 days', inactive: '8 days or longer ago', power: 'opened it on 8 of 30 days', never: 'have an account' };
+const DO = { email: 'mail', journey: 'journeys', invite: 'send', plan: 'premium', look: 'eye' };
 
-// one person, in a drawer
-function person(d, p, again) {
-  const m = drawer('A user');
-  const boxes = (all, have, name) => all.map((x) => h('label', { class: 'c' }, h('input', { type: 'checkbox', name, value: x, ...(have.includes(x) ? { checked: '' } : {}) }), x));
-  const form = h('form', { class: 'stack-y tight ed', onsubmit: (e) => e.preventDefault() }, h('div', { class: 'set' }, h('b', null, 'Gets'), boxes(d.topics, p.topics, 'topics')), h('div', { class: 'set' }, h('b', null, 'Labels'), boxes(d.segments, p.segments, 'segments')));
-  const checked = (name) => [...form.querySelectorAll(`[name=${name}]:checked`)].map((x) => x.value);
-  const done = (word, undo) => { m.close(true); say(word, false, undo); again(); };
-  const flip = async () => {
-    const leaving = p.status === 'active';
-    if (leaving && p.note && !(await sure({ title: 'Unsubscribe this user', go: 'Unsubscribe', kind: 'stop', text: [`${p.email} gets no more email from us.`, 'Their guestbook note comes down and their score leaves the board. Subscribing them again does not bring those back.'] }))) return;
-    await api('person', { email: p.email, status: leaving ? 'unsubscribed' : 'active' });
-    done(leaving ? 'Unsubscribed.' : 'Subscribed again.', { label: 'Undo', run: async () => { await api('person', { email: p.email, status: leaving ? 'active' : 'unsubscribed' }); say('Put back.'); again(); } });
-  };
-  const remove = async () => {
-    if (!(await sure({ title: 'Delete this user', go: 'Delete for good', kind: 'stop', type: 'delete', text: [`${p.email} is taken off the list for good, with their guestbook note and score.`, 'This cannot be undone. If they only want no more email, unsubscribe them instead: then we still know not to write to them.'] }))) return;
-    await api('person-remove', { email: p.email });
-    done('Deleted.');
-  };
-  const history = later(() => api('person-read', { email: p.email }), ({ person: x }) => [
-    facts([['Joined', x.joined ? `${when(x.joined)}, from ${x.source}` : `From ${x.source}`], ['Agreed to email', x.agreedAt && when(x.agreedAt)], ['Left', x.leftAt && when(x.leftAt)],
-      ['Welcome email', x.welcomeAt ? 'Sent ' + when(x.welcomeAt) : 'Not sent'], ['Emails sent', x.sent ? `${num(x.sent)}. The last was "${x.lastEmail || 'not named'}", ${when(x.lastSentAt)}` : 'None yet'],
-      ['Guestbook note', x.note ? h('div', null, h('p', { class: 'body' }, x.note.message), h('small', null, when(x.note.at) + (x.note.gif ? ' · with a GIF' : ''))) : 'None'],
-      ['Typing score', x.score ? `${num(x.score.score)} points` + (x.score.wpm != null ? `, ${num(x.score.wpm)} words a minute` : '') + (x.score.at ? `, ${when(x.score.at)}` : '') + (x.score.onBoard ? '' : '. Not on the board') : 'None'],
-      ['Roadmap votes', 'Not known. Votes are counted without knowing who voted.']]),
-    h('p', { class: 'muted' }, 'Each email is not listed one by one: only the count and the last one are kept.')], 'Reading their history');
-  m.show(m.head,
-    h('div', { class: 'who-head' }, h('b', { class: 'clip', title: p.email }, p.email), pill(p.status === 'active' ? 'active' : 'unsubscribed', p.status === 'active' ? 'Active' : 'Unsubscribed'), button('Copy', 'quiet sm', () => navigator.clipboard.writeText(p.email).then(() => say('Address copied.')), 'copy')),
-    h('h3', null, 'History'), history,
-    h('h3', null, 'What they get'), form,
-    h('footer', null, button('Delete', 'stop', remove, 'trash'), h('span', { class: 'grow' }), button(p.status === 'active' ? 'Unsubscribe' : 'Subscribe again', '', flip), button('Save', 'pri', async () => { await api('person', { email: p.email, topics: checked('topics'), segments: checked('segments') }); done('Saved.'); }, 'check')));
+async function invite() {
+  const m = modal('Invite a person', 'small'), email = input({ type: 'email', placeholder: 'name@example.com', autocomplete: 'off', spellcheck: 'false' }), f = field('Their email address', email, { icon: 'mail', hint: 'The invitation goes out at once.' });
+  const go = button('Send the invitation', 'pri', async () => { const v = email.value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return void f.error('That does not look like an email address.'); await invited(v, false, true); m.close(true); open('users'); }, 'send');
+  email.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
+  const done = m.show(m.head, h('p', { class: 'muted' }, 'Sign-up is closed, so this is how a person gets into the app. They get a temporary password by email and choose their own when they sign in.'), f, h('footer', null, h('span', { class: 'grow' }), button('Cancel', 'quiet', () => m.close(null)), go));
+  email.focus(); return done;
 }
 
-export default { id: 'users', title: 'Users', icon: 'users', key: 'u', commands: [['Export the list as a file', 'Export', 'download']], lede: 'Everyone on the newsletter list: what they get, and whether they still get it. Who can sign in is under Accounts.', load: async ({ item } = {}) => {
-  const d = await api('people');
+function list(d) {
   let saved = d.saved || [];
-  const again = () => open('users');
-  const sources = [...new Set(d.people.map((p) => p.source))].sort();
+  const again = () => open('users'), go = (p, tab) => { goTab(tab); return open('users', p.email); };
+  const F = kept.f, uniq = (k) => [...new Set(d.people.map((p) => p[k]).filter(Boolean))].sort();
 
-  // many at once
+  // ---- the table ----
   const bulk = (rows, clear) => {
-    const emails = rows.map((p) => p.email), label = pick([['', 'A label'], ...d.segments.map((g) => [g, g])], '', { 'aria-label': 'The label to add or take off' });
-    const run = async (body, word) => { const r = await api('people-bulk', { emails, ...body }); clear(); say(`${word} ${people(r.done)}.` + (r.skipped ? ` ${num(r.skipped)} were already so.` : '')); again(); };
+    const emails = rows.map((p) => p.email), label = select([...(d.segments || []).map((g) => [g, titleCase(g), 'tag'])], '', { label: 'The label', placeholder: 'A label', small: true });
+    const run = async (body, word) => { const r = await api('people-bulk', { emails, ...body }); clear(); say(`${word} ${people(r.done)}.` + (r.skipped ? ` ${num(r.skipped)} were left as they were.` : '')); again(); };
     const withLabel = (action, word) => async () => { if (!label.value) { label.focus(); throw new Error('Choose the label first.'); } await run({ action, segment: label.value }, word); };
     return [label, button('Add label', 'sm', withLabel('add-segment', 'Label added to'), 'tag'), button('Take label off', 'sm', withLabel('remove-segment', 'Label taken off')),
       button('Unsubscribe', 'sm', async () => {
         const active = rows.filter((p) => p.status === 'active').length, notes = rows.filter((p) => p.note).length;
-        if (!(await sure({ title: `Unsubscribe ${people(active)}`, go: 'Unsubscribe', kind: 'stop', text: [`${people(active)} of the ${num(rows.length)} chosen get no more email from us.`, notes ? `${num(notes)} of them have a guestbook note. It comes down, and does not come back.` : 'They stay in the table, so we know not to write to them.'] }))) return;
+        if (!active) throw new Error('None of them is on the list.');
+        if (!(await sure({ title: `Unsubscribe ${people(active)}`, go: 'Unsubscribe', kind: 'stop', text: [`${num(active)} of the ${num(rows.length)} chosen get no more email from us.`, notes ? `${num(notes)} of them have a guestbook note. It comes down and does not come back.` : 'They stay here, so we know not to write to them.'] }))) return;
         await run({ action: 'unsubscribe' }, 'Unsubscribed');
-      }),
+      }, 'signout'),
       isOwner() && button('Export these', 'sm', () => exportFile(emails), 'download'),
       button('Delete', 'sm stop', async () => {
         const word = `delete ${rows.length}`;
-        if (!(await sure({ title: `Delete ${people(rows.length)}`, go: 'Delete for good', kind: 'stop', type: word, text: [`${people(rows.length)} are taken off the list for good, with their guestbook notes and scores.`, 'This cannot be undone. To only stop the email, unsubscribe them instead.'] }))) return;
+        if (!(await sure({ title: `Delete ${people(rows.length)}`, go: 'Delete for good', kind: 'stop', type: word, text: [`${people(rows.length)} are taken out for good, with their guestbook notes, scores and visits. Their sign-ins and cases stay.`, 'This cannot be undone. To only stop the email, unsubscribe them instead.'] }))) return;
         await run({ action: 'delete', confirm: word }, 'Deleted');
       }, 'trash')];
   };
   const exportFile = async (emails) => {
     const n = emails ? emails.length : d.people.length;
-    if (!(await sure({ title: 'Export the list as a file', go: 'Make the file', text: [`A file with ${people(n)} is saved to this computer: address, status, what they get, labels, when they joined and from where, and how many emails they got.`, 'It holds people\'s addresses. Keep it somewhere safe and delete it when you are done. The export is written to the activity log, as a count.'] }))) return;
+    if (!(await sure({ title: 'Export as a file', go: 'Make the file', text: [`A file with ${people(n)} is saved to this computer.`, 'It holds people\'s addresses. Keep it somewhere safe and delete it when you are done. The activity log keeps that you exported, as a count.'] }))) return;
     const r = await api('people-export', emails ? { emails } : {});
-    download(r.csv, `flexmywork-list-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv');
-    say(`Saved a file with ${people(r.rows)}.`);
+    download(r.csv, `flexmywork-people-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv'); say(`Saved a file with ${people(r.rows)}.`);
   };
-  const out = button('Export', '', () => { const shown = table.shown(); return exportFile(shown.length === d.people.length ? null : shown.map((p) => p.email)); }, 'download');
-  out.title = isOwner() ? 'Save the users shown below as a file' : 'Only the owner can export the list';
-  out.disabled = !isOwner();
-  actions(out);
-
-  const table = dataTable({ rows: d.people, noun: 'users', search: (p) => p.email, searchLabel: 'Search an address', none: ['No users yet.', 'People who join from the site show here.'], mark: item && ((p) => p.email === item),
-    select: { key: (p) => p.email, bar: bulk }, onRow: (p) => person(d, p, again), onFilter: () => drawSaved(),
-    filters: [{ kind: 'seg', label: 'Status', options: [['', 'All'], ['active', 'Active'], ['unsubscribed', 'Unsubscribed']], test: (p, v) => p.status === v },
-      { kind: 'pick', label: 'Topic or label', options: [['', 'Any topic or label'], ...d.topics.map((t) => ['t:' + t, 'Gets: ' + t]), ...d.segments.map((g) => ['g:' + g, 'Label: ' + g])], test: (p, v) => v.startsWith('t:') ? p.topics.includes(v.slice(2)) : p.segments.includes(v.slice(2)) },
-      { kind: 'pick', label: 'Where they joined', options: [['', 'Joined anywhere'], ...sources.map((s) => [s, 'Joined from: ' + s])], test: (p, v) => p.source === v },
-      { kind: 'pick', label: 'Guestbook note', options: [['', 'Note or not'], ['yes', 'Has a note'], ['no', 'No note']], test: (p, v) => (v === 'yes') === !!p.note }],
+  const table = dataTable({ id: 'people', rows: d.people, noun: 'people', search: (p) => [p.name, p.email, ...(p.tags || [])].join(' '), searchLabel: 'Search a name, address or tag',
+    none: ['Nobody fits.', 'Take a filter away, or press Everyone.'], select: { key: (p) => p.email, bar: bulk }, onRow: (p) => go(p), menu: (p) => actionsFor(p, { go: (tab) => go(p, tab), again, gone: again }), limit: 50,
     columns: [
-      { label: 'Address', sort: (p) => p.email, cell: (p) => h('span', { class: 'clip', title: p.email }, p.email) },
-      { label: 'Status', sort: (p) => p.status, cell: (p) => pill(p.status === 'active' ? 'active' : 'unsubscribed', p.status === 'active' ? 'Active' : 'Unsubscribed') },
-      { label: 'Gets', cell: (p) => chips(p.topics) },
-      { label: 'Labels', cell: (p) => chips(p.segments) },
-      { label: 'Joined', cls: 'nw', sort: (p) => p.joined || '', cell: (p) => [day(p.joined), h('small', null, p.source)] },
-      { label: 'Emails sent', cls: 'num', sort: (p) => p.sent || 0, cell: (p) => [num(p.sent), h('small', null, p.lastEmail ? 'last: ' + p.lastEmail : 'none yet')] },
-      { label: '', cls: 'acts', cell: (p) => h('button', { class: 'btn quiet sm', type: 'button', 'aria-label': 'Open this user', onclick: () => person(d, p, again) }, 'Open', icon('right', 13)) },
+      { label: 'Person', fixed: true, cls: 'pp-col', sort: (p) => nameOf(p).toLowerCase(), cell: (p) => who(p, p.name ? p.email : '', { go: false }) },
+      { label: 'Stage', sort: (p) => Object.keys(STAGES).indexOf(p.stage), cell: (p) => stagePill(p.stage) },
+      { label: 'Plan', sort: (p) => p.plan, cell: (p) => planPill(p.plan) },
+      { label: 'On the list', sort: (p) => p.status, cell: (p) => h('span', { class: p.status === 'active' ? '' : 'muted' }, LIST[p.status] || p.status) },
+      { label: 'Account', off: true, sort: (p) => p.account || '', cell: (p) => (p.account ? ACCOUNT[p.account] : h('span', { class: 'muted' }, 'None')) },
+      { label: 'Joined from', sort: (p) => p.source, cell: (p) => [sourceName(p.source), p.firstFrom && h('small', { class: 'sub-line' }, `first ${sourceName(p.firstFrom)}`)] },
+      { label: 'Country', sort: (p) => countryName(p.country), cell: (p) => place(p, true) },
+      { label: 'Device', off: true, sort: (p) => p.device, cell: (p) => deviceLine(p.device) },
+      { label: 'Last seen', cls: 'nw', sort: (p) => p.lastSeenAt || '', cell: (p) => time(p.lastSeenAt) },
+      { label: 'Days opened', cls: 'num', sort: (p) => p.opens || 0, cell: (p) => num(p.opens) },
+      { label: 'Entries', cls: 'num', sort: (p) => p.entries || 0, cell: (p) => num(p.entries) },
+      { label: 'Tags', cell: (p) => ((p.tags || []).length ? chips(p.tags) : '') },
+      { label: 'Joined', off: true, cls: 'nw', sort: (p) => p.joined || '', cell: (p) => (p.joined ? day(p.joined) : '') },
+      { label: 'Emails sent', off: true, cls: 'num', sort: (p) => p.sent || 0, cell: (p) => num(p.sent) },
+      { label: 'Cases', off: true, cls: 'num', sort: (p) => p.cases || 0, cell: (p) => (p.cases == null ? '' : num(p.cases)) },
     ] });
 
-  // saved segments: a filter kept by name
-  const now = () => { const f = table.filters(), w = f[F.what]; return { status: f[F.status], topic: w.startsWith('t:') ? w.slice(2) : '', segment: w.startsWith('g:') ? w.slice(2) : '', source: f[F.source], note: f[F.note] }; };
-  const same = (a, b) => ['status', 'topic', 'segment', 'source', 'note'].every((k) => (a[k] || '') === (b[k] || ''));
-  const use = (v) => { table.setFilter(F.status, v.status || ''); table.setFilter(F.what, v.topic ? 't:' + v.topic : v.segment ? 'g:' + v.segment : ''); table.setFilter(F.source, sources.includes(v.source) ? v.source : ''); table.setFilter(F.note, v.note || ''); drawSaved(); };
-  const count = (v) => d.people.filter((p) => (!v.status || p.status === v.status) && (!v.topic || p.topics.includes(v.topic)) && (!v.segment || p.segments.includes(v.segment)) && (!v.source || p.source === v.source) && (!v.note || (v.note === 'yes') === !!p.note)).length;
-  const store = async (next, word, undo) => { saved = (await api('people-saved', { saved: next })).saved; drawSaved(); say(word, false, undo); };
-  const bar = h('div', { class: 'segs', role: 'group', 'aria-label': 'Saved segments' });
-  function drawSaved() {
-    const cur = now(), plain = same(cur, {});
-    bar.textContent = '';
-    bar.append(...[h('span', { class: 'muted' }, icon('filter', 14), 'Segments'),
-      h('button', { type: 'button', class: 'chip pick', 'aria-pressed': String(plain), onclick: () => use({}) }, 'Everyone ', h('small', null, num(d.people.length))),
-      ...saved.map((v) => h('span', { class: 'seg-chip' }, h('button', { type: 'button', class: 'chip pick', 'aria-pressed': String(same(cur, v)), onclick: () => use(v) }, v.name + ' ', h('small', null, num(count(v)))),
-        h('button', { type: 'button', class: 'seg-x', 'aria-label': `Forget the segment ${v.name}`, title: 'Forget this segment', onclick: () => { const was = saved; store(saved.filter((x) => x.id !== v.id), 'Segment forgotten.', { label: 'Undo', run: () => store(was, 'Segment put back.') }).catch((e) => say(e.message, true)); } }, icon('close', 11)))),
-      !plain && !saved.some((v) => same(cur, v)) && button('Save this filter', 'quiet sm', async () => {
-        const name = await ask2();
-        if (name) await store([...saved, { ...cur, name }], 'Segment saved.');
-      }, 'plus')].filter(Boolean));
+  // ---- the filters ----
+  const any = (word, opts) => [['', word], ...opts];
+  const C = {
+    stage: multi(Object.entries(STAGES).map(([id, s]) => [id, s[0], s[2], s[3]]), [], { label: 'Stage', placeholder: 'Any stage', icon: 'layers', search: false, onPick: (v) => set({ stage: v }) }),
+    status: select(any('List: any', Object.entries(LIST)), '', { label: 'Newsletter list', icon: 'mail', onPick: (v) => set({ status: v }) }),
+    plan: select(any('Any plan', [['free', 'Free'], ['premium', 'Premium']]), '', { label: 'Plan', icon: 'premium', onPick: (v) => set({ plan: v }) }),
+    country: select(any('Any country', uniq('country').map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1]))), '', { label: 'Country', icon: 'globe', onPick: (v) => set({ country: v }) }),
+    source: select(any('Joined anywhere', uniq('source').map((s) => [s, sourceName(s)])), '', { label: 'Joined from', icon: 'source', onPick: (v) => set({ source: v }) }),
+    device: select(any('Any device', Object.entries(DEVICE).map(([id, x]) => [id, x[0], x[1]])), '', { label: 'Device', icon: 'phone', onPick: (v) => set({ device: v }) }),
+    what: select(any('Any tag or label', [...(d.tags || []).map((t) => ['tag:' + t, t, 'tag', 'Your tag']), ...(d.segments || []).map((t) => ['segment:' + t, titleCase(t), 'flag', 'Label']), ...(d.topics || []).map((t) => ['topic:' + t, titleCase(t), 'newsletter', 'Gets this'])]), '', { label: 'Tag, label or topic', icon: 'tag', onPick: (v) => { const i = v.indexOf(':'); set({ tag: '', segment: '', topic: '', ...(v ? { [v.slice(0, i)]: v.slice(i + 1) } : {}) }); } }),
+  };
+  const words = h('div', { class: 'pp-words', role: 'status' }), views = h('div', { class: 'pp-views', role: 'group', 'aria-label': 'Saved views' });
+  let marks = [];
+  const key = (f) => JSON.stringify(Object.entries(f || {}).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, [v].flat().map(String).sort()]).sort((a, b) => a[0].localeCompare(b[0])));
+  const set = (part) => { Object.assign(F, part); for (const k of Object.keys(F)) if (F[k] == null || F[k] === '' || (Array.isArray(F[k]) && !F[k].length)) delete F[k]; draw(); };
+  const use = (f, jump) => { for (const k of Object.keys(F)) delete F[k]; set({ ...f }); if (jump) table.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  // a saved view carries empty parts, and says yes and no where the API filter says true
+  const plain = ({ id, name, ...f }) => { const out = Object.fromEntries(Object.entries(f).filter(([, v]) => v && !(Array.isArray(v) && !v.length))); if (out.note === 'yes') out.note = true; return out; };
+  function draw() {
+    table.setRows(d.people.filter((p) => fits(p, F)));
+    C.stage.value = [F.stage || []].flat(); for (const k of ['status', 'plan', 'country', 'source', 'device']) C[k].value = F[k] || '';
+    C.what.value = F.tag ? 'tag:' + F.tag : F.segment ? 'segment:' + F.segment : F.topic ? 'topic:' + F.topic : '';
+    const parts = filterWords(F), shown = d.people.filter((p) => fits(p, F)).length;
+    words.hidden = !parts.length;
+    fill(words, h('b', null, `${people(shown)[0].toUpperCase() + people(shown).slice(1)} of ${num(d.people.length)}`), parts.map(([k, text]) => h('span', { class: 'chip' }, text, h('button', { type: 'button', class: 'chip-x', 'aria-label': `Take away: ${text}`, onclick: () => set({ [k]: '' }) }, icon('close', 12)))), button('Clear', 'quiet sm', () => use({})));
+    marks.forEach(([el, f]) => el.setAttribute('aria-pressed', String(key(f) === key(F))));
+    drawViews();
   }
-  const ask2 = () => ask({ title: 'Save this filter as a segment', label: 'Name', placeholder: 'For example: Blog readers', go: 'Save', text: ['The filters as they are set now are kept under this name. What is typed in the search box is not kept.'], check: (v) => (v.length < 2 ? 'Give it a name.' : v.length > 40 ? 'Keep the name under 40 characters.' : '') });
-  drawSaved();
-  if (item) { const hit = d.people.find((p) => p.email === item); if (hit) person(d, hit, again); }
-  return [bar, table, h('p', { class: 'muted' }, 'Press a row to open the person. Tick rows to change many at once.' + (isOwner() ? '' : ' Only the owner can export the list.'))];
-} };
+  const store = async (next, word, back) => { saved = (await api('people-saved', { saved: next })).saved; drawViews(); back ? undo(word, back) : say(word); };
+  function drawViews() {
+    const cur = key(F);
+    fill(views, h('button', { type: 'button', class: 'view', 'aria-pressed': String(cur === '[]'), onclick: () => use({}) }, 'Everyone', h('em', null, num(d.people.length))),
+      saved.map((v) => h('span', { class: 'view-wrap' }, h('button', { type: 'button', class: 'view', 'aria-pressed': String(key(plain(v)) === cur), onclick: () => use(plain(v)) }, v.name, h('em', null, num(d.people.filter((p) => fits(p, plain(v))).length))),
+        h('button', { type: 'button', class: 'view-x', 'aria-label': `Forget the view ${v.name}`, 'data-tip': 'Forget this view', onclick: () => { const was = saved; store(saved.filter((x) => x.id !== v.id), 'View forgotten.', () => store(was, 'View put back.')).catch((e) => say(e.message, true)); } }, icon('close', 12)))),
+      cur !== '[]' && !saved.some((v) => key(plain(v)) === cur) && button('Save this view', 'quiet sm', async () => {
+        const { joinedWithin, leftWithin, cases, ...f } = F, lost = [joinedWithin && 'when they joined', leftWithin && 'when they left', cases && 'their cases'].filter(Boolean);
+        if (!Object.keys(f).length) throw new Error('This filter is about a number of days or cases, and cannot be kept as a view.');
+        const name = await ask({ title: 'Save this view', label: 'Name', placeholder: 'For example: Active in India', go: 'Save', text: ['The filters as they are now are kept under this name.', lost.length && `Not kept: ${lost.join(' and ')}.`].filter(Boolean), check: (v) => (v.length < 2 ? 'Give it a name.' : v.length > 40 ? 'Keep the name under 40 characters.' : '') });
+        if (name) await store([...saved, { ...f, ...(f.note ? { note: f.note === 'no' ? 'no' : 'yes' } : {}), name }], 'View saved.');
+      }, 'plus'));
+  }
+
+  // ---- the numbers, and what they suggest ----
+  const numbers = later(() => api('people-stats?days=' + range.get()), (s) => {
+    marks = [];
+    const mark = (el, f) => { marks.push([el, f]); el.setAttribute('aria-pressed', String(key(f) === key(F))); return el; };
+    const move = (w) => (w.change == null ? null : h('small', { class: 'delta ' + (!w.change ? 'flat' : (w.change > 0) === !['inactive', 'left', 'never', 'premiumIdle'].includes(w.id) ? 'good' : 'poor') }, w.change ? icon(w.change > 0 ? 'up' : 'down', 11) : null, w.change ? num(Math.abs(w.change)) : 'no change'));
+    const tiles = stats(s.widgets.map((w) => mark(stat({ value: num(w.n), label: w.label, icon: TILE[w.id] || 'users', move: move(w), hint: HINT[w.id], go: () => (key(w.filter) === key(F) && w.id !== 'total' ? use({}) : use(w.filter, true)) }), w.filter)));
+    tiles.classList.add('pp-tiles');
+    const top = (title, k, ic, words2) => { const rows = (s.by[k] || []).slice(0, 5); return card(title, rows.length ? bars(rows.map((x) => [words2(x), x.n, { icon: typeof ic === 'function' ? ic(x.id) : ic, go: x.id && x.id !== 'other' ? () => use({ [k]: x.id }, true) : undefined }])) : h('p', { class: 'muted' }, 'Not known yet.')); };
+    const sug = (s.suggestions || []).filter((x) => x.n > 0);
+    return [tiles, h('p', { class: 'muted pp-note' }, `The arrows compare the last ${s.days} days with the ${s.days} days before. Press a number to see those people.`),
+      h('div', { class: 'pp-four' }, top('Joined from', 'source', 'source', (x) => sourceName(x.id)), top('Countries', 'country', 'globe', (x) => x.name || countryName(x.id)), top('Devices', 'device', (id) => DEVICE[id]?.[1] || 'computer', (x) => DEVICE[x.id]?.[0] || x.name || x.id),
+        card('Worth a look', sug.length ? h('ul', { class: 'pp-sug' }, sug.slice(0, 4).map((x) => h('li', null, icon(DO[x.do] || 'idea', 16), h('span', null, x.text), h('button', { type: 'button', class: 'btn sm', onclick: () => use(x.filter, true) }, `See ${num(x.n)}`)))) : h('p', { class: 'muted' }, 'Nothing stands out right now.')))];
+  }, 'Counting', 'cards');
+
+  actions(rangePick(() => numbers.again()), isOwner() && button('Export', '', () => { const shown = table.shown(); return exportFile(shown.length === d.people.length ? null : shown.map((p) => p.email)); }, 'download'), button('Invite', 'pri', invite, 'plus'));
+  draw();
+  kept.shown = () => table.shown().map((p) => p.email);
+  return [d.accountsRead === false && h('p', { class: 'alert' }, icon('warn', 17), 'The sign-in service did not answer, so some account states may be missing.'), d.accountsMore && h('p', { class: 'note-box' }, icon('info', 17), 'There are more accounts than we read at once. The newest are here.'),
+    numbers, h('div', { class: 'pp-filterbox' }, views, h('div', { class: 'bar pp-filters' }, ...Object.values(C))), words, table];
+}
+
+export default { id: 'users', title: 'Users', commands: [['Invite a person', 'Invite', 'send'], ['Export everyone as a file', 'Export', 'download']],
+  lede: 'Everyone we know: the list, accounts, the guestbook and the contact form.', load: async ({ item } = {}) => {
+    if (item) { if (kept.shown) { kept.order = kept.shown(); kept.shown = null; } return userPage(item, kept.order); }
+    return list(await api('people'));
+  } };

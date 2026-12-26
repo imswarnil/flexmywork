@@ -32,15 +32,15 @@ export async function ask(ctx, body, { assistant = false } = {}) {
   const finder = skillFinder(skillRows, w.projects), seen = new Map();
 
   const quotes = shown.slice(0, LIMITS.askQuotes).map(({ entry: e, score }) => {
-    const p = projects.get(e.projectId), c = p?.companyId ? companies.get(p.companyId) : null;
+    const p = projects.get(e.projectId), c = companies.get(p?.companyId || e.companyId) || null;
     const hidden = assistant && c?.confidential === true;
     const skills = [...finder.seen(e).values()];
     for (const name of skills) seen.set(name, (seen.get(name) || 0) + 1);
-    return { id: e.id, date: e.date, month: e.date.slice(0, 7), text: say(e.text), kind: e.kind, tags: e.tags, skills,
+    return { id: e.id, date: e.date, month: e.date.slice(0, 7), dateFrom: e.dateFrom, dateTo: e.dateTo, text: say(e.text), kind: e.kind, tags: e.tags, skills,
       project: say(p?.name || e.project || ""), projectId: p ? p.id : "", company: c ? (hidden ? c.alias || "a confidential company" : c.name) : "", companyId: c ? c.id : "",
       private: e.private, score };
   });
-  const days = quotes.map((q) => q.date).sort();
+  const days = quotes.filter((q) => !q.dateFrom).map((q) => q.date).sort();   // a point from a resume has no day
   const byMonth = tally(quotes, (q) => q.month, (q) => ({ month: q.month })).sort((a, b) => (a.month < b.month ? 1 : -1));
   const byProject = tally(quotes, (q) => q.projectId || `n:${q.project.toLowerCase()}`, (q) => ({ projectId: q.projectId, project: q.project, companyId: q.companyId, company: q.company })).sort((a, b) => most(a, b) || a.project.localeCompare(b.project));
   const byCompany = tally(quotes, (q) => q.companyId, (q) => ({ companyId: q.companyId, company: q.company })).sort((a, b) => most(a, b) || a.company.localeCompare(b.company));

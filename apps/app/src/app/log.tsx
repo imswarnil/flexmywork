@@ -3,10 +3,12 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { IconName } from '@/components/icon';
 import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
+import { FromResume } from '@/components/log-resume';
 import { Calendar, Timeline } from '@/components/log-views';
 import { Button, Card, Label, Notice, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { KIND, WORK, dayLabel, shortDay, type Kind } from '@/data/sample';
+import { dated } from '@/data/span';
 import { useStore } from '@/data/store';
 import { track } from '@/lib/analytics';
 import { useLive } from '@/lib/session';
@@ -37,7 +39,8 @@ export default function Log() {
   const [kind, setKind] = useState<Kind | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const shown = entries.filter((e) => (!kind || e.kind === kind) && (!tag || e.tags.includes(tag)));
-  const days = [...new Set(shown.map((e) => e.daysAgo))].sort((a, b) => a - b);
+  const onDays = dated(shown);   // the rest came from a resume and has no day
+  const days = [...new Set(onDays.map((e) => e.daysAgo))].sort((a, b) => a - b);
   const counts = new Map<string, number>();
   entries.forEach((e) => e.tags.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1)));
   const tags = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -71,11 +74,12 @@ export default function Log() {
         {view === 'List' && days.map((d) => (
           <Card key={d} style={styles.group}>
             <T bold>{dayLabel(d)}</T>
-            <View>{shown.filter((e) => e.daysAgo === d).map((e, i, all) => <EntryRow key={e.id} entry={e} last={i === all.length - 1} />)}</View>
+            <View>{onDays.filter((e) => e.daysAgo === d).map((e, i, all) => <EntryRow key={e.id} entry={e} last={i === all.length - 1} />)}</View>
           </Card>
         ))}
-        {view === 'Timeline' && shown.length > 0 && <Timeline entries={shown} />}
-        {view === 'Calendar' && !(loading && entries.length === 0) && !failed && <Calendar entries={shown} more={more} onMore={loadMore} />}
+        {view === 'Timeline' && onDays.length > 0 && <Timeline entries={onDays} />}
+        {(view === 'List' || view === 'Timeline') && <FromResume entries={shown} />}
+        {view === 'Calendar' && !(loading && entries.length === 0) && !failed && <Calendar entries={onDays} undated={shown.length - onDays.length} more={more} onMore={loadMore} />}
         {view === 'By company' && WORK.filter((w) => shown.some((e) => w.projects.includes(e.project ?? ''))).map((w) => (
           <Card key={w.name} style={styles.group}>
             <Row style={styles.between}>

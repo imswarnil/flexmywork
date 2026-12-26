@@ -2,7 +2,7 @@
 // the service fast for everyone else. Later these move to a LIMITS row per plan (docs/architecture.md).
 export const LIMITS = {
   bodyBytes: 16 * 1024,     // one request
-  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "resume-doc": 256 * 1024 },   // the routes that carry a page of text, or a resume document
+  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "import-read": 200 * 1024, "import-save": 600 * 1024, "resume-doc": 256 * 1024, site: 48 * 1024 },   // the routes that carry a page of text, or a resume document
   entryText: 2000,          // characters in one entry
   tags: 10, tagLength: 32,
   links: 5, linkLength: 300,
@@ -29,6 +29,9 @@ export const LIMITS = {
 
   resumeText: 60000, resumeName: 120,
   applyCompanies: 20, applySkills: 100,
+  importEntries: 400, importJobs: 40, importProjects: 60, importSkills: 150,   // what one confirmed import may hold; its entries are not counted in entriesPerDay
+  importsPerDay: 10, importReadsPerDay: 40,
+  languages: 20, language: 60, certificates: 40, certificate: 200,
 
   embedsPerDay: 300,        // calls to the embedding model: entries saved and edited, searches, reindex
   embedMs: 2500,            // one call; past this the entry is simply filled in later
@@ -49,12 +52,32 @@ export const LIMITS = {
   applyProjects: 20,
   icon: 32,
 
-  folders: 50, docs: 500, folderName: 80, docName: 120, docNote: 1000,
+  folders: 50, folderDepth: 5, docs: 500, folderName: 80, docName: 120, docNote: 1000,
 
   siteEntries: 30,          // log entries a person may put on their public page
   siteItems: 200,           // ids in one section's list
   publicPerMinute: 120,     // reads of public pages by one warm function
   publicCacheSeconds: 300,
+
+  // the website: what is on it, and the people who write there (sitechat.mjs). A day is a UTC day.
+  siteBytes: 300 * 1024,    // one published page, as JSON (a row may be 400 KB)
+  sitePictures: 24, siteCertificates: 20, siteLooking: 400,
+  siteMediaMs: 8000,        // one picture read or written while publishing
+  siteAnswers: 12, siteQuestion: 160, siteAnswer: 600,   // the prepared ones
+  visitorBytes: 12 * 1024,  // one request from a visitor
+  askChars: 300,            // a question from a visitor
+  asksPerVisitor: 60, asksPerPage: 1000,       // questions a day
+  unansweredPerPage: 50, unansweredDays: 90,   // new unanswered questions kept a day, and for how long
+  talkName: 80, talkCompany: 100, talkText: 2000,
+  talksPerVisitor: 5, talksPerPage: 30, talksPerSender: 3,   // new talks a day; a sender is an address on one page
+  saysPerVisitor: 60, saysPerPage: 200,        // further messages a day
+  opensPerVisitor: 600,     // times a day one visitor may open a talk by its link
+  talkMessages: 60,         // in one talk, both sides together (one row holds it)
+  talks: 500,               // given back to the person, newest activity first
+  talkDays: 365,            // without activity, then a talk deletes itself
+  blockAddressDays: 30,     // how long the scrambled network address of a blocked sender is refused
+  repliesPerDay: 100,
+  mailsPerTalk: 10, mailsPerDay: 20, mailEveryMs: 30 * 60 * 1000,   // "there is an answer" emails
 
   watches: 20, watchCompany: 120, watchTitles: 10, watchTitle: 80, watchKeywords: 20, watchKeyword: 40,
   watchFindings: 100,       // openings kept on one watch
@@ -98,6 +121,11 @@ export const LIMITS = {
 
   askQuotes: 30,
   askFollowUps: 5,
+
+  personEveryMs: 60 * 60 * 1000,   // how often opening the app is written on the person's row
+  personMs: 2000,           // and how long that may take before the answer goes without it
+  seenDays: 60, seenVisitors: 20,
+  signalsPerDay: 500,       // batches of journey steps from one person
 
   goals: 30, goalTitle: 120, goalWhy: 1000, goalSteps: 20, goalStep: 200, goalSkills: 10,
 };

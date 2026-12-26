@@ -15,6 +15,7 @@ import { Brand, Spacing } from '@/constants/theme';
 import { monthLabel } from '@/data/live';
 import { useNext, useWorkData, type Answer, type AskFilter, type Quote } from '@/data/next';
 import { KIND, type Kind } from '@/data/sample';
+import { spanLabel } from '@/data/span';
 import { lineOf } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
@@ -32,7 +33,7 @@ function QuoteRow({ quote, where }: { quote: Quote; where: boolean }) {
     <View style={[styles.quote, { borderColor: KIND[quote.kind]?.color ?? theme.line }]}>
       <T selectable>{quote.text}</T>
       <Row gap={6}>
-        <T size="xs" bold>{dateLabel(quote.date)}</T>
+        <T size="xs" bold>{quote.dateFrom ? spanLabel({ from: quote.dateFrom, to: quote.dateTo ?? '' }) : dateLabel(quote.date)}</T>
         <Pill dot={KIND[quote.kind]?.color}>{KIND[quote.kind]?.label ?? quote.kind}</Pill>
         {where && quote.project !== '' && <Pill icon="folder">{quote.project}</Pill>}
         {where && quote.company !== '' && <Pill icon="briefcase">{quote.company}</Pill>}
