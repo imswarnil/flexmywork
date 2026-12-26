@@ -84,7 +84,7 @@ const storage = (sub) => async (url, { method }) => {
   throw new Error("unexpected " + method);
 };
 export const fakeFiles = (sub) => makeFiles({ sub, bucket: "files-test", region: "ap-south-1", send: storage(sub),
-  credentials: { accessKeyId: "ASIAFAKEFAKEFAKEFAKE", secretAccessKey: "not-a-real-secret", sessionToken: `token-${sub}` } });
+  credentials: { accessKeyId: "test-key-id", secretAccessKey: "not-a-real-secret", sessionToken: `token-${sub}` } });
 /** What the app does with an upload address: PUT that many bytes. Like AWS, storage takes only the length that was signed. */
 export function upload(url, size) {
   const u = new URL(url);
