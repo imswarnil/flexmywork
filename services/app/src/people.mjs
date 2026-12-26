@@ -10,15 +10,32 @@ import { folderWire, docWire } from "./docs.mjs";
 import { siteWire, siteForget } from "./site.mjs";
 import { watchWire } from "./watch.mjs";
 import { supportAll, supportForget } from "./support.mjs";
+import { fileWire, readyFile, urlOf, dropFile, filesForget } from "./files.mjs";
+import { resumesAll } from "./rdocs.mjs";
+import { goalWire } from "./goals.mjs";
 
 export { profileWire, companyWire, projectWire, skillWire, jobWire, skillId };
 
-export async function meRead({ db, sub }) {
-  const [profile, entries, counter] = await Promise.all([get(db, sub, "PROFILE"), count(db, sub, "ENTRY#"), get(db, sub, `COUNT#${today()}`)]);
-  return { ...profileWire(profile), counts: { entries, today: counter?.n || 0, perDay: LIMITS.entriesPerDay } };
+/** The profile picture's address: signed, short-lived, and "" when there is none or files are off. Never in the way of the profile. */
+async function avatarUrl(ctx, profile) {
+  try { return profile?.avatar ? await urlOf(ctx, await readyFile(ctx, profile.avatar, "avatar")) : ""; }
+  catch (err) { console.error("file error", err?.name || "error"); return ""; }
 }
-export async function meWrite({ db, sub }, body) {
-  return profileWire(await patch(db, sub, "PROFILE", profileFields(body)));
+export async function meRead(ctx) {
+  const { db, sub } = ctx;
+  const [profile, entries, counter] = await Promise.all([get(db, sub, "PROFILE"), count(db, sub, "ENTRY#"), get(db, sub, `COUNT#${today()}`)]);
+  return { ...profileWire(profile), avatarUrl: await avatarUrl(ctx, profile), counts: { entries, today: counter?.n || 0, perDay: LIMITS.entriesPerDay } };
+}
+export async function meWrite(ctx, body) {
+  const { db, sub } = ctx, f = profileFields(body);
+  let old;
+  if (f.avatar !== undefined) {
+    if (f.avatar && !(await readyFile(ctx, f.avatar, "avatar"))) throw new Refused("That picture is no longer here.");
+    old = (await get(db, sub, "PROFILE"))?.avatar;
+  }
+  const profile = await patch(db, sub, "PROFILE", f);
+  if (old && old !== profile.avatar) await dropFile(ctx, old);   // the picture it replaced is not kept
+  return { ...profileWire(profile), avatarUrl: await avatarUrl(ctx, profile) };
 }
 
 // ---- Resume: the text the app read from a PDF or DOCX. One per person; a new one replaces the old. ----
@@ -92,19 +109,26 @@ export async function resumeApply(ctx, body) {
 
 // ---- A copy of everything ----
 const bytes = (v) => Buffer.byteLength(JSON.stringify(v));
-export async function exportAll({ db, sub }, { before } = {}) {
+export async function exportAll(ctx, { before } = {}) {
+  const { db, sub } = ctx;
   if (before !== undefined && (typeof before !== "string" || !ID.test(before))) throw new Refused("Invalid request.", 400);
   let rest = {}, room = LIMITS.exportChars;
   if (before === undefined) {
-    const [profile, companies, projects, skills, jobs, resume, folders, docs, site, watches, plan, prep] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"),
-      all(db, sub, "SKILL#"), all(db, sub, "JOB#"), get(db, sub, "RESUME"), all(db, sub, "FOLDER#"), all(db, sub, "DOC#"), get(db, sub, "SITE"), all(db, sub, "WATCH#"), get(db, sub, "PLAN"), all(db, sub, "PREP#")]);
+    const [profile, companies, projects, skills, jobs, resume, folders, docs, site, watches, plan, prep, files, goals] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"),
+      all(db, sub, "SKILL#"), all(db, sub, "JOB#"), get(db, sub, "RESUME"), all(db, sub, "FOLDER#"), all(db, sub, "DOC#"), get(db, sub, "SITE"), all(db, sub, "WATCH#"), get(db, sub, "PLAN"), all(db, sub, "PREP#"),
+      all(db, sub, "FILE#"), all(db, sub, "GOAL#")]);
     // the support chat is in its own table, which may not be there yet: the copy is still given without it
     const support = await supportAll({ db, sub }).catch((err) => { console.error("export error", err?.name || "error"); return []; });
     rest = { exportedAt: new Date().toISOString(), profile: profileWire(profile), companies: companies.map(companyWire), projects: projects.map(projectWire), skills: skills.map(skillWire),
       jobs: jobs.map((j) => jobWire(j, true)), resume: resume ? { name: resume.name || "", text: resume.text, savedAt: resume.savedAt } : null,
       folders: folders.map(folderWire), docs: docs.map(docWire), site: siteWire(site), watches: watches.map(watchWire), planDone: plan?.done || {},
-      prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support };
+      prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support,
+      files: files.map(fileWire),   // what each file is, never its bytes
+      goals: goals.map(goalWire) };
     room -= bytes(rest);
+    // resume documents, whole while they fit in half of one answer; one that does not fit has `doc: null` and is read on its own
+    rest.resumes = await resumesAll(ctx, Math.min(room, LIMITS.exportChars / 2));
+    room -= bytes(rest.resumes);
   }
   // entries a page at a time, until the answer is as large as one answer may be
   const entries = [];
@@ -122,9 +146,12 @@ export async function exportAll({ db, sub }, { before } = {}) {
 }
 
 // ---- Removing the account's data ----
-export async function accountRemove({ db, sub }, body) {
+export async function accountRemove(ctx, body) {
+  const { db, sub } = ctx;
   if (body.confirm !== "delete my account") throw new Refused('Type "delete my account" to confirm.');
   const until = Date.now() + LIMITS.removeMs;
+  // Files first: a file's row is what says where its bytes are, so no row goes before the bytes it names.
+  if (!(await filesForget(ctx, until))) return { done: false, next: "again" };
   await siteForget({ db, sub });   // first, while the row that names the handle is still there: the page comes down and the handle is free
   // The support chat too. If its table cannot be reached, the rest is still removed and the call is to be made again.
   let cleared = true;

@@ -47,6 +47,23 @@ export async function patch(db, sub, sk, fields, { mustExist = false, touch = tr
   }
 }
 
+/**
+ * Changes fields of a row only while its `rev` is still `rev`, and raises `rev` by one in the same
+ * write. Answers the row as it now is, or null when someone else saved first (or the row is gone).
+ */
+export async function patchAtRev(db, sub, sk, fields, rev) {
+  const names = { "#rev": "rev" }, values = { ":was": rev, ":next": rev + 1 }, set = ["#rev = :next"];
+  for (const [k, v] of Object.entries(fields)) { names[`#${k}`] = k; values[`:${k}`] = v; set.push(`#${k} = :${k}`); }
+  try {
+    const out = await db.send(new UpdateCommand({ TableName: TABLE, Key: keyOf(sub, sk), UpdateExpression: `SET ${set.join(", ")}`, ConditionExpression: "#rev = :was",
+      ExpressionAttributeNames: names, ExpressionAttributeValues: values, ReturnValues: "ALL_NEW" }));
+    return out.Attributes;
+  } catch (err) {
+    if (missing(err)) return null;
+    throw err;
+  }
+}
+
 export const del = (db, sub, sk) => db.send(new DeleteCommand({ TableName: TABLE, Key: keyOf(sub, sk) }));
 
 const query = (db, sub, prefix, more) => db.send(new QueryCommand({

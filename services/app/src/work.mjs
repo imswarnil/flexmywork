@@ -5,6 +5,8 @@ import { ID, newId, skillId, get, put, patch, del, all, count, bump } from "./st
 import { companyWire, projectWire, skillWire, jobWire } from "./wires.mjs";
 import { checkUrl } from "./fetch.mjs";
 import { readPage } from "./page.mjs";
+import { linkSkills, wire as entryWire } from "./log.mjs";
+import { readyFile, urlOf, fileWire } from "./files.mjs";
 
 export const byName = (a, b) => a.name.localeCompare(b.name);
 export const idOf = (body, gone) => {
@@ -40,7 +42,19 @@ export function kind({ prefix, name, max, fields, wire, before = async () => {},
 const companies = kind({ prefix: "COMPANY#", name: "company", max: LIMITS.companies, fields: companyFields, wire: companyWire,
   sort: (a, b) => (b.start || "").localeCompare(a.start || "") || byName(a, b) });
 const projects = kind({ prefix: "PROJECT#", name: "project", max: LIMITS.projects, fields: projectFields, wire: projectWire, sort: byName,
-  async before({ db, sub }, f) { if (f.companyId && !(await get(db, sub, `COMPANY#${f.companyId}`))) throw new Refused("That company is no longer here."); } });
+  async before(ctx, f, id) {
+    const { db, sub } = ctx;
+    if (f.companyId && !(await get(db, sub, `COMPANY#${f.companyId}`))) throw new Refused("That company is no longer here.");
+    // every picture must be a file of this person's, of the right kind, that finished uploading
+    if (f.images && (await Promise.all(f.images.map((i) => readyFile(ctx, i.fileId, "project-image")))).some((x) => !x)) throw new Refused(NO_PICTURE);
+    if (f.cover !== undefined || (f.images && id)) {
+      const old = id && (f.images === undefined || f.cover === undefined) ? await get(db, sub, `PROJECT#${id}`) : null;
+      const images = f.images ?? old?.images ?? [], cover = f.cover ?? old?.cover ?? "";
+      if (f.cover && !images.some((i) => i.fileId === f.cover)) throw new Refused("The cover is one of the project's pictures.");
+      if (f.cover === undefined && cover && !images.some((i) => i.fileId === cover)) f.cover = "";   // the cover was taken out of the pictures
+    }
+    if (f.tech?.length) f.tech = await linkSkills(ctx, f.tech);   // written as the skills list has them; new ones join the list
+  } });
 const jobs = kind({ prefix: "JOB#", name: "job", max: LIMITS.jobs, fields: jobFields, wire: jobWire });
 
 export const companiesRead = async (ctx) => ({ companies: await companies.list(ctx) });
@@ -54,7 +68,31 @@ export async function companyRemove(ctx, body) {
   return { projects: theirs.length };
 }
 
-export const projectsRead = async (ctx) => ({ projects: await projects.list(ctx) });
+const NO_PICTURE = "That picture is no longer here.";
+/** Each project with a cover gets an address for it. The file rows are read once, and only when some project has a cover. */
+export async function projectsRead(ctx) {
+  const list = await projects.list(ctx);
+  if (!list.some((p) => p.cover)) return { projects: list };
+  const files = new Map((await all(ctx.db, ctx.sub, "FILE#")).map((f) => [f.id, f]));
+  return { projects: await Promise.all(list.map(async (p) => (p.cover ? { ...p, coverUrl: await urlOf(ctx, files.get(p.cover)) } : p))) };
+}
+/** One project in full: its pictures with addresses to read them, its company, and the entries filed under it. */
+export async function projectRead(ctx, { id } = {}) {
+  const { db, sub } = ctx;
+  const row = typeof id === "string" && ID.test(id) ? await get(db, sub, `PROJECT#${id}`) : null;
+  if (!row) throw new Refused("That project is no longer here.", 400);
+  const [company, files, entries] = await Promise.all([row.companyId ? get(db, sub, `COMPANY#${row.companyId}`) : null,
+    Promise.all((row.images || []).map((i) => readyFile(ctx, i.fileId, "project-image"))), all(db, sub, "ENTRY#", LIMITS.searchScan)]);
+  const images = [];
+  for (const [n, i] of (row.images || []).entries()) {
+    if (files[n]) images.push({ fileId: i.fileId, caption: i.caption || "", url: await urlOf(ctx, files[n]), name: fileWire(files[n]).name, type: files[n].type, size: files[n].size });
+  }
+  const filed = entries.filter((e) => e.projectId === row.id || (!e.projectId && e.project && e.project.toLowerCase() === row.name.toLowerCase()));
+  const days = filed.map((e) => e.date).sort();
+  return { project: { ...projectWire(row), images, coverUrl: images.find((i) => i.fileId === row.cover)?.url || "" }, company: company ? companyWire(company) : null,
+    entries: { count: filed.length, firstDate: days[0] || "", lastDate: days.at(-1) || "", latest: filed.sort((a, b) => (a.date < b.date || (a.date === b.date && a.id < b.id) ? 1 : -1)).slice(0, LIMITS.projectLatest).map(entryWire) },
+    expiresIn: LIMITS.fileUrlSeconds };
+}
 export const projectWrite = async (ctx, body) => ({ project: await projects.write(ctx, body) });
 /** No entry is deleted, and none is changed: an entry's projectId then names nothing, which reads as no project. */
 export const projectRemove = async (ctx, body) => { await projects.remove(ctx, body); return {}; };

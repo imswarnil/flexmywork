@@ -12,7 +12,7 @@ export type Tab = { name: string; href: '/' | '/log' | '/ask' | '/resume' | '/jo
 export const TABS: Tab[] = [
   { name: 'index', href: '/', label: 'Home', icon: 'home', group: 'Every day', phone: true },
   { name: 'log', href: '/log', label: 'Work log', icon: 'edit-3', group: 'Every day', phone: true, sub: [{ label: 'Entries', path: '/log' }, { label: 'Companies', path: '/companies' }, { label: 'Projects', path: '/projects' }, { label: 'Skills', path: '/skills' }] },
-  { name: 'ask', href: '/ask', label: 'Ask your log', icon: 'message-circle', group: 'Every day', phone: true, sub: [{ label: 'Chat', path: '/ask' }, { label: 'History', path: '/ask', view: 'history' }] },
+  { name: 'ask', href: '/ask', label: 'Ask your log', icon: 'message-circle', group: 'Every day', phone: true },
   { name: 'resume', href: '/resume', label: 'Resumes', icon: 'file-text', group: 'Next job', phone: true },
   { name: 'jobs', href: '/jobs', label: 'Jobs', icon: 'briefcase', group: 'Next job', sub: [{ label: 'Board', live: 'Your jobs', path: '/jobs' }, { label: 'For you', path: '/jobs', view: 'for-you', sample: true }, { label: 'Find by link', path: '/jobs', view: 'find-by-link' }, { label: 'Target companies', path: '/jobs', view: 'target-companies', sample: true }, { label: 'Dream roles', path: '/dream' }, { label: 'Prepare', path: '/prepare' }] },
   { name: 'learn', href: '/learn', label: 'Learn', icon: 'trending-up', group: 'Next job', sub: [{ label: 'Skills to close', path: '/learn' }, { label: 'Goals', path: '/goals' }, { label: 'Career roadmap', live: 'Your plan', path: '/roadmap' }] },

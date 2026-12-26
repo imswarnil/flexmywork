@@ -2,7 +2,7 @@
 // POST content call, which carries both lists; the page that saves sends the other list back as it was read.
 // The roadmap is a board: drag a card by its handle to another column or another place, or use Alt and the
 // arrow keys on the handle. The changelog is a list of entries; each is written in the writer, with pictures.
-import { h, num, when, day, today, pill, chip, button, confirm, link, input, area, field, section, seg, say, spot, icon, choice, datePick, empty, card } from '../ui.js';
+import { h, num, when, day, today, pill, chip, button, link, input, area, field, section, seg, say, spot, icon, choice, datePick, empty, card, modal, sure } from '../ui.js';
 import { api } from '../api.js';
 import { open, paint } from '../shell.js';
 import { writer } from '../editor.js';
@@ -14,6 +14,23 @@ const TYPES = [['feature', 'Feature', 'feature'], ['improvement', 'Improvement',
 const TYPE_OF = { plan: 'feature', fix: 'bug', idea: 'idea' };
 const TAGS = [['new', 'New'], ['improved', 'Improved'], ['fixed', 'Fixed']];
 const tool = (name, label, run, cls = '') => h('button', { class: 'btn quiet sm icon ' + cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(name, 15));
+
+// ---- How the public page will read: the same words, in the same order, before anything is saved ----
+const TYPE_NAME = { feature: 'Feature', improvement: 'Improvement', bug: 'Bug', idea: 'Idea' };
+function previewRoadmap(cards, votes) {
+  const m = modal('The roadmap, as the site will show it', 'wide');
+  m.show(m.head, h('p', { class: 'muted' }, 'The cards as they are on this page now, saved or not. The site draws them in its own style; the words, the order and the columns are these.'),
+    h('div', { class: 'pv-board' }, STATES.map(([k, name]) => { const mine = cards.filter((c) => c.state === k && c.title.trim());
+      return h('section', null, h('h3', null, name, h('span', { class: 'pill plain' }, mine.length)), mine.length ? mine.map((c) => h('article', null, h('small', null, icon(c.type, 13), TYPE_NAME[c.type] || 'Feature'), h('b', null, c.title), c.note && h('p', null, c.note), h('footer', null, h('span', null, c.release), h('span', null, c.id && votes[c.id] ? `${num(votes[c.id])} ${votes[c.id] === 1 ? 'vote' : 'votes'}` : 'no votes yet')))) : h('p', { class: 'muted' }, 'Nothing here.')); })),
+    h('footer', null, h('span', { class: 'muted grow' }, 'A card with no title is left out when you save.'), link('Open the live roadmap', 'https://flexmywork.com/roadmap', 'quiet'), button('Done', 'pri', () => m.close(true))));
+}
+function previewLog(entries) {
+  const m = modal('The changelog, as the site will show it', 'wide'), out = entries.filter((x) => x.status !== 'draft');
+  m.show(m.head, h('p', { class: 'muted' }, `Published entries only, newest first. ${entries.length - out.length ? `${entries.length - out.length} ${entries.length - out.length === 1 ? 'draft is' : 'drafts are'} left out.` : 'There are no drafts.'}`),
+    h('div', { class: 'pv-log' }, out.length ? out.map((x) => h('article', null, h('time', null, day(x.date)), h('div', null, h('b', null, x.title, (x.tags || []).map((t) => chip((TAGS.find((y) => y[0] === t) || [t, t])[1]))),
+      h('ul', null, (x.points || []).map((p) => h('li', null, p))), (x.pictures || []).length ? h('div', { class: 'pv-pics' }, x.pictures.map((p) => h('img', { src: p.url, alt: p.alt || '', loading: 'lazy' }))) : null))) : h('p', { class: 'muted' }, 'Nothing is published yet.')),
+    h('footer', null, h('span', { class: 'grow' }), link('Open the live changelog', 'https://flexmywork.com/changelog', 'quiet'), button('Done', 'pri', () => m.close(true))));
+}
 
 // ---- Roadmap ----
 function roadmap(d, item) {
@@ -43,7 +60,8 @@ function roadmap(d, item) {
       h('header', null, grip, type, h('span', { class: 'grow' }), c.id ? pill(n ? 'on plain' : 'plain', n === 1 ? '1 vote' : `${num(n)} votes`) : pill('new', 'New card'), fold),
       title, peek, body);
     body.append(note, release, h('footer', null, tool('left', 'Move to the column on the left', () => go(-1)), tool('up', 'Move up', () => step(-1)), tool('down', 'Move down', () => step(1)), tool('right', 'Move to the column on the right', () => go(1)), h('span', { class: 'grow' }),
-      h('button', { class: 'btn sm stop', type: 'button', onclick: () => { el.remove(); touch(); } }, 'Remove')));
+      h('button', { class: 'btn sm stop', type: 'button', onclick: () => { const home = el.parentElement, next = el.nextElementSibling; el.remove(); touch();
+        say(`Card removed${n ? `, with its ${n === 1 ? 'vote' : num(n) + ' votes'} once you save` : ''}.`, false, { label: 'Undo', run: () => { next && next.parentElement === home ? next.before(el) : home.append(el); touch(); grip.focus(); } }); } }, 'Remove')));
     el.addEventListener('dragstart', (e) => { dragged = el; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', title.value); });
     el.addEventListener('dragend', () => { el.draggable = false; el.classList.remove('dragging'); line.remove(); dragged = null; document.querySelectorAll('.col.over').forEach((x) => x.classList.remove('over')); });
     el._read = () => ({ id: el.dataset.id || undefined, title: title.value, note: note.value.replace(/\s*\n\s*/g, ' '), release: release.value, type: type.value, state: col() });
@@ -65,9 +83,12 @@ function roadmap(d, item) {
   const hit = item && cards().find((el) => el.dataset.id === item);   // opened from a search result
   if (hit) { hit.querySelector('.bc-fold').click(); spot(hit); }
   const foldAll = (on) => () => cards().forEach((el) => { if (el.classList.contains('shut') !== on) el.querySelector('.bc-fold').click(); });
-  const save = button('Save and show on the site', 'pri', async () => { await api('content', { roadmap: cards().map((el) => el._read()), changelog: b.changelog }); say('Saved. The site shows it within a minute.'); open('roadmap'); }, 'check');
+  const save = button('Save and show on the site', 'pri', async () => {
+    const next = cards().map((el) => el._read()), kept = new Set(next.map((c) => c.id).filter(Boolean)), gone = b.roadmap.filter((c) => c.id && !kept.has(c.id)), lost = gone.reduce((a, c) => a + (votes[c.id] || 0), 0);
+    if (gone.length && !(await sure({ title: 'Save the roadmap', go: 'Save and show on the site', text: [`${gone.length === 1 ? 'One card is' : gone.length + ' cards are'} taken off the public roadmap:`, h('ul', { class: 'where' }, gone.map((c) => h('li', null, c.title))), lost ? `They have ${num(lost)} ${lost === 1 ? 'vote' : 'votes'} between them. The votes stay counted but are no longer shown.` : 'None of them has a vote.'] }))) return;
+    await api('content', { roadmap: next, changelog: b.changelog }); say('Saved. The site shows it within a minute.'); open('roadmap'); }, 'check');
   return [!d.board && h('p', { class: 'alert' }, 'Nothing has been saved from here yet, so the site shows what it was built with. Saving here replaces it.'),
-    section('The board', 'Drag a card by its handle to move it. A card keeps its votes when it moves or is renamed.', button('Open all', 'quiet sm', foldAll(false)), button('Close all', 'quiet sm', foldAll(true)), link('Open the roadmap', 'https://flexmywork.com/roadmap', 'quiet')),
+    section('The board', 'Drag a card by its handle, or put the keys on the handle and hold Alt with an arrow. A card keeps its votes when it moves or is renamed.', button('Open all', 'quiet sm', foldAll(false)), button('Close all', 'quiet sm', foldAll(true)), button('Preview', 'sm', () => previewRoadmap(cards().map((el) => el._read()), votes), 'eye'), link('Open the roadmap', 'https://flexmywork.com/roadmap', 'quiet')),
     h('div', { class: 'board', oninput: () => { mark.hidden = false; } }, STATES.map(([k, name]) => h('section', { class: 'col', 'data-state': k }, h('h3', null, name, counts[k]), lists[k],
       h('button', { class: 'btn dash', type: 'button', onclick: () => { const el = one({ state: k }, true); lists[k].append(el); touch(); el.querySelector('.ttl').focus(); } }, icon('plus', 15), 'Add a card')))),
     h('div', { class: 'savebar' }, mark, h('span', { class: 'muted grow' }, d.updatedAt ? 'Last saved ' + when(d.updatedAt) + '.' : 'Not saved from here yet.', ' Nothing changes on the site until you save.'), save)];
@@ -80,7 +101,7 @@ const picsIn = (md) => (String(md || '').match(/!\[[^\]]*\]\(/g) || []).length;
 function changelog(d, item) {
   const b = d.board || FIRST;
   let entries = [...b.changelog].sort((x, y) => String(y.date).localeCompare(String(x.date)));   // newest first; entries of one day keep their order
-  const store = async (next, word) => { const r = await api('content', { roadmap: b.roadmap, changelog: next }); say(word); paint(changelog({ ...d, board: r.board, updatedAt: r.updatedAt })); };
+  const store = async (next, word, undo) => { const r = await api('content', { roadmap: b.roadmap, changelog: next }); paint(changelog({ ...d, board: r.board, updatedAt: r.updatedAt })); say(word, false, undo); };
   const edit = (x, isNew) => paint(entry(d, b, entries, x, isNew));
   const rowOf = (x, i) => {
     const same = (j) => entries[j] && entries[j].date === x.date, swap = (j) => { const next = [...entries]; [next[i], next[j]] = [next[j], next[i]]; return store(next, 'Order saved.'); };
@@ -90,7 +111,7 @@ function changelog(d, item) {
       h('div', { class: 'lg-main' }, h('h3', null, x.title, pill(x.status === 'draft' ? 'draft' : 'published', x.status === 'draft' ? 'Draft' : 'Published'), (x.tags || []).map((t) => chip((TAGS.find((y) => y[0] === t) || [t, t])[1]))),
         h('p', { class: 'muted' }, (x.points || [])[0] || 'No words yet.'), h('small', null, `${lines} ${lines === 1 ? 'line' : 'lines'}` + (pics ? ` · ${pics} ${pics === 1 ? 'picture' : 'pictures'}` : ''))),
       h('div', { class: 'lg-acts' }, same(i - 1) && tool('up', 'Show it before the other entry of the same day', () => swap(i - 1)), same(i + 1) && tool('down', 'Show it after the other entry of the same day', () => swap(i + 1)),
-        button('Edit', 'sm', () => edit(x, false), 'edit'), confirm('Delete', 'Really delete?', () => store(entries.filter((y) => y !== x), 'Entry deleted.'), 'quiet sm')));
+        button('Edit', 'sm', () => edit(x, false), 'edit'), button('Delete', 'quiet sm', () => { const was = entries; return store(entries.filter((y) => y !== x), x.status === 'draft' ? 'Draft deleted.' : 'Entry deleted. It is off the changelog.', { label: 'Undo', run: () => store(was, 'Entry put back.') }); }, 'trash')));
   };
   const list = h('div', { class: 'tl lgs' }, entries.map(rowOf));
   const hit = item && [...list.children].find((el) => el.dataset.id === item);
@@ -98,7 +119,7 @@ function changelog(d, item) {
   const add = () => edit({ date: today(), title: '', status: 'draft', tags: [], body: '' }, true);
   const drafts = entries.filter((x) => x.status === 'draft').length;
   return [!d.board && h('p', { class: 'alert' }, 'Nothing has been saved from here yet, so the site shows what it was built with. Saving an entry here replaces it.'),
-    section(['Entries ', h('span', { class: 'pill plain' }, entries.length)], drafts ? `Newest first. ${drafts === 1 ? 'One draft is' : drafts + ' drafts are'} only seen here.` : 'Newest first. One entry for each release.', link('Open the changelog', 'https://flexmywork.com/changelog', 'quiet'), button('New entry', 'pri', add, 'plus')),
+    section(['Entries ', h('span', { class: 'pill plain' }, entries.length)], drafts ? `Newest first. ${drafts === 1 ? 'One draft is' : drafts + ' drafts are'} only seen here.` : 'Newest first. One entry for each release.', button('Preview', 'sm', () => previewLog(entries), 'eye'), link('Open the changelog', 'https://flexmywork.com/changelog', 'quiet'), button('New entry', 'pri', add, 'plus')),
     h('button', { class: 'btn dash lg-add', type: 'button', onclick: add, 'aria-label': 'Write a new entry' }, icon('plus', 18), 'Write what shipped'),
     entries.length ? list : empty('No entries yet.', 'Write the first one when something ships.')];
 }
@@ -114,7 +135,7 @@ function entry(d, b, entries, x, isNew) {
   const dirty = () => { changed = true; w.setState('dirty', 'Not saved yet.'); };
   w.setState('saved', isNew ? 'A new entry. Nothing is saved until you press Save.' : 'As it was saved.');
   title.addEventListener('input', dirty); date.addEventListener('input', dirty);
-  const back = async () => { if (changed && !window.confirm('Leave without saving? What you changed here is lost.')) return; paint(changelog(d)); };
+  const back = async () => { if (changed && !(await sure({ title: 'Leave without saving', go: 'Leave', kind: 'stop', text: ['What you changed in this entry is lost. The entry stays as it was last saved.'] }))) return; paint(changelog(d)); };
   const save = async () => {
     const problems = w.problems(); if (problems.length) throw new Error(problems[0]);
     if (title.value.trim().length < 3) { title.focus(); throw new Error('Give the entry a title.'); }
@@ -133,5 +154,5 @@ function entry(d, b, entries, x, isNew) {
       h('div', { class: 'savebar' }, pill(status, status === 'draft' ? 'Draft' : 'Published'), h('span', { class: 'muted grow' }, 'A draft is only seen here. A published entry shows on flexmywork.com/changelog.'), button('Save', 'pri', save, 'check')))];
 }
 
-export const roadmapSection = { id: 'roadmap', title: 'Roadmap', icon: 'roadmap', lede: 'The cards on the public roadmap, and the votes on each.', load: async ({ item } = {}) => roadmap(await api('content'), item) };
-export const changelogSection = { id: 'changelog', title: 'Changelog', icon: 'changelog', lede: 'What shipped, by date, as the public changelog shows it.', load: async ({ item } = {}) => changelog(await api('content'), item) };
+export const roadmapSection = { id: 'roadmap', title: 'Roadmap', icon: 'roadmap', key: 'r', lede: 'The cards on the public roadmap, and the votes on each.', load: async ({ item } = {}) => roadmap(await api('content'), item) };
+export const changelogSection = { id: 'changelog', title: 'Changelog', icon: 'changelog', key: 'c', commands: [['Write a changelog entry', 'New entry']], lede: 'What shipped, by date, as the public changelog shows it.', load: async ({ item } = {}) => changelog(await api('content'), item) };

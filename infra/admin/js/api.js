@@ -48,3 +48,24 @@ export async function api(path, body) {
   if (!data.ok) throw new Error(data.error || 'That did not work.');
   return data;
 }
+
+// The same call for something big, such as a picture: progress(share) is told how much has gone up, from 0 to 1.
+export async function apiSend(path, body, progress = () => {}) {
+  const text = JSON.stringify(body);
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
+  const res = await new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/' + path);
+    for (const [k, v] of Object.entries({ 'x-fmw-token': sessionStorage.getItem('id') || '', 'content-type': 'application/json', 'x-amz-content-sha256': hash })) x.setRequestHeader(k, v);
+    x.upload.addEventListener('progress', (e) => { if (e.lengthComputable) progress(e.loaded / e.total); });
+    x.addEventListener('load', () => ok(x)); x.addEventListener('error', () => no(new Error('The picture did not go up. Check the connection and try again.')));
+    x.send(text);
+  });
+  if (res.status === 401) { sessionStorage.removeItem('id'); door('Your sign-in ran out. Sign in again.'); throw new Error('signed out'); }
+  let data = null;
+  try { data = JSON.parse(res.responseText); } catch { /* not ours */ }
+  if (!data) throw new Error('The admin API did not answer.');
+  if (!data.ok) throw new Error(data.error || 'That did not work.');
+  progress(1);
+  return data;
+}

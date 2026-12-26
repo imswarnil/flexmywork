@@ -16,7 +16,8 @@ import { Icon } from './icon';
 import { Button, Card, Label, Meter, Row, T } from './ui';
 
 type Part = { what: string; done: boolean; href: Href; why: string };
-const ACCOUNT: Href = { pathname: '/you', params: { view: 'account' } };
+/** The profile form, opened at one field. */
+const at = (field: string): Href => ({ pathname: '/you', params: { view: 'account', field } });
 
 export function useCompletion() {
   const live = useLive();
@@ -24,15 +25,15 @@ export function useCompletion() {
   const work = useWork();
   const counts = live ? { companies: work.companies.length, projects: work.projects.length, skills: work.skills.length } : { companies: WORK.filter((w) => w.role).length, projects: PROJECT_INFO.length, skills: PROFILE.skills.length };
   const parts: Part[] = [
-    { what: 'Your name', done: !!profile.name?.trim(), href: ACCOUNT, why: 'It heads every resume.' },
-    { what: 'A headline', done: !!profile.headline?.trim(), href: ACCOUNT, why: 'One line on what you do.' },
-    { what: 'Where you are', done: !!profile.place?.trim(), href: ACCOUNT, why: 'A city, or remote.' },
-    { what: 'A few lines about you', done: !!profile.about?.trim(), href: ACCOUNT, why: 'The summary on a resume starts here.' },
-    { what: 'The role you want next', done: !!profile.targetRole?.trim(), href: ACCOUNT, why: 'Your plan aims at it.' },
-    { what: 'A link to your work', done: (profile.links ?? []).length > 0, href: ACCOUNT, why: 'A site, a profile or a project.' },
-    { what: 'Your education', done: (profile.education ?? []).length > 0, href: ACCOUNT, why: 'A degree or a course.' },
+    { what: 'Your name', done: !!profile.name?.trim(), href: at('name'), why: 'It heads every resume.' },
+    { what: 'A headline', done: !!profile.headline?.trim(), href: at('headline'), why: 'One line on what you do.' },
+    { what: 'Where you are', done: !!profile.place?.trim(), href: at('place'), why: 'A city, or remote.' },
+    { what: 'A few lines about you', done: !!profile.about?.trim(), href: at('about'), why: 'The summary on a resume starts here.' },
+    { what: 'The role you want next', done: !!profile.targetRole?.trim(), href: at('targetRole'), why: 'Your plan aims at it.' },
+    { what: 'A link to your work', done: (profile.links ?? []).length > 0, href: at('links'), why: 'A site, a profile or a project.' },
+    { what: 'Your education', done: (profile.education ?? []).length > 0, href: at('education'), why: 'A degree or a course.' },
     { what: 'A company you worked at', done: counts.companies > 0, href: '/companies', why: 'Entries are filed under it.' },
-    { what: 'A project', done: counts.projects > 0, href: '/projects', why: 'What the work was part of.' },
+    { what: 'A project', done: counts.projects > 0, href: { pathname: '/projects', params: { add: '1' } }, why: 'What the work was part of.' },
     { what: 'Three skills', done: counts.skills >= 3, href: '/skills', why: 'They are matched against jobs.' },
     { what: 'Your first log entry', done: entries.length > 0, href: '/log', why: 'Everything else is built from the log.' },
   ];

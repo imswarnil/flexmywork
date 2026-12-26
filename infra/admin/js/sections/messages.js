@@ -16,7 +16,7 @@ const rich = (md) => String(md || '').split(/\n{2,}/).map((para) => h('p', { cla
   return n;
 })));
 
-export default { id: 'messages', title: 'Messages', icon: 'messages', lede: 'From the contact form and the roadmap ideas. Answer, and it is done.', load: async ({ item } = {}) => {
+export default { id: 'messages', key: 'm', title: 'Messages', icon: 'messages', lede: 'From the contact form and the roadmap ideas. Answer, and it is done.', load: async ({ item } = {}) => {
   const d = await api('messages');
   let all = d.messages, tab = 'open', current = '';
   const open = () => all.filter((m) => m.status !== 'done'), done = () => all.filter((m) => m.status === 'done'), fresh = () => all.filter((m) => m.status === 'new').length;

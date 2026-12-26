@@ -82,6 +82,19 @@ const ICONS = {
   improvement: 'M4 17l5-5 3.5 3.5L20 8 M14.5 8H20v5.5',
   idea: 'M9.5 17.5h5 M10.5 20.5h3 M8.5 14.5a6 6 0 1 1 7 0c-.7.6-1 1.2-1 3h-5c0-1.8-.3-2.4-1-3z',
   inbox: 'M4 13.5 6.5 5.5h11l2.5 8v5H4z M4 13.5h5a3 3 0 0 0 6 0h5',
+  moon: 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z',
+  sun: 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4',
+  help: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 2 M12 16.6h.01',
+  activity: 'M3 12h4l2.5-6.5 4 13L16 12h5',
+  health: 'M12 20s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4C19 15.6 12 20 12 20z',
+  download: 'M12 4v11 M7.5 10.5 12 15l4.5-4.5 M5 19.5h14',
+  archive: 'M4 5h16v4H4z M5.5 9v10h13V9 M10 13h4',
+  tag: 'M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5z M8 8h.01',
+  filter: 'M4 5.5h16l-6 7.5v5.5l-4 1.5v-7z',
+  star: 'M12 3.5l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7-5-3-5 3 1.2-5.7L4 9.4l5.6-.6z',
+  clock: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z M12 8v4.5l3 1.8',
+  warn: 'M12 4.5 21 19.5H3z M12 10v4.5 M12 17h.01',
+  rows: 'M4 6h16 M4 12h16 M4 18h16',
 };
 const SVG = 'http://www.w3.org/2000/svg';
 export const icon = (name, px = 16) => {
@@ -98,7 +111,32 @@ export const chip = (text) => h('span', { class: 'chip' }, text);
 export const chips = (list) => list.length ? h('div', { class: 'chips' }, list.map(chip)) : h('span', { class: 'muted' }, 'none');
 export const card = (title, ...kids) => h('section', { class: 'card' }, title && h('h2', null, title), ...kids);   // title: text, or a few nodes
 export const tile = (value, label, name) => h('div', { class: 'card tile' }, h('span', null, name && icon(name, 14), label), h('b', null, value));
+// delta: how a number moved against the days before. good: 'up' (more is better), 'down' (less is better) or '' (neither).
+export const delta = (now, before, good = 'up') => {
+  if (before == null || now == null) return null;
+  if (!before && !now) return h('small', { class: 'delta flat' }, 'same as before');
+  if (!before) return h('small', { class: 'delta ' + (good === 'up' ? 'good' : good === 'down' ? 'poor' : 'flat') }, icon('up', 11), 'new');
+  const pct = Math.round((now - before) / before * 100), dir = pct > 0 ? 'up' : pct < 0 ? 'down' : '';
+  const tone = !dir || !good ? 'flat' : dir === good ? 'good' : 'poor';
+  return h('small', { class: 'delta ' + tone, title: `${num(before)} in the days before` }, dir && icon(dir, 11), dir ? `${Math.abs(pct)}%` : 'no change');
+};
+// stat: a tile that can say how it moved and open the section it comes from. { value, label, icon, move: node, go: () => {}, hint }
+export const stat = ({ value, label, icon: name, move, go, hint }) => {
+  const kids = [h('span', null, name && icon(name, 14), label), h('b', null, value), move, hint && h('small', { class: 'hint' }, hint)];
+  return go ? h('button', { class: 'card tile go', type: 'button', onclick: go, 'aria-label': `${label}: ${value}. Open.` }, ...kids, h('i', { class: 'go-arrow', 'aria-hidden': 'true' }, icon('right', 14))) : h('div', { class: 'card tile' }, ...kids);
+};
 export const empty = (title, text, action) => h('div', { class: 'card empty' }, flexa('shy', 64), h('b', null, title), text && h('span', null, text), action);
+// oops: a part of a page that could not be read, with a way to try again
+export const oops = (text, again) => h('div', { class: 'card empty oops', role: 'alert' }, icon('warn', 22), h('b', null, 'This part did not load.'), h('span', null, text || 'That did not work.'), again && button('Try again', '', again, 'refresh'));
+// wait: a part of a page that is still being read
+export const wait = (text = 'Loading') => h('div', { class: 'card wait', role: 'status' }, h('i', { 'aria-hidden': 'true' }), h('span', null, text));
+// later(load, draw): a box that shows wait, then what draw(data) returns, or oops with a way to try again
+export const later = (load, draw, text) => {
+  const box = h('div', { class: 'stack-y' });
+  const go = async () => { box.textContent = ''; box.append(wait(text)); try { const d = await load(); box.textContent = ''; box.append(...[draw(d)].flat().filter(Boolean)); } catch (e) { if (e.message === 'signed out') return; box.textContent = ''; box.append(oops(e.message, go)); } };
+  go();
+  return box;
+};
 export const section = (title, text, ...actions) => h('div', { class: 'sec' }, h('h2', null, title), h('p', { class: 'muted' }, text), ...actions);   // a heading inside a page, with its actions on the right
 export const pageHead = (title, lede, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', null, lede)), h('div', { class: 'acts' }, ...actions));
 
@@ -107,7 +145,18 @@ export const kbd = (text) => h('kbd', null, text);
 export const spot = (el) => { if (!el) return el; el.classList.add('hit'); setTimeout(() => { if (el.isConnected) el.scrollIntoView({ block: 'center' }); }, 60); setTimeout(() => el.classList.remove('hit'), 6000); return el; };
 
 // ---- toast and errors ----
-export const say = (text, bad) => { document.querySelectorAll('.toast').forEach((x) => x.remove()); const n = h('p', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : 'status' }, text); document.body.append(n); setTimeout(() => n.remove(), bad ? 8000 : 5000); };
+// say(text, bad, { label, run }): the third part adds one button to the toast, such as Undo. It stays a little longer then.
+export const say = (text, bad, action) => {
+  document.querySelectorAll('.toast').forEach((x) => x.remove());
+  const n = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : 'status' }, h('span', null, text));
+  if (action) n.append(h('button', { type: 'button', class: 'toast-act', onclick: async () => { n.remove(); try { await action.run(); } catch (e) { fail(e); } } }, action.label));
+  n.append(h('button', { type: 'button', class: 'toast-x', 'aria-label': 'Dismiss', onclick: () => n.remove() }, icon('close', 13)));
+  // inside an open dialog when there is one, so it is not hidden behind it
+  (document.querySelector('dialog[open]:last-of-type') || document.body).append(n);
+  setTimeout(() => n.remove(), action ? 9000 : bad ? 8000 : 5000);
+};
+// download: hand the owner a file made on the page
+export const download = (text, name, type = 'text/plain') => { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
 export const fail = (e) => { if (e && e.message !== 'signed out') say(e.message || 'That did not work.', true); };   // what was typed stays on the page
 export const copy = (text, what) => navigator.clipboard.writeText(text).then(() => say(what + ' copied.'), () => say(text));
 
@@ -117,6 +166,8 @@ export const button = (label, kind, run, ic) => {
   if (run) b.addEventListener('click', async () => { b.disabled = true; try { await run(b); } catch (e) { fail(e); } b.disabled = false; });
   return b;
 };
+// a button that shows only its icon; the words are still there for a screen reader and as a tip
+export const iconButton = (label, ic, run, kind = 'quiet') => { const b = button(label, kind + ' only', run, ic); b.title = label; return b; };
 export const link = (label, href, kind, ic = 'out') => h('a', { class: 'btn ' + (kind || ''), href, target: '_blank', rel: 'noopener' }, h('span', null, label), ic && icon(ic, 14));
 // confirm: the first press asks, the second within four seconds does it
 export const confirm = (label, word, run, kind = 'stop', ic) => {
@@ -160,13 +211,22 @@ export const ask = ({ title, text, label, placeholder = '', hint, type = 'text',
   const ok = button(go, kind, () => { const v = box.value.trim(), wrong = check(v); why.textContent = wrong; if (wrong) { box.focus(); return; } m.close(v); });
   box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
   box.addEventListener('input', () => { why.textContent = ''; });
-  return m.show(m.head, [text].flat().map((t) => h('p', { class: 'muted' }, t)), field(label, box, hint), why, h('footer', null, h('span', { class: 'grow' }), button('Cancel', 'quiet', () => m.close(null)), ok));
+  return m.show(m.head, [text].flat().filter(Boolean).map((t) => (typeof t === 'string' ? h('p', { class: 'muted' }, t) : t)), field(label, box, hint), why, h('footer', null, h('span', { class: 'grow' }), button('Cancel', 'quiet', () => m.close(null)), ok));
 };
 // sure: a question with more to say than a button can hold. Resolves to true, or null.
-export const sure = ({ title, text, go = 'Yes', kind = 'pri' }) => {
-  const m = modal(title, 'small');
-  return m.show(m.head, [text].flat().map((t) => h('p', { class: 'muted' }, t)), h('footer', null, h('span', { class: 'grow' }), button('Cancel', 'quiet', () => m.close(null)), button(go, kind, () => m.close(true))));
+// `text` is one line or several; a line may be a node (a list of what will change). `type`: a word that must be typed first.
+export const sure = ({ title, text, go = 'Yes', kind = 'pri', type = '' }) => {
+  const m = modal(title, 'small'), box = type && h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: type, 'aria-label': `Type ${type} to go on` });
+  const ok = button(go, kind, () => m.close(true));
+  if (box) { ok.disabled = true; box.addEventListener('input', () => { ok.disabled = box.value.trim().toLowerCase() !== type.toLowerCase(); }); box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) { e.preventDefault(); ok.click(); } }); }
+  const done = m.show(m.head, [text].flat().filter(Boolean).map((t) => (typeof t === 'string' ? h('p', { class: 'muted' }, t) : t)), box && field(h('span', null, 'Type ', h('b', { class: 'type-word' }, type), ' to go on'), box), h('footer', null, h('span', { class: 'grow' }), button('Cancel', 'quiet', () => m.close(null)), ok));
+  (box || ok).focus();
+  return done;
 };
+// drawer: a panel from the right, for one thing and its details. Same as modal: { dlg, close, show, head }.
+export const drawer = (title) => modal(title, 'drawer');
+// facts: a short list of label and value, for a drawer. rows: [label, value or node]; a row with no value is left out.
+export const facts = (rows) => h('dl', { class: 'facts' }, rows.filter((r) => r && r[1] != null && r[1] !== '').flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
 
 // ---- form fields ----
 export const input = (props) => h('input', { type: 'text', ...props });
@@ -265,32 +325,67 @@ export const bars = (items, fmt = num) => {   // items: [label, value]; the long
   const max = Math.max(1, ...items.map((x) => x[1]));
   return items.length ? h('div', { class: 'bars' }, items.map(([label, v]) => { const bar = h('i'); bar.style.width = Math.max(0, v) / max * 100 + '%'; return h('div', null, h('span', { title: label }, label), bar, h('b', null, fmt(v))); })) : h('p', { class: 'muted' }, 'Nothing yet.');
 };
-export const days = (list, key = 'n', word = '', dark) => {   // one bar per day; hover a bar for its number
-  const max = Math.max(1, ...list.map((d) => d[key] || 0));
-  if (!list.length) return h('p', { class: 'muted' }, 'No numbers yet.');
-  return h('div', null,
-    h('div', { class: 'days' + (dark ? ' b' : ''), role: 'img', 'aria-label': `${word} per day, ${list.length} days, highest ${num(max)}` }, list.map((d) => { const bar = h('i', { title: `${d.day}: ${num(d[key] || 0)} ${word}` }); bar.style.height = (d[key] || 0) / max * 100 + '%'; return bar; })),
-    h('div', { class: 'axis' }, h('span', null, list[0].day), h('span', null, `highest day ${num(max)}`), h('span', null, list[list.length - 1].day)));
+// days: one number per day, as thin bars on one axis. The top of the axis is a round number, the busiest day
+// carries its number, and moving over a bar reads it out underneath. "Table" shows the same numbers as rows.
+// list: [{ day, [key]: n }]. `second` draws it in the second colour, for the chart under another one.
+const shortDay = (v) => { const t = new Date(String(v).slice(0, 10) + 'T00:00:00'); return isNaN(t) ? String(v) : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+const roundUp = (n) => { if (n <= 5) return Math.max(1, Math.ceil(n)); const p = 10 ** Math.floor(Math.log10(n)), f = n / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+export const days = (list, key = 'n', word = '', second, fmt = num) => {
+  if (!list || !list.length) return h('p', { class: 'muted' }, 'No numbers yet.');
+  const val = (d) => d[key] || 0, peak = Math.max(0, ...list.map(val)), top = roundUp(peak), total = list.reduce((a, d) => a + val(d), 0);
+  const at = list.findIndex((d) => val(d) === peak), read = h('span', { class: 'chart-read', 'aria-live': 'off' });
+  const rest = () => { read.textContent = `${fmt(total)} ${word} in ${list.length} days`; };
+  const cols = list.map((d, i) => {
+    const bar = h('i'); bar.style.height = (val(d) / top * 100) + '%';
+    return h('span', { class: 'chart-col' + (val(d) ? '' : ' zero'), onpointerenter: () => { read.textContent = `${shortDay(d.day)}: ${fmt(val(d))} ${word}`; } }, peak > 0 && i === at && h('em', { class: i > list.length * 0.8 ? 'end' : i < list.length * 0.2 ? 'start' : '' }, fmt(peak)), bar);
+  });
+  const plot = h('div', { class: 'chart-plot', onpointerleave: rest }, h('div', { class: 'chart-y', 'aria-hidden': 'true' }, h('span', null, fmt(top)), h('span', null, fmt(top / 2)), h('span', null, '0')), h('div', { class: 'chart-bars' }, cols));
+  const mid = list[Math.floor((list.length - 1) / 2)];
+  const table = h('div', { class: 'chart-table', hidden: '' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', { class: 'num' }, word.charAt(0).toUpperCase() + word.slice(1)))), h('tbody', null, [...list].reverse().map((d) => h('tr', null, h('td', null, shortDay(d.day)), h('td', { class: 'num' }, fmt(val(d))))))));
+  const flip = h('button', { type: 'button', class: 'link chart-flip', 'aria-pressed': 'false', onclick: () => { const on = table.hidden; table.hidden = !on; plot.hidden = on; axis.hidden = on; flip.textContent = on ? 'Chart' : 'Table'; flip.setAttribute('aria-pressed', String(on)); } }, 'Table');
+  const axis = h('div', { class: 'chart-x', 'aria-hidden': 'true' }, h('span', null, shortDay(list[0].day)), list.length > 4 && h('span', null, shortDay(mid.day)), h('span', null, shortDay(list[list.length - 1].day)));
+  rest();
+  return h('div', { class: 'chart' + (second ? ' b' : ''), role: 'group', 'aria-label': `${word} per day over ${list.length} days. ${fmt(total)} in all, the busiest day had ${fmt(peak)}.` }, plot, axis, table, h('div', { class: 'chart-foot' }, read, flip));
 };
 export const meter = (share, high) => { const bar = h('i', { class: high ? 'high' : '' }); bar.style.width = Math.min(100, Math.max(0, share)) + '%'; return h('div', { class: 'meter' }, bar); };
-// range: "7 days / 14 days / 30 days" over daily numbers already on the page. draw(n) returns the nodes for the last n days.
-export const RANGES = [[7, '7 days'], [14, '14 days'], [30, '30 days']];
-export const ranged = (draw, start = 30) => {
+// ---- how far back to look: one choice for the whole console, remembered on this computer ----
+export const RANGES = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']];
+export const range = {
+  get: () => { try { const n = Number(localStorage.getItem('fmw-admin-range')); return RANGES.some((r) => r[0] === n) ? n : 30; } catch { return 30; } },
+  set: (n) => { try { localStorage.setItem('fmw-admin-range', String(n)); } catch { /* not kept, still used */ } },
+};
+// rangePick(run): the row of choices. run(days) is called when another one is pressed.
+export const rangePick = (run) => seg(RANGES, range.get(), (v) => { range.set(Number(v)); run(Number(v)); }, 'How many days to show');
+// ranged: the same choice over daily numbers already on the page. draw(n) returns the nodes for the last n days.
+export const ranged = (draw, start = Math.min(30, range.get())) => {
   const box = h('div', { class: 'stack-y' }), show = (n) => { box.textContent = ''; box.append(...[draw(Number(n))].flat().filter(Boolean)); };
   show(start);
-  return { toggle: seg(RANGES, start, show, 'How many days to show'), box };
+  return { toggle: seg(RANGES.slice(0, 3), start, show, 'How many days to show'), box };
 };
 export const last = (list, n) => (list || []).slice(-n);
 
-// ---- data table: search, filters, sortable columns, row actions, an empty state ----
+// ---- data table: search, filters, sortable columns, row actions, chosen rows, more rows on request ----
 // columns: [{ label, cls, sort: (row) => value, cell: (row, tr) => node or text }]
 // filters: [{ kind: 'seg' | 'pick', label, options: [value, text], test: (row, value) => boolean }]; the value '' means all
 // mark: (row) => true for the one row to bring into view and mark, when the page was opened from a search result
-export function dataTable({ columns, rows, noun = 'rows', search, searchLabel = 'Search', filters = [], none = ['Nothing here yet.', ''], limit = 300, free = false, mark }) {
+// select: { key: (row) => id, bar: (chosen rows, clear) => nodes }  a tick box on every row, and a bar of actions over the chosen ones
+// onRow: (row) => {}  a press on a row (not on a button in it) opens it
+// The element has .setRows(rows), .shown() (the rows that pass the search and filters), .setFilter(i, value) and .filters() (the values).
+export function dataTable({ columns, rows, noun = 'rows', search, searchLabel = 'Search', filters = [], none = ['Nothing here yet.', ''], limit = 100, free = false, mark, select, onRow, onFilter, tools = [] }) {
   const q = search && h('input', { type: 'search', placeholder: searchLabel, 'aria-label': searchLabel });
-  const st = { sort: null, dir: 1, f: filters.map(() => '') };
-  const body = h('tbody'), count = h('span', { class: 'muted' });
+  const st = { sort: null, dir: 1, f: filters.map(() => ''), shown: limit, list: [] };
+  const chosen = new Set();
+  const body = h('tbody'), count = h('span', { class: 'muted', role: 'status' }), bulk = h('div', { class: 'bulk', hidden: '' });
+  const all = select && h('input', { type: 'checkbox', 'aria-label': `Choose every one of the ${noun} shown` });
   const ths = columns.map((c, i) => c.sort ? h('th', { class: c.cls, 'aria-sort': 'none' }, h('button', { type: 'button', class: 'sort', onclick: () => { st.dir = st.sort === i ? -st.dir : 1; st.sort = i; draw(); } }, c.label, h('i'))) : h('th', { class: c.cls }, c.label));
+  const drawBulk = () => {
+    if (!select) return;
+    const picked = rows.filter((r) => chosen.has(select.key(r)));
+    bulk.hidden = !picked.length; bulk.textContent = '';
+    if (picked.length) bulk.append(h('b', null, `${num(picked.length)} chosen`), ...[select.bar(picked, () => { chosen.clear(); draw(); })].flat().filter(Boolean), h('span', { class: 'grow' }), button('Clear', 'quiet sm', () => { chosen.clear(); draw(); }, 'close'));
+    const seen = st.list.slice(0, st.shown), on = seen.filter((r) => chosen.has(select.key(r))).length;
+    all.checked = !!seen.length && on === seen.length; all.indeterminate = on > 0 && on < seen.length;
+  };
   const draw = () => {
     const term = q ? q.value.trim().toLowerCase() : '';
     let list = rows.filter((r) => (!term || String(search(r)).toLowerCase().includes(term)) && filters.every((f, i) => !st.f[i] || f.test(r, st.f[i])));
@@ -299,15 +394,42 @@ export function dataTable({ columns, rows, noun = 'rows', search, searchLabel = 
     count.textContent = list.length === rows.length ? `${num(rows.length)} ${noun}` : `${num(list.length)} of ${num(rows.length)} ${noun}`;
     body.textContent = '';
     const hit = mark && list.findIndex(mark);
-    if (hit >= limit) list.unshift(...list.splice(hit, 1));   // far down a long list: shown first
-    body.append(...list.slice(0, limit).map((r) => { const tr = h('tr'); tr.append(...columns.map((c) => h('td', { class: c.cls }, c.cell(r, tr)))); if (mark && mark(r)) { spot(tr); mark = null; } return tr; }));
-    if (!list.length) body.append(h('tr', { class: 'none' }, h('td', { colspan: columns.length }, h('div', { class: 'empty' }, h('b', null, rows.length ? 'Nothing matches.' : none[0]), h('span', null, rows.length ? 'Try another search or filter.' : none[1])))));
-    if (list.length > limit) body.append(h('tr', { class: 'none' }, h('td', { colspan: columns.length, class: 'muted' }, `Showing the first ${num(limit)}. Search to narrow it down.`)));
+    if (hit >= st.shown) list.unshift(...list.splice(hit, 1));   // far down a long list: shown first
+    st.list = list;
+    body.append(...list.slice(0, st.shown).map((r) => {
+      const tr = h('tr', onRow ? { class: 'opens', tabindex: '0' } : null);
+      if (select) { const id = select.key(r), box = h('input', { type: 'checkbox', 'aria-label': 'Choose this row', ...(chosen.has(id) ? { checked: '' } : {}), onchange: () => { box.checked ? chosen.add(id) : chosen.delete(id); tr.classList.toggle('picked', box.checked); drawBulk(); } }); tr.append(h('td', { class: 'tick' }, box)); tr.classList.toggle('picked', chosen.has(id)); }
+      tr.append(...columns.map((c) => h('td', { class: c.cls }, c.cell(r, tr))));
+      if (onRow) { tr.addEventListener('click', (e) => { if (!e.target.closest('button, a, input, label, select, .sub')) onRow(r); }); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === tr) { e.preventDefault(); onRow(r); } }); }
+      if (mark && mark(r)) { spot(tr); mark = null; }
+      return tr;
+    }));
+    const span = columns.length + (select ? 1 : 0);
+    if (!list.length) body.append(h('tr', { class: 'none' }, h('td', { colspan: span }, h('div', { class: 'empty' }, flexa('shy', 56), h('b', null, rows.length ? 'Nothing matches.' : none[0]), h('span', null, rows.length ? 'Try another search or filter.' : none[1]),
+      rows.length ? h('button', { type: 'button', class: 'btn sm', onclick: () => { if (q) q.value = ''; st.f = st.f.map(() => ''); resetControls(); draw(); onFilter?.(); } }, 'Clear the search and filters') : null))));
+    if (list.length > st.shown) body.append(h('tr', { class: 'none more' }, h('td', { colspan: span }, h('span', { class: 'muted' }, `Showing ${num(st.shown)} of ${num(list.length)}. `), h('button', { type: 'button', class: 'btn sm', onclick: () => { st.shown += limit; draw(); } }, `Show ${num(Math.min(limit, list.length - st.shown))} more`), h('button', { type: 'button', class: 'btn quiet sm', onclick: () => { st.shown = list.length; draw(); } }, 'Show all'))));
+    drawBulk();
   };
-  if (q) q.addEventListener('input', draw);
-  const controls = filters.map((f, i) => f.kind === 'pick' ? pick(f.options, '', { 'aria-label': f.label, onchange: (e) => { st.f[i] = e.target.value; draw(); } }) : seg(f.options, '', (v) => { st.f[i] = v; draw(); }, f.label));
+  if (all) all.addEventListener('change', () => { st.list.slice(0, st.shown).forEach((r) => (all.checked ? chosen.add(select.key(r)) : chosen.delete(select.key(r)))); draw(); });
+  if (q) q.addEventListener('input', () => { st.shown = limit; draw(); onFilter?.(); });
+  const controls = filters.map((f, i) => f.kind === 'pick' ? pick(f.options, '', { 'aria-label': f.label, onchange: (e) => { st.f[i] = e.target.value; st.shown = limit; draw(); onFilter?.(); } }) : seg(f.options, '', (v) => { st.f[i] = v; st.shown = limit; draw(); onFilter?.(); }, f.label));
+  const resetControls = () => controls.forEach((c, i) => { if (c.tagName === 'SELECT') c.value = st.f[i]; else [...c.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st.f[i]))); });
   draw();
-  return h('div', { class: 'stack-y' },
-    h('div', { class: 'bar' }, q && h('span', { class: 'search' }, icon('search'), q), ...controls, h('span', { class: 'grow' }), count),
-    h('div', { class: 'card tbl' + (free ? ' free' : '') }, h('table', null, h('thead', null, h('tr', null, ths)), body)));
+  const el = h('div', { class: 'stack-y' },
+    h('div', { class: 'bar' }, q && h('span', { class: 'search' }, icon('search'), q), ...controls, ...tools, h('span', { class: 'grow' }), count),
+    bulk,
+    h('div', { class: 'card tbl' + (free ? ' free' : '') }, h('table', null, h('thead', null, h('tr', null, all && h('th', { class: 'tick' }, all), ths)), body)));
+  el.setRows = (next) => { rows = next; for (const id of [...chosen]) if (!rows.some((r) => select.key(r) === id)) chosen.delete(id); draw(); };
+  el.shown = () => st.list;
+  el.filters = () => [...st.f];
+  el.setFilter = (i, v) => { st.f[i] = v; st.shown = limit; resetControls(); draw(); };
+  return el;
 }
+
+// ---- dark and light ----
+// The choice is kept on this computer. Without one the console follows the computer's own setting (js/theme.js sets it before the page is drawn).
+export const theme = {
+  get: () => document.documentElement.dataset.theme || 'light',
+  set: (v) => { document.documentElement.dataset.theme = v; try { localStorage.setItem('fmw-admin-theme', v); } catch { /* this visit only */ } },
+  toggle: () => { theme.set(theme.get() === 'dark' ? 'light' : 'dark'); return theme.get(); },
+};

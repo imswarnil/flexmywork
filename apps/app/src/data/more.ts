@@ -17,7 +17,7 @@ export type Folder = { id: string; name: string; parentId?: string };
 export const DOC_KINDS = ['offer', 'payslip', 'certificate', 'letter', 'review', 'id', 'resume', 'contract', 'other'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 export const DOC_KIND_NAME: Record<DocKind, string> = { offer: 'Offer', payslip: 'Payslip', certificate: 'Certificate', letter: 'Letter', review: 'Review', id: 'Identity', resume: 'Resume', contract: 'Contract', other: 'Other' };
-export type Doc = { id: string; name: string; folderId?: string; kind: DocKind; note: string; link: string; tags: string[]; companyId?: string; date: string; createdAt: string; updatedAt: string };
+export type Doc = { id: string; name: string; folderId?: string; kind: DocKind; note: string; link: string; tags: string[]; companyId?: string; date: string; /** The id of the file kept with it, when there is one. */ fileId?: string; createdAt: string; updatedAt: string };
 
 export type Finding = { title: string; url: string; score: number; match: boolean; matched: string[]; firstSeen: string; lastSeen: string };
 export type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[]; findings: Finding[]; lastChecked: string; lastResult: '' | 'ok' | 'empty'; createdAt: string; updatedAt: string };
@@ -25,7 +25,8 @@ export type Checked = { watch: Watch; result: 'ok' | 'empty'; found: number; mat
 
 export type StepKind = 'goal' | 'learn' | 'refresh' | 'prove' | 'log' | 'apply';
 export type Plan = {
-  goal: { title: string; company: string; from: 'profile' | 'watch' | 'job' | '' };
+  /** From a goal it also says which one, its date and how many of its steps are done. */
+  goal: { title: string; company: string; from: 'profile' | 'goal' | 'watch' | 'job' | ''; goalId?: string; target?: string; steps?: { done: number; total: number } };
   have: { name: string; icon?: string; count: number; firstUsed: string; lastUsed: string; level?: string; asked: number }[];
   missing: { name: string; icon?: string; jobs: number; watches: number; wantToLearn: boolean }[];
   steps: { id: string; kind: StepKind; title: string; reason: string; skill?: string; jobId?: string; done: boolean; doneAt: string }[];
@@ -201,8 +202,8 @@ export function makeSampleMore(): More {
     removeFolder: async (fid) => { folders = folders.filter((f) => f.id !== fid).map((f) => (f.parentId === fid ? { ...f, parentId: undefined } : f)); docs = docs.map((d) => (d.folderId === fid ? { ...d, folderId: undefined } : d)); },
     saveDoc: async (d) => {
       const now = new Date().toISOString();
-      if (d.id) { docs = docs.map((x) => (x.id === d.id ? { ...x, ...given(d), folderId: d.folderId === '' ? undefined : d.folderId ?? x.folderId, updatedAt: now } : x)); return docs.find((x) => x.id === d.id)!; }
-      const one: Doc = { id: id('d-'), name: d.name ?? 'Untitled', folderId: d.folderId || undefined, kind: d.kind ?? 'other', note: d.note ?? '', link: d.link ?? '', tags: d.tags ?? [], date: d.date ?? '', createdAt: now, updatedAt: now };
+      if (d.id) { docs = docs.map((x) => (x.id === d.id ? { ...x, ...given(d), folderId: d.folderId === '' ? undefined : d.folderId ?? x.folderId, fileId: d.fileId === '' ? undefined : d.fileId ?? x.fileId, updatedAt: now } : x)); return docs.find((x) => x.id === d.id)!; }
+      const one: Doc = { id: id('d-'), name: d.name ?? 'Untitled', folderId: d.folderId || undefined, kind: d.kind ?? 'other', note: d.note ?? '', link: d.link ?? '', tags: d.tags ?? [], date: d.date ?? '', fileId: d.fileId || undefined, createdAt: now, updatedAt: now };
       docs = [one, ...docs];
       return one;
     },

@@ -1,4 +1,7 @@
 // Search everything: the box at the top of the sidebar. Press / or Ctrl K (Cmd K on a Mac).
+// It is also where actions start: "write a post", "invite a person", "dark mode", "go to...".
+// With nothing typed it shows what was opened lately, then the actions, then the pages. What is kept as
+// "lately" is the name of a page, post, newsletter, card or entry. Never a person, an account or a message.
 // Sections and actions are matched here at once, by name. After a short wait the same words are sent to
 // the admin API (POST search), which looks across users, accounts, messages, the guestbook, newsletters,
 // blog posts, the roadmap and the changelog, and gives back a few of each. Choosing one opens its page on that item.
@@ -6,34 +9,42 @@ import { h, icon, kbd, modal } from './ui.js';
 import { api } from './api.js';
 
 const KINDS = { user: ['Users', 'users'], account: ['Accounts', 'accounts'], message: ['Messages', 'messages'], note: ['Guestbook', 'guestbook'], newsletter: ['Newsletters', 'newsletter'], post: ['Blog posts', 'blog'], roadmap: ['Roadmap', 'roadmap'], changelog: ['Changelog', 'changelog'] };
-const WAIT = 250, MIN = 2;
+const WAIT = 250, MIN = 2, RECENT = 'fmw-admin-recent', MAX_RECENT = 6;
+const KEEPS = ['post', 'newsletter', 'roadmap', 'changelog'];   // the kinds of result whose title may be kept on this computer
 let up = false;
+
+const recent = () => { try { const l = JSON.parse(localStorage.getItem(RECENT) || '[]'); return Array.isArray(l) ? l.filter((x) => x && typeof x.section === 'string').slice(0, MAX_RECENT) : []; } catch { return []; } };
+const keep = (x) => { try { localStorage.setItem(RECENT, JSON.stringify([x, ...recent().filter((y) => y.section !== x.section || (y.id || '') !== (x.id || ''))].slice(0, MAX_RECENT))); } catch { /* not kept */ } };
+/** What the search box shows as "lately". section(id): a page was opened from the box. item(result): a search result was. */
+export const remember = { section: (id) => keep({ section: id }), item: (r) => { if (KEEPS.includes(r.kind)) keep({ section: r.section, id: r.id, title: String(r.title || '').slice(0, 80), kind: r.kind }); }, clear: () => { try { localStorage.removeItem(RECENT); } catch { /* nothing kept */ } } };
 
 /** sections: every section of the console. go(id, item, press) opens one. extra: [{ title, detail, icon, run }]. */
 export function palette(sections, go, extra = []) {
   if (up) return; up = true;
   const m = modal('Search everything', 'pal');
-  const box = h('input', { type: 'search', placeholder: 'Search pages, people, messages, posts', 'aria-label': 'Search everything', autocomplete: 'off', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'pal-list', 'aria-autocomplete': 'list' });
+  const box = h('input', { type: 'search', placeholder: 'Search, or type what you want to do', 'aria-label': 'Search everything', autocomplete: 'off', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'pal-list', 'aria-autocomplete': 'list' });
   const list = h('div', { class: 'pal-list', id: 'pal-list', role: 'listbox', 'aria-label': 'Results' }), note = h('p', { class: 'pal-note', role: 'status' });
   let rows = [], at = 0, found = [], state = '', timer, turn = 0;
+  const byId = Object.fromEntries(sections.map((s) => [s.id, s]));
   const here = [
-    ...sections.map((s) => ({ group: 'Go to', title: s.title, detail: s.lede, icon: s.icon, run: () => go(s.id) })),
-    ...sections.flatMap((s) => (s.commands || []).map(([title, press]) => ({ group: 'Actions', title, detail: 'In ' + s.title, icon: 'plus', run: () => go(s.id, '', press) }))),
+    ...sections.flatMap((s) => (s.commands || []).map(([title, press, ic]) => ({ group: 'Actions', title, detail: 'In ' + s.title, icon: ic || 'plus', run: () => go(s.id, '', press) }))),
     ...extra.map((x) => ({ group: 'Actions', ...x })),
+    ...sections.map((s) => ({ group: 'Go to', title: s.title, detail: s.lede, icon: s.icon, keys: s.key ? ['g', s.key] : null, run: () => go(s.id) })),
   ];
+  const lately = () => recent().filter((x) => byId[x.section]).map((x) => ({ group: 'Opened lately', title: x.title || byId[x.section].title, detail: x.title ? (KINDS[x.kind] || [byId[x.section].title])[0] : 'Page', icon: byId[x.section].icon, run: () => go(x.section, x.id || '') }));
   const pickAt = (i) => { at = Math.max(0, Math.min(rows.length - 1, i)); rows.forEach((r, n) => r.el.setAttribute('aria-selected', String(n === at))); const r = rows[at]; if (r) { box.setAttribute('aria-activedescendant', r.el.id); r.el.scrollIntoView({ block: 'nearest' }); } else box.removeAttribute('aria-activedescendant'); };
   const run = (r) => { if (!r) return; m.close(); r.run(); };
   const draw = () => {
     const q = box.value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
     const local = here.filter((x) => words.every((w) => (x.title + ' ' + (x.group === 'Go to' ? x.detail : '')).toLowerCase().includes(w)))
       .sort((a, b) => (b.title.toLowerCase().startsWith(q) - a.title.toLowerCase().startsWith(q)));
-    const all = [...(q ? local.slice(0, 8) : local), ...found];
+    const all = [...(q ? local.slice(0, 8) : [...lately(), ...local]), ...found];
     rows = []; list.textContent = '';
     let group = '';
     for (const x of all) {
       if (x.group !== group) { group = x.group; list.append(h('h3', { role: 'presentation' }, group)); }
       const n = rows.length, el = h('div', { class: 'pal-row', role: 'option', id: 'pal-' + n, 'aria-selected': 'false', onclick: () => run(x), onmousemove: () => { if (at !== n) pickAt(n); } },
-        icon(x.icon, 18), h('div', null, h('b', null, x.title), x.detail && h('span', null, x.detail)), h('em', { 'aria-hidden': 'true' }, icon('enter', 14)));
+        icon(x.icon, 18), h('div', null, h('b', null, x.title), x.detail && h('span', null, x.detail)), x.keys && h('span', { class: 'pal-keys', 'aria-hidden': 'true' }, x.keys.map((k) => kbd(k))), h('em', { 'aria-hidden': 'true' }, icon('enter', 14)));
       rows.push({ el, run: x.run }); list.append(el);
     }
     note.className = 'pal-note' + (state === 'wait' ? ' wait' : '');
@@ -52,7 +63,7 @@ export function palette(sections, go, extra = []) {
       try {
         const d = await api('search', { q });
         if (mine !== turn) return;   // an answer to older words
-        found = (d.results || []).filter((r) => KINDS[r.kind]).map((r) => ({ group: KINDS[r.kind][0], title: r.title, detail: r.detail, icon: KINDS[r.kind][1], run: () => go(r.section, r.id) }));
+        found = (d.results || []).filter((r) => KINDS[r.kind]).map((r) => ({ group: KINDS[r.kind][0], title: r.title, detail: r.detail, icon: KINDS[r.kind][1], run: () => { remember.item(r); go(r.section, r.id); } }));
         state = 'done';
       } catch (e) { if (mine !== turn || e.message === 'signed out') return; state = 'bad'; }
       draw();
@@ -68,7 +79,7 @@ export function palette(sections, go, extra = []) {
   });
   draw();
   m.show(h('div', { class: 'pal-box' }, icon('search', 18), box, kbd('Esc')), list, note,
-    h('footer', null, h('span', null, kbd('↑'), kbd('↓'), ' to move'), h('span', null, kbd('Enter'), ' to open'), h('span', { class: 'grow' }), h('span', null, 'Pages by name. People, messages and posts by their words.')))
+    h('footer', null, h('span', null, kbd('↑'), kbd('↓'), ' to move'), h('span', null, kbd('Enter'), ' to open'), h('span', { class: 'grow' }), h('span', null, 'Pages and actions by name. People, messages and posts by their words.')))
     .then(() => { up = false; turn++; clearTimeout(timer); });
   box.focus();
 }

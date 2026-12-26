@@ -2,7 +2,7 @@
 // somewhere (the cover of a post, the body of a post, the body of a newsletter). The dialog takes a
 // picture three ways: a click (from the library, or a file), a paste, and a drop.
 import { h, button, input, field, fail, modal } from './ui.js';
-import { api } from './api.js';
+import { api, apiSend } from './api.js';
 
 export const KINDS = 'image/png,image/jpeg,image/webp,image/gif';
 const NAMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -10,13 +10,14 @@ const NAMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', '
 export const pictureIn = (data) => [...(data?.files || [])].find((f) => NAMES[f.type]) || null;
 const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 
-export async function upload(f) {
+/** Uploads one picture and gives back its address. progress(share) is told how far it is, from 0 to 1. */
+export async function upload(f, progress) {
   if (!f) throw new Error('No picture chosen.');
   if (!NAMES[f.type]) throw new Error('Only PNG, JPG, WebP and GIF pictures.');
   if (f.size > 3 * 1024 * 1024) throw new Error('The picture must be under 3 MB.');
   const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
   // a pasted picture has no name of its own
-  return (await api('upload', { name: f.name && !/^image\.\w+$/.test(f.name) ? f.name : 'pasted-picture.' + NAMES[f.type], type: f.type, data })).url;
+  return (await (progress ? (b) => apiSend('upload', b, progress) : (b) => api('upload', b))({ name: f.name && !/^image\.\w+$/.test(f.name) ? f.name : 'pasted-picture.' + NAMES[f.type], type: f.type, data })).url;
 }
 
 /** Makes `el` take a dropped or pasted picture file: got(file) runs with it. Marks el with .dropping while one hovers. */
@@ -39,8 +40,9 @@ export function choosePicture(title = 'Choose a picture', { file: first, alt: wo
   const m = modal(title, 'picker');
   const grid = h('div', { class: 'pics choose' }, h('p', { class: 'muted' }, 'Loading the pictures')), busy = h('span', { class: 'muted', role: 'status' });
   const alt = input({ placeholder: 'For example: the work log open on a phone', maxlength: 160, value: words });
-  const choose = (url) => { chosen = url; [...grid.children].forEach((b) => { const on = b.dataset.url === url; b.setAttribute?.('aria-pressed', String(on)); if (on) b.scrollIntoView?.({ block: 'nearest' }); }); };
-  const fill = (files) => { grid.textContent = ''; grid.append(...(files.length ? files.map((x) => h('button', { type: 'button', class: 'pic', 'data-url': x.url, 'aria-pressed': 'false', title: x.name, onclick: () => { choose(x.url); alt.focus(); } }, h('img', { src: x.url, alt: '', loading: 'lazy' }), h('span', null, x.name))) : [h('p', { class: 'muted' }, 'No pictures yet. Drop, paste or upload the first one.')])); };
+  let library = [];
+  const choose = (url) => { chosen = url; const known = library.find((x) => x.url === url); if (known?.alt && !alt.value.trim()) alt.value = known.alt; [...grid.children].forEach((b) => { const on = b.dataset.url === url; b.setAttribute?.('aria-pressed', String(on)); if (on) b.scrollIntoView?.({ block: 'nearest' }); }); };
+  const fill = (files) => { library = files; grid.textContent = ''; grid.append(...(files.length ? files.map((x) => h('button', { type: 'button', class: 'pic', 'data-url': x.url, 'aria-pressed': 'false', title: x.name, onclick: () => { choose(x.url); alt.focus(); } }, h('img', { src: x.url, alt: '', loading: 'lazy' }), h('span', null, x.name))) : [h('p', { class: 'muted' }, 'No pictures yet. Drop, paste or upload the first one.')])); };
   const add = async (f) => {
     busy.textContent = 'Uploading the picture';
     try { const url = await upload(f); fill((await api('media')).files); choose(url); alt.focus(); } catch (e) { fail(e); }
@@ -49,7 +51,8 @@ export function choosePicture(title = 'Choose a picture', { file: first, alt: wo
   const file = h('input', { type: 'file', accept: KINDS, hidden: '' });
   file.addEventListener('change', async () => { await add(file.files[0]); file.value = ''; });
   takesPictures(m.dlg, add);
-  const use = button('Use this picture', 'pri', () => { if (!chosen) throw new Error('Choose a picture first.'); if (!alt.value.trim()) { alt.focus(); throw new Error('Write what the picture shows.'); } m.close({ url: chosen, alt: alt.value.trim() }); });
+  const use = button('Use this picture', 'pri', () => { if (!chosen) throw new Error('Choose a picture first.'); if (!alt.value.trim()) { alt.focus(); throw new Error('Write what the picture shows.'); } const known = library.find((x) => x.url === chosen); if (known && !known.alt) api('media-alt', { url: chosen, alt: alt.value.trim() }).catch(() => {});   // the library learns the words, for next time
+    m.close({ url: chosen, alt: alt.value.trim() }); });
   alt.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); use.click(); } });
   api('media').then((d) => { if (!chosen) { fill(d.files); if (now) choose(now); } if (first) add(first); }, (e) => { grid.textContent = e.message; });
   return m.show(m.head,

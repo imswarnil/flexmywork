@@ -12,12 +12,12 @@ import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
 import { useLive, useSession } from '@/lib/session';
 
+import { Avatar } from './avatar';
 import { Icon, type IconName } from './icon';
 import { Chevron, Drop, MenuItem as DropItem, MenuLabel } from './popover';
 import { HelpButton, NotificationsButton, ThemeButton } from './shell';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
-import { initials } from './ui';
 
 export default function AppTabs() {
   const wide = useWindowDimensions().width >= 820;
@@ -83,7 +83,7 @@ function Menu({ wide, children, ...props }: TabListProps & { wide: boolean }) {
       <View style={styles.grow} />
       <Pressable accessibilityRole="link" accessibilityLabel="Your account" onPress={() => router.navigate({ pathname: '/you', params: { view: 'account' } })}>
         <ThemedView type="backgroundElement" style={[styles.account, { borderColor: theme.line }]}>
-          <View style={styles.avatar}><ThemedText type="smallBold" style={styles.avatarText}>{initials(profile.name)}</ThemedText></View>
+          <Avatar size={32} />
           <View style={styles.accountText}>
             <ThemedText type="smallBold" numberOfLines={1}>{profile.name || 'Your account'}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{guest ? 'Guest, sample data' : live ? 'Free plan' : 'Sample data'}</ThemedText>
@@ -216,8 +216,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   account: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderRadius: Spacing.three, borderWidth: 1 },
   accountText: { flex: 1, minWidth: 0 },
-  avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: Brand.teal, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff' },
   top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two + Spacing.half, paddingHorizontal: Spacing.four, borderBottomWidth: 1 },
   topNarrow: { gap: Spacing.one, paddingHorizontal: Spacing.two },
   tools: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: Spacing.one },

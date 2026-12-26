@@ -4,8 +4,11 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppTabs from '@/components/app-tabs';
+import { CleanAddress } from '@/components/clean-address';
+import { LinkKeys } from '@/components/link-keys';
 import { SignIn } from '@/components/sign-in';
 import { ConsentStrip, GuestStrip } from '@/components/strips';
+import { Welcome } from '@/components/welcome';
 import { InboxProvider } from '@/data/inbox';
 import { StoreProvider } from '@/data/store';
 import { WorkProvider } from '@/data/work';
@@ -58,7 +61,8 @@ function Gate() {
       <WorkProvider>
       <InboxProvider>
       <Counting />
-      {status === 'in' ? <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={guest ? ['top'] : []}><GuestStrip /><View style={{ flex: 1, minHeight: 0 }}><AppTabs /></View></SafeAreaView> : <SignIn />}
+      <CleanAddress /><LinkKeys />
+      {status === 'in' ? <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={guest ? ['top'] : []}><GuestStrip /><View style={{ flex: 1, minHeight: 0 }}><AppTabs /></View><Welcome /></SafeAreaView> : <SignIn />}
       <ConsentStrip />
       </InboxProvider>
       </WorkProvider>

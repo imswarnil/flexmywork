@@ -27,7 +27,14 @@
 //   GET  /app-usage     sign-ins, people active and feature use in the app, per day. Numbers only (appusage.mjs)
 //   GET  /accounts, POST /account-invite, -disable, -enable, -remove    the people who can sign in (accounts.mjs)
 //   POST /search { q }  a few results of each kind, from what the pages above already show (search.mjs)
-//   GET  /costs         this month's bill by service, against the budget (kept for 12 hours)
+//   GET  /costs         this month's bill by service, and last month's, against the budget (kept for 12 hours)
+//   GET  /overview?days=7|14|30|90   the same first screen over a chosen number of days, beside the days before them
+//   GET  /health?days=  each function's calls, errors and speed, and the site's failed requests
+//   GET  /activity      what was done in the console, newest first (activity.mjs). Actions and times only
+//   POST /person-read { email }, /people-bulk, /people-export (owner only), /people-saved   one user's history, many users at once, the list as a file, saved filters
+//   POST /campaign-audience, /campaign-report { id }, /campaign-archive { id, on }          how many would get it, what is known of one that went out, the archive
+//   POST /post-live { slug }                                            whether the live site shows a post yet
+//   POST /media-alt { url, alt }, /media-remove { url, force? }         the words of a picture, and deleting one
 //
 // This function has its own role (infra/admin-api-role-policy.json). It can send email only from our
 // domain, and cannot read anyone's work log. The parts that change things are in manage.mjs. Status codes: never 403 or 404, which CloudFront turns into a page.
@@ -49,6 +56,7 @@ import { appUsage } from "./appusage.mjs";
 import { makeSearch } from "./search.mjs";
 import * as support from "./support.mjs";
 import * as signin from "./signin.mjs";
+import * as activity from "./activity.mjs";
 
 const TABLE = process.env.TABLE_NAME || "flexmywork-newsletter";
 const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
@@ -57,6 +65,9 @@ const BUDGET = process.env.BUDGET_NAME || "flexmywork-monthly";
 const POOL = process.env.POOL_ID || "ap-south-1_UdlcFcDxy";
 const SITE_DISTRIBUTION = process.env.SITE_DISTRIBUTION || "E3NYV6QR2SS78M";
 const FUNCTIONS = ["flexmywork-subscribe", "flexmywork-admin-api"];
+const HEALTH = [["flexmywork-subscribe", "The site's API"], ["flexmywork-admin-api", "This console's API"], ["flexmywork-app-api", "The app's API"]];
+const RANGES = [7, 14, 30, 90];
+const rangeOf = (q) => (RANGES.includes(Number(q?.days)) ? Number(q.days) : 30);
 const GROUPS = ["owner", "admin"];
 const COST_HOURS = 12;   // each look at the bill costs a cent, so it is kept
 const MAX_BODY = 32 * 1024, MAX_POST = 96 * 1024, MAX_UPLOAD = 4.5 * 1024 * 1024;   // a picture travels as text, a third larger than the file
@@ -93,14 +104,14 @@ async function scanAll(input) {
 }
 
 // The list as numbers. The address is not asked for, so it cannot leak from here.
-async function people() {
+async function people(n = 30) {
   const items = await scanAll({
     TableName: TABLE,
     ProjectionExpression: "#s, topics, #g, createdAt, #src, wall, welcomeSentAt, unsubscribedAt",
-    FilterExpression: "attribute_exists(#s)",   // rows without a status are counters, not people
-    ExpressionAttributeNames: { "#s": "status", "#g": "segments", "#src": "source" },
+    FilterExpression: "attribute_exists(#s) AND NOT begins_with(email, :h)",   // rows without a status are counters, and a key that starts with # is a post or a setting: neither is a person
+    ExpressionAttributeNames: { "#s": "status", "#g": "segments", "#src": "source" }, ExpressionAttributeValues: { ":h": "#" },
   });
-  const out = { active: 0, unsubscribed: 0, welcomed: 0, notes: 0, byTopic: {}, bySegment: {}, bySource: {}, days: [] };
+  const out = { active: 0, unsubscribed: 0, welcomed: 0, notes: 0, byTopic: {}, bySegment: {}, bySource: {}, days: [], lastWelcomeAt: null };
   const joined = {}, left = {};
   for (const p of items) {
     if (p.status === "active") {
@@ -108,35 +119,73 @@ async function people() {
       for (const t of p.topics || ALL_TOPICS) tally(out.byTopic, t);
       for (const g of p.segments || []) tally(out.bySegment, g);
     } else out.unsubscribed += 1;
-    if (p.welcomeSentAt) out.welcomed += 1;
+    if (p.welcomeSentAt) { out.welcomed += 1; if (String(p.welcomeSentAt) > String(out.lastWelcomeAt || "") && /^\d{4}-/.test(p.welcomeSentAt)) out.lastWelcomeAt = p.welcomeSentAt; }
     if (p.wall) out.notes += 1;
     tally(out.bySource, p.source || "landing");
     tally(joined, String(p.createdAt || "").slice(0, 10));
     tally(left, String(p.unsubscribedAt || "").slice(0, 10));
   }
-  for (let i = 29; i >= 0; i--) { const d = day(Date.now() - i * 86400000); out.days.push({ day: d, joined: joined[d] || 0, left: left[d] || 0 }); }
+  for (let i = n - 1; i >= 0; i--) { const d = day(Date.now() - i * 86400000); out.days.push({ day: d, joined: joined[d] || 0, left: left[d] || 0 }); }
+  // the same number of days just before, as two totals to compare with
+  out.before = { joined: 0, left: 0 };
+  for (let i = 2 * n - 1; i >= n; i--) { const d = day(Date.now() - i * 86400000); out.before.joined += joined[d] || 0; out.before.left += left[d] || 0; }
   out.topics = ALL_TOPICS.map((id) => ({ id, name: TOPICS[id]?.label || id, people: out.byTopic[id] || 0 }));
   delete out.byTopic;
   return out;
 }
 
-async function overview() {
+// What waits for the owner, as counts. A part that could not be read is null, and the page leaves it out.
+async function needs(messages, threads, content) {
+  const [campaigns, posts, site] = await Promise.all([soft("campaigns", manage.campaignRows), soft("posts", blog.postRows), soft("site posts", blog.siteRows)]);
+  const files = site && new Set(site.filter((p) => p.from === "file").map((p) => p.slug));
+  const drafts = soft0(() => JSON.parse(content.drafts || "[]").length);
+  return {
+    messages: messages ? messages.filter((m) => m.status === "new").length : null,
+    support: threads ? threads.filter((t) => t.status === "open").length : null,
+    newsletterDrafts: campaigns ? campaigns.filter((c) => (!c.state || c.state === "draft") && c.archived !== true).length : null,
+    stoppedSends: campaigns ? campaigns.filter((c) => c.state === "sending").length : null,
+    failedSends: campaigns ? campaigns.filter((c) => c.state === "sent" && (c.failed || 0) > 0 && c.archived !== true && Date.now() - new Date(c.sentAt || 0).getTime() < 30 * 86400000).length : null,
+    postDrafts: posts ? posts.filter((p) => p.status === "draft").length : null,
+    fileWins: posts && files ? posts.filter((p) => files.has(p.slug)).length : null,
+    changelogDrafts: drafts,
+  };
+}
+const soft0 = (fn) => { try { return fn(); } catch { return null; } };
+// What happened in the last 24 hours, newest first: what came in, and what was done in the console.
+// A line says what kind of thing it was. No name, address or words from anyone.
+function feedOf(messages, notes, threads, acts) {
+  const edge = new Date(Date.now() - 86400000).toISOString(), recent = (t) => typeof t === "string" && t >= edge;
+  return [
+    ...(messages || []).filter((m) => recent(m.createdAt)).map((m) => ({ at: m.createdAt, kind: "message", text: "A message came in", section: "messages", id: m.id })),
+    ...(notes || []).filter((n) => recent(n.noteAt)).map((n) => ({ at: n.noteAt, kind: "guestbook", text: "A note was written in the guestbook", section: "guestbook" })),
+    ...(threads || []).filter((t) => recent(t.lastAt) && t.lastFrom === "person").map((t) => ({ at: t.lastAt, kind: "support", text: "Someone wrote from inside the app", section: "support", id: t.id })),
+    ...(acts || []).filter((a) => recent(a.at)).map((a) => ({ at: a.at, kind: a.kind, text: a.action, n: a.n, own: true })),
+  ].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 40);
+}
+
+async function overview(q) {
+  const n = rangeOf(q);
   const minute = (ms) => `#live#${new Date(ms).toISOString().slice(0, 16)}`;
-  const [stats, now, before, votes, list, messages, settings, src, content, threads] = await Promise.all([
+  const [stats, now, before, votes, list, messages, settings, src, content, threads, wall, acts] = await Promise.all([
     row("#stats"), row(minute(Date.now())), row(minute(Date.now() - 60000)), row("#votes"),
-    soft("people", people), soft("messages", readMessages), row("#settings"), row(`#src#${day(Date.now()).slice(0, 7)}`), row("#content"), soft("support", support.threadRows),
+    soft("people", () => people(n)), soft("messages", readMessages), row("#settings"), row(`#src#${day(Date.now()).slice(0, 7)}`), row("#content"), soft("support", support.threadRows),
+    soft("wall", wallRows), soft("activity", activity.activityRows),
   ]);
-  // visits and sign-ups per day, from the counters the public API keeps
-  const dates = Array.from({ length: 30 }, (_, i) => day(Date.now() - (29 - i) * 86400000));
-  const trend = (await Promise.all(dates.map((d) => row(`#day#${d}`)))).map((r, i) => ({ day: dates[i], visits: r.visits || 0, signups: r.signups || 0 }));
-  const notes = await soft("wall", async () => (await wallRows()).slice(0, 4).map((n) => ({ message: n.message, createdAt: n.noteAt })));
+  // visits and sign-ups per day, from the counters the public API keeps: the chosen days, and the same number before them
+  const dates = Array.from({ length: 2 * n }, (_, i) => day(Date.now() - (2 * n - 1 - i) * 86400000));
+  const counted = (await Promise.all(dates.map((d) => row(`#day#${d}`)))).map((r, i) => ({ day: dates[i], visits: r.visits || 0, signups: r.signups || 0 }));
+  const trend = counted.slice(n), sum = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
   const cards = content.board ? JSON.parse(content.board).roadmap.map((c) => c.id) : VOTE_IDS;
   const { email: _key, ...sources } = src;
   return json(200, {
-    ok: true,
+    ok: true, range: n,
     visits: stats.visits || 0, signups: stats.signups || 0, live: Math.max(now.n || 0, before.n || 0),
     list: list && { active: list.active, unsubscribed: list.unsubscribed, days: list.days },
-    trend, notes, wallCount: list ? list.notes : null,
+    trend, notes: wall && wall.slice(0, 4).map((x) => ({ message: x.message, createdAt: x.noteAt })), wallCount: list ? list.notes : null,
+    // the days before the chosen ones, as totals, so each number can say whether it went up or down
+    before: { visits: sum(counted.slice(0, n), "visits"), signups: sum(counted.slice(0, n), "signups"), joined: list ? list.before.joined : null, left: list ? list.before.left : null },
+    today: trend[trend.length - 1] || { visits: 0, signups: 0 },
+    needs: await needs(messages, threads, content), feed: feedOf(messages, wall, threads, acts),
     latestMessages: messages ? messages.slice(0, 4).map((m) => ({ name: m.name, topic: m.topic, status: m.status, createdAt: m.createdAt, message: String(m.message || "").slice(0, 140) })) : null,
     newMessages: messages ? messages.filter((m) => m.status === "new").length : null,
     // the support inbox as numbers: how many wait to be opened, and how many wait for an answer
@@ -147,20 +196,73 @@ async function overview() {
   });
 }
 
+// ---- Health: is each function answering, and how fast ----
+// Calls, errors, throttles and speed come from the numbers AWS keeps for every function. `state` is ours:
+// quiet (no calls), ok (none failed), watch (under one in a hundred failed) or bad. When a function was
+// last published is not shown: reading that would also let this function read the other functions' secrets.
+async function health(q) {
+  const n = rangeOf(q), end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - n * 86400000);
+  const m = (id, ns, name, dims, stat) => ({ Id: id, MetricStat: { Metric: { Namespace: ns, MetricName: name, Dimensions: Object.entries(dims).map(([Name, Value]) => ({ Name, Value })) }, Period: 86400, Stat: stat }, ReturnData: true });
+  const read = async (client, queries) => {
+    const out = await client.send(new GetMetricDataCommand({ StartTime: start, EndTime: end, MetricDataQueries: queries, ScanBy: "TimestampAscending" }));
+    return Object.fromEntries((out.MetricDataResults || []).map((r) => [r.Id, (r.Timestamps || []).map((t, i) => ({ day: day(new Date(t).getTime()), n: r.Values[i] }))]));
+  };
+  const total = (l) => (l || []).reduce((a, p) => a + (p.n || 0), 0);
+  const [fn, cdn] = await Promise.all([
+    soft("health functions", () => read(watch, HEALTH.flatMap(([f], i) => [m(`c${i}`, "AWS/Lambda", "Invocations", { FunctionName: f }, "Sum"), m(`e${i}`, "AWS/Lambda", "Errors", { FunctionName: f }, "Sum"), m(`t${i}`, "AWS/Lambda", "Throttles", { FunctionName: f }, "Sum"),
+      m(`d${i}`, "AWS/Lambda", "Duration", { FunctionName: f }, "Average"), m(`p${i}`, "AWS/Lambda", "Duration", { FunctionName: f }, "p95")]))),
+    soft("health site", () => read(watchGlobal, [m("req", "AWS/CloudFront", "Requests", { DistributionId: SITE_DISTRIBUTION, Region: "Global" }, "Sum"), m("s5", "AWS/CloudFront", "5xxErrorRate", { DistributionId: SITE_DISTRIBUTION, Region: "Global" }, "Average"), m("s4", "AWS/CloudFront", "4xxErrorRate", { DistributionId: SITE_DISTRIBUTION, Region: "Global" }, "Average")])),
+  ]);
+  const functions = fn && HEALTH.map(([name, label], i) => {
+    const calls = total(fn[`c${i}`]), errors = total(fn[`e${i}`]), byDay = Object.fromEntries((fn[`c${i}`] || []).map((p) => [p.day, p.n]));
+    // the average over the days, each day weighing as much as its calls
+    const weight = (fn[`d${i}`] || []).reduce((a, p) => a + (byDay[p.day] || 0), 0);
+    const ms = weight ? (fn[`d${i}`] || []).reduce((a, p) => a + p.n * (byDay[p.day] || 0), 0) / weight : null;
+    return { name, label, calls, errors, throttles: total(fn[`t${i}`]), ms: ms === null ? null : Math.round(ms), slowMs: (fn[`p${i}`] || []).length ? Math.round(Math.max(...fn[`p${i}`].map((p) => p.n))) : null,
+      errorsPerDay: fn[`e${i}`] || [], state: !calls ? "quiet" : !errors ? "ok" : errors / calls < 0.01 ? "watch" : "bad" };
+  });
+  // a share of requests per day is averaged the same way: by how many requests that day had
+  const share = (id) => { const byDay = Object.fromEntries((cdn.req || []).map((p) => [p.day, p.n])), w = (cdn[id] || []).reduce((a, p) => a + (byDay[p.day] || 0), 0); return w ? (cdn[id] || []).reduce((a, p) => a + p.n * (byDay[p.day] || 0), 0) / w : 0; };
+  return json(200, { ok: true, days: n, functions, site: cdn && { requests: total(cdn.req), failed5: share("s5"), failed4: share("s4") }, checkedAt: new Date().toISOString() });
+}
+/** The email service's own numbers for one whole day: everything we sent that day, not one newsletter. */
+async function mailDay(d) {
+  const start = new Date(`${d}T00:00:00.000Z`), end = new Date(start.getTime() + 86400000), names = ["Send", "Delivery", "Bounce", "Complaint"];
+  const out = await watch.send(new GetMetricDataCommand({ StartTime: start, EndTime: end, MetricDataQueries: names.map((n) => ({ Id: n.toLowerCase(), MetricStat: { Metric: { Namespace: "AWS/SES", MetricName: n }, Period: 86400, Stat: "Sum" }, ReturnData: true })) }));
+  const by = Object.fromEntries((out.MetricDataResults || []).map((r) => [r.Id, (r.Values || []).reduce((a, v) => a + v, 0)]));
+  return Object.fromEntries(names.map((n) => [n.toLowerCase(), by[n.toLowerCase()] || 0]));
+}
+
 // ---- Email: the switches, and what sends what ----
 const SWITCHES = ["emails", "welcome", "contactNotice"];
-const journeys = (s) => [
-  { key: "welcome", name: "Welcome email", trigger: "Someone joins the list", to: "The person who joined", stop: true, on: s.welcomeOff !== true },
-  { key: "contactNotice", name: "Contact notice", trigger: "Someone sends the contact form or an idea", to: "You", stop: true, on: s.contactNoticeOff !== true },
-  { key: "update", name: "Product update", trigger: "You send it by hand: node scripts/newsletter.mjs send update --yes", to: "Everyone active who chose that topic", stop: false, on: true, note: "Stops with the main switch." },
-  { key: "signinCode", name: "Sign-in code", trigger: "Someone signs in", to: "The person signing in", stop: false, on: true, note: "Sent by the sign-in service. It cannot be stopped here, or nobody could sign in." },
+// `stops`: what no longer happens while the switch is off. `last`: when one last went out, and what that time is
+// (null where nothing records it). `template`: the email a test can be sent of.
+const journeys = (s, last = {}) => [
+  { key: "welcome", name: "Welcome email", trigger: "Someone joins the list", to: "The person who joined", stop: true, on: s.welcomeOff !== true, template: "welcome",
+    stops: "New people still join the list. They get no welcome email, and none is sent later for the days it was off.", last: last.welcome || null, lastIs: "The last welcome email we sent." },
+  { key: "contactNotice", name: "Contact notice", trigger: "Someone sends the contact form or an idea", to: "You", stop: true, on: s.contactNoticeOff !== true,
+    stops: "Messages are still kept and show under Messages. You get no email telling you one came in.", last: last.message || null, lastIs: "When the last message came in. The notice itself is not recorded." },
+  { key: "newsletter", name: "Newsletter", trigger: "You write it under Newsletter and press Send", to: "Everyone active who chose the topic, narrowed by the labels you pick", stop: false, on: true,
+    note: "Stops with the main switch.", last: last.newsletter || null, lastIs: "The last newsletter sent from the console." },
+  { key: "reply", name: "Reply to a message", trigger: "You answer a message under Messages", to: "The person who wrote", stop: false, on: true, template: "reply",
+    note: "Always on: it only goes out when you press Send.", last: last.reply || null, lastIs: "Your last answer." },
+  { key: "update", name: "Product update", trigger: "You send it by hand: node scripts/newsletter.mjs send update --yes", to: "Everyone active who chose that topic", stop: false, on: true, note: "Stops with the main switch.", template: "update",
+    last: null, lastIs: "Not recorded: it is sent from a script, not from here." },
+  { key: "signinCode", name: "Sign-in code", trigger: "Someone signs in", to: "The person signing in", stop: false, on: true, note: "Sent by the sign-in service. It cannot be stopped here, or nobody could sign in.",
+    last: null, lastIs: "Not recorded: the sign-in service does not tell us." },
 ];
-async function emailRead() {
-  const [settings, today, account] = await Promise.all([
-    row("#settings"), row(`#welcome#${day(Date.now())}`),
+const newest = (list) => list.reduce((a, t) => (typeof t === "string" && t > a ? t : a), "") || null;
+async function lastSent() {
+  const [list, messages, campaigns] = await Promise.all([soft("people", people), soft("messages", readMessages), soft("campaigns", manage.campaignRows)]);
+  return { welcome: list ? list.lastWelcomeAt : null, message: messages ? newest(messages.map((m) => m.createdAt)) : null,
+    reply: messages ? newest(messages.flatMap((m) => (m.replies || []).map((r) => r.at))) : null, newsletter: campaigns ? newest(campaigns.filter((c) => c.state === "sent" || c.state === "sending").map((c) => c.sentAt)) : null };
+}
+async function emailRead(q) {
+  const [settings, today, last, account] = await Promise.all([
+    row("#settings"), row(`#welcome#${day(Date.now())}`), lastSent(),
     soft("ses", async () => { const a = await ses.send(new GetAccountCommand({})); return { max: a.SendQuota?.Max24HourSend ?? 0, sent: a.SendQuota?.SentLast24Hours ?? 0, perSecond: a.SendQuota?.MaxSendRate ?? 0, sandbox: a.ProductionAccessEnabled === false, enabled: a.SendingEnabled !== false }; }),
   ]);
-  const end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - 30 * 86400000);
+  const n = rangeOf(q), end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - n * 86400000);
   const sending = await soft("ses metrics", async () => {
     const names = ["Send", "Delivery", "Bounce", "Complaint", "Reject"];
     const out = await watch.send(new GetMetricDataCommand({ StartTime: start, EndTime: end, ScanBy: "TimestampAscending",
@@ -168,7 +270,7 @@ async function emailRead() {
     const by = Object.fromEntries((out.MetricDataResults || []).map((r) => [r.Id, r]));
     return { ...Object.fromEntries(names.map((n) => [n.toLowerCase(), (by[n.toLowerCase()]?.Values || []).reduce((a, v) => a + v, 0)])), perDay: (by.send?.Timestamps || []).map((t, i) => ({ day: day(new Date(t).getTime()), n: by.send.Values[i] })) };
   });
-  return json(200, { ok: true, sending, on: settings.emailsOff !== true, changedAt: settings.updatedAt || null, journeys: journeys(settings), welcomeToday: today.n || 0, account });
+  return json(200, { ok: true, days: n, sending, on: settings.emailsOff !== true, changedAt: settings.updatedAt || null, journeys: journeys(settings, last), welcomeToday: today.n || 0, account });
 }
 async function emailWrite(body) {
   if (!SWITCHES.includes(body.key) || typeof body.on !== "boolean") return json(400, { ok: false, error: "Unknown switch." });
@@ -226,8 +328,8 @@ const search = makeSearch({
 });
 
 // ---- Usage: the last 30 days, a number per day ----
-async function usage() {
-  const end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - 30 * 86400000);
+async function usage(q) {
+  const n = rangeOf(q), end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - n * 86400000);
   const metric = (id, ns, name, dims) => ({ Id: id, MetricStat: { Metric: { Namespace: ns, MetricName: name, Dimensions: Object.entries(dims).map(([Name, Value]) => ({ Name, Value })) }, Period: 86400, Stat: "Sum" }, ReturnData: true });
   const series = async (client, queries) => {
     const out = await client.send(new GetMetricDataCommand({ StartTime: start, EndTime: end, MetricDataQueries: queries, ScanBy: "TimestampAscending" }));
@@ -243,7 +345,7 @@ async function usage() {
   ]);
   const gifs = await soft("gifs", async () => ((await row(`#gifs#${day(Date.now())}`)) || {}).n || 0);
   return json(200, { gifs,
-    ok: true, days: 30,
+    ok: true, days: n,
     functions: fn && FUNCTIONS.map((name, i) => ({ name, calls: total(fn[`calls${i}`]), errors: total(fn[`errors${i}`]), perDay: fn[`calls${i}`] || [] })),
     site: cdn && { requests: total(cdn.requests), bytes: total(cdn.bytes), perDay: cdn.requests || [] },
     tables, accounts: users, email: mail,
@@ -259,17 +361,21 @@ async function costs() {
   const period = { Start: day(monthStart.getTime()), End: tomorrow };
   const amount = (g) => Number(g?.Metrics?.UnblendedCost?.Amount || 0);
   const notCredits = { Not: { Dimensions: { Key: "RECORD_TYPE", Values: ["Credit", "Refund"] } } };
-  const [byService, byKind, forecast, budget] = await Promise.all([
+  const lastStart = day(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), services = (groups) => (groups || []).map((g) => ({ service: g.Keys[0], cost: amount(g) })).filter((x) => x.cost > 0.00005).sort((a, b) => b.cost - a.cost);
+  const [byService, byKind, forecast, budget, lastMonth] = await Promise.all([
     soft("cost by service", async () => ((await bill.send(new GetCostAndUsageCommand({ TimePeriod: period, Granularity: "MONTHLY", Metrics: ["UnblendedCost"], GroupBy: [{ Type: "DIMENSION", Key: "SERVICE" }], Filter: notCredits }))).ResultsByTime?.[0]?.Groups || [])
       .map((g) => ({ service: g.Keys[0], cost: amount(g) })).filter((s) => s.cost > 0.00005).sort((a, b) => b.cost - a.cost)),
     soft("cost by kind", async () => Object.fromEntries(((await bill.send(new GetCostAndUsageCommand({ TimePeriod: period, Granularity: "MONTHLY", Metrics: ["UnblendedCost"], GroupBy: [{ Type: "DIMENSION", Key: "RECORD_TYPE" }] }))).ResultsByTime?.[0]?.Groups || []).map((g) => [g.Keys[0], amount(g)]))),
     // a forecast needs some days of history and some days left in the month; without them there is none
     soft("forecast", async () => tomorrow < nextMonth ? Number((await bill.send(new GetCostForecastCommand({ TimePeriod: { Start: tomorrow, End: nextMonth }, Granularity: "MONTHLY", Metric: "UNBLENDED_COST" }))).Total?.Amount || 0) : 0),
     soft("budget", async () => { const b = (await budgets.send(new DescribeBudgetCommand({ AccountId: ACCOUNT, BudgetName: BUDGET }))).Budget; return { limit: Number(b?.BudgetLimit?.Amount || 0), currency: b?.BudgetLimit?.Unit || "USD" }; }),
+    // the whole month before, by service, to set beside this one
+    soft("cost last month", async () => services((await bill.send(new GetCostAndUsageCommand({ TimePeriod: { Start: lastStart, End: period.Start }, Granularity: "MONTHLY", Metrics: ["UnblendedCost"], GroupBy: [{ Type: "DIMENSION", Key: "SERVICE" }], Filter: notCredits }))).ResultsByTime?.[0]?.Groups)),
   ]);
   const used = byService ? byService.reduce((a, s) => a + s.cost, 0) : null;
   const credits = byKind ? -((byKind.Credit || 0) + (byKind.Refund || 0)) : null;
-  const data = { month: period.Start.slice(0, 7), used, credits, toPay: used === null || credits === null ? null : Math.max(0, used - credits), forecast: forecast === null || used === null ? null : used + forecast, budget, byService };
+  const data = { month: period.Start.slice(0, 7), used, credits, toPay: used === null || credits === null ? null : Math.max(0, used - credits), forecast: forecast === null || used === null ? null : used + forecast, budget, byService,
+    last: lastMonth && { month: lastStart.slice(0, 7), used: lastMonth.reduce((a, x) => a + x.cost, 0), byService: lastMonth }, dayOfMonth: now.getUTCDate(), daysInMonth: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate() };
   const at = new Date().toISOString();
   if (byService) await soft("keep costs", () => db.send(new UpdateCommand({ TableName: TABLE, Key: { email: "#admin#costs" }, UpdateExpression: "SET #d = :d, #a = :a", ExpressionAttributeNames: { "#d": "data", "#a": "at" }, ExpressionAttributeValues: { ":d": JSON.stringify(data), ":a": at } })));
   return json(200, { ok: true, ...data, asOf: at });
@@ -288,12 +394,15 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
 
   try {
     if (method === "GET") {
-      if (route === "overview") return await overview();
+      const q = event?.queryStringParameters || {};
+      if (route === "overview") return await overview(q);
+      if (route === "health") return await health(q);
+      if (route === "activity") return await activity.activityList();
       if (route === "newsletter") return json(200, { ok: true, ...(await people()) });
-      if (route === "email") return await emailRead();
+      if (route === "email") return await emailRead(q);
       if (route === "messages") return json(200, { ok: true, messages: await readMessages() });
       if (route === "wall") return json(200, { ok: true, notes: (await wallRows()).map((n) => ({ id: noteId(n.email), message: n.message, gif: n.gif || undefined, createdAt: n.noteAt })) });
-      if (route === "usage") return await usage();
+      if (route === "usage") return await usage(q);
       if (route === "people") return await manage.peopleList();
       if (route === "campaigns") return await manage.campaignList();
       if (route === "content") return await manage.contentRead();
@@ -303,7 +412,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "accounts") return await accounts.accountList(who);
       if (route === "support") return await support.supportList();
       if (route === "signin-email") return await signin.signinRead();
-      if (route === "app-usage") return await appUsage();
+      if (route === "app-usage") return await appUsage(q);
       if (route === "costs") return await costs();
       return json(400, { ok: false, error: "Unknown route." });
     }
@@ -315,21 +424,25 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
     } catch { return json(400, { ok: false, error: "Invalid request." }); }
     if (route === "search") return await search(body);
-    if (route === "message-preview" || route === "template-preview" || route === "post-preview" || route === "campaign-preview") return await { "message-preview": manage.messagePreview, "template-preview": manage.templatePreview, "post-preview": blog.postPreview, "campaign-preview": manage.campaignPreview }[route](body);   // a look changes nothing: not logged, and the search keeps what it read
+    // a look changes nothing: not logged, and the search keeps what it read
+    const look = { "message-preview": manage.messagePreview, "template-preview": manage.templatePreview, "post-preview": blog.postPreview, "campaign-preview": manage.campaignPreview,
+      "person-read": manage.personRead, "campaign-audience": manage.campaignAudience, "campaign-report": (b) => manage.campaignReport(b, { mailDay }), "post-live": blog.postLive }[route];
+    if (look) return await look(body);
     console.log("admin change", route);   // what was changed, never by whom or with what
     search.forget();
-    if (route === "email") return await emailWrite(body);
-    if (route === "message") return await messageWrite(body);
-    if (route === "wall-remove") return await wallRemove(body);
-    const change = { person: manage.personWrite, "person-remove": manage.personRemove, campaign: manage.campaignWrite, "campaign-preview": manage.campaignPreview,
+    const change = { email: emailWrite, message: messageWrite, "wall-remove": wallRemove,
+      "people-bulk": manage.peopleBulk, "people-export": manage.peopleExport, "people-saved": manage.peopleSaved, "campaign-archive": manage.campaignArchive, "media-alt": manage.mediaAlt, "media-remove": manage.mediaRemove, person: manage.personWrite, "person-remove": manage.personRemove, campaign: manage.campaignWrite, "campaign-preview": manage.campaignPreview,
       "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,
       "message-reply": manage.messageReply, "message-preview": manage.messagePreview, "signin-email": signin.signinWrite, "signin-email-test": signin.signinTest, content: manage.contentWrite, upload: manage.mediaUpload,
       template: manage.templateWrite, "template-preview": manage.templatePreview, "template-test": manage.templateTest,
       "post-import": blog.postImport, "support-thread": support.supportThread, "support-reply": support.supportReply, "support-close": support.supportClose,
       "post-read": blog.postRead, post: blog.postWrite, "post-preview": blog.postPreview, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild,
       "account-invite": accounts.accountInvite, "account-disable": accounts.accountDisable, "account-enable": accounts.accountEnable, "account-remove": accounts.accountRemove }[route];
-    if (change) return await change(body, who);
-    return json(400, { ok: false, error: "Unknown route." });
+    if (!change) return json(400, { ok: false, error: "Unknown route." });
+    const out = await change(body, who);
+    // a change that worked gets one line in the activity log: what kind of thing, and when
+    if (out?.statusCode === 200 && route !== "post-read" && route !== "support-thread") { let result = {}; try { result = JSON.parse(out.body); } catch { /* no line needs it */ } await activity.record(route, body, result); }
+    return out;
   } catch (err) {
     console.error("admin error", route, err?.name || "error");
     return json(500, { ok: false, error: "That did not work. Try again." });

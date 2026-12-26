@@ -4,13 +4,16 @@
 import { bump } from "./store.mjs";
 import { today } from "./store.mjs";
 
-const line = (dimensions, name, values) => console.log(JSON.stringify({
-  _aws: { Timestamp: Date.now(), CloudWatchMetrics: [{ Namespace: "Flexmywork/App", Dimensions: [dimensions], Metrics: [{ Name: name, Unit: "Count" }] }] },
-  ...values, [name]: 1,
+const line = (dimensions, name, values, amount = 1, unit = "Count") => console.log(JSON.stringify({
+  _aws: { Timestamp: Date.now(), CloudWatchMetrics: [{ Namespace: "Flexmywork/App", Dimensions: [dimensions], Metrics: [{ Name: name, Unit: unit }] }] },
+  ...values, [name]: amount,
 }));
 
 /** One successful call of a route. */
 export const called = (route) => line(["Route"], "Calls", { Route: route });
+
+/** One more of something that is not a route: a file made ready (by its kind), a question that found nothing. `by` holds fixed words only. */
+export const measure = (name, by = {}, amount = 1, unit = "Count") => line(Object.keys(by), name, by, amount, unit);
 
 const seen = new Map();   // person -> the day we last counted them, while this function stays warm
 /** Counts a person once per UTC day. The first call of the day is known by a row of their own that deletes itself. */

@@ -2,7 +2,7 @@
 // the service fast for everyone else. Later these move to a LIMITS row per plan (docs/architecture.md).
 export const LIMITS = {
   bodyBytes: 16 * 1024,     // one request
-  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024 },   // the two routes that carry a page of text
+  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "resume-doc": 256 * 1024 },   // the routes that carry a page of text, or a resume document
   entryText: 2000,          // characters in one entry
   tags: 10, tagLength: 32,
   links: 5, linkLength: 300,
@@ -77,4 +77,27 @@ export const LIMITS = {
   supportText: 4000,
   supportPerDay: 20,
   supportPage: 200,         // the newest messages given back
+
+  resumeDocs: 20,           // resume documents one person may keep
+  resumeDocBytes: 200 * 1024,   // one document, as JSON
+  resumeDocDepth: 12, resumeDocNodes: 20000, resumeDocKey: 100,
+  resumeDocSavesPerDay: 1000,
+
+  files: 300,               // files one person may keep, pending ones counted
+  fileBytes: 200 * 1024 * 1024,   // and their size in all
+  fileBytesFor: { "project-image": 5 * 1024 * 1024, avatar: 2 * 1024 * 1024, document: 10 * 1024 * 1024 },
+  fileName: 120,
+  fileStartsPerDay: 100,
+  fileUrlSeconds: 300,      // how long a signed address works; the narrowed sign-in behind it lives at least this much longer
+  filePendingMs: 60 * 60 * 1000,   // an upload asked for and never confirmed is removed after this
+  fileMs: 5000,             // one look at, or removal of, a stored object
+
+  projectRole: 100, projectSummary: 300, projectHighlights: 12, projectHighlight: 300, projectOutcome: 1000,
+  projectLinks: 8, projectLinkLabel: 40, projectImages: 12, projectCaption: 200, projectTeam: 10000,
+  projectLatest: 5,         // entries given back with one project
+
+  askQuotes: 30,
+  askFollowUps: 5,
+
+  goals: 30, goalTitle: 120, goalWhy: 1000, goalSteps: 20, goalStep: 200, goalSkills: 10,
 };

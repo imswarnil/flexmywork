@@ -2,7 +2,7 @@
 // on flexmywork.com/blog after the site rebuilds, which the button on the list page starts. The list also
 // shows the posts that are files in the repository: one press moves such a post into the console, with its
 // pictures. Until its file is deleted from the repository the file wins on the site, and the list says so.
-import { h, icon, when, day, today, datePick, pill, chip, card, button, link, confirm, sure, modal, copy, input, area, field, counter, say, dataTable } from '../ui.js';
+import { h, icon, when, day, today, datePick, pill, chip, card, button, link, confirm, sure, modal, copy, input, area, field, counter, say, dataTable, later } from '../ui.js';
 import { api } from '../api.js';
 import { open, paint, actions } from '../shell.js';
 import { choosePicture, takesPictures } from '../picture.js';
@@ -39,13 +39,50 @@ function coverControl(start, changed) {
   takesPictures(el, pick);
   return { el, get: () => v, focus: () => alt.focus() };
 }
+// How the post reads to a search engine and when it is shared: the checks, and a sketch of both.
+// get() gives { title, description, slug, cover, coverAlt, date }. draw() is called when any of them changes.
+const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+function seoPanel(get) {
+  const list = h('ul', { class: 'seo-checks' }), search = h('div', { class: 'seo-search' }), share = h('div', { class: 'seo-share' });
+  const draw = () => {
+    const m = get(), t = m.title.length, n = m.description.length, s = m.slug.length;
+    const checks = [
+      [t >= 20 && t <= 60, t < 3 ? 'The title is missing.' : t > 60 ? `The title has ${t} characters. Search results cut it at about 60.` : t < 20 ? `The title is short (${t} characters). Say what the post is about.` : `The title fits: ${t} characters.`],
+      [n >= 110 && n <= 165, n < 60 ? `The description needs at least 60 characters. It has ${n}.` : n > 165 ? `The description has ${n} characters. 165 is the most.` : n < 110 ? `The description is allowed, but short (${n}). Around 150 fills the space search results give it.` : `The description fits: ${n} characters.`],
+      [s >= 3 && s <= 60 && m.slug.split('-').length <= 8, s < 3 ? 'The address is missing.' : s > 60 || m.slug.split('-').length > 8 ? 'The address is long. A few plain words read better and survive being shared.' : 'The address is short and plain.'],
+      [!!m.cover, m.cover ? 'It has a cover, so it is shared with a picture.' : 'No cover. When shared it shows the site\'s own picture.'],
+      [!m.cover || m.coverAlt.length >= 5, !m.cover ? 'No cover, so no words for it are needed.' : m.coverAlt.length >= 5 ? 'The cover has words for people who cannot see it.' : 'The cover needs a few words saying what it shows.'],
+    ];
+    list.textContent = ''; list.append(...checks.map(([ok, text]) => h('li', { class: ok ? 'ok' : 'todo' }, icon(ok ? 'check' : 'warn', 14), text)));
+    search.textContent = ''; search.append(h('small', null, 'flexmywork.com › blog › ' + (m.slug || '...')), h('b', null, cut(m.title || 'Title of the post', 60)), h('p', null, h('span', null, day(m.date) + ' · '), cut(m.description || 'The description shows here, under the title.', 160)));
+    share.textContent = ''; share.append(m.cover ? h('img', { src: m.cover, alt: '' }) : h('i', null, icon('pictures', 22), 'The site\'s own picture'), h('div', null, h('small', null, 'flexmywork.com'), h('b', null, cut(m.title || 'Title of the post', 70)), h('p', null, cut(m.description || '', 110))));
+    return checks.filter((c) => !c[0]).length;
+  };
+  const el = h('div', { class: 'seo' }, h('div', null, h('h3', null, 'Checks'), list), h('div', null, h('h3', null, 'In search results'), search, h('h3', null, 'When shared'), share,
+    h('p', { class: 'muted' }, 'A sketch from these words. Each search engine and app draws its own, and may choose other words from the post.')));
+  return { el, draw };
+}
+// Is a published post on the live site yet? Read from the site's own list of posts.
+function liveLine(slug) {
+  const box = h('div', { class: 'card note live-line' });
+  const read = (fresh) => { box.textContent = ''; box.append(later(() => api('post-live', { slug, ...(fresh ? { fresh: true } : {}) }), (r) => {
+    const url = r.url, again = button('Check again', 'quiet sm', () => read(true), 'refresh');
+    if (!r.known) return h('div', { class: 'bar' }, icon('warn', 16), h('span', { class: 'grow' }, 'The live site did not answer just now, so we cannot say whether it shows this post.'), again);
+    if (r.live && r.from === 'file') return h('div', { class: 'bar' }, icon('warn', 16), h('span', { class: 'grow' }, 'The site shows this address from a file in the repository, not from here. ', WINS), link('Open it', url, 'quiet sm'));
+    return r.live ? h('div', { class: 'bar' }, icon('check', 16), h('span', { class: 'grow' }, 'On the site: ', h('a', { href: url, target: '_blank', rel: 'noopener' }, url.replace('https://', ''))), button('Copy the link', 'quiet sm', () => copy(url, 'Link'), 'copy'), link('Open it', url, 'sm'))
+      : h('div', { class: 'bar' }, icon('clock', 16), h('span', { class: 'grow' }, `Published here, not on the site yet. It appears at ${url.replace('https://', '')} after the site rebuilds, which takes a few minutes.`), again);
+  }, 'Asking the live site')); };
+  read(false);
+  return box;
+}
 const tagList = (d) => h('datalist', { id: 'tags' }, [...new Set([...d.posts, ...(d.sitePosts || [])].map((p) => p.tag).filter(Boolean))].map((t) => h('option', { value: t })));
 
 function list(d, item) {
   const r = d.rebuild || {}, mine = new Set(d.posts.map((p) => p.slug));
   const files = (d.sitePosts || []).filter((p) => p.from === 'file'), inFiles = new Set(files.map((p) => p.slug));
   // one table: the console's posts, then the file posts the console has no copy of
-  const rows = [...d.posts.map((p) => ({ ...p, from: 'console', shadowed: inFiles.has(p.slug) })), ...files.filter((p) => !mine.has(p.slug)).map((p) => ({ ...p, status: 'published' }))]
+  const onSite = d.sitePosts && new Set(d.sitePosts.filter((p) => p.from !== 'file').map((p) => p.slug));
+  const rows = [...d.posts.map((p) => ({ ...p, from: 'console', shadowed: inFiles.has(p.slug), live: onSite ? onSite.has(p.slug) : null })), ...files.filter((p) => !mine.has(p.slug)).map((p) => ({ ...p, status: 'published' }))]
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   actions(button('Write a post', 'pri', () => setup(d), 'plus'));
   const publish = button('Publish changes to the site', '', async () => { await api('site-rebuild', {}); say('The site is rebuilding. Changes show in a few minutes.'); open('blog'); }, 'globe');
@@ -95,8 +132,10 @@ function list(d, item) {
       filters: [{ kind: 'seg', label: 'Which posts', options: [['', 'All'], ['published', 'Published'], ['draft', 'Drafts'], ['file', 'In the repository']], test: (p, v) => (v === 'file' ? p.from === 'file' : p.from !== 'file' && p.status === v) }],
       columns: [
         { label: 'Post', sort: (p) => p.title, cell: (p) => h('div', { class: 'post' }, MEDIA.test(p.cover || '') || /^data:image\//.test(p.cover || '') ? h('img', { src: p.cover, alt: '', loading: 'lazy' }) : h('i'), h('div', null, h('span', { class: 'clip wide', title: p.title }, p.title), h('small', { class: 'clip wide' }, (p.tag ? p.tag + ' · ' : '') + '/blog/' + p.slug))) },
-        { label: 'State', sort: (p) => p.from + p.status, cell: (p) => h('div', { class: 'chips nowrap' }, pill(p.status, STATE[p.status] || p.status), p.from === 'file' && chip('In the repository'), p.shadowed && h('span', { class: 'chip warn', title: `${fileOf(p.slug)} is still in the repository. ${WINS}` }, 'The file still wins')) },
-        { label: 'Date', cls: 'nw', sort: (p) => p.date || '', cell: (p) => [day(p.date), h('small', null, p.from === 'file' ? 'Changes with the code' : 'Changed ' + when(p.updatedAt))] },
+        { label: 'State', sort: (p) => p.from + p.status, cell: (p) => h('div', { class: 'chips nowrap' }, pill(p.status, STATE[p.status] || p.status), p.from === 'file' && chip('In the repository'),
+          p.from !== 'file' && p.status === 'published' && !p.shadowed && p.live === true && h('span', { class: 'chip good', title: 'The live site shows this post.' }, 'On the site'),
+          p.from !== 'file' && p.status === 'published' && !p.shadowed && p.live === false && h('span', { class: 'chip warn', title: 'Published here. The site shows it after it rebuilds: use the button above.' }, 'Waiting for the rebuild'), p.shadowed && h('span', { class: 'chip warn', title: `${fileOf(p.slug)} is still in the repository. ${WINS}` }, 'The file still wins')) },
+        { label: 'Date', cls: 'nw', sort: (p) => p.date || '', cell: (p) => [day(p.date), String(p.date) > today() && h('span', { class: 'chip', title: 'The date is ahead of today. The site does not wait for it: a published post shows at once, with this date on it.' }, 'Dated ahead'), h('small', null, p.from === 'file' ? 'Changes with the code' : 'Changed ' + when(p.updatedAt))] },
         { label: '', cls: 'acts', cell: (p) => p.from === 'file'
           ? [button('Move into the console', '', () => moveIn(p), 'movein'), link('View', 'https://flexmywork.com/blog/' + p.slug, 'quiet')]
           : [button('Edit', '', () => openPost(p.slug, p.shadowed ? `This post still has its file, ${fileOf(p.slug)}. ${WINS} Delete the file from the repository to show this one.` : ''), 'edit'),
@@ -187,7 +226,9 @@ function editor(d, post, { stored = false, note = '', write = false, fresh = fal
   };
   // the folded line of details says what is set, and what is still missing
   const line = h('span', { class: 'muted' }), miss = pill('draft', '');
+  const seo = seoPanel(() => mine('draft')), seoPill = pill('draft', '');
   function sum() {
+    const todo = seo.draw(); seoPill.textContent = todo === 1 ? 'One thing to look at for search' : `${todo} things to look at for search`; seoPill.hidden = !todo;
     const m = mine('draft'), n = m.description.length, need = n < 60 || n > 165 ? 'Needs a description' : m.cover && m.coverAlt.length < 5 ? 'Needs words for the cover' : '';
     line.textContent = ['flexmywork.com/blog/' + (m.slug || '...'), m.tag || 'Notes', day(m.date), m.cover ? 'with a cover' : 'no cover'].join(' · ');
     miss.textContent = need; miss.hidden = !need;
@@ -199,13 +240,15 @@ function editor(d, post, { stored = false, note = '', write = false, fresh = fal
   f.slug.addEventListener('input', () => { slugTyped = true; showSlug(); touch(); });
   f.slug.addEventListener('blur', () => { f.slug.value = slugify(f.slug.value); showSlug(); });
   [f.description, f.tag, f.date].forEach((el) => el.addEventListener('input', touch));
-  const meta = h('details', { class: 'card meta' }, h('summary', null, h('b', null, 'Post details'), line, miss),
+  f.date.addEventListener('input', () => { ahead.hidden = !(f.date.value > today()); });
+  const ahead = h('small', { class: 'muted' }, 'This date is ahead of today. The site does not wait for it: a published post shows at once.'); ahead.hidden = !((post.date || '') > today());
+  const meta = h('details', { class: 'card meta' }, h('summary', null, h('b', null, 'Post details and search'), line, miss, seoPill),
     h('div', { class: 'meta-body' },
       h('div', { class: 'stack-y tight' },
         field('Description', f.description, counter(f.description, { min: 60, max: 165 }, 'Between 60 and 165 characters. Search results show it under the title.')),
         field('Address', f.slug, [where2, h('span', null, live ? 'Fixed once published, so links to it keep working.' : 'Made from the title. Fixed once published.')]),
-        h('div', { class: 'line' }, field('Tag', f.tag), h('div', { class: 'f' }, 'Date', f.date)), tagList(d)),
-      cover.el));
+        h('div', { class: 'line' }, field('Tag', f.tag), h('div', { class: 'f' }, 'Date', f.date, ahead)), tagList(d)),
+      cover.el, seo.el));
   const barBox = h('div', { class: 'savebar' });
   function drawBar() {
     const isStored = !!savedSlug, remove = isStored && confirm('Delete', 'Delete for good?', async () => { clearTimeout(auto); clearTimeout(stash); await api('post-remove', { slug: savedSlug }); forget(); open('blog'); }, 'quiet', 'trash');
@@ -224,8 +267,8 @@ function editor(d, post, { stored = false, note = '', write = false, fresh = fal
   if (write) touch();
   if (!fresh && (post.description || '').length < 60) meta.open = true;
   actions(button('Back to the posts', '', () => { open('blog'); }, 'back'));
-  paint([note && h('p', { class: 'alert' }, note), offer, h('div', { class: 'doc' }, f.title, meta, w.el, barBox)]);
+  paint([note && h('p', { class: 'alert' }, note), offer, h('div', { class: 'doc' }, f.title, live && stored && liveLine(post.slug), meta, w.el, barBox)]);
   if (fresh) w.focus();
 }
 
-export default { id: 'blog', title: 'Blog', icon: 'blog', commands: [['Write a post', 'Write a post']], lede: 'Write, publish and take down blog posts.', load: async ({ item } = {}) => list(await api('posts'), item) };
+export default { id: 'blog', title: 'Blog', icon: 'blog', key: 'b', commands: [['Write a post', 'Write a post']], lede: 'Write, publish and take down blog posts.', load: async ({ item } = {}) => list(await api('posts'), item) };

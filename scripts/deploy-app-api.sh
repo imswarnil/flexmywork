@@ -30,4 +30,6 @@ done
 # After changing a policy file in infra/, run that script again; this one publishes code only.
 # The support chat needs its table first (infra/create-support-table.sh); until then `support` answers
 # "That did not work" and everything else works.
+# Files are off until infra/create-app-files.sh has made the bucket and set FILES_BUCKET (run it after
+# infra/create-app-api.sh and this script); until then the file routes answer "not switched on".
 echo "==> Done"

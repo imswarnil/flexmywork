@@ -9,7 +9,7 @@ mock.method(STSClient.prototype, "send", async (cmd) => {
   calls.push(cmd.input);
   return { Credentials: { AccessKeyId: `key-${calls.length}`, SecretAccessKey: "s", SessionToken: "t" } };
 });
-const { tableFor, keyOf, policyFor } = await import("../src/scope.mjs");
+const { tableFor, keyOf, policyFor, fileKey, credentialsFor } = await import("../src/scope.mjs");
 const ADA = "11111111-aaaa-4aaa-8aaa-111111111111", BOB = "22222222-bbbb-4bbb-8bbb-222222222222";
 
 test("a key is made only from a real id", () => {
@@ -35,7 +35,7 @@ test("the sign-in is narrowed to one person's rows", async () => {
 
 test("the support table is narrowed the same way, and a handle can only be put or deleted", () => {
   const policy = policyFor(ADA);
-  assert.equal(policy.Statement.length, 4);
+  assert.equal(policy.Statement.length, 5);
   const [rows, , chat, handles] = policy.Statement;
   assert.equal(chat.Resource, "arn:aws:dynamodb:ap-south-1:000000000000:table/flexmywork-support");
   assert.deepEqual(chat.Condition, rows.Condition, "the same one person, in the support table");
@@ -44,6 +44,26 @@ test("the support table is narrowed the same way, and a handle can only be put o
   assert.deepEqual([handles.Action, handles.Resource, handles.Condition], [["dynamodb:PutItem", "dynamodb:DeleteItem"], rows.Resource, { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["HANDLE#*"] } }], "no read, no query, no update of a handle's row");
   for (const s of policy.Statement) assert.equal(s.Effect, "Allow");
   assert.ok(JSON.stringify(policy).length < 2048, "AWS takes a session policy of at most 2048 characters");
+});
+
+test("files: the sign-in reaches one person's folder and nothing else in the bucket", async () => {
+  const files = policyFor(ADA).Statement[4];
+  assert.deepEqual(files, { Effect: "Allow", Action: ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], Resource: `arn:aws:s3:::flexmywork-app-files-000000000000/users/${ADA}/*` });
+  assert.ok(!JSON.stringify(policyFor(ADA)).includes("s3:List") && !JSON.stringify(policyFor(ADA)).includes("s3:*"), "no listing, no wildcard");
+  assert.ok(!JSON.stringify(policyFor(ADA)).includes(BOB));
+  process.env.FILES_BUCKET = "some-other-bucket";
+  assert.equal(policyFor(ADA).Statement[4].Resource, `arn:aws:s3:::some-other-bucket/users/${ADA}/*`, "the bucket the function is set to use");
+  assert.ok(JSON.stringify(policyFor("a".repeat(64))).length < 2048, "still under the limit with the longest id and a set bucket");
+  delete process.env.FILES_BUCKET;
+  // the name of a stored object is made in one place, from checked parts
+  assert.equal(fileKey(ADA, "avatar", "20261225T101500123Z-1a2b3c4d5e6f", "png"), `users/${ADA}/avatar/20261225T101500123Z-1a2b3c4d5e6f.png`);
+  for (const bad of [["x#y", "avatar", "20261225T101500123Z-1a2b3c4d5e6f", "png"], [ADA, "secret", "20261225T101500123Z-1a2b3c4d5e6f", "png"], [ADA, "avatar", "../x", "png"], [ADA, "avatar", `../${BOB}/a`, "png"],
+    [ADA, "avatar", "20261225T101500123Z-1a2b3c4d5e6f", "p/g"], [ADA, "../avatar", "20261225T101500123Z-1a2b3c4d5e6f", "png"], [ADA, "avatar", "20261225T101500123Z-1a2b3c4d5e6f", ""]]) assert.throws(() => fileKey(...bad));
+  // the sign-in that signs addresses is the same narrowed one the table is reached with
+  await tableFor(ADA);
+  const n = calls.length;
+  assert.equal((await credentialsFor(ADA)).accessKeyId, (await (await tableFor(ADA)).config.credentials()).accessKeyId);
+  assert.equal(calls.length, n, "and it is not asked for a second time");
 });
 
 test("the policy files give the two roles what the code asks for and no more", async () => {
@@ -58,6 +78,11 @@ test("the policy files give the two roles what the code asks for and no more", a
   assert.deepEqual(actions(data, table.replace("flexmywork-app", "flexmywork-support"), "USER#*"), actions(session, table.replace("ACCOUNT_ID", "000000000000").replace("flexmywork-app", "flexmywork-support"), `USER#${ADA}`));
   assert.deepEqual(actions(data, table, "HANDLE#*"), ["dynamodb:DeleteItem", "dynamodb:PutItem"]);
   assert.ok(data.every((s) => s.Condition), "nothing in the data role is without a condition");
+  // files: the data role may reach people's folders in the one bucket; the session narrows that to one person's
+  const s3 = data.filter((s) => JSON.stringify(s.Action).includes("s3:"));
+  assert.deepEqual(s3.map((s) => [s.Action, s.Resource, s.Condition]), [[["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], "arn:aws:s3:::flexmywork-app-files-ACCOUNT_ID/users/*", { Bool: { "aws:SecureTransport": "true" } }]]);
+  assert.deepEqual(s3[0].Action, session[4].Action, "the same three actions the narrowed sign-in asks for");
+  assert.ok(!JSON.stringify(own).includes("s3:"), "the function itself cannot touch the files bucket");
   // the function's own role: one read, of a handle's row, and nothing of any person
   const reads = own.filter((s) => JSON.stringify(s.Action).includes("dynamodb"));
   assert.deepEqual(reads.map((s) => [s.Action, s.Resource, s.Condition]), [["dynamodb:GetItem", table, { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": "HANDLE#*" } }]]);

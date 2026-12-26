@@ -1,217 +1,221 @@
-// Goals, in four kinds: a job switch, a target company, a certification, a new skill. Each kind has
-// its own fields. Every goal shows its steps, its target date, what in the log supports it and what
-// is still missing. A new goal starts by picking the kind. Sample data; nothing is saved.
+// Goals: what the person is working towards. Each has a line that names it, why it matters, a target
+// date, steps to tick, the skills it needs, and the saved job or dream role it is for. The plan
+// (Your plan) aims at the nearest open goal when the profile names no role. A signed-in person's
+// goals are saved through the API; a guest changes the made-up ones, in memory.
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { DateField, dateLabel } from '@/components/date-field';
+import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/forms';
 import { Icon, type IconName } from '@/components/icon';
-import { Drop, MenuItem } from '@/components/popover';
-import { Button, Card, Check, Field, Label, Pill, Progress, Row, Screen, Segmented, Split, Stat, T, useView , soonInLive } from '@/components/ui';
+import { Drop, IconButton, MenuItem } from '@/components/popover';
+import { SkillIcon } from '@/components/skill-icon';
+import { Button, Card, Check, Field, Label, Notice, Pill, Progress, Row, Screen, Segmented, Split, T, Warn, useWide } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
-import { GOALS, GOAL_KINDS, KIND, shortDay, type Goal, type GoalKind } from '@/data/sample';
-import { useStore } from '@/data/store';
+import { useMore } from '@/data/more';
+import { GOAL_STATUS, GOAL_STATUS_NAME, useNext, type Goal, type GoalStatus } from '@/data/next';
+import { lineOf, useLoad } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
+import { useLive } from '@/lib/session';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** What each kind asks for. The first field is the goal's name. */
-const KINDS: Record<GoalKind, { icon: IconName; tone: string; what: string; date: string; fields: [string, string][]; steps: string[] }> = {
-  'Job switch': { icon: 'send', tone: Brand.orange, what: 'Move to a new role. Track the resume, the applications and the interviews.', date: 'Ready to move by',
-    fields: [['Role you want', 'Like: Staff Engineer, Platform'], ['Where', 'A city, or remote'], ['Kind of company', 'Size, field, what the team does'], ['Notice period', 'Like: 2 months']],
-    steps: ['Bring the general resume up to date from the log', 'Tailor a resume for the role', 'Save five jobs that match', 'Apply to three of them', 'Practise the likely interview questions', 'First interview'] },
-  'Target company': { icon: 'target', tone: '#7a3fb0', what: 'One company you want to work at. See how ready your log makes you and close the gap.', date: 'Apply by',
-    fields: [['Company', 'The company you want to work at'], ['Role there', 'The job you would apply for'], ['Why this company', 'One line, in your own words'], ['Someone you know there', 'A name, or nobody yet']],
-    steps: ['Add it to target companies', 'Follow their open roles', 'Close the biggest gap in your log', 'Tailor a resume when a role opens', 'Apply'] },
-  Certification: { icon: 'award', tone: Brand.sun, what: 'An exam to pass. Plan the study, book the date, keep the certificate in Documents.', date: 'Exam by',
-    fields: [['Certification', 'Its full name'], ['Given by', 'Who runs the exam'], ['Study material', 'Course, book or notes'], ['Exam booked', 'A date, or not yet']],
-    steps: ['Read the exam guide', 'Finish the course', 'Two practice exams', 'Book and sit the exam', 'Add the certificate to Documents'] },
-  'Learn a new skill': { icon: 'book-open', tone: Brand.teal, what: 'Something new to be good at. Small steps, and a way to prove it in your log.', date: 'Reach it by',
-    fields: [['Skill', 'Like: Kubernetes'], ['Level to reach', 'Like: used every week at work'], ['Hours a week', 'Like: 3'], ['How you will prove it', 'Something you will build or ship']],
-    steps: ['Learn the basics', 'Build one small thing with it', 'Use it once at work', 'Write it up in your log'] },
-};
-const VIEWS = ['All goals', ...GOAL_KINDS] as const;
-const done = (g: Goal) => g.steps.filter((s) => s.done).length;
-const part = (g: Goal) => (g.steps.length ? done(g) / g.steps.length : 0);
-/** Months from now until "Mon YYYY". */
-function monthsLeft(due: string) {
-  const [m, y] = due.split(' ');
-  const now = new Date();
-  return (Number(y) - now.getFullYear()) * 12 + MONTHS.indexOf(m) - now.getMonth();
+const VIEWS = ['Open', 'All'] as const;
+const STATUS_TONE: Record<GoalStatus, string> = { open: Brand.orange, paused: '#8b8f98', done: Brand.teal, dropped: '#8b8f98' };
+const STATUS_ICON: Record<GoalStatus, IconName> = { open: 'target', paused: 'pause', done: 'check-circle', dropped: 'x-circle' };
+const doneOf = (g: Goal) => g.steps.filter((s) => s.done).length;
+const part = (g: Goal) => (g.steps.length ? doneOf(g) / g.steps.length : 0);
+/** "3 months left", "12 days left", "the date has passed"; "" with no date. */
+function left(target: string) {
+  if (!target) return '';
+  const end = target.length === 7 ? new Date(Number(target.slice(0, 4)), Number(target.slice(5, 7)), 0) : new Date(`${target}T00:00:00`);
+  const days = Math.ceil((end.getTime() - Date.now()) / 86400000);
+  if (!Number.isFinite(days)) return '';
+  if (days < 0) return 'the date has passed';
+  if (days === 0) return 'today';
+  if (days < 60) return `${days} ${days === 1 ? 'day' : 'days'} left`;
+  return `${Math.round(days / 30)} months left`;
 }
-const leftText = (due: string) => { const n = monthsLeft(due); return Number.isNaN(n) ? 'no date yet' : n < 0 ? 'the date has passed' : n === 0 ? 'this month' : `${n} ${n === 1 ? 'month' : 'months'} left`; };
 
-/** Month and year as two simple drop-downs. */
-function DueSelect({ due, onChange }: { due: string; onChange: (due: string) => void }) {
-  const [m, y] = due.split(' ');
-  const year = new Date().getFullYear();
+type Linkable = { id: string; label: string };
+type Draft = { title: string; why: string; target: string; status: GoalStatus; steps: { id?: string; text: string }[]; skills: string; jobId: string; watchId: string };
+const draftOf = (g?: Goal): Draft => ({ title: g?.title ?? '', why: g?.why ?? '', target: g?.target ?? '', status: g?.status ?? 'open', steps: g?.steps.map((s) => ({ id: s.id, text: s.text })) ?? [{ text: '' }], skills: (g?.skills ?? []).join(', '), jobId: g?.jobId ?? '', watchId: g?.watchId ?? '' });
+
+function GoalForm({ goal, jobs, watches, onSave, onCancel }: { goal?: Goal; jobs: Linkable[]; watches: Linkable[]; onSave: (d: Draft) => Promise<string | null>; onCancel: () => void }) {
+  const live = useLive();
+  const [f, setF] = useState(() => draftOf(goal));
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const set = (patch: Partial<Draft>) => setF((now) => ({ ...now, ...patch }));
+  const save = async () => {
+    if (!f.title.trim()) return setProblem('Say what the goal is, in one line.');
+    setSaving(true); setProblem(null);
+    const said = await onSave(f);
+    if (said) { setProblem(said); setSaving(false); }
+  };
   return (
-    <Row>
-      <Drop width={140} hint="Month" label={m} menu={(close) => MONTHS.map((x) => <MenuItem key={x} selected={x === m} onPress={() => { onChange(`${x} ${y}`); close(); }}>{x}</MenuItem>)} />
-      <Drop width={140} hint="Year" label={y} menu={(close) => [0, 1, 2, 3].map((n) => `${year + n}`).map((x) => <MenuItem key={x} selected={x === y} onPress={() => { onChange(`${m} ${x}`); close(); }}>{x}</MenuItem>)} />
-    </Row>
+    <Card>
+      <Label>{goal ? 'Change this goal' : 'A new goal'}</Label>
+      <Field label="The goal, in one line" value={f.title} onChangeText={(title) => set({ title })} maxLength={120} placeholder="Like: Move to a staff engineer role" autoFocus={!goal} />
+      <Field label="Why it matters to you" tall value={f.why} onChangeText={(why) => set({ why })} maxLength={1000} placeholder="A few plain sentences, for the day you wonder why you started" />
+      <View style={formStyles.grid}>
+        <DateField label="Target date" value={f.target} onChange={(target) => set({ target })} box={formStyles.third} placeholder="No date" emptyLabel="No date" />
+        <Field label="Skills it needs, separated by commas" value={f.skills} onChangeText={(skills) => set({ skills })} box={formStyles.half} hint="Each one is also added to your skills." />
+      </View>
+      {goal && <Choice label="Where it stands" options={GOAL_STATUS} names={(s) => GOAL_STATUS_NAME[s]} value={f.status} onChange={(status) => set({ status: status || 'open' })} />}
+      <View style={styles.steps}>
+        <T size="xs" tone="soft">Steps ({f.steps.filter((s) => s.text.trim()).length} of 20)</T>
+        {f.steps.map((s, i) => (
+          <Row key={i} style={styles.nowrap}>
+            <T size="sm" tone="soft" style={styles.num}>{i + 1}</T>
+            <Field accessibilityLabel={`Step ${i + 1}`} value={s.text} onChangeText={(text) => set({ steps: f.steps.map((x, k) => (k === i ? { ...x, text } : x)) })} maxLength={200} placeholder="One thing to do" box={styles.flex} />
+            <IconButton icon="trash-2" size={32} label={`Remove step ${i + 1}`} onPress={() => set({ steps: f.steps.filter((_, k) => k !== i) })} />
+          </Row>
+        ))}
+        {f.steps.length < 20 && <Row><Pill icon="plus" onPress={() => set({ steps: [...f.steps, { text: '' }] })}>Add a step</Pill></Row>}
+      </View>
+      <View style={styles.steps}>
+        <T size="xs" tone="soft">What it is for (optional)</T>
+        <Row>
+          <Drop icon="briefcase" hint="A saved job" width={300} label={jobs.find((j) => j.id === f.jobId)?.label ?? 'No saved job'} menu={(close) => <>
+            <MenuItem selected={!f.jobId} onPress={() => { set({ jobId: '' }); close(); }}>No saved job</MenuItem>
+            {jobs.map((j) => <MenuItem key={j.id} selected={f.jobId === j.id} onPress={() => { set({ jobId: j.id }); close(); }}>{j.label}</MenuItem>)}
+            {jobs.length === 0 && <T size="xs" tone="soft" style={styles.menuNote}>You have no saved jobs yet. Save one in Jobs.</T>}
+          </>} />
+          <Drop icon="star" hint="A dream role" width={300} label={watches.find((w) => w.id === f.watchId)?.label ?? 'No dream role'} menu={(close) => <>
+            <MenuItem selected={!f.watchId} onPress={() => { set({ watchId: '' }); close(); }}>No dream role</MenuItem>
+            {watches.map((w) => <MenuItem key={w.id} selected={f.watchId === w.id} onPress={() => { set({ watchId: w.id }); close(); }}>{w.label}</MenuItem>)}
+            {watches.length === 0 && <T size="xs" tone="soft" style={styles.menuNote}>You have no dream roles yet. Add one in Dream roles.</T>}
+          </>} />
+        </Row>
+      </View>
+      <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={goal ? 'Save' : 'Add goal'} note={!live ? <T size="xs" tone="soft">Guest mode: kept until the page is reloaded.</T> : undefined} />
+    </Card>
   );
 }
 
-function Goals() {
+export default function Goals() {
   const theme = useTheme();
   const router = useRouter();
-  const { entries, askCompose } = useStore();
-  const [view, setView] = useView(VIEWS);
-  const [goals, setGoals] = useState(GOALS);
-  const [open, setOpen] = useState<string | null>(GOALS[0].id);
-  // Adding: first 'pick' (choose a kind), then the kind itself (fill it in).
-  const [adding, setAdding] = useState<null | 'pick' | GoalKind>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
-  const [due, setDue] = useState(`Jun ${new Date().getFullYear() + 1}`);
-  const [plan, setPlan] = useState<string[]>([]);
+  const next = useNext();
+  const more = useMore();
+  const { data, setData, loading, error, reload } = useLoad(() => next.goals());
+  const links = useLoad(async () => {
+    const [jobs, w] = await Promise.all([more.prepJobs().catch(() => []), more.watches().catch(() => ({ watches: [] }))]);
+    return { jobs: jobs.map((j) => ({ id: j.id, label: [j.title, j.company].filter(Boolean).join(', ') })), watches: w.watches.map((x) => ({ id: x.id, label: [x.titles[0], x.company].filter(Boolean).join(', ') })) };
+  });
+  const plan = useLoad(() => more.plan());
+  const wide = useWide();
+  const [view, setView] = useState<(typeof VIEWS)[number]>('Open');
+  const [open, setOpen] = useState<string | null>(null);
+  const [form, setForm] = useState<null | 'new' | 'edit'>(null);
   const [step, setStep] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const goals = data ?? [];
+  const jobs = links.data?.jobs ?? [], watches = links.data?.watches ?? [];
+  const shown = view === 'Open' ? goals.filter((g) => g.status === 'open') : goals;
+  // On a wide window a goal is always open beside the list. On a phone the list comes first, and a goal opens on its own.
+  const one = form === 'new' ? undefined : shown.find((g) => g.id === open) ?? (wide ? shown[0] : undefined);
+  const put = (g: Goal) => { setData(goals.some((x) => x.id === g.id) ? goals.map((x) => (x.id === g.id ? g : x)) : [g, ...goals]); plan.reload(); };
+  const act = async (run: () => Promise<Goal>) => { setProblem(null); try { put(await run()); return true; } catch (e) { setProblem(lineOf(e)); return false; } };
 
-  const shown = view === 'All goals' ? goals : goals.filter((g) => g.kind === view);
-  const one = adding ? undefined : shown.find((g) => g.id === open) ?? shown[0];
-  const change = (id: string, fn: (g: Goal) => Goal) => setGoals(goals.map((g) => (g.id === id ? fn(g) : g)));
-  const start = (kind: GoalKind) => { setAdding(kind); setForm({}); setPlan(KINDS[kind].steps); };
-  const begin = () => (view === 'All goals' ? setAdding('pick') : start(view));
-  const save = (kind: GoalKind) => {
-    const title = (form[KINDS[kind].fields[0][0]] ?? '').trim();
-    if (!title) return;
-    const id = `g${Date.now()}`;
-    setGoals([{ id, kind, title, due, why: 'A goal you set yourself.', fields: Object.fromEntries(KINDS[kind].fields.map(([name]) => [name, (form[name] ?? '').trim()])), steps: plan.map((s) => s.trim()).filter(Boolean).map((text) => ({ text, done: false })), proof: [], missing: [] }, ...goals]);
-    setAdding(null); setOpen(id);
+  const save = async (d: Draft) => {
+    const steps = d.steps.map((s) => ({ id: s.id, text: s.text.trim() })).filter((s) => s.text).slice(0, 20);
+    try {
+      const g = await next.saveGoal({ id: form === 'edit' ? one?.id : undefined, title: d.title.trim(), why: d.why.trim(), target: d.target, status: form === 'edit' ? d.status : undefined, steps, skills: listOf(d.skills).slice(0, 10), jobId: d.jobId, watchId: d.watchId });
+      put(g); setOpen(g.id); if (g.status !== 'open') setView('All');
+      track('goal_saved', { is_new: form === 'new', steps: g.steps.length, with_date: !!g.target, linked: g.jobId ? 'job' : g.watchId ? 'watch' : 'none' });
+      setForm(null);
+      return null;
+    } catch (e) { return lineOf(e); }
   };
-  const reached = goals.filter((g) => part(g) === 1).length;
-  const next = [...goals].sort((a, b) => monthsLeft(a.due) - monthsLeft(b.due))[0] as Goal | undefined;
+  const tick = (g: Goal, stepId: string, done: boolean) => act(async () => { const out = await next.tickStep(g.id, stepId, done); track('goal_step_changed', { done }); return out; });
+  const setStatus = (g: Goal, status: GoalStatus) => act(async () => { const out = await next.saveGoal({ id: g.id, status }); track('goal_status_changed', { status }); if (status !== 'open') setView('All'); return out; });
+  const addStep = async (g: Goal) => {
+    const text = step.trim();
+    if (!text) return;
+    if (await act(() => next.saveGoal({ id: g.id, steps: [...g.steps.map((s) => ({ id: s.id, text: s.text })), { text }] }))) setStep('');
+  };
+  const remove = async (g: Goal) => { try { await next.removeGoal(g.id); setData(goals.filter((x) => x.id !== g.id)); setOpen(null); plan.reload(); track('goal_removed'); return null; } catch (e) { return lineOf(e); } };
+
+  const aim = plan.data?.goal;
+  const aimed = !!one && aim?.from === 'goal' && aim.goalId === one.id;
+  const begin = <Button icon="plus" onPress={() => setForm('new')}>New goal</Button>;
 
   return (
-    <Screen title="Goals" lede="What you are working towards, in four kinds. Each goal has a date and steps, and your log shows the proof." action={<Button onPress={begin}>+ New goal</Button>}>
-      <Segmented options={VIEWS} value={view} onChange={(v) => { setView(v); setAdding(null); }} />
-      <Row gap={Spacing.three}>
-        {GOAL_KINDS.map((k) => {
-          const mine = goals.filter((g) => g.kind === k);
-          const all = mine.reduce((n, g) => n + g.steps.length, 0);
-          return <Stat key={k} label={k} value={`${mine.length}`} note={all ? `${mine.reduce((n, g) => n + done(g), 0)} of ${all} steps done` : 'none yet'} />;
-        })}
-        <Stat label="Next date" value={next ? next.due : 'None'} note={next ? `${next.title} · ${reached} reached so far` : undefined} />
-      </Row>
-
-      {adding === 'pick' && (
-        <Card>
-          <Row style={styles.between}><View><Label>New goal · step 1 of 2</Label><T size="lg" bold>What kind of goal is it?</T></View><Button quiet onPress={() => setAdding(null)}>Cancel</Button></Row>
-          <View style={styles.kinds}>
-            {GOAL_KINDS.map((k) => (
-              <Pressable key={k} onPress={() => start(k)} accessibilityRole="button" accessibilityLabel={`New goal: ${k}`} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.kind, { borderColor: hovered || pressed ? theme.text : theme.line, backgroundColor: theme.background }]}>
-                <View style={[styles.badge, { backgroundColor: KINDS[k].tone }]}><Icon name={KINDS[k].icon} size={20} color="#fff" /></View>
-                <T size="lg" bold>{k}</T>
-                <T size="sm" tone="soft">{KINDS[k].what}</T>
-                <T size="xs" tone="soft">Asks for: {KINDS[k].fields.map(([name]) => name.toLowerCase()).join(', ')}</T>
-              </Pressable>
-            ))}
-          </View>
-        </Card>
-      )}
-
-      {adding && adding !== 'pick' && (
-        <Card>
-          <Row style={styles.between}>
-            <Row gap={Spacing.three}><View style={[styles.badge, { backgroundColor: KINDS[adding].tone }]}><Icon name={KINDS[adding].icon} size={20} color="#fff" /></View><View><Label>New goal · step 2 of 2</Label><T size="lg" bold>{adding}</T></View></Row>
-            <Row><Button quiet icon="arrow-left" onPress={() => setAdding('pick')}>Change kind</Button><Button quiet onPress={() => setAdding(null)}>Cancel</Button></Row>
-          </Row>
-          <View style={styles.form}>
-            {KINDS[adding].fields.map(([name, hint]) => <Field key={name} label={name} placeholder={hint} value={form[name] ?? ''} onChangeText={(t) => setForm({ ...form, [name]: t })} box={styles.half} />)}
-          </View>
-          <Row gap={Spacing.three}><T size="sm" tone="soft">{KINDS[adding].date}</T><DueSelect due={due} onChange={setDue} /><T size="xs" tone="soft">{leftText(due)}</T></Row>
-          <Label>Steps · a usual plan for this kind, change it as you like</Label>
-          {plan.map((s, i) => (
-            <Row key={i} style={styles.nowrap}>
-              <T size="sm" tone="soft" style={styles.num}>{i + 1}</T>
-              <Field accessibilityLabel={`Step ${i + 1}`} value={s} onChangeText={(t) => setPlan(plan.map((x, k) => (k === i ? t : x)))} box={styles.flex} />
-              <Pill onPress={() => setPlan(plan.filter((_, k) => k !== i))}>Remove</Pill>
-            </Row>
-          ))}
-          <Row><Pill dot={Brand.teal} onPress={() => setPlan([...plan, ''])}>+ Add a step</Pill></Row>
-          <Row><Button onPress={() => save(adding)}>Save goal</Button><T size="xs" tone="soft">Needs the first field. Sample screen: kept until the page is reloaded.</T></Row>
-        </Card>
-      )}
-
-      {!adding && (
+    <Screen title="Goals" lede="What you are working towards: a date, the steps, and what it is for. Your plan aims at the nearest one." action={form ? undefined : begin}>
+      {loading && !data ? <Notice loading>Loading your goals.</Notice> : error && !data ? <Notice error={error} onRetry={reload} /> : form === 'new' ? (
+        <GoalForm jobs={jobs} watches={watches} onSave={save} onCancel={() => setForm(null)} />
+      ) : goals.length === 0 ? (
+        <Notice flexa="happy" icon="target" title="No goals yet." action={begin}>Start with one thing you want in the next six months. Give it a date and a few steps, and tick them off as you go.</Notice>
+      ) : (
         <Split sideWidth={340}
-          side={<>
+          side={!wide && one ? null : <>
+            <Segmented options={VIEWS} value={view} onChange={(v) => { setView(v); setForm(null); }} />
             {shown.map((g) => (
-              <Pressable key={g.id} onPress={() => setOpen(g.id)} accessibilityRole="button" accessibilityLabel={`Open goal ${g.title}`}>
+              <Pressable key={g.id} onPress={() => { setOpen(g.id); setForm(null); }} accessibilityRole="button" accessibilityState={{ selected: g.id === one?.id }} accessibilityLabel={`Open the goal ${g.title}`}>
                 <Card style={g.id === one?.id && { borderColor: theme.text }}>
-                  <Row style={styles.between}><Pill dot={KINDS[g.kind].tone}>{g.kind}</Pill><T size="xs" tone="soft">{g.due}</T></Row>
+                  <Row style={styles.between}><Pill dot={STATUS_TONE[g.status]}>{GOAL_STATUS_NAME[g.status]}</Pill><T size="xs" tone="soft">{g.target ? dateLabel(g.target) : 'No date'}</T></Row>
                   <T bold>{g.title}</T>
-                  <Progress value={part(g)} color={KINDS[g.kind].tone} />
-                  <T size="xs" tone="soft">{done(g)} of {g.steps.length} steps · {leftText(g.due)}</T>
+                  <Progress value={part(g)} color={STATUS_TONE[g.status]} />
+                  <T size="xs" tone="soft">{g.steps.length ? `${doneOf(g)} of ${g.steps.length} ${g.steps.length === 1 ? 'step' : 'steps'}` : 'No steps yet'}{g.target && g.status === 'open' ? ` · ${left(g.target)}` : ''}</T>
                 </Card>
               </Pressable>
             ))}
-            <Pressable onPress={begin} accessibilityRole="button" style={[styles.add, { borderColor: theme.textSecondary }]}><T size="sm" bold>+ New {view === 'All goals' ? 'goal' : view.toLowerCase()}</T></Pressable>
+            {shown.length === 0 && <Notice icon="inbox" title="No open goals." action={<Button quiet onPress={() => setView('All')}>Show every goal</Button>} />}
           </>}>
-          {one ? (
-            <>
-              <Card>
-                <Row style={styles.between}>
-                  <Row gap={Spacing.three} style={styles.flex}>
-                    <View style={[styles.badge, { backgroundColor: KINDS[one.kind].tone }]}><Icon name={KINDS[one.kind].icon} size={20} color="#fff" /></View>
-                    <View style={styles.flex}><Label>{one.kind}</Label><T size="xl" bold>{one.title}</T></View>
-                  </Row>
-                  <Button quiet onPress={() => { setGoals(goals.filter((g) => g.id !== one.id)); setOpen(null); }}>Remove</Button>
-                </Row>
-                <T size="sm" tone="soft">{one.why}</T>
-                <View style={styles.form}>
-                  {KINDS[one.kind].fields.map(([name, hint]) => <Field key={name} label={name} placeholder={hint} value={one.fields[name] ?? ''} onChangeText={(t) => change(one.id, (g) => ({ ...g, fields: { ...g.fields, [name]: t }, title: name === KINDS[g.kind].fields[0][0] && t.trim() ? t : g.title }))} box={styles.half} />)}
-                </View>
-              </Card>
-              <View style={styles.pair}>
-                <Card style={styles.grow}>
-                  <Label>Progress</Label>
-                  <Row style={styles.between}><T size="xxl" bold>{Math.round(part(one) * 100)}%</T><T size="sm" tone="soft">{done(one)} of {one.steps.length} steps</T></Row>
-                  <Progress value={part(one)} color={KINDS[one.kind].tone} />
-                </Card>
-                <Card style={styles.grow}>
-                  <Label>{KINDS[one.kind].date}</Label>
-                  <DueSelect due={one.due} onChange={(d) => change(one.id, (g) => ({ ...g, due: d }))} />
-                  <T size="sm" tone="soft">{leftText(one.due)}</T>
-                </Card>
-              </View>
-              <Card>
-                <Label>Steps</Label>
-                {one.steps.length === 0 && <T size="sm" tone="soft">No steps yet. Add the first one below.</T>}
-                {one.steps.map((s, i) => (
-                  <Row key={`${i}${s.text}`} style={styles.nowrap}>
-                    <Pressable style={styles.flex} onPress={() => change(one.id, (g) => ({ ...g, steps: g.steps.map((x, k) => (k === i ? { ...x, done: !x.done } : x)) }))} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }}><Check done={s.done}>{s.text}</Check></Pressable>
-                    <Pill onPress={() => change(one.id, (g) => ({ ...g, steps: g.steps.filter((_, k) => k !== i) }))} icon="x" label="Remove this step" />
-                  </Row>
-                ))}
-                <Row style={styles.nowrap}>
-                  <Field accessibilityLabel="New step" placeholder="Add a step" value={step} onChangeText={setStep} box={styles.flex} />
-                  <Button quiet onPress={() => { if (!step.trim()) return; change(one.id, (g) => ({ ...g, steps: [...g.steps, { text: step.trim(), done: false }] })); setStep(''); }}>Add</Button>
-                </Row>
-              </Card>
-              <View style={styles.pair}>
-                <Card style={styles.grow}>
-                  <Row style={styles.between}><Label>What in your log supports it</Label><T size="xs" tone="soft">{one.proof.length} {one.proof.length === 1 ? 'entry' : 'entries'}</T></Row>
-                  {one.proof.map((id) => {
-                    const e = entries.find((x) => x.id === id);
-                    return e ? <View key={id} style={styles.proof}><Row><Pill dot={KIND[e.kind].color}>{KIND[e.kind].label}</Pill><T size="xs" tone="soft">{shortDay(e.daysAgo)} · {e.project}</T></Row><T size="sm">{e.text}</T></View> : null;
-                  })}
-                  {one.proof.length === 0 && <T size="sm" tone="soft">Nothing yet. Write a line in your log each time you finish a step, and it shows up here.</T>}
-                  <Row><Button quiet onPress={() => { router.navigate('/log'); askCompose(); }}>Write an entry for this goal</Button></Row>
-                </Card>
-                <Card style={styles.grow}>
-                  <Row style={styles.between}><Label>What is missing</Label><T size="xs" tone="soft">not shown in your log yet</T></Row>
-                  {one.missing.map((m) => <Row key={m} style={styles.nowrap}><View style={styles.gap} /><T size="sm" style={styles.flex}>{m}</T><Pill onPress={() => change(one.id, (g) => ({ ...g, missing: g.missing.filter((x) => x !== m), steps: [...g.steps, { text: `Close the gap: ${m}`, done: false }] }))}>Make it a step</Pill></Row>)}
-                  {one.missing.length === 0 && <T size="sm" tone="soft">Nothing is listed as missing. Gaps appear here when a matched job asks for something your log does not show.</T>}
-                </Card>
-              </View>
-            </>
-          ) : (
+          {!wide && one && <Row><Button quiet icon="arrow-left" onPress={() => { setOpen(null); setForm(null); }}>All goals</Button></Row>}
+          {problem && <Warn>{problem}</Warn>}
+          {one && form === 'edit' && <GoalForm key={one.id} goal={one} jobs={jobs} watches={watches} onSave={save} onCancel={() => setForm(null)} />}
+          {one && form !== 'edit' && <>
             <Card>
-              <T size="lg" bold>No {view === 'All goals' ? 'goals' : `"${view.toLowerCase()}" goals`} yet</T>
-              <T size="sm" tone="soft">{view === 'All goals' ? 'Start with one thing you want in the next six months.' : KINDS[view].what}</T>
-              <Row><Button onPress={begin}>+ New {view === 'All goals' ? 'goal' : view.toLowerCase()}</Button></Row>
+              <Row style={styles.between}>
+                <Row gap={Spacing.three} style={styles.head}>
+                  <View style={[styles.badge, { backgroundColor: STATUS_TONE[one.status] }]}><Icon name={STATUS_ICON[one.status]} size={20} color="#fff" /></View>
+                  <View style={styles.flex}><Label>Goal</Label><T size="xl" bold>{one.title}</T></View>
+                </Row>
+                <Row>
+                  <Drop hint="Where it stands" width={200} label={GOAL_STATUS_NAME[one.status]} menu={(close) => GOAL_STATUS.map((s) => <MenuItem key={s} icon={STATUS_ICON[s]} selected={one.status === s} onPress={() => { close(); if (s !== one.status) setStatus(one, s); }}>{GOAL_STATUS_NAME[s]}</MenuItem>)} />
+                  <Button quiet icon="edit-2" onPress={() => setForm('edit')}>Edit</Button>
+                </Row>
+              </Row>
+              {one.why !== '' ? <T tone="soft">{one.why}</T> : <T size="sm" tone="soft">No reason written yet. Edit the goal to say why it matters.</T>}
+              <Row gap={Spacing.three}>
+                <Row gap={6}><Icon name="calendar" size={14} tone="soft" /><T size="sm">{one.target ? dateLabel(one.target) : 'No target date'}</T>{one.target !== '' && one.status === 'open' && <T size="sm" tone="soft">{left(one.target)}</T>}</Row>
+                {one.jobId && <Pill icon="briefcase" onPress={() => router.navigate('/jobs')}>{jobs.find((j) => j.id === one.jobId)?.label ?? 'A saved job'}</Pill>}
+                {one.watchId && <Pill icon="star" onPress={() => router.navigate('/dream')}>{watches.find((w) => w.id === one.watchId)?.label ?? 'A dream role'}</Pill>}
+              </Row>
             </Card>
-          )}
+            <Card>
+              <Row style={styles.between}><Label>Steps</Label><T size="sm" tone="soft">{doneOf(one)} of {one.steps.length} done</T></Row>
+              {one.steps.length > 0 && <Progress value={part(one)} color={Brand.teal} />}
+              {one.steps.length === 0 && <T size="sm" tone="soft">No steps yet. Add the first one below.</T>}
+              {one.steps.map((s) => (
+                <Pressable key={s.id} onPress={() => tick(one, s.id, !s.done)} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} accessibilityLabel={s.text}>
+                  <Check done={s.done}>{s.text}{s.done && s.doneAt ? <T size="xs" tone="soft">{`  ${dateLabel(s.doneAt.slice(0, 10))}`}</T> : null}</Check>
+                </Pressable>
+              ))}
+              {one.steps.length < 20 && (
+                <Row style={styles.nowrap}>
+                  <Field accessibilityLabel="New step" placeholder="Add a step" value={step} onChangeText={setStep} onSubmitEditing={() => addStep(one)} maxLength={200} box={styles.flex} />
+                  <Button quiet icon="plus" onPress={() => addStep(one)} disabled={!step.trim()}>Add</Button>
+                </Row>
+              )}
+            </Card>
+            <View style={styles.pair}>
+              <Card style={styles.grow}>
+                <Label>Skills it needs</Label>
+                {one.skills.length ? <Row gap={6}>{one.skills.map((s) => <Pill key={s} lead={<SkillIcon name={s} size={12} />}>{s}</Pill>)}</Row> : <T size="sm" tone="soft">None listed. Edit the goal to add them.</T>}
+                <Row><Button quiet icon="zap" onPress={() => router.navigate('/skills')}>Open your skills</Button></Row>
+              </Card>
+              <Card style={styles.grow}>
+                <Row gap={6}><Icon name="map" size={14} tone="soft" /><Label>In your plan</Label></Row>
+                <T size="sm" tone="soft">{aimed ? 'Your plan aims at this goal now.' : aim?.from === 'profile' ? `Your plan aims at the role in your profile first: ${aim.title}. With no role there, it aims at your nearest open goal.` : aim?.from === 'goal' ? `Your plan aims at your nearest open goal: ${aim.title}.` : 'Your plan aims at your nearest open goal when your profile names no role.'}</T>
+                <Row><Button quiet icon="arrow-right" onPress={() => router.navigate('/roadmap')}>Open your plan</Button></Row>
+              </Card>
+            </View>
+            <Card><RemoveAsk key={one.id} what={`the goal ${one.title}`} onRemove={() => remove(one)} /></Card>
+          </>}
         </Split>
       )}
     </Screen>
@@ -220,21 +224,13 @@ function Goals() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  white: { color: '#fff' },
   between: { justifyContent: 'space-between', gap: Spacing.three },
+  head: { flex: 1, minWidth: 200, flexWrap: 'nowrap' },
   nowrap: { flexWrap: 'nowrap' },
-  num: { width: 16, textAlign: 'right' },
-  kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  kind: { flexGrow: 1, flexBasis: 220, borderWidth: 1.5, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
+  num: { width: 18, textAlign: 'right' },
+  steps: { gap: Spacing.two },
+  menuNote: { padding: Spacing.two + 2 },
   badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  form: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 2 },
-  half: { flexGrow: 1, flexBasis: 260 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
-  grow: { flexGrow: 1, flexBasis: 300 },
-  proof: { gap: 4 },
-  gap: { width: 8, height: 8, borderRadius: 4, backgroundColor: Brand.orange },
-  add: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 18, padding: Spacing.three, alignItems: 'center' },
+  grow: { flexGrow: 1, flexBasis: 280 },
 });
-
-// No backend for this page yet: a signed-in person sees "Coming soon", never the sample person.
-export default soonInLive(Goals, 'Goals');

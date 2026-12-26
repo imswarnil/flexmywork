@@ -6,6 +6,7 @@
 // given its public half.
 import { generateKeyPairSync, sign } from "node:crypto";
 import { ISSUER, APP_CLIENT } from "../../api/src/token.mjs";
+import { makeFiles } from "../src/bucket.mjs";
 
 export const rows = new Map();   // the app table: "pk|sk" -> row
 export const support = new Map();   // the support table, the same way
@@ -32,6 +33,7 @@ export const fakeTable = (sub) => ({
       if (c === "attribute_not_exists(pk)") return !row;
       if (c === "attribute_not_exists(pk) OR #holder = :me") return !row || row[N("#holder")] === V(":me");
       if (c === "#holder = :me") return !!row && row[N("#holder")] === V(":me");
+      if (c === "#rev = :was") return !!row && row[N("#rev")] === V(":was");
       if (c === "attribute_not_exists(#c) OR #c < :max") return !row || row[N("#c")] === undefined || row[N("#c")] < V(":max");
       throw new Error("unexpected condition " + c);
     };
@@ -67,6 +69,28 @@ export const fakeTable = (sub) => ({
 });
 
 const appRows = rows;
+
+// ---- The files bucket. The real code signs the addresses (bucket.mjs, sign.mjs) with a made-up sign-in;
+// what is faked is storage itself, which like AWS refuses any object outside users/<that person>/. ----
+export const objects = new Map();   // the object's name -> its size
+export const fetched = [];          // every call the function itself made to storage: { sub, method, key }
+const storage = (sub) => async (url, { method }) => {
+  const u = new URL(url), key = decodeURIComponent(u.pathname.slice(1));
+  fetched.push({ sub, method, key });
+  const ok = key.startsWith(`users/${sub}/`) && u.searchParams.get("X-Amz-Signature") && u.searchParams.get("X-Amz-Security-Token") === `token-${sub}`;
+  if (!ok || (method === "HEAD" && !objects.has(key))) return { status: 403, headers: new Headers() };
+  if (method === "HEAD") return { status: 200, headers: new Headers({ "content-length": String(objects.get(key)) }) };
+  if (method === "DELETE") { objects.delete(key); return { status: 204, headers: new Headers() }; }
+  throw new Error("unexpected " + method);
+};
+export const fakeFiles = (sub) => makeFiles({ sub, bucket: "files-test", region: "ap-south-1", send: storage(sub),
+  credentials: { accessKeyId: "ASIAFAKEFAKEFAKEFAKE", secretAccessKey: "not-a-real-secret", sessionToken: `token-${sub}` } });
+/** What the app does with an upload address: PUT that many bytes. Like AWS, storage takes only the length that was signed. */
+export function upload(url, size) {
+  const u = new URL(url);
+  if (!u.searchParams.get("X-Amz-SignedHeaders").split(";").includes("content-length")) throw new Error("the length is not signed");
+  objects.set(decodeURIComponent(u.pathname.slice(1)), size);
+}
 /** The function's own sign-in: one HANDLE# row of the app table by its exact key, and nothing else. */
 export const fakePublic = () => ({
   async send(cmd) {

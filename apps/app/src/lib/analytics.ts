@@ -75,10 +75,10 @@ export type Events = {
   website_handle_saved: undefined;
   website_published: { published: boolean };
   resume_applied: { profile: boolean; companies: number; projects: number; skills: number };
-  // Documents: names, notes and links in folders.
+  // Documents: names, notes, links and files in folders.
   folder_saved: { is_new: boolean };
   folder_removed: undefined;
-  doc_saved: { is_new: boolean; kind: string; with_link: boolean };
+  doc_saved: { is_new: boolean; kind: string; with_link: boolean; with_file?: boolean };
   doc_removed: undefined;
   // Dream roles and their careers pages.
   watch_saved: { is_new: boolean; with_link: boolean };
@@ -89,6 +89,33 @@ export type Events = {
   prepare_opened: { themes: number; gaps: number };
   prepare_note_saved: { general: boolean };
   prepare_check_changed: { done: boolean };
+  // Files: which kind, never a name or a size.
+  file_uploaded: { kind: 'project-image' | 'document' | 'avatar' };
+  file_upload_failed: { kind: 'project-image' | 'document' | 'avatar' };
+  file_opened: undefined;
+  file_removed: undefined;
+  // Projects and companies in full.
+  project_opened: undefined;
+  project_pictures_changed: { pictures: number; with_cover: boolean };
+  project_added_to_website: { on: boolean };
+  company_opened: undefined;
+  company_confidential_changed: { on: boolean };
+  // Ask your log: that a question was asked and how much came back, never the question.
+  ask_sent: { results: number; mode: 'meaning' | 'words'; with_filter: boolean };
+  ask_follow_up_used: undefined;
+  ask_group_changed: { by: 'best' | 'month' | 'project' | 'company' };
+  // Goals.
+  goal_saved: { is_new: boolean; steps: number; with_date: boolean; linked: 'job' | 'watch' | 'none' };
+  goal_step_changed: { done: boolean };
+  goal_status_changed: { status: string };
+  goal_removed: undefined;
+  // The profile and the first run.
+  profile_saved: { fields: number };
+  avatar_changed: { on: boolean };
+  welcome_shown: undefined;
+  welcome_step_done: { step: 'name' | 'entry' | 'resume' };
+  welcome_skipped: { at: 'name' | 'entry' | 'resume' };
+  welcome_finished: undefined;
 };
 export type EventName = keyof Events;
 type Props = Record<string, string | number | boolean>;

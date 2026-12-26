@@ -8,7 +8,31 @@ import { fromWire, type WireEntry } from './repo';
 import type { Entry, Kind } from './sample';
 
 export type Company = { id: string; name: string; industry: string; role: string; start: string; end: string; place: string; confidential: boolean; alias: string };
-export type Project = { id: string; name: string; companyId?: string; about: string; links: string[]; tech: string[] };
+export const PROJECT_STATUS = ['idea', 'building', 'shipped', 'paused'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUS)[number];
+export const STATUS_NAME: Record<ProjectStatus, string> = { idea: 'Idea', building: 'Building', shipped: 'Shipped', paused: 'Paused' };
+export type ProjectLink = { label: string; url: string };
+/** One picture of a project. `url` is a five-minute address, there only when one project is read in full. */
+export type ProjectImage = { fileId: string; caption: string; url?: string; name?: string };
+/** `links` is the addresses alone; `linkList` is the same with their labels. `tech` names are also in
+ *  the skills list. `coverUrl` is a five-minute address: show it, never keep it. */
+export type Project = {
+  id: string; name: string; companyId?: string; about: string; links: string[]; tech: string[];
+  role: string; status: ProjectStatus | ''; start: string; end: string; summary: string; highlights: string[]; outcome: string;
+  teamSize: number | null; linkList: ProjectLink[]; images: ProjectImage[]; cover: string; coverUrl?: string;
+};
+/** What a project is saved with: `links` may carry labels, `teamSize: null` takes the number off. */
+export type ProjectDraft = Partial<Omit<Project, 'links' | 'linkList' | 'coverUrl' | 'images'>> & { links?: (string | ProjectLink)[]; images?: { fileId: string; caption: string }[] };
+/** A project as the API sends it, with every field there (one saved before the new fields reads the same, empty). */
+export function wholeProject(p: Partial<Project> & { id: string; name: string }): Project {
+  const links = p.links ?? [];
+  return {
+    id: p.id, name: p.name, companyId: p.companyId || undefined, about: p.about ?? '', links, tech: p.tech ?? [],
+    role: p.role ?? '', status: p.status ?? '', start: p.start ?? '', end: p.end ?? '', summary: p.summary ?? '', highlights: p.highlights ?? [], outcome: p.outcome ?? '',
+    teamSize: typeof p.teamSize === 'number' ? p.teamSize : null, linkList: p.linkList ?? links.map((url) => ({ label: '', url })),
+    images: (p.images ?? []).map((i) => ({ ...i, caption: i.caption ?? '' })), cover: p.cover ?? '', coverUrl: p.coverUrl || undefined,
+  };
+}
 export const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
 export type Level = (typeof LEVELS)[number];
 /** `icon` is a slug the app draws (components/skill-icon): the person's choice, or the one the API knows for the name. */
@@ -45,8 +69,8 @@ export const live = {
   saveCompany: async (c: Partial<Company>) => (await api.post<{ company: Company }>('/company', given(c))).company,
   removeCompany: async (id: string) => { await api.post('/company-remove', { id }); },
 
-  projects: async () => (await api.get<{ projects?: Project[] }>('/projects')).projects ?? [],
-  saveProject: async (p: Partial<Project>) => (await api.post<{ project: Project }>('/project', given(p))).project,
+  projects: async () => ((await api.get<{ projects?: Project[] }>('/projects')).projects ?? []).map(wholeProject),
+  saveProject: async (p: ProjectDraft) => wholeProject((await api.post<{ project: Project }>('/project', given(p))).project),
   removeProject: async (id: string) => { await api.post('/project-remove', { id }); },
 
   skills: async () => (await api.get<{ skills?: Skill[] }>('/skills')).skills ?? [],
@@ -101,6 +125,6 @@ export function monthLabel(ym: string) {
   if (!m) return ym;
   return m[2] ? `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] ?? ''} ${m[1]}`.trim() : m[1];
 }
-export const years = (c: Pick<Company, 'start' | 'end'>) => (c.start ? `${monthLabel(c.start)} to ${c.end ? monthLabel(c.end) : 'now'}` : '');
+export const years = (c: { start: string; end: string }) => (c.start ? `${monthLabel(c.start)} to ${c.end ? monthLabel(c.end) : 'now'}` : '');
 /** What a company is called outside the person's own log. */
 export const publicName = (c: Company) => (c.confidential ? c.alias || 'a confidential company' : c.name);

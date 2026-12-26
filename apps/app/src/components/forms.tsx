@@ -57,7 +57,7 @@ export const formStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  choice: { gap: 4 },
+  choice: { gap: 4, maxWidth: '100%' },
   ask: { gap: Spacing.two },
   bar: { gap: Spacing.two },
 });

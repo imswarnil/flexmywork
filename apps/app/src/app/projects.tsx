@@ -1,212 +1,349 @@
-// Projects in depth: what each one is, what you built in it, the technology and the skills it
-// shows, and how many log entries stand behind it. Sample data; a project you add is not saved.
+// Projects: what you built, at a company or on your own. The list shows each one as a card with its
+// cover picture, status, dates, role and technology. Opening one (?project=<id>) shows everything
+// kept about it, its pictures and the log entries filed under it; ?edit=1 opens the form for all of
+// it. A signed-in person's are saved through the API; a guest changes the made-up ones, in memory.
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { DateField } from '@/components/date-field';
 import { Choice, FormBar, RemoveAsk, formStyles, listOf } from '@/components/forms';
+import { GalleryEditor, type Picture } from '@/components/gallery';
 import { Icon } from '@/components/icon';
-import { Button, Card, Check, Divider, Field, Label, Notice, Pill, Row, Screen, Segmented, Split, Stat, T, liveOr } from '@/components/ui';
+import { EntryRow } from '@/components/log';
+import { Drop, IconButton, MenuItem } from '@/components/popover';
+import { SkillIcon } from '@/components/skill-icon';
+import { Button, Card, Check, Done, Field, Label, More, Notice, Pill, Row, Screen, Segmented, Split, Stat, T, Warn } from '@/components/ui';
+import { siteApi, type Site } from '@/components/website/site';
 import { Brand, Spacing } from '@/constants/theme';
-import type { Project as SavedProject } from '@/data/live';
-import { KIND, PROJECT_INFO, PROJECT_TYPES, WORK, shortDay, type Project } from '@/data/sample';
+import { PROJECT_STATUS, STATUS_NAME, publicName, years, type Company, type Project, type ProjectLink, type ProjectStatus } from '@/data/live';
+import { filedUnder, useNext, useWorkData, type ProjectFull } from '@/data/next';
+import { shortDay } from '@/data/sample';
 import { useStore } from '@/data/store';
-import { useWork } from '@/data/work';
+import { lineOf, useLoad } from '@/data/use-load';
+import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
 
-function ProjectForm({ project, onDone }: { project?: SavedProject; onDone: () => void }) {
-  const { companies, saveProject } = useWork();
-  const [name, setName] = useState(project?.name ?? '');
-  const [companyId, setCompanyId] = useState(project?.companyId ?? '');
-  const [about, setAbout] = useState(project?.about ?? '');
-  const [tech, setTech] = useState((project?.tech ?? []).join(', '));
-  const [links, setLinks] = useState((project?.links ?? []).join('\n'));
+const FILTERS = ['All', 'Company projects', 'Side projects'] as const;
+const STATUS_TONE: Record<ProjectStatus, string> = { idea: Brand.sun, building: Brand.orange, shipped: Brand.teal, paused: '#8b8f98' };
+const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const day = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const open = (url: string) => { Linking.openURL(/^https?:\/\//i.test(url) ? url : `https://${url}`).catch(() => {}); };
+const host = (url: string) => url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+
+function StatusPill({ status }: { status: Project['status'] }) {
+  return status ? <Pill dot={STATUS_TONE[status]}>{STATUS_NAME[status]}</Pill> : null;
+}
+
+/** The picture at the top of a card or a page, or a quiet block with an icon when there is none. */
+function Cover({ url, tall, name }: { url?: string; tall?: boolean; name: string }) {
+  const theme = useTheme();
+  if (url) return <Image source={{ uri: url }} style={tall ? styles.coverTall : styles.cover} contentFit="cover" accessibilityLabel={`Cover picture of ${name}`} />;
+  return <View style={[tall ? styles.coverTall : styles.cover, styles.noCover, { backgroundColor: theme.backgroundSelected }]} aria-hidden><Icon name="image" size={22} tone="soft" /></View>;
+}
+
+function ProjectCard({ project, company, entries, onOpen }: { project: Project; company?: Company; entries: number; onOpen: () => void }) {
+  const theme = useTheme();
+  const when = years(project);
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="link" accessibilityLabel={`Open ${project.name}`} style={({ hovered, focused }: { pressed: boolean; hovered?: boolean; focused?: boolean }) => [styles.tile, styles.card, { backgroundColor: theme.backgroundElement, borderColor: hovered || focused ? theme.text : theme.line }]}>
+      <Cover url={project.coverUrl} name={project.name} />
+      <View style={styles.cardBody}>
+        <Row style={styles.between}><StatusPill status={project.status} /><T size="xs" tone="soft">{n(entries, 'entry', 'entries')}</T></Row>
+        <T size="lg" bold numberOfLines={2}>{project.name}</T>
+        <T size="xs" tone="soft" numberOfLines={1}>{[project.role, when].filter(Boolean).join(' · ') || (company ? company.name : 'Side project')}</T>
+        {(project.summary || project.about) !== '' && <T size="sm" tone="soft" numberOfLines={3}>{project.summary || project.about}</T>}
+        {project.tech.length > 0 && <Row gap={6}>{project.tech.slice(0, 5).map((t) => <Pill key={t} lead={<SkillIcon name={t} size={12} />}>{t}</Pill>)}{project.tech.length > 5 && <T size="xs" tone="soft">and {project.tech.length - 5} more</T>}</Row>}
+      </View>
+    </Pressable>
+  );
+}
+
+// ---- The form for everything about one project ----
+
+type Draft = { name: string; companyId: string; role: string; status: ProjectStatus | ''; start: string; end: string; summary: string; about: string; highlights: string; outcome: string; teamSize: string; tech: string; links: ProjectLink[]; pictures: Picture[]; cover: string };
+const draftOf = (p?: ProjectFull['project'], companyId = ''): Draft => ({
+  name: p?.name ?? '', companyId: p?.companyId ?? companyId, role: p?.role ?? '', status: p?.status ?? '', start: p?.start ?? '', end: p?.end ?? '', summary: p?.summary ?? '', about: p?.about ?? '',
+  highlights: (p?.highlights ?? []).join('\n'), outcome: p?.outcome ?? '', teamSize: p?.teamSize ? `${p.teamSize}` : '', tech: (p?.tech ?? []).join(', '), links: (p?.linkList ?? []).map((l) => ({ ...l })),
+  pictures: (p?.images ?? []).map((i) => ({ fileId: i.fileId, caption: i.caption, url: i.url })), cover: p?.cover ?? '',
+});
+
+function ProjectEditor({ full, companyId, canUpload, onDone, onCancel }: { full?: ProjectFull; companyId?: string; canUpload: boolean; onDone: (id: string) => void; onCancel: () => void }) {
+  const work = useWorkData();
+  const [f, setF] = useState(() => draftOf(full?.project, companyId));
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const set = (patch: Partial<Draft>) => setF((now) => ({ ...now, ...patch }));
+  const setLink = (i: number, patch: Partial<ProjectLink>) => set({ links: f.links.map((l, k) => (k === i ? { ...l, ...patch } : l)) });
+  const company = work.companies.find((c) => c.id === f.companyId);
   const save = async () => {
-    if (!name.trim()) return setProblem('The project needs a name.');
-    setSaving(true);
-    const said = await saveProject({ id: project?.id, name: name.trim(), companyId, about: about.trim(), tech: listOf(tech).slice(0, 20), links: listOf(links).slice(0, 5) });
+    const team = f.teamSize.trim() === '' ? null : Number(f.teamSize);
+    if (!f.name.trim()) return setProblem('The project needs a name.');
+    if (team !== null && (!Number.isInteger(team) || team < 1 || team > 10000)) return setProblem('The team size is a whole number, 1 or more.');
+    if (f.start && f.end && f.end < f.start) return setProblem('The end is before the start.');
+    const links = f.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })).filter((l) => l.url);
+    if (links.some((l) => /\s/.test(l.url))) return setProblem('A link cannot have a space in it.');
+    setSaving(true); setProblem(null);
+    const out = await work.saveProject({
+      id: full?.project.id, name: f.name.trim(), companyId: f.companyId, role: f.role.trim(), status: f.status, start: f.start, end: f.end, summary: f.summary.trim(), about: f.about.trim(),
+      highlights: f.highlights.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 12), outcome: f.outcome.trim(), teamSize: team, tech: listOf(f.tech).slice(0, 20), links: links.slice(0, 8),
+      images: f.pictures.map((p) => ({ fileId: p.fileId, caption: p.caption.trim() })), cover: f.cover,
+    });
     setSaving(false);
-    if (said) setProblem(said); else onDone();
+    if (typeof out === 'string') return setProblem(out);
+    track('project_pictures_changed', { pictures: f.pictures.length, with_cover: !!f.cover });
+    onDone(out.id);
   };
   return (
     <Card>
-      <Label>{project ? 'Change this project' : 'Add a project'}</Label>
-      <Choice label="Where it belongs" none="Side project" options={companies.map((c) => c.id)} names={(id) => companies.find((c) => c.id === id)?.name ?? ''} value={companyId} onChange={setCompanyId} />
+      <Label>{full ? 'Change this project' : 'Add a project'}</Label>
       <View style={formStyles.grid}>
-        <Field label="Name" value={name} onChangeText={setName} maxLength={100} placeholder="Like: Faster reports" box={formStyles.whole} autoFocus />
-        <Field label="What it is" tall value={about} onChangeText={setAbout} maxLength={500} placeholder="One or two plain sentences" box={formStyles.whole} />
-        <Field label="Technologies, separated by commas" value={tech} onChangeText={setTech} box={formStyles.half} />
-        <Field label="Links, one per line (up to 5)" tall value={links} onChangeText={setLinks} box={formStyles.half} autoCapitalize="none" />
+        <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="Like: Faster reports" box={formStyles.half} autoFocus={!full} />
+        <Field label="Your role on it" value={f.role} onChangeText={(role) => set({ role })} maxLength={100} placeholder="Like: Led the backend" box={formStyles.half} />
       </View>
-      <FormBar onSave={save} onCancel={onDone} saving={saving} problem={problem} saveLabel={project ? 'Save' : 'Add project'} />
+      <Row gap={Spacing.three} style={styles.top}>
+        <View style={styles.pick}>
+          <T size="xs" tone="soft">Where it belongs</T>
+          <Drop icon={company ? 'briefcase' : 'coffee'} hint="Where it belongs" width={280} label={company?.name ?? 'Side project'} menu={(close) => <>
+            <MenuItem icon="coffee" selected={!f.companyId} note="Your own, not a company's" onPress={() => { set({ companyId: '' }); close(); }}>Side project</MenuItem>
+            {work.companies.map((c) => <MenuItem key={c.id} icon={c.confidential ? 'lock' : 'briefcase'} selected={f.companyId === c.id} onPress={() => { set({ companyId: c.id }); close(); }}>{c.name}</MenuItem>)}
+          </>} />
+        </View>
+        <Choice label="Status" none="Not said" options={PROJECT_STATUS} names={(s) => STATUS_NAME[s]} value={f.status} onChange={(status) => set({ status })} />
+      </Row>
+      <View style={formStyles.grid}>
+        <DateField mode="month" label="Started" value={f.start} onChange={(start) => set({ start })} box={formStyles.third} />
+        <DateField mode="month" label="Ended" value={f.end} onChange={(end) => set({ end })} box={formStyles.third} placeholder="Still going" emptyLabel="Still going" />
+        <Field label="Team size" value={f.teamSize} onChangeText={(teamSize) => set({ teamSize: teamSize.replace(/[^0-9]/g, '') })} keyboardType="number-pad" maxLength={5} placeholder="People, you included" box={formStyles.third} />
+        <Field label="In one line" value={f.summary} onChangeText={(summary) => set({ summary })} maxLength={300} placeholder="What it is, in a sentence" box={formStyles.whole} hint="Shown on the card and at the top of the project." />
+        <Field label="What it is" tall value={f.about} onChangeText={(about) => set({ about })} maxLength={500} placeholder="A few plain sentences" box={formStyles.whole} />
+        <Field label="Highlights, one per line (up to 12)" tall value={f.highlights} onChangeText={(highlights) => set({ highlights })} placeholder="What you built or changed" box={formStyles.half} />
+        <Field label="What came of it" tall value={f.outcome} onChangeText={(outcome) => set({ outcome })} maxLength={1000} placeholder="What changed because of it. Only what you can stand behind." box={formStyles.half} />
+        <Field label="Technology and skills, separated by commas" value={f.tech} onChangeText={(tech) => set({ tech })} box={formStyles.whole} hint="Each one is also added to your skills." />
+      </View>
+      <View style={styles.links}>
+        <T size="xs" tone="soft">Links ({f.links.length} of 8)</T>
+        {f.links.map((l, i) => (
+          <Row key={i} style={styles.linkRow}>
+            <Field accessibilityLabel={`Label of link ${i + 1}`} value={l.label} onChangeText={(label) => setLink(i, { label })} maxLength={40} placeholder="Label, like: Source" box={styles.linkLabel} />
+            <Field accessibilityLabel={`Address of link ${i + 1}`} value={l.url} onChangeText={(url) => setLink(i, { url })} maxLength={300} autoCapitalize="none" placeholder="https://" box={styles.linkUrl} />
+            <IconButton icon="trash-2" size={32} label={`Remove link ${i + 1}`} onPress={() => set({ links: f.links.filter((_, k) => k !== i) })} />
+          </Row>
+        ))}
+        {f.links.length < 8 && <Row><Pill icon="plus" onPress={() => set({ links: [...f.links, { label: '', url: '' }] })}>Add a link</Pill></Row>}
+      </View>
+      <GalleryEditor pictures={f.pictures} cover={f.cover} canUpload={canUpload} onChange={(pictures, cover) => set({ pictures, cover })} />
+      {company?.confidential && <T size="xs" tone="soft">{company.name} is confidential. Outside your log this project is written as &quot;a project at {publicName(company)}&quot;, and its pictures and links are never shown.</T>}
+      <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={full ? 'Save' : 'Add project'} note={!work.live ? <T size="xs" tone="soft">Guest mode: kept until the page is reloaded.</T> : undefined} />
     </Card>
   );
 }
 
-// A signed-in person's own projects, saved to their account.
-function LiveProjects() {
-  const { entries } = useStore();
-  const { companies, projects, loading, failed, reload, removeProject } = useWork();
-  const [editing, setEditing] = useState<string | null>(null);   // an id, or 'new'
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
-  const shown = projects.filter((p) => filter === 'All' || (filter === 'Side project') === !p.companyId);
-  const count = (p: SavedProject) => entries.filter((e) => e.projectId === p.id).length;
+// ---- "Add to my website" ----
+
+function WebsiteCard({ project, hidden }: { project: Project; hidden: boolean }) {
+  const work = useWorkData();
+  const router = useRouter();
+  const [site, setSite] = useState<Site | null>(null);
+  const [guestOn, setGuestOn] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (!work.live) return;
+    let gone = false;
+    siteApi.load().then((a) => { if (!gone) setSite(a.site); }, (e) => { if (!gone) setProblem(lineOf(e)); });
+    return () => { gone = true; };
+  }, [work.live]);
+  const pick = site?.sections.projects;
+  const on = work.live ? !!pick && pick.show && (pick.items === 'all' || pick.items.includes(project.id)) : guestOn;
+  const flip = async () => {
+    if (!work.live) { setGuestOn(!on); track('project_added_to_website', { on: !on }); return; }
+    if (!pick) return;
+    const all = work.projects.map((p) => p.id);
+    const now = pick.show ? (pick.items === 'all' ? all : pick.items) : [];
+    const items = on ? now.filter((id) => id !== project.id) : [...now, project.id];
+    setBusy(true); setProblem(null);
+    try { setSite((await siteApi.save({ sections: { projects: { show: true, items } } })).site); track('project_added_to_website', { on: !on }); }
+    catch (e) { setProblem(lineOf(e)); }
+    setBusy(false);
+  };
   return (
-    <Screen title="Projects" lede="What you built and with what. Pick a project when you write an entry, and the entries gather here." action={<Button onPress={() => setEditing(editing === 'new' ? null : 'new')}>{editing === 'new' ? 'Close' : 'Add a project'}</Button>}>
-      {editing === 'new' && <ProjectForm onDone={() => setEditing(null)} />}
-      {loading ? <Notice loading>Loading your projects.</Notice>
-        : failed ? <Notice error={failed} onRetry={reload} />
-        : projects.length === 0 ? (editing !== 'new' && <Notice title="No projects yet." action={<Button onPress={() => setEditing('new')}>Add your first project</Button>}>A project can belong to a company or be your own. Entries you file under it are counted here.</Notice>)
+    <Card>
+      <Row gap={6}><Icon name="globe" size={14} tone="soft" /><Label>Your website</Label></Row>
+      {hidden ? <T size="sm" tone="soft">This project belongs to a confidential company. On your website it is only ever written as a project at that company, without its name, pictures or links.</T>
+        : <T size="sm" tone="soft">{on ? 'This project is on your public page.' : 'This project is not on your public page.'}{work.live && site && !site.published ? ' The page itself is not published yet.' : ''}</T>}
+      {problem && <Warn>{problem}</Warn>}
+      <Row>
+        <Button quiet={on} icon={on ? 'eye-off' : 'plus'} disabled={busy || (work.live && !site)} onPress={flip}>{on ? 'Take it off my website' : 'Add to my website'}</Button>
+        <Button quiet icon="arrow-right" onPress={() => router.navigate('/website')}>Open Website</Button>
+      </Row>
+      {!work.live && <T size="xs" tone="soft">Guest mode: nothing is published.</T>}
+    </Card>
+  );
+}
+
+// ---- One project, in full ----
+
+function ProjectPage({ id, editing }: { id: string; editing: boolean }) {
+  const theme = useTheme();
+  const router = useRouter();
+  const next = useNext();
+  const work = useWorkData();
+  const { entries } = useStore();
+  const { data: full, loading, error, reload } = useLoad(() => next.project(id), id);
+  const files = useLoad(() => next.files('project-image'), 'project-image');
+  const [shown, setShown] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { track('project_opened'); }, [id]);
+  const back = () => router.setParams({ project: undefined, edit: undefined });
+  const all = <Button quiet icon="arrow-left" onPress={back}>All projects</Button>;
+  if (loading && !full) return <Screen title="Project" lede="One moment." action={all}><Notice loading>Loading the project.</Notice></Screen>;
+  if (!full) return <Screen title="Project" lede="We could not open it." action={all}><Notice error={error ?? 'That project is no longer here.'} onRetry={reload} /></Screen>;
+  const p = full.project;
+  const company = full.company;
+  if (editing) return (
+    <Screen title={p.name} lede="Everything kept about this project." action={all}>
+      <ProjectEditor full={full} canUpload={files.data?.on !== false} onCancel={() => router.setParams({ edit: undefined })} onDone={() => { setSaved(true); reload(); router.setParams({ edit: undefined }); }} />
+    </Screen>
+  );
+  // A guest's own entries are only on screen, so they are counted here; a signed-in person's come with the project.
+  const mine = filedUnder(entries, p);
+  const filed = work.live ? full.entries : { count: mine.length, firstDate: '', lastDate: '', latest: mine.slice(0, 5) };
+  const span = work.live ? [day(filed.firstDate), day(filed.lastDate)].filter(Boolean) : mine.length ? [shortDay(Math.max(...mine.map((e) => e.daysAgo))), shortDay(Math.min(...mine.map((e) => e.daysAgo)))] : [];
+  const big = p.images.find((i) => i.fileId === (shown ?? p.cover)) ?? p.images[0];
+  const when = years(p);
+  return (
+    <Screen title={p.name} lede={p.summary || p.about || 'No description yet.'} action={<Row>{all}<Button icon="edit-2" onPress={() => router.setParams({ edit: '1' })}>Edit</Button></Row>}>
+      {saved && <Done>Saved.</Done>}
+      <Split
+        side={<>
+          <Card>
+            <Label>About</Label>
+            <Row><Pill dot={company ? Brand.teal : Brand.sun}>{company ? 'Company project' : 'Side project'}</Pill><StatusPill status={p.status} /></Row>
+            {company && <Pressable onPress={() => router.navigate({ pathname: '/companies', params: { company: company.id } })} accessibilityRole="link" style={styles.fact}><Icon name={company.confidential ? 'lock' : 'briefcase'} size={14} tone="soft" /><T size="sm" bold style={styles.flex}>{company.name}</T><Icon name="chevron-right" size={14} tone="soft" /></Pressable>}
+            {p.role !== '' && <View style={styles.fact}><Icon name="user" size={14} tone="soft" /><T size="sm" style={styles.flex}>{p.role}</T></View>}
+            {when !== '' && <View style={styles.fact}><Icon name="calendar" size={14} tone="soft" /><T size="sm" style={styles.flex}>{when}</T></View>}
+            {p.teamSize !== null && <View style={styles.fact}><Icon name="users" size={14} tone="soft" /><T size="sm" style={styles.flex}>{p.teamSize === 1 ? 'On your own' : `A team of ${p.teamSize}`}</T></View>}
+            {company?.confidential && <T size="xs" tone="soft">{company.name} is confidential. Outside your log this is written as &quot;a project at {publicName(company)}&quot;.</T>}
+          </Card>
+          <Card>
+            <Label>Technology and skills</Label>
+            {p.tech.length ? <Row gap={6}>{p.tech.map((t) => <Pill key={t} lead={<SkillIcon name={t} size={12} />}>{t}</Pill>)}</Row> : <T size="sm" tone="soft">None listed yet.</T>}
+          </Card>
+          <Card>
+            <Label>Links</Label>
+            {p.linkList.length === 0 && <T size="sm" tone="soft">No links yet.</T>}
+            {p.linkList.map((l) => <Pressable key={l.url} onPress={() => open(l.url)} accessibilityRole="link" accessibilityLabel={`Open ${l.label || host(l.url)}`} style={styles.fact}><Icon name="external-link" size={14} tone="soft" /><View style={styles.flex}><T size="sm" bold numberOfLines={1}>{l.label || host(l.url)}</T>{l.label !== '' && <T size="xs" tone="soft" numberOfLines={1}>{host(l.url)}</T>}</View></Pressable>)}
+          </Card>
+          <WebsiteCard project={p as Project} hidden={!!company?.confidential} />
+          <Card>
+            <RemoveAsk what={p.name} note="No entry is deleted." onRemove={async () => { const said = await work.removeProject(p.id); if (!said) back(); return said; }} />
+          </Card>
+        </>}>
+        {p.images.length > 0 ? (
+          <Card pad={false} style={styles.clip}>
+            {big && <Image source={{ uri: big.url }} style={styles.coverTall} contentFit="cover" accessibilityLabel={big.caption || `Picture of ${p.name}`} />}
+            {big?.caption ? <T size="sm" tone="soft" style={styles.caption}>{big.caption}</T> : null}
+            {p.images.length > 1 && (
+              <Row style={styles.thumbs} accessibilityRole="tablist">
+                {p.images.map((i, k) => (
+                  <Pressable key={i.fileId} onPress={() => setShown(i.fileId)} accessibilityRole="tab" accessibilityState={{ selected: i.fileId === big?.fileId }} accessibilityLabel={i.caption || `Picture ${k + 1}`} style={[styles.thumb, { borderColor: i.fileId === big?.fileId ? theme.text : theme.line }]}>
+                    <Image source={{ uri: i.url }} style={styles.thumbImg} contentFit="cover" />
+                  </Pressable>
+                ))}
+              </Row>
+            )}
+          </Card>
+        ) : (
+          <Notice icon="image" title="No pictures yet." action={<Button quiet icon="image" onPress={() => router.setParams({ edit: '1' })}>Add pictures</Button>}>A screenshot or a diagram says a lot. Add up to 12, each with a caption, and choose one as the cover.</Notice>
+        )}
+        <Row gap={Spacing.three} style={styles.stats}>
+          <Stat label="Log entries" value={`${filed.count}`} note={span.length ? (span[0] === span[1] || span.length === 1 ? span[0] : `${span[0]} to ${span[1]}`) : 'none yet'} />
+          <Stat label="Highlights" value={`${p.highlights.length}`} />
+        </Row>
+        {p.about !== '' && p.about !== p.summary && <Card><Label>What it is</Label><T>{p.about}</T></Card>}
+        <Card><Label>Highlights</Label>{p.highlights.map((h) => <Check key={h} done>{h}</Check>)}{p.highlights.length === 0 && <T size="sm" tone="soft">Nothing listed yet. Add what you built or changed, one line each.</T>}</Card>
+        {p.outcome !== '' && <Card><Label>What came of it</Label><T>{p.outcome}</T></Card>}
+        <Card>
+          <Row style={styles.between}><Label>From your log</Label><T size="xs" tone="soft">{n(filed.count, 'entry', 'entries')}{filed.count > filed.latest.length ? `, the newest ${filed.latest.length} shown` : ''}</T></Row>
+          {filed.latest.length === 0 && <T size="sm" tone="soft">No entries yet. Pick this project when you write one, and it shows up here.</T>}
+          <View>{filed.latest.map((e, i) => <EntryRow key={e.id} entry={e} compact dated last={i === filed.latest.length - 1} />)}</View>
+          {filed.count > 0 && <Pressable onPress={() => router.navigate('/log')} accessibilityRole="link"><More>Open the log</More></Pressable>}
+        </Card>
+      </Split>
+    </Screen>
+  );
+}
+
+// ---- The list ----
+
+export default function Projects() {
+  const router = useRouter();
+  const next = useNext();
+  const work = useWorkData();
+  const { entries } = useStore();
+  const { project, edit, add, company: forCompany } = useLocalSearchParams<{ project?: string; edit?: string; add?: string; company?: string }>();
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const files = useLoad(() => next.files('project-image'), 'list');
+  const lede = 'What you built, with what, and the entries that prove it. Company projects and your own.';
+  if (project) return <ProjectPage key={project} id={project} editing={edit === '1'} />;
+  const adding = add === '1';
+  const openOne = (id?: string) => router.setParams({ project: id, add: undefined, company: undefined });
+  const shown = work.projects.filter((p) => filter === 'All' || (filter === 'Side projects') === !p.companyId);
+  const groups = [
+    ...work.companies.map((c) => ({ key: c.id, company: c as Company | undefined, list: shown.filter((p) => p.companyId === c.id) })),
+    { key: 'side', company: undefined, list: shown.filter((p) => !work.companies.some((c) => c.id === p.companyId)) },
+  ].filter((g) => g.list.length > 0);
+  return (
+    <Screen title="Projects" lede={lede} action={<Button icon={adding ? 'x' : 'plus'} quiet={adding} onPress={() => router.setParams({ add: adding ? undefined : '1', company: undefined })}>{adding ? 'Close' : 'Add a project'}</Button>}>
+      {adding && <ProjectEditor key={forCompany ?? 'new'} companyId={forCompany} canUpload={files.data?.on !== false} onCancel={() => router.setParams({ add: undefined, company: undefined })} onDone={(id) => openOne(id)} />}
+      {work.loading ? <Notice loading>Loading your projects.</Notice>
+        : work.failed ? <Notice error={work.failed} onRetry={work.reload} />
+        : work.projects.length === 0 ? (!adding && <Notice icon="layers" title="No projects yet." action={<Button icon="plus" onPress={() => router.setParams({ add: '1' })}>Add your first project</Button>}>A project can belong to a company or be your own. Give it a picture, your role and what came of it, and file your entries under it.</Notice>)
         : <>
           <Row style={styles.between}>
             <Segmented options={FILTERS} value={filter} onChange={setFilter} />
-            <T size="sm" tone="soft">{shown.length} {shown.length === 1 ? 'project' : 'projects'}</T>
+            <T size="sm" tone="soft">{n(shown.length, 'project')}</T>
           </Row>
-          {shown.length === 0 && <Notice>None of that kind yet.</Notice>}
-          <View style={styles.grid}>
-            {shown.map((p) => {
-              if (editing === p.id) return <View key={p.id} style={styles.whole}><ProjectForm project={p} onDone={() => setEditing(null)} /></View>;
-              const company = companies.find((c) => c.id === p.companyId);
-              const n = count(p);
-              return (
-                <View key={p.id} style={styles.tile}>
-                  <Card style={styles.fill}>
-                    <Row style={styles.between}><Pill dot={company ? Brand.teal : Brand.sun}>{company ? 'Company project' : 'Side project'}</Pill><T size="xs" tone="soft">{n} {n === 1 ? 'entry' : 'entries'} loaded</T></Row>
-                    <T size="lg" bold>{p.name}</T>
-                    {company && <Row gap={5}><T size="xs" tone="soft">{company.name}</T>{company.confidential && <Icon name="lock" size={11} tone="soft" />}</Row>}
-                    {p.about !== '' && <T size="sm" tone="soft">{p.about}</T>}
-                    {p.tech.length > 0 && <Row>{p.tech.map((t) => <Pill key={t}>{t}</Pill>)}</Row>}
-                    {p.links.length > 0 && <Row>{p.links.map((l) => <Pill key={l} icon="link">{l}</Pill>)}</Row>}
-                    <View style={styles.fill} />
-                    <Row><Button quiet label={`Edit ${p.name}`} onPress={() => setEditing(p.id)}>Edit</Button><RemoveAsk what={p.name} note="No entry is deleted." onRemove={() => removeProject(p.id)} /></Row>
-                  </Card>
-                </View>
-              );
-            })}
-          </View>
+          {shown.length === 0 && <Notice icon="inbox" title="None of that kind yet." action={<Button quiet onPress={() => setFilter('All')}>Show every project</Button>} />}
+          {groups.map((g) => (
+            <View key={g.key} style={styles.group}>
+              <Row gap={6}>
+                <Icon name={g.company ? (g.company.confidential ? 'lock' : 'briefcase') : 'coffee'} size={14} tone="soft" />
+                {g.company ? <Pressable onPress={() => router.navigate({ pathname: '/companies', params: { company: g.company!.id } })} accessibilityRole="link"><T bold>{g.company.name}</T></Pressable> : <T bold>Side projects</T>}
+                <T size="xs" tone="soft">{g.company ? [g.company.role, years(g.company)].filter(Boolean).join(' · ') : 'Your own, outside any company'}</T>
+              </Row>
+              <View style={styles.grid}>{g.list.map((p) => <ProjectCard key={p.id} project={p} company={g.company} entries={filedUnder(entries, p).length} onOpen={() => openOne(p.id)} />)}</View>
+            </View>
+          ))}
         </>}
     </Screen>
   );
 }
 
-const FILTERS = ['All', ...PROJECT_TYPES] as const;
-const BLANK = { name: '', what: '', features: '', tech: '', skills: '', links: '', dates: '' };
-const list = (text: string) => text.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
-const tone = (p: Project) => (p.type === 'Side project' ? Brand.sun : Brand.teal);
-
-function Projects() {
-  const router = useRouter();
-  const { entries } = useStore();
-  const { project } = useLocalSearchParams<{ project?: string }>();
-  const [all, setAll] = useState(PROJECT_INFO);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState(BLANK);
-  const [type, setType] = useState<Project['type']>('Side project');
-  const [company, setCompany] = useState('Personal');
-  const open = (name?: string) => router.setParams({ project: name });
-  const of = (name: string) => entries.filter((e) => e.project === name);
-  const one = all.find((p) => p.name === project);
-  const set = (patch: Partial<typeof BLANK>) => setForm({ ...form, ...patch });
-  const save = () => {
-    if (!form.name.trim()) return;
-    setAll([{ name: form.name.trim(), company: type === 'Side project' ? 'Personal' : company, type, what: form.what.trim(), features: list(form.features), tech: list(form.tech), skills: list(form.skills), links: list(form.links), dates: form.dates.trim() || 'No dates yet' }, ...all]);
-    setForm(BLANK); setAdding(false);
-  };
-
-  if (one) {
-    const mine = of(one.name);
-    const hidden = WORK.find((w) => w.name === one.company)?.confidential;
-    return (
-      <Screen title={one.name} lede={one.what} action={<Row><Button quiet icon="arrow-left" onPress={() => open()}>All projects</Button><Button quiet>Edit</Button></Row>}>
-        <Row gap={Spacing.three}>
-          <Stat label="Log entries" value={`${mine.length}`} note={mine.length ? `latest ${shortDay(Math.min(...mine.map((e) => e.daysAgo)))}` : 'none yet'} />
-          <Stat label="Features built" value={`${one.features.length}`} />
-          <Stat label="Technologies" value={`${one.tech.length}`} />
-          <Stat label="Skills shown" value={`${one.skills.length}`} />
-        </Row>
-        <Split
-          side={<>
-            <Card>
-              <Label>About</Label>
-              <Row><Pill dot={tone(one)}>{one.type}</Pill><Pill>{one.company}</Pill></Row>
-              <T size="sm" tone="soft">{one.dates}</T>
-              {hidden && <T size="xs" tone="soft">{one.company} is confidential. On a resume this project is described by what it was, not named.</T>}
-            </Card>
-            <Card><Label>Technologies</Label><Row>{one.tech.map((t) => <Pill key={t}>{t}</Pill>)}</Row></Card>
-            <Card><Label>Skills used</Label><Row>{one.skills.map((s) => <Pill key={s} dot={Brand.orange}>{s}</Pill>)}</Row></Card>
-            <Card><Label>Links</Label>{one.links.length ? <Row>{one.links.map((l) => <Pill key={l} icon="link">{l}</Pill>)}</Row> : <T size="sm" tone="soft">No links yet.</T>}</Card>
-          </>}>
-          <Card><Label>Features built</Label>{one.features.map((f) => <Check key={f} done>{f}</Check>)}{one.features.length === 0 && <T size="sm" tone="soft">Nothing listed yet.</T>}</Card>
-          <Card>
-            <Row style={styles.between}><Label>From your log</Label><T size="xs" tone="soft">{mine.length} {mine.length === 1 ? 'entry' : 'entries'}</T></Row>
-            {mine.length === 0 && <T size="sm" tone="soft">No entries yet. Pick this project when you write one.</T>}
-            {mine.map((e, i) => (
-              <View key={e.id} style={styles.entry}>
-                {i > 0 && <Divider />}
-                <Row><Pill dot={KIND[e.kind].color}>{KIND[e.kind].label}</Pill><T size="xs" tone="soft">{shortDay(e.daysAgo)}</T>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
-                <T size="sm">{e.text}</T>
-              </View>
-            ))}
-          </Card>
-        </Split>
-      </Screen>
-    );
-  }
-
-  const shown = all.filter((p) => filter === 'All' || p.type === filter);
-  return (
-    <Screen title="Projects" lede="What you built, with what, and the entries that prove it. Company projects and your own." action={<Button onPress={() => setAdding(!adding)}>{adding ? 'Close' : 'Add a project'}</Button>}>
-      {adding && (
-        <Card>
-          <Label>Add a project</Label>
-          <Segmented options={PROJECT_TYPES} value={type} onChange={setType} />
-          {type === 'Company project' && <Row><T size="sm" tone="soft">Company</T>{WORK.filter((w) => w.role).map((w) => <Pill key={w.name} selected={company === w.name} onPress={() => setCompany(w.name)}>{w.name}</Pill>)}</Row>}
-          <View style={styles.form}>
-            <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="Like: Faster reports" box={styles.half} />
-            <Field label="Dates" value={form.dates} onChangeText={(dates) => set({ dates })} placeholder="Like: Jan 2027 to now" box={styles.half} />
-            <Field label="What it is" tall value={form.what} onChangeText={(what) => set({ what })} placeholder="One or two plain sentences" box={styles.whole} />
-            <Field label="Features you built, one per line" tall value={form.features} onChangeText={(features) => set({ features })} box={styles.half} />
-            <Field label="Links, one per line" tall value={form.links} onChangeText={(links) => set({ links })} box={styles.half} />
-            <Field label="Technologies, separated by commas" value={form.tech} onChangeText={(tech) => set({ tech })} box={styles.half} />
-            <Field label="Skills used, separated by commas" value={form.skills} onChangeText={(skills) => set({ skills })} box={styles.half} />
-          </View>
-          <Row><Button onPress={save}>Save project</Button><Button quiet onPress={() => { setForm(BLANK); setAdding(false); }}>Cancel</Button><T size="xs" tone="soft">Sample screen: kept until the page is reloaded.</T></Row>
-        </Card>
-      )}
-      <Row style={styles.between}>
-        <Segmented options={FILTERS} value={filter} onChange={setFilter} />
-        <T size="sm" tone="soft">{shown.length} projects · {shown.reduce((n, p) => n + of(p.name).length, 0)} entries</T>
-      </Row>
-      <View style={styles.grid}>
-        {shown.map((p) => (
-          <Pressable key={p.name} onPress={() => open(p.name)} accessibilityRole="button" accessibilityLabel={`Open ${p.name}`} style={styles.tile}>
-            <Card style={styles.fill}>
-              <Row style={styles.between}><Pill dot={tone(p)}>{p.type}</Pill><T size="xs" tone="soft">{of(p.name).length} {of(p.name).length === 1 ? 'entry' : 'entries'}</T></Row>
-              <T size="lg" bold>{p.name}</T>
-              <T size="xs" tone="soft">{p.company} · {p.dates}</T>
-              <T size="sm" tone="soft" numberOfLines={3}>{p.what}</T>
-              <Row>{p.tech.slice(0, 4).map((t) => <Pill key={t}>{t}</Pill>)}</Row>
-              <T size="xs" tone="soft">{p.features.length} features · {p.skills.length} skills</T>
-            </Card>
-          </Pressable>
-        ))}
-      </View>
-    </Screen>
-  );
-}
-
 const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
   between: { justifyContent: 'space-between', gap: Spacing.three },
-  entry: { gap: 6 },
+  top: { alignItems: 'flex-start' },
+  pick: { gap: 4, alignItems: 'flex-start' },
+  group: { gap: Spacing.two + 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  tile: { flexGrow: 1, flexBasis: 300, maxWidth: 420 },
-  fill: { flex: 1 },
-  form: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 2 },
-  half: { flexGrow: 1, flexBasis: 280 },
-  whole: { flexBasis: '100%' },
-  between2: { justifyContent: 'space-between' },
+  tile: { flexGrow: 1, flexBasis: 280, maxWidth: 400 },
+  card: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  cardBody: { padding: Spacing.three, gap: Spacing.two },
+  cover: { width: '100%', height: 132 },
+  coverTall: { width: '100%', aspectRatio: 16 / 9, maxHeight: 420 },
+  noCover: { alignItems: 'center', justifyContent: 'center' },
+  clip: { overflow: 'hidden' },
+  stats: { alignItems: 'stretch' },
+  caption: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two + 2, paddingBottom: Spacing.one },
+  thumbs: { padding: Spacing.two + 2, gap: Spacing.two },
+  thumb: { width: 72, height: 50, borderRadius: 9, borderWidth: 2, overflow: 'hidden' },
+  thumbImg: { width: '100%', height: '100%' },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 3 },
+  links: { gap: Spacing.two },
+  linkRow: { alignItems: 'center' },
+  linkLabel: { flexBasis: 150, flexGrow: 1 },
+  linkUrl: { flexBasis: 200, flexGrow: 4, minWidth: 0 },
 });
-
-export default liveOr(LiveProjects, Projects);

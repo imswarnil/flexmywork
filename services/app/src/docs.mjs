@@ -1,13 +1,15 @@
-// Documents and the folders they sit in: names, notes, tags and links. No file is uploaded or stored in
-// this round: `link` points at wherever the person keeps the file.
+// Documents and the folders they sit in: names, notes, tags and links. A document may hold one file of
+// the person's own (`fileId`, files.mjs), or `link` may point at wherever they keep it.
 import { LIMITS } from "./limits.mjs";
 import { Refused, folderFields, docFields } from "./check.mjs";
 import { get, patch, all } from "./store.mjs";
 import { kind, byName } from "./work.mjs";
+import { ID } from "./store.mjs";
+import { readyFile, dropFile } from "./files.mjs";
 
 export const folderWire = (r) => ({ id: r.id, name: r.name, parentId: r.parentId, createdAt: r.createdAt, updatedAt: r.updatedAt });
 export const docWire = (r) => ({ id: r.id, name: r.name, folderId: r.folderId, kind: r.kind || "other", note: r.note || "", link: r.link || "", tags: r.tags || [],
-  companyId: r.companyId, date: r.date || "", createdAt: r.createdAt, updatedAt: r.updatedAt });
+  companyId: r.companyId, fileId: r.fileId, date: r.date || "", createdAt: r.createdAt, updatedAt: r.updatedAt });
 
 const NO_FOLDER = "That folder is no longer here.";
 const folders = kind({ prefix: "FOLDER#", name: "folder", max: LIMITS.folders, fields: folderFields, wire: folderWire, sort: byName,
@@ -23,6 +25,7 @@ const docs = kind({ prefix: "DOC#", name: "document", max: LIMITS.docs, fields: 
   async before({ db, sub }, f) {
     if (f.folderId && !(await get(db, sub, `FOLDER#${f.folderId}`))) throw new Refused(NO_FOLDER);
     if (f.companyId && !(await get(db, sub, `COMPANY#${f.companyId}`))) throw new Refused("That company is no longer here.");
+    if (f.fileId && !(await readyFile({ db, sub }, f.fileId, "document"))) throw new Refused("That file is no longer here.");
   } });
 
 export const docsRead = async (ctx) => ({ folders: await folders.list(ctx), docs: await docs.list(ctx) });
@@ -37,4 +40,10 @@ export async function folderRemove(ctx, body) {
   return { docs: inside.length, folders: under.length };
 }
 export const docWrite = async (ctx, body) => ({ doc: await docs.write(ctx, body) });
-export const docRemove = async (ctx, body) => { await docs.remove(ctx, body); return {}; };
+/** The document's file goes with it. */
+export async function docRemove(ctx, body) {
+  const row = typeof body.id === "string" && ID.test(body.id) ? await get(ctx.db, ctx.sub, `DOC#${body.id}`) : null;
+  await docs.remove(ctx, body);
+  if (row?.fileId) await dropFile(ctx, row.fileId);
+  return {};
+}
