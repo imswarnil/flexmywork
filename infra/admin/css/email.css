@@ -30,3 +30,4 @@
 @media (max-width: 760px) { .jny footer { flex-wrap: wrap; gap: 6px 14px; } .sw-main { gap: 12px; align-items: flex-start; padding: 16px; } .sw-power { width: 40px; height: 40px; border-radius: 12px; } .sw .facts dt { margin: 0; } .jny header .pill { display: none; } }
 
 .dlg.small > .search, .dlg.small > .search input { width: 100%; }
+.sig-look { padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--r2); background: var(--sunken); } .sig-look p { margin: 0 0 var(--s3); } .sig-look p:last-child { margin: 0; }

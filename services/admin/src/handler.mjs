@@ -66,6 +66,7 @@ import * as signin from "./signin.mjs";
 import * as activity from "./activity.mjs";
 import * as users from "./users.mjs";
 import * as letters from "./onetoone.mjs";
+import { ownerRead, ownerWrite } from "./letter.mjs";
 import * as cases from "./cases.mjs";
 import * as visits from "./signals.mjs";
 import * as templates from "./templates.mjs";
@@ -81,8 +82,8 @@ const ACCOUNT = process.env.ACCOUNT_ID || "424052746059";
 const BUDGET = process.env.BUDGET_NAME || "flexmywork-monthly";
 const POOL = process.env.POOL_ID || "ap-south-1_UdlcFcDxy";
 const SITE_DISTRIBUTION = process.env.SITE_DISTRIBUTION || "E3NYV6QR2SS78M";
-const FUNCTIONS = ["flexmywork-subscribe", "flexmywork-admin-api", "flexmywork-app-api"];
-const HEALTH = [["flexmywork-subscribe", "The site's API"], ["flexmywork-admin-api", "This console's API"], ["flexmywork-app-api", "The app's API"]];
+const HEALTH = [["flexmywork-subscribe", "The site's API"], ["flexmywork-admin-api", "This console's API"], ["flexmywork-app-api", "The app's API"], ["flexmywork-app-connector", "The Claude connector"], ["flexmywork-billing", "Payments"]];
+const FUNCTIONS = HEALTH.map(([name]) => name);
 const RANGES = [7, 14, 30, 90];
 const rangeOf = (q) => (RANGES.includes(Number(q?.days)) ? Number(q.days) : 30);
 const GROUPS = ["owner", "admin"];
@@ -157,7 +158,7 @@ async function people(n = 30) {
 async function needs(messages, threads, content) {
   const [campaigns, posts, site] = await Promise.all([soft("campaigns", manage.campaignRows), soft("posts", blog.postRows), soft("site posts", blog.siteRows)]);
   const files = site && new Set(site.filter((p) => p.from === "file").map((p) => p.slug));
-  const drafts = soft0(() => JSON.parse(content.drafts || "[]").length);
+  const drafts = soft0(() => JSON.parse(content.drafts || "[]").filter((e) => e.date < day(Date.now())).length);
   return {
     messages: messages ? messages.filter((m) => m.status === "new").length : null,
     support: threads ? threads.filter((t) => t.status === "open").length : null,
@@ -219,6 +220,12 @@ async function overview(q) {
 // Calls, errors, throttles and speed come from the numbers AWS keeps for every function. `state` is ours:
 // quiet (no calls), ok (none failed), watch (under one in a hundred failed) or bad. When a function was
 // last published is not shown: reading that would also let this function read the other functions' secrets.
+let limitKept = 0, limitAt = 0;
+/** How many calls AWS lets this account run at one moment. Asked once an hour; the client comes with the runtime. */
+async function roomLimit() {
+  if (!limitKept || Date.now() - limitAt > 3600000) { const { LambdaClient, GetAccountSettingsCommand } = await import("@aws-sdk/client-lambda"); limitKept = (await new LambdaClient({}).send(new GetAccountSettingsCommand({}))).AccountLimit?.ConcurrentExecutions || 0; limitAt = Date.now(); }
+  return limitKept || null;
+}
 async function health(q) {
   const n = rangeOf(q), end = new Date(Math.ceil(Date.now() / 86400000) * 86400000), start = new Date(end - n * 86400000);
   const m = (id, ns, name, dims, stat) => ({ Id: id, MetricStat: { Metric: { Namespace: ns, MetricName: name, Dimensions: Object.entries(dims).map(([Name, Value]) => ({ Name, Value })) }, Period: 86400, Stat: stat }, ReturnData: true });
@@ -227,7 +234,11 @@ async function health(q) {
     return Object.fromEntries((out.MetricDataResults || []).map((r) => [r.Id, (r.Timestamps || []).map((t, i) => ({ day: day(new Date(t).getTime()), n: r.Values[i] }))]));
   };
   const total = (l) => (l || []).reduce((a, p) => a + (p.n || 0), 0);
-  const [fn, cdn] = await Promise.all([
+  const [limit, room, mail, fn, cdn] = await Promise.all([
+    soft("health limit", roomLimit),
+    // the most calls that ran at one moment, over everything in the account. Past the limit AWS turns people away
+    soft("health room", async () => { const r = await read(watch, [m("room", "AWS/Lambda", "ConcurrentExecutions", {}, "Maximum"), m("away", "AWS/Lambda", "Throttles", {}, "Sum")]); return { peak: Math.max(0, ...(r.room || []).map((p) => p.n)), away: total(r.away) }; }),
+    soft("health mail", async () => { const r = await read(watch, ["Send", "Bounce", "Complaint"].map((x) => m(x.toLowerCase(), "AWS/SES", x, {}, "Sum"))); return { sent: total(r.send), bounced: total(r.bounce), spam: total(r.complaint) }; }),
     soft("health functions", () => read(watch, HEALTH.flatMap(([f], i) => [m(`c${i}`, "AWS/Lambda", "Invocations", { FunctionName: f }, "Sum"), m(`e${i}`, "AWS/Lambda", "Errors", { FunctionName: f }, "Sum"), m(`t${i}`, "AWS/Lambda", "Throttles", { FunctionName: f }, "Sum"),
       m(`d${i}`, "AWS/Lambda", "Duration", { FunctionName: f }, "Average"), m(`p${i}`, "AWS/Lambda", "Duration", { FunctionName: f }, "p95")]))),
     soft("health site", () => read(watchGlobal, [m("req", "AWS/CloudFront", "Requests", { DistributionId: SITE_DISTRIBUTION, Region: "Global" }, "Sum"), m("s5", "AWS/CloudFront", "5xxErrorRate", { DistributionId: SITE_DISTRIBUTION, Region: "Global" }, "Average"), m("s4", "AWS/CloudFront", "4xxErrorRate", { DistributionId: SITE_DISTRIBUTION, Region: "Global" }, "Average")])),
@@ -242,7 +253,7 @@ async function health(q) {
   });
   // a share of requests per day is averaged the same way: by how many requests that day had
   const share = (id) => { const byDay = Object.fromEntries((cdn.req || []).map((p) => [p.day, p.n])), w = (cdn[id] || []).reduce((a, p) => a + (byDay[p.day] || 0), 0); return w ? (cdn[id] || []).reduce((a, p) => a + p.n * (byDay[p.day] || 0), 0) / w : 0; };
-  return json(200, { ok: true, days: n, functions, site: cdn && { requests: total(cdn.req), failed5: share("s5"), failed4: share("s4") }, checkedAt: new Date().toISOString() });
+  return json(200, { ok: true, days: n, functions, room: room && { ...room, limit }, mail, site: cdn && { requests: total(cdn.req), failed5: share("s5"), failed4: share("s4") }, checkedAt: new Date().toISOString() });
 }
 /** The email service's own numbers for one whole day: everything we sent that day, not one newsletter. */
 async function mailDay(d) {
@@ -445,6 +456,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "signals") return await visits.signals(q);
       if (route === "signals-journeys") return await visits.signalsJourneys(q, await everybody());
       if (route === "signals-funnel") return await visits.signalsFunnel(q, await everybody());
+      if (route === "owner") return await ownerRead();
       if (route === "components") return await templates.componentsRead();
       if (route === "journeys") return await flows.journeysRead();
       if (route === "calendar") return await roadmap.calendar(q, { posts: () => soft("posts", blog.postRows), campaigns: () => soft("campaigns", manage.campaignRows) });
@@ -489,7 +501,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       "template-save": templates.templateSave, "template-copy": templates.templateCopy, "template-archive": templates.templateArchive, "template-remove": (b) => templates.templateRemove(b, who, { usedIn: flows.sending }), "template-try": templates.templateTry,
       "component-save": templates.componentSave, "component-remove": templates.componentRemove,
       "journey-save": flows.journeySave, "journey-switch": flows.journeySwitch, "journey-copy": flows.journeyCopy, "journey-remove": flows.journeyRemove,
-      card: roadmap.cardWrite, "card-remove": roadmap.cardRemove, "card-done": roadmap.cardDone, "card-undo": roadmap.cardUndo, "cards-place": roadmap.cardsPlace,
+      owner: ownerWrite, card: roadmap.cardWrite, "card-remove": roadmap.cardRemove, "card-done": roadmap.cardDone, "card-undo": roadmap.cardUndo, "cards-place": roadmap.cardsPlace,
       lead: (b) => leads.leadWrite(b, who, { users: addresses }), "lead-mark": leads.leadMark, "lead-note": leads.leadNote, "lead-remove": leads.leadRemove,
       "post-import": blog.postImport, "support-thread": support.supportThread, "support-reply": support.supportReply, "support-close": support.supportClose,
       "post-read": blog.postRead, post: blog.postWrite, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild,

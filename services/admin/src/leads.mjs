@@ -7,6 +7,7 @@
 // "Do not contact" is for good. The address and the link are kept as a scramble (`#dnc#<hash>`), so they are
 // known again after the lead is deleted, without keeping who it was.
 import { createHash } from "node:crypto";
+import { meField, needsName, owner } from "./letter.mjs";
 import { getTemplate, plain, templateRows } from "./templates.mjs";
 import { bad, day, DAY, drop, EMAIL_RE, firstName, flat, isDate, known, line, newId, no, ok, row, rowsOf, save, words } from "./kit.mjs";
 
@@ -80,7 +81,9 @@ export async function leadDraft(body) {
   if (l.stage === "dnc" || await isDnc({ email: l.mail, link: l.link })) return no("They asked not to be contacted.");
   const t = await getTemplate(body.template || "first-hello");
   if (!t) return bad("Unknown template.");
-  const d = plain({ subject: line(body.subject, 150) || t.subject, body: words(body.body, 6000) || t.body }, { name: flat(l.name) || "there", first: firstName(l.name) || "there", why: flat(l.why) || "I think you would have good advice", found: flat(l.found) || "your work" });
+  const o = await owner(), d = plain({ subject: line(body.subject, 150) || t.subject, body: words(body.body, 6000) || t.body }, { name: flat(l.name) || "there", first: firstName(l.name) || "there", why: flat(l.why) || "I think you would have good advice", found: flat(l.found) || "your work", ...meField(o) });
+  if (needsName(`${d.subject} ${d.text}`)) return no(needsName("{me}"));
+  if (o.name) d.text = `${d.text}\n\n${[o.name, o.line].filter(Boolean).join("\n")}`;
   return ok({ ...d, mailto: l.mail ? `mailto:${encodeURIComponent(l.mail).replace(/%40/g, "@")}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.text)}` : "" });
 }
 const change = async (l, set) => ok({ lead: shape({ id: l.id, ...(await save(`#lead#${l.id}`, { ...set, updatedAt: new Date().toISOString() }, { when: "attribute_exists(email)" })) }) });

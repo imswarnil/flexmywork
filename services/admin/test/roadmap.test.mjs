@@ -16,7 +16,7 @@ test("the site is given only what is public, and none of the private parts", asy
   const d = await seed(card("open", { priority: "high", x: 10, y: 20, details: "More", tags: ["app"], due: "2027-02-01" }), card("secret", { public: false }), card("ship", { status: "done" }));
   assert.equal(d.status, 200, d.text); assert.equal(d.board.roadmap.length, 3);
   assert.deepEqual(site().roadmap.map((c) => c.id), ["open"]); assert.ok(!["x", "y", "priority", "public"].some((k) => k in site().roadmap[0])); assert.equal(site().roadmap[0].details, "More");
-  assert.deepEqual(site().changelog.map((e) => e.fromCard), ["ship"]); assert.ok(!list("#content").board.includes("secret"));
+  assert.deepEqual(site().changelog, [], "a finished card waits until there is a release for it"); assert.ok(!list("#content").board.includes("secret"));
 });
 test("an older page that sends only the old fields does not wipe the new ones", async () => {
   await seed(card("a", { priority: "low", tags: ["x"], details: "Long words", x: 5, y: 6, status: "testing", state: "building", public: false }));
@@ -24,17 +24,48 @@ test("an older page that sends only the old fields does not wipe the new ones", 
   assert.deepEqual([c.title, c.priority, c.tags, c.details, c.x, c.status, c.public], ["Renamed", "low", ["x"], "Long words", 5, "testing", false]);
   await seed(card("a", { state: "planned" })); assert.equal((await all()).roadmap[0].status, "planned", "moving the column moves the status");
 });
-test("done makes one changelog entry, once, and undo takes it back", async () => {
-  await seed(card("bug-1", { kind: "fix", details: "It **works** now", status: "building", state: "building" }));
-  const d = await POST("card-done", { id: "bug-1" }); assert.deepEqual([d.made, d.entry.tags, d.entry.title, d.card.status], [true, ["fixed"], "Card bug-1", "done"]);
-  assert.equal((await POST("card-done", { id: "bug-1" })).made, false); await POST("card", { id: "bug-1", status: "done" }); await POST("content", await all()); assert.equal(site().changelog.length, 1); assert.equal(site().roadmap.length, 0);
-  const u = await POST("card-undo", { id: "bug-1" }); assert.deepEqual([u.entryIs, u.card.status, site().changelog.length, site().roadmap.length], ["removed", "building", 0, 1]);
-  assert.equal((await POST("card-undo", { id: "bug-1" })).status, 400); assert.equal((await POST("card-done", { id: "nope" })).status, 400);
+const rel = (id, o = {}) => ({ id, title: `Release ${id}`, date: "2027-02-01", status: "draft", ...o });
+const release = async (...changelog) => POST("content", { ...(await all()), changelog });
+test("a release is made first, cards go in it, and the site gets it once it is published, with what is done", async () => {
+  await seed(card("a", { kind: "fix", video: "https://youtu.be/aqz-KE-bpKQ" }), card("b"), card("c", { release: "Some day" }));
+  await release(rel("feb", { title: "February", version: "1.1", video: "https://youtu.be/aqz-KE-bpKQ", items: [{ title: "A small fix", note: "By hand", tag: "fixed" }] }), rel("mar", { date: "2027-03-01" }));
+  assert.equal((await POST("card", { id: "a", releaseId: "feb" })).status, 200); await POST("card", { id: "b", releaseId: "feb" });
+  let b = await all(), feb = b.changelog.find((e) => e.id === "feb");
+  assert.deepEqual(feb.items.map((i) => [i.card, i.title, i.tag]), [[undefined, "A small fix", "fixed"], ["a", "Card a", "fixed"], ["b", "Card b", "new"]]);
+  assert.deepEqual(b.roadmap.map((c) => [c.logId, c.release]), [["feb", "February"], ["feb", "February"], [undefined, "Some day"]], "the roadmap says which release a card is in");
+  assert.equal(feb.video, undefined, "a release has no video of its own"); assert.match(feb.items[1].video, /youtube/); assert.deepEqual(site().changelog, []);
+  await POST("card-done", { id: "a" }); b = await all(); await release(...b.changelog.map((e) => (e.id === "feb" ? { ...e, status: "published" } : e)));
+  const out = site().changelog[0]; assert.deepEqual([site().changelog.length, out.items.map((i) => i.title), out.tags, out.version], [1, ["A small fix", "Card a"], ["fixed"], "1.1"]);
+  assert.ok(!list("#content").board.includes("Card b\",\"note\":\"A note\",\"tag") && !("card" in out.items[1]), "what is not done is not said");
+  await POST("card-done", { id: "b" }); assert.deepEqual(site().changelog[0].items.map((i) => i.title), ["A small fix", "Card a", "Card b"], "done later: it joins by itself");
 });
-test("words you changed in the entry are kept when a card is taken back", async () => {
-  await seed(card("a")); await POST("card-done", { id: "a" }); const b = await all(); b.changelog[0].title = "My own title"; await POST("content", b);
-  const u = await POST("card-undo", { id: "a" }); assert.deepEqual([u.entryIs, u.board.changelog[0].title, u.board.changelog[0].status, site().changelog.length], ["draft", "My own title", "draft", 0]);
-  const draft = await POST("card-done", { id: "a", draft: true }); assert.deepEqual([draft.made, draft.entry.status, site().changelog.length], [true, "draft", 0]);
+test("a finished card joins the next planned release by itself, and can be moved or taken out", async () => {
+  await seed(card("a"), card("b")); await release(rel("late", { date: "2027-05-01" }), rel("soon"));
+  const d = await POST("card-done", { id: "a" }); assert.deepEqual([d.made, d.entry.id, d.card.status], [true, "soon", "done"]); assert.equal((await POST("card-done", { id: "a" })).made, false);
+  await POST("card", { id: "a", releaseId: "late" }); assert.deepEqual((await all()).changelog.map((e) => [e.id, e.items.length]), [["late", 1], ["soon", 0]], "in one release at most");
+  const u = await POST("card-undo", { id: "a" }); assert.deepEqual([u.card.status, u.entry.id], ["planned", "late"]);
+  await POST("card", { id: "a", releaseId: "" }); const c = (await all()).roadmap[0]; assert.deepEqual([c.logId, c.release], [undefined, ""]);
+  assert.equal((await POST("card", { id: "a", releaseId: "nope" })).status, 400); assert.equal((await POST("card-undo", { id: "a" })).status, 400); assert.equal((await POST("card-done", { id: "nope" })).status, 400);
+});
+test("a finished card you take out of a release stays out, and keeps your words for when", async () => {
+  await seed(card("a")); await release(rel("r")); await POST("card-done", { id: "a" }); assert.equal((await all()).changelog[0].items.length, 1);
+  await release({ ...(await all()).changelog[0], items: [] }); assert.equal((await all()).changelog[0].items.length, 0, "the next save does not put it back");
+  await POST("card", { id: "a", releaseId: "r" }); await POST("card", { id: "a", releaseId: "", release: "Some day" }); const b = await all();
+  assert.deepEqual([b.changelog[0].items.length, b.roadmap[0].release, b.roadmap[0].logId, b.roadmap[0].status], [0, "Some day", undefined, "done"]);
+});
+test("an entry from before there were releases becomes a release with its card in it", async () => {
+  await seed(card("a", { status: "done" })); const r = list("#content"), b = JSON.parse(r.board); delete r.releases; delete r.drafts;
+  r.board = JSON.stringify({ ...b, changelog: [{ id: "a", date: "2026-12-26", title: "Card a", points: ["A note"], tags: ["new"], body: "A note", fromCard: "a" }, { id: "old", date: "2026-12-25", title: "Old", points: ["Kept"] }] });
+  const log = (await all()).changelog; assert.deepEqual(log.map((e) => [e.id, e.points, e.items.map((i) => [i.card, i.title, i.note])]), [["a", [], [["a", "Card a", "A note"]]], ["old", ["Kept"], []]]);
+  await POST("card", { id: "a", note: "New words" }); assert.equal(site().changelog[0].items[0].note, "New words");
+});
+test("an item follows its card until you write over it, and what is out stays when a card is deleted", async () => {
+  await seed(card("a"), card("b")); await release(rel("r", { items: [{ id: "a", card: "a" , title: "x" }, { id: "b", card: "b", title: "My words", own: true }] }));
+  await POST("card", { id: "a", title: "New name" }); await POST("card", { id: "b", title: "Other name" });
+  assert.deepEqual((await all()).changelog[0].items.map((i) => i.title), ["New name", "My words"]);
+  await POST("card-remove", { id: "a" }); assert.deepEqual((await all()).changelog[0].items.map((i) => i.id), ["b"], "from a planned release it goes");
+  await POST("card-done", { id: "b" }); await release({ ...(await all()).changelog[0], status: "published" }); await POST("card-remove", { id: "b" });
+  assert.deepEqual(site().changelog[0].items.map((i) => i.title), ["My words"]); assert.equal((await all()).changelog[0].items[0].card, undefined);
 });
 test("one card: add, change, delete, place", async () => {
   await seed(card("a"));

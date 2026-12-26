@@ -10,7 +10,7 @@ export const CONTACT_TABLE = process.env.CONTACT_TABLE || "flexmywork-contact";
 export const SIGNALS_TABLE = process.env.SIGNALS_TABLE || "flexmywork-signals";
 export const SUPPORT_TABLE = process.env.SUPPORT_TABLE || "flexmywork-support";
 export const SITE = process.env.SITE_URL || "https://flexmywork.com";
-const FROM = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
+export const FROM = process.env.FROM_EMAIL || "Flexmywork <admin@flexmywork.com>";
 export const REPLY_TO = "admin@flexmywork.com";
 export const DAY = 86400000;
 
@@ -75,8 +75,8 @@ export async function each(list, width, fn) { const out = new Array(list.length)
 
 export const emailStopped = async () => (await row("#settings"))?.emailsOff === true;
 /** Sends one email from admin@flexmywork.com. Answers come to that mailbox. */
-export const deliver = (to, mail, unsubscribeUrl = "") => ses.send(new SendEmailCommand({
-  FromEmailAddress: FROM, Destination: { ToAddresses: [to] }, ReplyToAddresses: [REPLY_TO],
+export const deliver = (to, mail, unsubscribeUrl = "", from = FROM) => ses.send(new SendEmailCommand({
+  FromEmailAddress: from, Destination: { ToAddresses: [to] }, ReplyToAddresses: [REPLY_TO],
   Content: { Simple: {
     Subject: { Data: mail.subject, Charset: "UTF-8" }, Body: { Html: { Data: mail.html, Charset: "UTF-8" }, Text: { Data: mail.text, Charset: "UTF-8" } },
     ...(unsubscribeUrl ? { Headers: [{ Name: "List-Unsubscribe", Value: /^https:/.test(unsubscribeUrl) ? `<${unsubscribeUrl}>, <mailto:${REPLY_TO}?subject=unsubscribe>` : `<${unsubscribeUrl}>` }] } : {}),

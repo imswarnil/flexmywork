@@ -70,10 +70,11 @@ export async function userPage(email, order = []) {
   // ---- emails ----
   const emails = () => {
     const sent = line.filter((x) => x.kind === 'email'), left = h('span', { class: 'muted' });
-    const subject = input({ maxlength: 150, placeholder: 'What the email is about' }), sf = field('Subject', subject), body = letter({ tokens: ['{first}', '{name}'], onChange: () => keep('The email you are writing is not sent yet.') });
+    const subject = input({ maxlength: 150, placeholder: 'What the email is about' }), sf = field('Subject', subject), body = letter({ tokens: ['{first}', '{name}', '{me}'], onChange: () => keep('The email you are writing is not sent yet.') });
     const personal = p.status !== 'active' && toggleRow({ title: 'This is a personal answer', icon: 'lock', on: p.status !== 'unsubscribed', text: p.status === 'unsubscribed' ? 'They unsubscribed. Only a real one-to-one answer may go out, never news or an offer.' : 'They never joined the list. Write only to answer them or about their account.' });
-    let template = '';
-    const pickBox = h('span'), args = () => ({ email, subject: subject.value.trim(), body: body.value(), ...(template ? { template } : {}) });
+    let template = '', look = 'letter';
+    const looks = seg([['letter', 'A letter from you', 'edit'], ['designed', 'With our logo', 'palette']], look, (v) => { look = v; }, 'How it looks');
+    const pickBox = h('span'), args = () => ({ email, subject: subject.value.trim(), body: body.value(), look, ...(template ? { template } : {}) });
     const ready = () => { if (!subject.value.trim()) { sf.error('Give the email a subject.'); throw new Error('Give the email a subject.'); } body.check(); };
     readLists().then(({ templates }) => { if (!templates.length) return; fill(pickBox, select([['', 'No template', 'mail'], ...templates.map((t) => [t.id, t.name, 'templates', t.subject])], '', { label: 'Template', icon: 'templates', onPick: async (id) => {
       const t = templates.find((x) => x.id === id), had = body.value().trim() || subject.value.trim(); template = id; if (!t) return;
@@ -82,12 +83,12 @@ export async function userPage(email, order = []) {
     } })); }, () => {});
     const send = async (test) => {
       ready();
-      if (!test && !(await sure({ title: `Send to ${name}`, go: 'Send now', text: [`"${subject.value.trim()}" goes to ${p.email} from admin@flexmywork.com.`, 'What they answer comes to that mailbox.'] }))) return;
+      if (!test && !(await sure({ title: `Send to ${name}`, go: 'Send now', text: [`"${subject.value.trim()}" goes to ${p.email} from admin@flexmywork.com${look === 'letter' ? ', with your name as the sender' : ''}.`, 'What they answer comes to that mailbox.'] }))) return;
       const r = await api('person-email', { ...args(), ...(test ? { test: true } : {}), ...(personal && personal.toggle.value ? { personal: true } : {}) });
       if (test) return say('Sent to you only. Look in your mailbox.');
       keep(''); say(`Sent to ${name}.` + (r.left != null ? ` You can send ${num(r.left)} more today.` : '')); again('emails');
     };
-    return [detail({ main: [panel({ title: 'Write an email', text: `To ${p.name ? `${p.name}, ` : ''}${p.email}`, icon: 'mail', actions: pickBox }, sf, body.el, personal,
+    return [detail({ main: [panel({ title: 'Write an email', text: `To ${p.name ? `${p.name}, ` : ''}${p.email}`, icon: 'mail', actions: pickBox }, h('div', { class: 'up-look' }, looks, h('small', { class: 'muted' }, 'A letter is plain, and signed with the name under Email settings.')), sf, body.el, personal,
       h('div', { class: 'bar' }, button('Send', 'pri', () => send(false), 'send'), button('Preview', '', async () => { ready(); await showEmail(() => api('person-email-preview', args())); }, 'eye'), button('Send a test to me', 'quiet', () => send(true)), left))],
     side: [panel({ title: 'What we sent', icon: 'history', text: p.sent ? plural(p.sent, 'email') : 'Nothing yet' }, p.welcomeAt && h('p', { class: 'muted' }, `Welcome email: ${when(p.welcomeAt)}`), sent.length ? events(sent, go) : h('p', { class: 'muted' }, 'No email is on record for this person.')),
       h('p', { class: 'muted pp-note' }, 'Newsletters are kept as a count and the name of the last one. Emails written here are kept with their time and subject.')] })];

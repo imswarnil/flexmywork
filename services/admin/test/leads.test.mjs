@@ -18,7 +18,7 @@ test("someone we know already is not added twice", async () => {
   const l = await add({ email: "" }); d = await POST("lead", { name: "Same page", link: "https://www.example.com/ravi/" }); assert.deepEqual(d.duplicate, { kind: "lead", id: l.id });
 });
 test("we give the words back and never send them", async () => {
-  const l = await add(), d = await POST("lead-draft", { id: l.id }); assert.match(d.text, /^Hi Ravi,[\s\S]*a talk[\s\S]*you write about work diaries/); assert.match(d.mailto, /^mailto:ravi@example\.com\?subject=/); assert.ok(!d.text.includes("{"));
+  const l = await add(); assert.equal((await POST("lead-draft", { id: l.id })).status, 422, "your name first"); await POST("owner", { name: "Alex Doe" }); const d = await POST("lead-draft", { id: l.id }); assert.match(d.text, /I am Alex\.[^]*\n\nAlex Doe$/); assert.match(d.text, /^Hi Ravi,[\s\S]*a talk[\s\S]*you write about work diaries/); assert.match(d.mailto, /^mailto:ravi@example\.com\?subject=/); assert.ok(!d.text.includes("{"));
   const n = await add({ name: "No Mail", email: "", link: "https://example.com/other" }); assert.equal((await POST("lead-draft", { id: n.id, subject: "Hi", body: "To {first}" })).mailto, "");
   const m = await POST("lead-mark", { id: l.id, how: "linkedin" }); assert.deepEqual([m.lead.stage, m.lead.history.at(-1).what], ["contacted", "Wrote on LinkedIn"]); assert.equal((await POST("lead-mark", { id: l.id, how: "pigeon" })).status, 400);
   assert.equal(mails.length, 0, "not one email went out");

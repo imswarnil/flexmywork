@@ -15,6 +15,7 @@
 //   - While the main email switch is off, nothing is sent and nobody moves on.
 import { ALL_SEGMENTS, ALL_TOPICS } from "../../api/src/topics.mjs";
 import { GetAccountCommand } from "@aws-sdk/client-sesv2";
+import { PERSONAL } from "./letter.mjs";
 import { draw, getTemplate, personFields } from "./templates.mjs";
 import { daysSince, ensureRow, everyone, personKey } from "./users.mjs";
 import { bad, DAY, deliver, drop, each, emailStopped, gone, isTime, known, leaveLink, line, newId, no, noteMail, ok, row, rowsOf, save, ses } from "./kit.mjs";
@@ -137,7 +138,7 @@ export async function journeySave(body) {
 }
 async function ready(j) {
   if (!j.steps.length) return "Add a step first.";
-  for (const s of j.steps) if (s.type === "send") { const t = await getTemplate(s.template); if (!t || t.archived) return "One of the templates is gone. Choose another one."; if (!t.body || !t.subject) return `The template ${t.name} has no subject or no words.`; }
+  for (const s of j.steps) if (s.type === "send") { const t = await getTemplate(s.template); if (!t || t.archived) return "One of the templates is gone. Choose another one."; if (PERSONAL.includes(t.kind)) return `The template ${t.name} is a letter you write yourself. Choose one made for a journey.`; if (!t.body || !t.subject) return `The template ${t.name} has no subject or no words.`; }
   return "";
 }
 export async function journeySwitch(body) {

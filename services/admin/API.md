@@ -91,9 +91,13 @@ Invite, disable, enable, remove: `account-invite { email, again? }`, `account-di
 
 ## 3. Write to one person
 
-### `POST person-email { email, subject, body, template?, test?, personal? }` gives `{ ok, at, left }`
+### `GET owner`, `POST owner { name, line }` gives `{ ok, owner: { name, line } }`
+How the owner signs. Kept in the row `#owner`, never in this repository.
+
+### `POST person-email { email, subject, body, look?, template?, test?, personal? }` gives `{ ok, at, left }`
 `body` is the writer's Markdown. With `template` (an id), its theme is used, and its subject and body where yours are empty.
-Fields filled in: `{name}`, `{first}`. `test: true` sends it to you only and logs nothing. `left`: how many you can still send today (50 a day).
+`look`: `letter` (plain, signed, the owner's name as the sender) or `designed` (our card with the logo). Without it, a newsletter template is designed and the rest are letters.
+Fields filled in: `{name}`, `{first}`, `{me}` (the owner's first name; 422 when no name is saved yet). `test: true` sends it to you only and logs nothing. `left`: how many you can still send today (50 a day).
 422 when: all email is stopped, the day's limit is reached, the person unsubscribed (send again with `personal: true` for a real one-to-one answer), or they asked us never to write.
 It goes from admin@flexmywork.com, and answers come to that mailbox. The person's row keeps time and subject, and the words only when they are 600 characters or fewer.
 
@@ -247,9 +251,10 @@ The answer of `GET email` still has its own `journeys` list: those are the fixed
 
 `GET content`: as before, and each card may have `status` (`idea`, `planned`, `building`, `testing`, `done`), `priority`, `start`, `due`, `tags`, `cover`, `video`, `details`, `x`, `y`, `public` (bool), `doneAt`, `logId`. Each changelog entry may have `cover`, `video`, `fromCard`. Done and private cards are in the list too, for the console only.
 - `POST content`: as before. A card that leaves out a new field keeps the one it had. A card sent with `status: "done"` is handled like `card-done`.
+- A changelog entry is a release (services/DATA.md, section 4): it is made first, and `items` are put in it. `POST card` takes `releaseId` to put a card in a release, or `""` to take it out.
 - `POST card { id?, title, …any card field }` saves one card and gives `{ ok, card, board }`. `POST card-remove { id }` gives `{ ok, board }`.
-- `POST card-done { id, draft? }` gives `{ ok, card, entry, made: bool, board }`. The card leaves the public roadmap and becomes a changelog entry, once (`made: false` when it was there already). `draft: true` keeps the entry unpublished.
-- `POST card-undo { id }` gives `{ ok, card, entryIs: "removed"|"draft"|"none", board }`. An entry you had edited is kept as a draft.
+- `POST card-done { id }` gives `{ ok, card, entry, made: bool, board }`. The card leaves the public roadmap. In no release yet, it joins the planned release with the earliest date (`made: true`); with none planned, `entry` is null.
+- `POST card-undo { id }` gives `{ ok, card, entry, board }`. The card keeps its place in the release, hidden from the site until it is done again.
 - `POST cards-place { places: [{ id, x, y }] }` gives `{ ok, placed }`.
 - `GET calendar?from=&to=` (days, 370 apart at most; the month around today when left out) gives `{ ok, from, to, items: [{ date, kind: "start"|"due"|"done"|"changelog"|"post"|"newsletter", id, title, section, status }] }`
 

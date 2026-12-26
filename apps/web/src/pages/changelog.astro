@@ -28,16 +28,27 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB'
     document.querySelector('[data-log]')!.replaceChildren(...list.map((s: any) => {
       const li = el('li'), time = el('time', day(s.date, true)), ul = el('ul');
       li.id = s.id; time.dateTime = s.date; ul.append(...(s.points || []).map((p: string) => el('li', p)));
-      const head = el('div', '', 'log-head'), title = String(s.title || ''); head.append(time, ...labels(s.tags));
+      const head = el('div', '', 'log-head'), title = String(s.title || ''); head.append(time, ...labels(s.version ? [s.version] : []));
       li.append(head, el('h2', title));
-      // a video uses the cover as its poster; alone, the cover is a picture
-      const video = videoFigure(s.video, title, s.cover), cover = video ? null : picture(s.cover, '', 'log-cover');
+      const cover = picture(s.cover, '', 'log-cover');
       if (cover) li.append(cover);
-      li.append(ul);
-      if (video) li.append(video);
+      if (ul.childElementCount) li.append(ul);
       // pictures, screenshots and GIFs from our own library only; anything else is left out
       const pics = (Array.isArray(s.pictures) ? s.pictures : []).map((p: any) => picture(p?.url, typeof p?.alt === 'string' ? p.alt : '')).filter((p: any) => p !== null);
       if (pics.length) { const box = el('div', '', 'log-pics'); box.append(...pics); li.append(box); }
+      // what is in the release: each thing with its own picture or video
+      const items = Array.isArray(s.items) ? s.items : [];
+      if (items.length) {
+        const list = el('ol', '', 'log-items');
+        list.append(...items.map((i: any) => {
+          const one = el('li'), name = String(i.title || ''), top = el('h3', name);
+          top.prepend(...labels([i.tag])); one.append(top); if (i.note) one.append(el('p', String(i.note)));
+          // a video uses the picture as its poster; alone, the picture is a picture
+          const show = videoFigure(i.video, name, i.cover) || picture(i.cover, '', 'log-cover'); if (show) one.append(show);
+          return one;
+        }));
+        li.append(list);
+      }
       return li;
     }));
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -53,6 +64,10 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB'
   .log h2 { margin: 0.2rem 0 0.5rem; }
   .log-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   .log-cover { display: block; width: 100%; height: auto; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: 1rem; }
+  .prose .log-items, .log-items { display: grid; gap: 1.25rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  .log-items h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.05rem; }
+  .log-items p { margin: 0.25rem 0 0; }
+  .log-items .log-cover { margin: 0.75rem 0 0; }
   .log .video { margin-top: 1rem; }
   .log-pics { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-top: 1rem; }
   .log-pics img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.75rem; }

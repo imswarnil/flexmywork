@@ -29,6 +29,7 @@ const NAMES = {
   person: (b) => [["name", "plan", "tags", "note_owner"].some((k) => b[k] !== undefined) && b.status === undefined ? "Changed what we know about a user" : b.status === "unsubscribed" ? "Unsubscribed a user" : b.status === "active" ? "Subscribed a user again" : "Changed what a user gets", "user"],
   "person-remove": () => ["Deleted a user", "user"],
   "person-email": (b) => (b.test === true ? ["Sent a test email to yourself", "template"] : ["Wrote to one person", "user"]),
+  owner: () => ["Changed the name you sign with", "email"],
   "people-bulk": (b, r) => [BULK[b.action] || "Changed users", "user", r.done],
   "people-export": (b, r) => ["Exported the list as a file", "user", r.rows],
   "people-saved": () => ["Changed the saved segments", "user", undefined, true],

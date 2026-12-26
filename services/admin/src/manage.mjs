@@ -363,7 +363,7 @@ async function mediaUses() {
     else if (k.startsWith("#component#")) docs.push({ kind: "component", section: "templates", id: k.slice(11), title: clean(r.name, 80), text: String(r.body || "") });
     else {
       for (const c of safeList(r.cards)) docs.push({ kind: "roadmap", section: "roadmap", id: c.id || "", title: clean(c.title, 80), text: `${c.cover || ""}\n${c.video || ""}\n${c.details || ""}` });
-      for (const e of [...safeList(r.drafts), ...(safeBoard(r.board).changelog || [])]) docs.push({ kind: "changelog", section: "changelog", id: e.id || "", title: clean(e.title, 80), text: `${e.cover || ""}\n${e.video || ""}\n${e.body || ""}\n${(e.pictures || []).map((p) => p.url).join("\n")}` });
+      for (const e of [...safeList(r.drafts), ...(r.releases ? safeList(r.releases) : safeBoard(r.board).changelog || [])]) docs.push({ kind: "changelog", section: "changelog", id: e.id || "", title: clean(e.title, 80), text: `${e.cover || ""}\n${e.video || ""}\n${e.body || ""}\n${[...(e.pictures || []).map((p) => p.url), ...(e.items || []).flatMap((i) => [i.cover, i.video])].filter(Boolean).join("\n")}` });
     }
   }
   return (url) => docs.filter((d) => d.text.includes(url)).map(({ text, ...d }) => d);

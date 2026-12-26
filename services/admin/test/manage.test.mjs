@@ -131,7 +131,7 @@ test("roadmap cards have a type, and a changelog entry being written stays out o
   assert.deepEqual(stored.changelog.map((s) => s.title), ["Shipped"], "the public API only ever holds published entries");
   assert.ok(!list.get("#content").board.includes("Not yet"));
   const s = stored.changelog[0];
-  assert.deepEqual([s.tags, s.pictures, s.status], [["new"], [{ url: pic, alt: "A shot" }], undefined], "pictures only from our library");
+  assert.deepEqual([s.tags, s.pictures, s.status], [[], [{ url: pic, alt: "A shot" }], undefined], "pictures only from our library");
   assert.deepEqual(s.points, ["Faster", "Search is quicker", "Caption", "![no](https://evil.example/x.png)"].slice(0, 3).concat(s.points.slice(3)));
   assert.ok(!s.points.join(" ").includes(pic));
   assert.equal((await out(m.contentRead())).board.changelog.length, 2, "the console sees both");

@@ -4,6 +4,7 @@
 // itself (welcome, update, reply) are in manage.mjs.
 import { cleanTheme, FONTS, renderEmail, THEME } from "../../api/src/emails/layout.mjs";
 import { COLOURS, mdBody, mdText } from "../../api/src/emails/md.mjs";
+import { drawLetter, fromOwner, meField, owner, PERSONAL } from "./letter.mjs";
 import * as manage from "./manage.mjs";
 import { bad, deliver, drop, EMAIL_RE, fill, firstName, flat, gone, line, newId, no, ok, row, rowsOf, save, SITE, words } from "./kit.mjs";
 
@@ -12,6 +13,7 @@ const PIECES = ["title", "picture", "text", "button", "video", "mix"];
 const MAX = 200, ID = /^[a-z0-9-]{4,40}$/;
 export const FIELDS = [
   { key: "name", label: "Their name", sample: "Sam Rao", kinds: ["case", "journey", "one-to-one", "outreach"] }, { key: "first", label: "Their first name", sample: "Sam", kinds: ["case", "journey", "one-to-one", "outreach"] },
+  { key: "me", label: "Your first name", sample: "Alex", kinds: PERSONAL },
   { key: "answer", label: "Your answer", sample: "It opens on 1 January.", kinds: ["case"] }, { key: "number", label: "The case number", sample: "#123", kinds: ["case"] }, { key: "date", label: "The day they wrote", sample: "2027-01-02", kinds: ["case"] },
   { key: "why", label: "Why them", sample: "you write about keeping a work diary", kinds: ["outreach"] }, { key: "found", label: "Where you found them", sample: "a talk", kinds: ["outreach"] },
 ];
@@ -25,8 +27,13 @@ const READY = {
     body: `Hi {first},\n\nIt has been a few weeks since your last visit. You do not have to fill the gap. Write the one thing from this month you would like to remember.\n\n:::button accent left\n[Open your log](${APP})\n:::` },
   "case-follow-up": { name: "Did that help?", kind: "journey", subject: "Did our answer help?", preheader: "Answer with one word.", heading: "",
     body: "Hi {first},\n\nA few days ago we answered your message. Did it help?\n\nAnswer this email with yes or no. If it is no, we will look again." },
-  "short-note": { name: "A short note", kind: "one-to-one", subject: "A quick question", preheader: "", heading: "", body: "Hi {first},\n\nWrite here what you want to say.\n\nThe Flexmywork team" },
-  "first-hello": { name: "First hello", kind: "outreach", subject: "A small tool for remembering your work", preheader: "", heading: "", body: "Hi {first},\n\nI found you through {found}, and I am writing because {why}.\n\nI am building Flexmywork: a work log that turns into a resume when you need one. Would you try it for a week and tell me what is wrong with it?\n\nIf not, no answer is needed and I will not write again." },
+  "short-note": { name: "A short note", kind: "one-to-one", subject: "A quick question", preheader: "", heading: "", body: "Hi {first},\n\nI am {me}, and I make Flexmywork.\n\nWrite here what you want to say." },
+  "hello-from-me": { name: "Hello from me", kind: "one-to-one", subject: "Hello from Flexmywork", preheader: "", heading: "", body: "Hi {first},\n\nI am {me}, and I make Flexmywork. I saw your name on the list and wanted to say hello myself.\n\nMay I ask one thing? What made you want to keep a log of your work?\n\nJust answer this email. It comes to me." },
+  "never-opened": { name: "You have not opened it yet", kind: "one-to-one", subject: "Did something get in the way?", preheader: "", heading: "", body: `Hi {first},\n\nI am {me}, and I make Flexmywork. You made an account and I think you have not opened it since.\n\nThat is fine. But if something was broken or unclear, I would like to fix it. What happened?\n\nIf you only forgot, it is here: [app.flexmywork.com](${APP})` },
+  "ask-how-it-goes": { name: "How is it going?", kind: "one-to-one", subject: "How is it going?", preheader: "", heading: "", body: "Hi {first},\n\nI am {me}, and I make Flexmywork. You have used it for a while now, so I would like to hear the truth from you.\n\nWhat is the one thing you would change?\n\nOne line is enough." },
+  "your-idea": { name: "Your idea is in", kind: "one-to-one", subject: "The thing you asked for is there", preheader: "", heading: "", body: "Hi {first},\n\n{me} here, from Flexmywork. You asked for something, and it is in the app now:\n\nWrite here what it is and where to find it.\n\nThank you for telling me. Is it how you meant it?" },
+  "sorry-it-broke": { name: "Sorry, that was our mistake", kind: "one-to-one", subject: "Sorry about that", preheader: "", heading: "", body: "Hi {first},\n\nI am {me}, and I make Flexmywork. Something went wrong for you, and it was our mistake.\n\nWrite here what happened and what you did about it.\n\nIf anything still looks wrong, answer this and I will look myself." },
+  "first-hello": { name: "First hello", kind: "outreach", subject: "A small tool for remembering your work", preheader: "", heading: "", body: "Hi {first},\n\nI am {me}. I found you through {found}, and I am writing because {why}.\n\nI am building Flexmywork: a work log that turns into a resume when you need one. Would you try it for a week and tell me what is wrong with it?\n\nIf not, no answer is needed and I will not write again." },
 };
 
 const MAX_BODY = 20000;
@@ -95,10 +102,16 @@ export async function templateRemove(body, who, { usedIn }) {
   return ok({});
 }
 const asked = async (body) => (body.template && typeof body.template === "object" ? cleanTemplate(body.template) : getTemplate(body.id));
+async function sampleMail(t) {
+  const unsubscribeUrl = ["newsletter", "journey"].includes(t.kind) ? `${SITE}/unsubscribe` : "";
+  if (!PERSONAL.includes(t.kind)) return { mail: draw(t, samples(), { unsubscribeUrl }) };
+  const o = await owner(), values = { ...samples(), ...meField(o) };
+  return { mail: drawLetter({ subject: line(fill(t.subject, values), 150) || "Flexmywork", text: fill(t.body, values), owner: o, reason: "You are getting this because you joined the list at flexmywork.com." }), from: fromOwner(o) };
+}
 export async function templateLook(body) {
   const t = await asked(body);
   if (!t) return bad("Unknown template.");
-  const mail = draw(t, samples(), { unsubscribeUrl: ["newsletter", "journey"].includes(t.kind) ? `${SITE}/unsubscribe` : "" });
+  const { mail } = await sampleMail(t);
   return ok({ subject: mail.subject, html: mail.html });
 }
 /** A test, to the person signed in and nobody else. */
@@ -106,8 +119,8 @@ export async function templateTry(body, who) {
   const t = await asked(body);
   if (!t) return bad("Unknown template.");
   if (!EMAIL_RE.test(who?.email || "")) return bad("Your sign-in has no email address.");
-  const mail = draw(t, samples(), { unsubscribeUrl: ["newsletter", "journey"].includes(t.kind) ? `${SITE}/unsubscribe` : "" });
-  await deliver(who.email, { ...mail, subject: `[Test] ${mail.subject}`.slice(0, 160) });
+  const { mail, from } = await sampleMail(t);
+  await deliver(who.email, { ...mail, subject: `[Test] ${mail.subject}`.slice(0, 160) }, "", from);
   return ok({});
 }
 

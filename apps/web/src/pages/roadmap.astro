@@ -161,7 +161,7 @@ const cols = [
     }));
     fill('shipped', d.board.changelog.map((s: any) => {
       const li = el('li'), a = el('a', 'In the changelog →'); a.href = `/changelog#${s.id}`;
-      li.append(el('small', s.date), el('h3', s.title), el('p', s.points?.[0] || ''), a); return li;
+      li.append(el('small', s.date), el('h3', s.title), el('p', s.points?.[0] || (s.items || []).slice(0, 3).map((i: any) => i.title).join(', ')), a); return li;
     }));
     paint();
   }).catch(() => {});

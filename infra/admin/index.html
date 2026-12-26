@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<!-- Only our own files may run here. Styles may be inline because the email previews, which run no script, are made of them. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; media-src 'self' https: blob:; connect-src 'self' __AUTH__; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; manifest-src 'self'; form-action 'self'; base-uri 'none'">
 <!-- filled in by infra/create-site.sh when the page is published -->
 <meta name="fmw-client" content="__CLIENT__">
 <meta name="fmw-auth" content="__AUTH__">

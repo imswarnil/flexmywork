@@ -27,7 +27,7 @@ test("a table that is not there yet is left out of the usage page", async () => 
   hooks.missing = ["flexmywork-signals"];
   const d = await GET("usage"); hooks.missing = null;
   assert.deepEqual(d.tables.map((t) => t.name), ["flexmywork-newsletter", "flexmywork-contact", "flexmywork-support"]);
-  assert.equal(d.functions.at(-1).name, "flexmywork-app-api");
+  assert.equal(d.functions.at(-1).name, "flexmywork-billing");
 });
 test("the timer is known by its exact shape, and never comes from the web", async () => {
   const shape = { source: "flexmywork.schedule", job: "journeys" };

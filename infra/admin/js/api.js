@@ -33,6 +33,11 @@ export async function finishSignIn() {
 }
 export function door(note) { $('shell').hidden = true; $('door').hidden = false; if (note) $('door-note').textContent = note; }
 
+// Three calls at a time, the rest wait their turn: a page of this console asks for many things at once, and AWS lets the whole
+// account run only so many calls at one moment. What we do here must never push a visitor out.
+let going = 0; const line = [];
+const turn = async (run) => { if (going >= 3) await new Promise((ok) => line.push(ok)); else going++; try { return await run(); } finally { const next = line.shift(); if (next) next(); else going--; } };
+
 export async function api(path, body) {
   const headers = { 'x-fmw-token': sessionStorage.getItem('id') || '' };
   let opt = { headers };
@@ -41,7 +46,7 @@ export async function api(path, body) {
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
     opt = { method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'x-amz-content-sha256': hash }, body: text };
   }
-  const res = await fetch('/api/' + path, opt);
+  const res = await turn(() => fetch('/api/' + path, opt));
   if (res.status === 401) { sessionStorage.removeItem('id'); door('Your sign-in ran out. Sign in again.'); throw new Error('signed out'); }
   if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('The admin API is not set up yet. Run infra/create-admin-api.sh once.');
   const data = await res.json();

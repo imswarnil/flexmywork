@@ -63,17 +63,19 @@ In-app support stays a one-to-one chat in `flexmywork-support`.
 ## 4. Roadmap and changelog: the `#content` row, `board`
 A roadmap card may also have: `status` (`idea`, `planned`, `building`, `testing`, `done`), `priority` (`low`, `normal`, `high`),
 `start` and `due` (dates), `tags`, `cover` (picture address), `video` (YouTube address), `details` (Markdown), `x`, `y` (canvas place),
-`doneAt`, `logId`. The columns stay `now`, `next`, `later`; a card marked `done` leaves the public roadmap and becomes a
-changelog entry (`fromCard: <card id>`) that can then be edited freely. A changelog entry may have `cover`, `video`, `fromCard`.
-The public API passes these through; `x`, `y` and `priority` are never public. The full cards are in `cards` on the same row, drafts in
-`drafts`; `board` holds only what the public may see. Folders, tags and videos of the Library are on `#admin#media` (`meta`, `videos`).
+`doneAt`, `logId` (the release it is in). The columns stay `now`, `next`, `later`; a card marked `done` leaves the public roadmap.
+**The changelog is a list of releases**: `title`, `date`, `version`, `body`, `cover`, `status` (`draft` means planned) and `items`. An item has `title`,
+`note`, `tag` (`new`, `improved`, `fixed`), `cover`, `video`, and `card` when it came from the roadmap; it follows that card until the owner writes over it
+(`own`). A video belongs to an item, never to a release. A card is in one release at most. The public sees a published release, and in it only items
+that are done. The public API passes these through; `x`, `y` and `priority` are never public. The full cards are in `cards` on the same row,
+published releases in full in `releases`, planned ones in `drafts`; `board` holds only what the public may see. Folders, tags and videos of the Library are on `#admin#media` (`meta`, `videos`).
 
 ## 5. Email journeys
 `#journey#<id>` rows: `name`, `on` (false when made), `trigger`, `conditions`, `steps`. `#run#<journey>#<email>` rows: where one person is.
 `#journeys` holds the ids that are on and when the timer last looked. Kept and run by the admin function on a timer. Nothing is ever sent while a journey, or the main email switch, is off.
 
 Also in this table, never people: `#lead#<id>` (someone the owner wants to reach), `#dnc#<hash>` (never contact, kept as a scramble),
-`#sent#<day>` (how many letters to one person went out today).
+`#sent#<day>` (how many letters to one person went out today), `#owner` (the name and line the owner signs letters with).
 
 ## 6. Plans and payments: `flexmywork-billing`, keys `pk` and `sk`, `expiresAt` as time to live
 Encrypted, with point-in-time recovery and delete protection. Written by the billing function (`services/billing`) and, for one
