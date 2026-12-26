@@ -98,8 +98,8 @@ export type Events = {
   prepare_note_saved: { general: boolean };
   prepare_check_changed: { done: boolean };
   // Files: which kind, never a name or a size.
-  file_uploaded: { kind: 'project-image' | 'document' | 'avatar' };
-  file_upload_failed: { kind: 'project-image' | 'document' | 'avatar' };
+  file_uploaded: { kind: 'project-image' | 'document' | 'avatar' | 'page-cover' };
+  file_upload_failed: { kind: 'project-image' | 'document' | 'avatar' | 'page-cover' };
   file_opened: undefined;
   file_removed: undefined;
   // Projects and companies in full.

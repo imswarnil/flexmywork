@@ -14,9 +14,10 @@ import { useStore } from '@/data/store';
 import { lineOf } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
 
+import { AltField, CoverChoice } from './cover';
 import { nameHere, type Parts } from './parts';
 import { Rows, type OrderRow } from './rows';
-import { CERTIFICATE_LIMIT, LOG_LIMIT, PART_NAME, PICTURE_LIMIT, picked, type Pick, type Sections, type SitePart } from './site';
+import { CERTIFICATE_LIMIT, flip, isOn, LOG_LIMIT, PART_NAME, PICTURE_LIMIT, picked, type Pick, type Sections, type SitePart } from './site';
 import type { SiteDesk } from './use-site';
 
 type SetPart = <K extends keyof Sections>(key: K, value: Sections[K]) => void;
@@ -57,12 +58,15 @@ function ProjectPictures({ id, name, sec, set, full }: { id: string; name: strin
             return (
               <View key={i.fileId} style={styles.thumb}>
                 <Image source={{ uri: i.url }} style={[styles.image, { borderColor: on ? '#1fa59c' : theme.line }]} contentFit="cover" accessibilityLabel={i.caption || `Picture ${at + 1} of ${name}`} />
-                <Tick on={on} disabled={!on && full} label={`Show picture ${at + 1} of ${name}`} onChange={(yes) => set('pictures', { show: true, items: yes ? [...chosen, i.fileId] : chosen.filter((x) => x !== i.fileId) })}><T size="xs">Show</T></Tick>
+                <Tick on={on} disabled={!on && full} label={`Show picture ${at + 1} of ${name}`} onChange={(yes) => set('pictures', { ...sec.pictures, show: true, items: yes ? [...chosen, i.fileId] : chosen.filter((x) => x !== i.fileId) })}><T size="xs">Show</T></Tick>
               </View>
             );
           })}
         </View>
       )}
+      {images?.map((i, at) => chosen.includes(i.fileId) && (
+        <AltField key={i.fileId} what={`picture ${at + 1}`} value={sec.pictures.alts?.[i.fileId]} onChange={(alt) => set('pictures', { ...sec.pictures, alts: { ...sec.pictures.alts, [i.fileId]: alt } })} />
+      ))}
     </View>
   );
 }
@@ -84,11 +88,6 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
   const withPictures = parts.projects.filter((p) => (p.images.length || p.cover) && picked(sec.projects, parts.projects.map((x) => x.id)).includes(p.id) && !company(p.companyId)?.confidential);
   const picturesFull = sec.pictures.items.length >= PICTURE_LIMIT;
 
-  const isOn: Record<SitePart, boolean> = { about: sec.about.show, experience: sec.experience.show, projects: sec.projects.show, log: sec.log.show, skills: sec.skills.show, education: sec.education.show || sec.certificates.show, contact: sec.contact.show };
-  const flip = (part: SitePart, show: boolean) => {
-    if (part === 'education') desk.change((now) => ({ ...now, sections: { ...now.sections, education: { show }, certificates: { ...now.sections.certificates, show: show && now.sections.certificates.items.length > 0 } } }));
-    else set(part, { ...sec[part], show } as Sections[typeof part]);
-  };
   const skillIds = parts.skills.map((k) => k.id), skillsOn = picked(sec.skills, skillIds);
   const says: Record<SitePart, string> = {
     about: profile.about?.trim() ? 'The about text from your profile.' : 'Your profile has no about text yet.',
@@ -154,8 +153,10 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
       <Card>
         <Label>The top of the page</Label>
         <T size="sm" tone="soft">Your name, what you do and where you are always show.</T>
-        {can.pictures ? <Toggle on={sec.photo.show} onChange={(show) => set('photo', { show })}>Your picture</Toggle> : <T size="xs" tone="soft">Your picture and a resume to download can be added once files on public pages are switched on.</T>}
+        {can.pictures ? <Toggle on={sec.photo.show} onChange={(show) => set('photo', { ...sec.photo, show })}>Your picture</Toggle> : <T size="xs" tone="soft">Your picture and a resume to download can be added once files on public pages are switched on.</T>}
         {can.pictures && sec.photo.show && !profile.avatar && !profile.avatarUrl && <T size="xs" tone="soft">You have no picture yet. Add one on the You page.</T>}
+        {can.pictures && sec.photo.show && (!!profile.avatar || !!profile.avatarUrl) && <AltField what="your picture" value={sec.photo.alt} onChange={(alt) => set('photo', { show: true, alt })} />}
+        {can.pictures && <CoverChoice cover={sec.cover} onChange={(cover) => set('cover', cover)} />}
         <Toggle on={sec.open.show} onChange={(show) => set('open', { ...sec.open, show })}>Open to work</Toggle>
         {sec.open.show && <Field label="What you look for" tall value={sec.open.looking} maxLength={400} placeholder="A backend role on a small team, remote or in Lisbon." onChangeText={(looking) => set('open', { show: true, looking })} />}
         <Toggle on={sec.links.show} onChange={(show) => set('links', { show })}>Your links</Toggle>
@@ -179,14 +180,14 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
             id: part, label: PART_NAME[part],
             body: (
               <View style={styles.part}>
-                <Toggle on={isOn[part]} onChange={(show) => flip(part, show)}><T bold>{PART_NAME[part]}</T></Toggle>
-                {isOn[part] && (
+                <Toggle on={isOn(site, part)} onChange={(show) => desk.change((now) => flip(now, part, show))}><T bold>{PART_NAME[part]}</T></Toggle>
+                {isOn(site, part) && (
                   <Row style={styles.between}>
                     <T size="xs" tone="soft" style={styles.flex}>{says[part]}</T>
                     {inside[part] && <T size="xs" bold accessibilityRole="button" accessibilityState={{ expanded: open === part }} accessibilityLabel={`${open === part ? 'Close' : 'Choose'}: ${PART_NAME[part]}`} onPress={() => setOpen(open === part ? null : part)} style={styles.link}>{open === part ? 'Done' : 'Choose'} <Icon name={open === part ? 'chevron-up' : 'chevron-down'} size={12} /></T>}
                   </Row>
                 )}
-                {isOn[part] && open === part && <View style={styles.inside}>{inside[part]?.()}</View>}
+                {isOn(site, part) && open === part && <View style={styles.inside}>{inside[part]?.()}</View>}
               </View>
             ),
           }))} />

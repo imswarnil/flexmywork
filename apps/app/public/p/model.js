@@ -4,9 +4,9 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '4';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
+  var VERSION = '5';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
   var HOME = 'https://flexmywork.com';
-  var THEMES = ['paper', 'ink', 'mono', 'serif', 'bold', 'grid', 'side', 'poster'];
+  var D = root.FmwDesign, THEMES = Object.keys(D.STYLES);   // design.js comes first
   var FONTS = ['theme', 'grotesk', 'sans', 'space', 'serif', 'book', 'mono'];
   var ACCENTS = ['theme', 'orange', 'teal', 'blue', 'violet', 'rose', 'green', 'gold'];
   var ORDER = ['about', 'experience', 'projects', 'log', 'skills', 'education', 'contact'];
@@ -72,10 +72,11 @@
   }
   /** A picture (or the resume) from our own public folder. In the app's preview also the person's own private file. */
   function media(value, preview, kind) {
+    // the drawn pictures of the made-up person are SVG: only in the app's preview, and only ever as an <img>, where nothing in one can run
     var raw = text(value, 3000), pdf = /\.pdf$/.test(raw.split('?')[0]);
     if ((kind === 'pdf') !== pdf && OURS.test(raw)) return '';
     if (OURS.test(raw)) return raw;
-    return preview && (/^https:\/\/[a-z0-9.-]+\.s3\.ap-south-1\.amazonaws\.com\//.test(raw) || /^blob:/.test(raw) || /^data:image\/(png|jpeg|webp|gif);base64,/.test(raw) || /^\/[\w-][\w./-]*$/.test(raw)) ? raw : '';
+    return preview && (/^https:\/\/[a-z0-9.-]+\.s3\.ap-south-1\.amazonaws\.com\//.test(raw) || /^blob:/.test(raw) || /^data:image\/(png|jpeg|webp|gif);base64,/.test(raw) || /^data:image\/svg\+xml[;,]/.test(raw) || /^\/[\w-][\w./-]*$/.test(raw)) ? raw : '';
   }
 
   /** "2024-03" or "2024" as "2024". Anything else as it came. */
@@ -122,8 +123,9 @@
     out.team = typeof p.teamSize === 'number' && p.teamSize > 0 && p.teamSize < 10000 ? (p.teamSize === 1 ? 'One person' : p.teamSize + ' people') : '';
     out.cover = media(p.cover, preview);
     // the cover first, then the rest, each once
-    var images = list(p.images, 24).map(function (i) { i = obj(i); return { src: media(i.src, preview), caption: text(i.caption, 300) }; }).filter(function (i) { return i.src; });
-    var first = images.filter(function (i) { return i.src === out.cover; })[0] || (out.cover ? { src: out.cover, caption: '' } : null);
+    var images = list(p.images, 24).map(function (i) { i = obj(i); return { src: media(i.src, preview), caption: text(i.caption, 300), alt: text(i.alt, 200) }; }).filter(function (i) { return i.src; });
+    var first = images.filter(function (i) { return i.src === out.cover; })[0] || (out.cover ? { src: out.cover, caption: '', alt: '' } : null);
+    out.coverAlt = first ? first.alt : '';
     out.images = (first ? [first] : []).concat(images.filter(function (i) { return i !== first; }));
     return out;
   }
@@ -148,7 +150,7 @@
       theme: one(page.theme, THEMES), font: one(page.font, FONTS), accent: one(page.accent, ACCENTS),
       find: page.find === true && !preview,
       name: text(page.name, 200), headline: text(page.headline, 300), place: text(page.place, 200),
-      photo: media(page.photo, preview), resume: media(page.resume, preview, 'pdf'),
+      photo: media(page.photo, preview), photoAlt: text(page.photoAlt, 200), top: media(page.top, preview), topAlt: text(page.topAlt, 200), resume: media(page.resume, preview, 'pdf'),
       open: page.open && typeof page.open === 'object' ? { looking: text(page.open.looking, 600) } : null,
       contact: page.contact === true,
       about: text(page.about, 6000),
@@ -169,6 +171,7 @@
       education: list(page.education, 20).map(function (e) { e = obj(e); return { title: text(e.degree, 200) || text(e.school, 200), at: text(e.degree, 200) ? text(e.school, 200) : '', when: when(e.start, e.end || e.start) }; }).filter(function (e) { return e.title; }),
       certificates: keyed('certificate', list(page.certificates, 20).map(function (c) { c = obj(c); return { title: text(c.name, 200), when: year(c.date), date: day(c.date) }; }).filter(function (c) { return c.title; }), function (c) { return c.title; }),
     };
+    model.design = D.clean(page.design, model.theme, model.font, model.accent);
     // Every project with a window is a card, the ones from a job too: they are the proudest part.
     var fromJobs = [];
     model.experience.forEach(function (j) { j.projects.forEach(function (p) { if (p.key) fromJobs.push(p); }); });
@@ -180,6 +183,7 @@
     var order = list(page.order, 20).concat(ORDER).filter(function (k, i, all) { return ORDER.indexOf(k) >= 0 && all.indexOf(k) === i; });
     order.splice(order.indexOf('education') + 1, 0, 'certificates');   // the person orders the two as one
     model.nav = order.filter(function (k) { return parts[k]; }).map(function (k) { return { id: k, label: parts[k] }; });
+    model.rows = D.rows(model.nav.map(function (n) { return n.id; }), model.design);
     return model;
   }
   /** What a key opens on this page: its kind, the ones beside it, and where it stands among them. Null for nothing. */

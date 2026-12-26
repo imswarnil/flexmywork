@@ -150,3 +150,10 @@ test("embeddings and searches are counted per person per day", async () => {
   assert.equal((await call("POST", "/api/search", { q: "billing" }, bob)).status, 200, "Bob has his own count");
   assert.equal(rowsOf(BOB, "ENTRY#").length, 0);
 });
+
+test("a question finds an entry that says it with another ending, and its asking words do not count", () => {
+  const entry = "Cut the slowest report from 40 seconds to 3 by adding one index and dropping a join.";
+  for (const q of ["reports", "What did I do about reports?", "How did I speed up reporting?", "joining", "indexes"]) assert.ok(wordScore(q, entry) > 0, q);
+  assert.ok(wordScore("report", entry) > wordScore("reports", entry), "the word as it was written comes first");
+  assert.equal(wordScore("What did I do about the garden?", entry), 0, "asking words find nothing by themselves");
+});

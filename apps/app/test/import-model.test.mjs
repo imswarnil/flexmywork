@@ -78,3 +78,15 @@ test("a profile already filled is not changed unless asked, and lists are added 
   p = { ...p, links: [{ value: "a.example", on: true }, { value: "b.example", on: true }] };
   assert.deepEqual(m.profileOf(p, now).links, ["a.example", "b.example"]);
 });
+
+test("without projects: points stay under their job, and only a project the resume writes about is kept", () => {
+  let p = fresh(), key;
+  [p, key] = m.addProject(p, "Guessed Thing", "j0");
+  p = m.fileUnder(p, ["p0"], key);
+  const plain = m.withoutProjects(p), c = m.confirmed(plain, "id", "", { name: "", headline: "" });
+  assert.ok(!c.projects.some((x) => x.name === "Guessed Thing"));
+  assert.ok(c.entries.length > 0 && c.entries.every((e) => e.project === "" && e.job));
+  assert.equal(p.jobs[0].points[0].project, key, "the review itself is not changed, so the switch can go back");
+  const own = { ...p, projects: [{ ...p.projects.find((x) => x.id === key), job: "", about: "A tool I built" }] };
+  assert.equal(m.withoutProjects(own).projects.length, 1);
+});

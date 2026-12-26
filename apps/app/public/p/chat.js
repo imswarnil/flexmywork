@@ -1,5 +1,6 @@
 // The chat on a public page: "Ask about <name>", "Write to <name>", and a talk opened by its private link.
-// Loaded by p.js when it is first opened. It is a window like the others (window.js) and keeps nothing in the browser.
+// Loaded by p.js when it is first opened. It covers the page (a window like the others, window.js), with one column down
+// the middle and the place to write at the bottom. It keeps nothing in the browser.
 //   - Answers are quotes from what the person published, made by the server (services/app/src/siteask.mjs).
 //     The panel says where each one comes from, and says plainly when there is none.
 //   - Every text, theirs and ours, is set as text. In a message from the person of the page a plain web
@@ -45,7 +46,14 @@
     return '';
   }
 
-  root.FmwChat = { parts: parts, sourceOf: sourceOf, clock: clock, wrong: wrong, firstName: firstName };
+  /** The part of the page a quote came from: the id of its section. A project and a link say it their own way. */
+  function sectionOf(kind) { return { entry: 'log', project: 'projects', job: 'experience', about: 'about', skill: 'skills', education: 'education', looking: 'top', place: 'top', resume: 'top' }[kind] || ''; }
+  /** An answer as text to copy: each quote, with where it stands. */
+  function asText(items, day, from) {
+    return items.map(function (i) { var where = i.kind === 'prepared' ? '' : sourceOf(i, day); return str(i.text) + (where ? '\n(' + where + ')' : ''); }).concat(from ? ['From ' + from] : []).join('\n\n');
+  }
+
+  root.FmwChat = { sectionOf: sectionOf, asText: asText, parts: parts, sourceOf: sourceOf, clock: clock, wrong: wrong, firstName: firstName };
   if (typeof document === 'undefined') return;
 
   var doc = document;
@@ -69,13 +77,22 @@
     var who = firstName(it.name), view = '', secret = '', talk = null, timer = 0, looks = 0, wrote = '';
     var shut = function () { it.shut(); };
     var panel = it.dialog('wc', 'wc-title', shut);
+    panel.setAttribute('aria-describedby', 'wc-sub');
     var title = el('h2', '', ''), sub = el('p', 'wc-sub', '');
     title.id = 'wc-title';
     title.tabIndex = -1;
-    var body = el('div', 'wc-body'), foot = el('div', 'wc-foot');
-    panel.appendChild(el('header', 'wc-head', '', el('div', '', '', title, sub), button('Close', 'wc-close', shut)));
+    sub.id = 'wc-sub';
+    var column = el('div', 'wc-column'), body = el('div', 'wc-body', '', column), foot = el('div', 'wc-foot'), tools = el('div', 'wc-tools');
+    panel.appendChild(el('header', 'wc-head', '', face('wc-face'), el('div', 'wc-who', '', title, sub), tools, button('Close', 'wc-text', shut)));
     panel.appendChild(body);
     panel.appendChild(foot);
+    /** The person's picture, or the first letter of their name. It says whose page this is, not who is typing. */
+    function face(cls) {
+      var box = el('span', cls, it.photo ? '' : who.charAt(0).toUpperCase());
+      if (it.photo) { var img = el('img'); img.src = it.photo; img.alt = ''; box.appendChild(img); }
+      box.setAttribute('aria-hidden', 'true');
+      return box;
+    }
 
     /** Puts the window away. What was asked and typed is still there when it is opened again. */
     function hide() { clearTimeout(timer); panel.hide_(); }
@@ -85,54 +102,80 @@
       clearTimeout(timer);
       (focus || title).focus({ preventScroll: true });
     }
-    function clear() { body.textContent = ''; foot.textContent = ''; }
+    function clear() { column.textContent = ''; foot.textContent = ''; tools.textContent = ''; panel.dataset.view = ''; }
     function down() { body.scrollTop = body.scrollHeight; }
     function problem(words) { var p = el('p', 'wc-problem', words); p.setAttribute('role', 'alert'); return p; }
 
+    /** A box to write in that grows with its words (the style sheet copies them into a hidden twin), and a round button. Enter sends, Shift and Enter makes a new line. */
+    function composer(words, max, send) {
+      var form = el('form', 'wc-composer'), box = el('textarea'), grow = el('div', 'wc-grow', '', box), go = el('button', 'wc-go', '\u2191');
+      box.rows = 1;
+      box.maxLength = max;
+      box.placeholder = words;
+      box.setAttribute('aria-label', words);
+      go.type = 'submit';
+      go.setAttribute('aria-label', 'Send');
+      go.disabled = true;
+      var fit = function () {
+        var low = body.scrollHeight - body.scrollTop - body.clientHeight < 8;   // the end stays in view while the box grows
+        grow.dataset.words = box.value; go.disabled = !box.value.trim() || form.dataset.busy === 'yes';
+        if (low && body.scrollTop > 0) down();
+      };
+      box.addEventListener('input', fit);
+      box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!go.disabled) form.requestSubmit(); } });
+      grow.addEventListener('click', function () { box.focus(); });
+      form.appendChild(grow);
+      form.appendChild(go);
+      form.addEventListener('submit', function (e) { e.preventDefault(); var text = box.value.trim(); if (text && form.dataset.busy !== 'yes') send(text); });
+      return { form: form, box: box, fit: fit, set: function (text) { box.value = text; fit(); }, busy: function (yes) { form.dataset.busy = yes ? 'yes' : ''; fit(); } };
+    }
+
     // ---- Ask ----
-    var asked = el('div', 'wc-log'), chips, field, busy = false;
+    var asked = el('div', 'wc-log'), field = null, busy = false, turn = 0, half = '';
     asked.setAttribute('role', 'log');
     asked.setAttribute('aria-live', 'polite');
+    asked.setAttribute('aria-label', 'Questions and answers');
     function drawAsk(about) {
       clear();
+      panel.dataset.view = 'ask';
       title.textContent = 'Ask about ' + who;
-      sub.textContent = 'Answers come from what ' + who + ' published. For anything else, write to ' + who + '.';
-      if (!it.settings.write) sub.textContent = 'Answers come from what ' + who + ' published here.';
-      body.appendChild(asked);
-      var some = (Array.isArray(it.settings.suggest) ? it.settings.suggest : []).slice(0, 6);
+      sub.textContent = 'Answers are quotes from this page';
+      if (it.settings.write) tools.appendChild(button('Write to ' + who, 'wc-text', function () { drawWrite(''); }));
+      var some = (Array.isArray(it.settings.suggest) ? it.settings.suggest : []).slice(0, 6), empty = !asked.childNodes.length;
       if (about) some = ['Tell me about ' + about].concat(some.filter(function (q) { return q !== 'Tell me about ' + about; })).slice(0, 5);
-      chips = el('ul', 'wc-chips');
+      var chips = el('ul', 'wc-chips');
       chips.setAttribute('aria-label', 'Questions you could ask');
       some.forEach(function (q) { chips.appendChild(el('li', '', '', button(str(q, 200), '', function () { ask(str(q, 200)); }))); });
-      if (!asked.childNodes.length || about) body.appendChild(chips);
-      var form = el('form', 'wc-ask');
-      field = el('input');
-      field.type = 'text';
-      field.maxLength = 300;
-      field.autocomplete = 'off';
-      field.placeholder = 'Type a question';
-      field.setAttribute('aria-label', 'Your question about ' + who);
-      var go = el('button', '', 'Ask');
-      go.type = 'submit';
-      form.appendChild(field);
-      form.appendChild(go);
-      form.addEventListener('submit', function (e) { e.preventDefault(); ask(field.value.trim()); });
-      foot.appendChild(form);
-      if (it.settings.write) foot.appendChild(button('Write to ' + who, 'wc-text', function () { drawWrite(''); }));
-      show('ask', field);
-      down();
+      if (empty) column.appendChild(el('div', 'wc-start', '', face('wc-face wc-face-big'), el('h3', '', 'What would you like to know about ' + who + '?'),
+        el('p', '', 'You get the words ' + who + ' published here, each with the place it comes from. Nothing is made up, and it is not ' + who + ' typing.' + (it.settings.write ? ' To reach ' + who + ', write a message.' : '')), some.length ? chips : null));
+      else { column.appendChild(asked); if (about) column.appendChild(chips); fresh(); }
+      field = composer('Ask about ' + who, 300, ask);
+      field.set(half);
+      field.box.addEventListener('input', function () { half = field.box.value; });
+      field.busy(busy);
+      foot.appendChild(field.form);
+      foot.appendChild(el('p', 'wc-hint', 'Quotes from this page only. If it is not here, we say so.'));
+      show('ask', field.box);
+      if (empty) body.scrollTop = 0; else down();
     }
+    /** "New conversation": what was asked is gone, and an answer still on its way is not shown. */
+    function fresh() {
+      tools.insertBefore(button('New conversation', 'wc-text', function () { turn += 1; busy = false; half = ''; asked.textContent = ''; drawAsk(''); }), tools.firstChild);
+    }
+    /** One quote, on a card that leads to the place it stands on the page. */
     function quote(item) {
-      var box = el('blockquote', 'wc-quote');
-      if (item.kind === 'link') {
-        var link = it.safeLink(item.text);
-        if (!link) return null;
-        box.appendChild(el('p', '', '', anchor(link)));
-      } else box.appendChild(el('p', '', str(item.text)));
-      var from = item.kind === 'prepared' ? '' : sourceOf(item, it.day);
-      if (from) box.appendChild(el('footer', '', from));
-      var more = item.kind === 'project' && it.project(str(item.slug, 70));
-      if (more) box.appendChild(button('See this project', 'wc-text', more));
+      var box = el('blockquote', 'wc-quote'), link = item.kind === 'link' ? it.safeLink(item.text) : null;
+      if (item.kind === 'link' && !link) return null;
+      box.appendChild(link ? el('p', '', '', anchor(link)) : el('p', '', str(item.text)));
+      if (item.kind === 'prepared') return box;
+      var from = sourceOf(item, it.day), open = item.kind === 'project' && it.project(str(item.slug, 70)), place = it.place(sectionOf(item.kind)), go = open || (place && place.go);
+      var foot = el('footer', '', '', from ? el('span', '', from) : null);
+      if (go) {
+        var b = button(open ? 'Open the project' : 'See it under ' + place.name, 'wc-see', go);
+        if (place && place.name === 'Top of the page' && !open) b.textContent = 'See it on the page';
+        foot.appendChild(b);
+      }
+      if (foot.childNodes.length) box.appendChild(foot);
       return box;
     }
     function anchor(link) {
@@ -142,34 +185,53 @@
       a.target = '_blank';
       return a;
     }
+    function copyButton(words) {
+      return button('Copy', 'wc-small', function (e) {
+        var b = e.currentTarget, say = function (now) { b.textContent = now; setTimeout(function () { b.textContent = 'Copy'; }, 2000); };
+        if (navigator.clipboard) navigator.clipboard.writeText(words).then(function () { say('Copied'); }, function () { say('Could not copy'); }); else say('Could not copy');
+      });
+    }
     function ask(q) {
       if (!q || busy) return;
+      var now = turn, first = !asked.childNodes.length;
       busy = true;
+      half = '';
+      if (first) { column.textContent = ''; column.appendChild(asked); fresh(); }
+      var chips = column.querySelector('.wc-chips');
       if (chips) chips.remove();
-      field.value = '';
-      asked.appendChild(el('p', 'wc-mine', q));
-      var wait = el('p', 'wc-wait', 'Looking.');
+      if (field) { field.set(''); field.busy(true); field.box.focus({ preventScroll: true }); }
+      var mine = el('p', 'wc-mine', '', el('span', 'wc-unseen', 'You asked: '));
+      mine.appendChild(doc.createTextNode(q));
+      asked.appendChild(mine);
+      var dots = el('span', 'wc-dots', '', el('i'), el('i'), el('i'));
+      dots.setAttribute('aria-hidden', 'true');
+      var wait = el('div', 'wc-turn', '', face('wc-face'), el('p', 'wc-wait', '', dots, el('span', '', 'Looking through the page')));
       asked.appendChild(wait);
       down();
       it.send('public-ask', { handle: it.handle, q: q }).then(function (out) {
+        if (now !== turn) return;   // a new conversation was begun
         busy = false;
         wait.remove();
-        var said = el('div', 'wc-said');
+        var said = el('div', 'wc-said'), after = el('div', 'wc-after');
         if (!out.ok) said.appendChild(problem(str(out.error, 300) || 'That did not work. Try again.'));
         else {
-          var a = out.answer && typeof out.answer === 'object' ? out.answer : {}, items = Array.isArray(a.items) ? a.items : [];
+          var a = out.answer && typeof out.answer === 'object' ? out.answer : {}, items = (Array.isArray(a.items) ? a.items : []).slice(0, 6).map(function (i) { return i && typeof i === 'object' ? i : {}; });
           if (a.kind === 'none' || !items.length) {
             said.appendChild(el('p', '', 'Nothing on this page answers that.'));
-            if (it.settings.write) said.appendChild(button('Ask ' + who + ' this', 'wc-pass', function () { drawWrite(q); }));
+            if (it.settings.write) after.appendChild(button('Ask ' + who + ' this', 'wc-pass', function () { drawWrite(q); }));
           } else {
-            said.appendChild(el('p', 'wc-by', a.kind === 'prepared' ? who + ' answered this:' : who + ' published:'));
-            items.slice(0, 6).forEach(function (i) { var b = quote(i || {}); if (b) said.appendChild(b); });
+            said.appendChild(el('p', 'wc-by', a.kind === 'prepared' ? who + ' wrote this answer beforehand:' : 'From ' + who + (/s$/i.test(who) ? '\u2019' : '\u2019s') + ' page:'));
+            items.forEach(function (i) { var b = quote(i); if (b) said.appendChild(b); });
             if (a.more > 0) said.appendChild(el('p', 'wc-by', 'And ' + a.more + ' more on the page.'));
+            after.appendChild(copyButton(asText(items, it.day, it.home.replace(/^https?:\/\//, '') + '/' + it.handle)));
           }
         }
-        asked.appendChild(said);
+        if (after.childNodes.length) said.appendChild(after);
+        var row = el('div', 'wc-turn', '', face('wc-face'), said);
+        asked.appendChild(row);
+        if (field) field.busy(false);
         // from the question down, so a long answer is read from its start
-        if (view === 'ask') { var mine = said.previousSibling; body.scrollTop = Math.max(0, (mine ? mine.offsetTop : said.offsetTop) - 12); }
+        if (view === 'ask') body.scrollTop = Math.max(0, mine.offsetTop - 20);
       });
     }
 
@@ -188,7 +250,9 @@
     function drawWrite(q) {
       clear();
       title.textContent = 'Write to ' + who;
-      sub.textContent = 'It goes to the inbox of ' + who + ', and the answer comes here. You get a private link to come back to.';
+      sub.textContent = 'It goes to ' + who + '\u2019s inbox, and the answer comes here';
+      if (it.settings.ask) tools.appendChild(button('Back to questions', 'wc-text', function () { drawAsk(''); }));
+      column.appendChild(el('p', 'wc-intro', 'A person reads this. You get a private link to come back to, and the answer appears there.'));
       var form = el('form', 'wc-write');
       form.noValidate = true;
       form.id = 'wc-form';
@@ -227,9 +291,9 @@
           drawTalk(true);
         });
       });
-      body.appendChild(form);
+      column.appendChild(form);
       foot.appendChild(said);
-      foot.appendChild(el('div', 'wc-end', '', go, it.settings.ask ? button('Back to questions', 'wc-text', function () { drawAsk(''); }) : null));
+      foot.appendChild(el('div', 'wc-end', '', go));
       show('write', name.i);
       body.scrollTop = 0;
     }
@@ -264,41 +328,30 @@
       clear();
       var name = firstName(talk.name);
       title.textContent = 'You and ' + name;
-      sub.textContent = talk.state === 'closed' ? 'This talk is closed.' : name + ' answers here. Come back with your private link.';
+      sub.textContent = talk.state === 'closed' ? 'This talk is closed.' : name + ' answers here';
       if (first) {
         var keep = el('div', 'wc-keep', '', el('b', '', 'Your message is on its way.'), el('p', '', 'Keep your private link: it is the way back to this talk, and to the answer. Whoever has it can read the talk.'));
         keep.appendChild(copyLink());
-        body.appendChild(keep);
+        column.appendChild(keep);
       }
       var log = el('div', 'wc-log wc-talk');
       log.setAttribute('role', 'log');
       log.setAttribute('aria-live', 'polite');
       (Array.isArray(talk.messages) ? talk.messages : []).forEach(function (m) { log.appendChild(bubble(m || {})); });
-      body.appendChild(log);
+      column.appendChild(log);
       if (talk.state === 'open' && !talk.full) {
-        var form = el('form', 'wc-ask'), words = el('textarea'), go = el('button', '', 'Send'), said = el('div');
-        words.rows = 2;
-        words.maxLength = 2000;
-        words.placeholder = 'Write more';
-        words.setAttribute('aria-label', 'Your message to ' + name);
-        go.type = 'submit';
-        form.appendChild(words);
-        form.appendChild(go);
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-          var text = words.value.trim();
-          if (!text) return;
-          go.disabled = true;
+        var said = el('div'), more = composer('Your message to ' + name, 2000, function (text) {
+          more.busy(true);
           said.textContent = '';
           it.send('public-say', { secret: secret, text: text }).then(function (out) {
-            go.disabled = false;
+            more.busy(false);
             if (!out.ok || !out.talk) { said.appendChild(problem(str(out.error, 300) || 'That did not work. Try again.')); return; }
             talk = out.talk;
             drawTalk(false);
           });
         });
         foot.appendChild(said);
-        foot.appendChild(form);
+        foot.appendChild(more.form);
       } else if (talk.full) foot.appendChild(el('p', 'wc-by', 'This talk is full. You can start a new one from the page.'));
       var row = el('div', 'wc-row');
       if (!first) row.appendChild(copyLink());
@@ -330,11 +383,11 @@
         it.send('public-talk', { secret: secret }).then(function (out) {
           if (view !== 'talk' || !panel.open) return;
           if (out.ok && out.talk && (out.talk.messages.length !== talk.messages.length || out.talk.state !== talk.state)) {
-            var box = foot.querySelector('textarea'), half = box ? box.value : '', held = box && doc.activeElement === box;
+            var box = foot.querySelector('textarea'), typed = box ? box.value : '', held = box && doc.activeElement === box;
             talk = out.talk;
             drawTalk(false);
             box = foot.querySelector('textarea');
-            if (box) { box.value = half; if (held) box.focus(); }
+            if (box) { box.value = typed; box.dispatchEvent(new Event('input')); if (held) box.focus(); }
           } else again();
         });
       }, looks < 20 ? 30000 : 120000);
@@ -344,12 +397,12 @@
       clear();
       title.textContent = 'Your talk';
       sub.textContent = '';
-      body.appendChild(el('p', 'wc-wait', 'Looking.'));
+      column.appendChild(el('p', 'wc-wait', 'Looking.'));
       show('open');
       it.send('public-talk', { secret: s }).then(function (out) {
         if (out.ok && out.talk) { talk = out.talk; drawTalk(false); return; }
-        body.textContent = '';
-        body.appendChild(problem(str(out.error, 300) || 'That did not work. Try again.'));
+        column.textContent = '';
+        column.appendChild(problem(str(out.error, 300) || 'That did not work. Try again.'));
       });
     }
 
@@ -363,6 +416,7 @@
       /** The page changed (in the app's preview): the panel starts again with what is true now. */
       update: function (now) {
         it = now; who = firstName(now.name);
+        turn += 1; busy = false;
         if (!panel.open) { asked.textContent = ''; return; }
         if (view === 'ask') { if (it.settings.ask) { asked.textContent = ''; var had = doc.activeElement; drawAsk(''); if (had && doc.contains(had)) had.focus(); } else it.shut(); }
         else if (!it.settings.write) it.shut();

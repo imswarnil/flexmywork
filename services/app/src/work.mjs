@@ -4,6 +4,7 @@ import { Refused, companyFields, projectFields, skillFields, jobFields } from ".
 import { ID, newId, skillId, get, put, patch, del, all, count, bump } from "./store.mjs";
 import { companyWire, projectWire, skillWire, jobWire } from "./wires.mjs";
 import { checkUrl } from "./fetch.mjs";
+import { jobAt } from "./boards.mjs";
 import { readPage } from "./page.mjs";
 import { linkSkills, wire as entryWire } from "./log.mjs";
 import { readyFile, urlOf, fileWire } from "./files.mjs";
@@ -100,7 +101,13 @@ export const projectRemove = async (ctx, body) => { await projects.remove(ctx, b
 export const skillsRead = async ({ db, sub }) => ({ skills: (await all(db, sub, "SKILL#")).sort(byName).map(skillWire) });
 export async function skillWrite({ db, sub }, body) {
   const f = skillFields(body), id = skillId(f.name);
-  if (!(await get(db, sub, `SKILL#${id}`)) && (await count(db, sub, "SKILL#")) >= LIMITS.skills) throw new Refused(`You can keep up to ${LIMITS.skills} skills. Remove one first.`);
+  const old = await get(db, sub, `SKILL#${id}`);
+  // a skill the person is learning has no level yet, whoever writes it: the app, Claude or another tool
+  if (f.wantToLearn ?? old?.wantToLearn) {
+    if (f.level) throw new Refused("A skill you are learning has no level yet. Take it off learning first.");
+    f.level = "";
+  }
+  if (!old && (await count(db, sub, "SKILL#")) >= LIMITS.skills) throw new Refused(`You can keep up to ${LIMITS.skills} skills. Remove one first.`);
   return { skill: skillWire(await patch(db, sub, `SKILL#${id}`, { ...f, id })) };
 }
 export async function skillRemove({ db, sub }, body) {
@@ -123,6 +130,9 @@ export const jobRemove = async (ctx, body) => { await jobs.remove(ctx, body); aw
 export async function link({ db, sub, deps }, body) {
   checkUrl(body.url);   // a bad address is refused before it is counted
   if (!(await bump(db, sub, "links", LIMITS.linksPerDay))) throw new Refused(`That is ${LIMITS.linksPerDay} links today, which is the limit. Paste the text instead, or add the link tomorrow.`, 429);
+  const address = checkUrl(body.url).href, job = jobAt(address);   // some hiring systems draw the job with scripts, and give the same words openly
+  const open = job ? job.page((await deps.fetchBoard(job.at).catch(() => ({ text: "" }))).text) : "";
+  if (open) return { page: readPage(open, address) };
   const { url, html } = await deps.fetchPage(body.url);
   return { page: readPage(html, url) };
 }

@@ -8,12 +8,13 @@ import { TAKEN } from '@/data/sample';
 import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
 
+import { lookOf, type Look } from './design';
 import type { Parts } from './parts';
 import { buildSample, sampleSite } from './sample-site';
-import { emptySite, siteApi, type Can, type PublicPage, type Site, type SiteAnswer } from './site';
+import { emptySite, hide, siteApi, whole, type Can, type PublicPage, type Site, type SiteAnswer } from './site';
 
 const ALL_ON: Can = { pictures: true, chat: true, mail: true }, NOTHING: Can = { pictures: false, chat: false, mail: false };
-const choices = (s: Site) => ({ theme: s.theme, font: s.font, accent: s.accent, order: s.order, find: s.find, sections: s.sections, chat: s.chat });
+const choices = (s: Site) => ({ theme: s.theme, font: s.font, accent: s.accent, order: s.order, design: s.design, find: s.find, sections: s.sections, chat: s.chat });
 /** Kept while the tab is open, so a guest finds their changes again after looking at another page. */
 let guestSite: Site | null = null;
 export const guestAnswers = () => (guestSite ?? sampleSite()).chat;
@@ -32,6 +33,8 @@ export function useSite(parts: Parts) {
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
   const [media, setMedia] = useState<ReadonlyMap<string, string>>(new Map());
+  /** A look being tried (the site file, while it is written): seen in the preview, not kept. */
+  const [trial, setTrial] = useState<Look | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const waiting = useRef<Site | null>(null), chain = useRef<Promise<void>>(Promise.resolve()), here = useRef(true);
 
@@ -39,14 +42,14 @@ export function useSite(parts: Parts) {
     if (!live) return;
     let gone = false;
     siteApi.load().then(
-      (a) => { if (!gone) { setSite(a.site); setPage(a.preview); if (a.can) setCan(a.can); setState('ready'); } },
+      (a) => { if (!gone) { setSite(whole(a.site)); setPage(a.preview); if (a.can) setCan(a.can); setState('ready'); } },
       (e) => { if (!gone) { setFailed(messageOf(e)); setState('failed'); } },
     );
     return () => { gone = true; };
   }, [live, tries]);
 
   // A guest's pictures: the drawn ones, and any they picked themselves, by their address in this browser.
-  const want = live ? '' : [...site.sections.pictures.items, site.sections.resume.fileId].filter(Boolean).join(',');
+  const want = live ? '' : [...site.sections.pictures.items, site.sections.resume.fileId, site.sections.cover.fileId].filter(Boolean).join(',');
   useEffect(() => {
     if (!want) return;
     let gone = false;
@@ -57,7 +60,7 @@ export function useSite(parts: Parts) {
   const took = (a: SiteAnswer) => {
     if (!here.current) return;
     // what was typed since is kept: only what the API decides is taken from its answer
-    setSite((now) => (waiting.current ? { ...now, handle: a.site.handle, published: a.site.published, publishedAt: a.site.publishedAt } : a.site));
+    setSite((now) => (waiting.current ? { ...now, handle: a.site.handle, published: a.site.published, publishedAt: a.site.publishedAt } : whole(a.site)));
     setPage(a.preview); if (a.can) setCan(a.can); setError(null);
   };
   /** One call at a time, in the order they were asked for. Answers whether it worked. */
@@ -80,10 +83,11 @@ export function useSite(parts: Parts) {
   useEffect(() => { here.current = true; return () => { here.current = false; void flushNow.current(); }; }, []);
 
   const keep = (one: Site) => { if (!live) guestSite = one; setSite(one); };
-  const look = { theme: site.theme, font: site.font, accent: site.accent, order: site.order };
+  const look = trial ?? lookOf(site), made = live ? page : buildSample(site, parts, media);
   return {
     live, site, can, state, failed, error, busy, saving,
-    page: live ? (page ? { ...page, ...look } : null) : buildSample(site, parts, media),
+    page: made ? hide({ ...made, ...look }, look.design) : null,
+    setTrial,
     retry: () => { setState('loading'); setTries((n) => n + 1); },
     change: (fn: (site: Site) => Site) => {
       const one = fn(site);

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { Look } from '@/components/import/parts';
-import { confirmed, counts, problems } from '@/components/import/model';
+import { confirmed, counts, problems, sortsByProject, withoutProjects } from '@/components/import/model';
 import { Source } from '@/components/import/source';
 import { MAX_TEXT, Start } from '@/components/import/start';
 import { Result, StepAdd } from '@/components/import/step-add';
@@ -37,18 +37,20 @@ export default function ImportPage() {
   const [step, setStep] = useState(0), [at, setAt] = useState<{ from: number; to: number } | null>(null), [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState<string | null>(null), [failed, setFailed] = useState<string | null>(null);
   const [done, setDone] = useState<Finished | null>(null), [past, setPast] = useState<Import[]>([]);
+  const [byProject, setByProject] = useState(false);
   const top = useRef<ComponentRef<typeof View>>(null);
 
   const list = useCallback(() => { if (isLive) importApi.list().then(setPast, () => {}); }, [isLive]);
   useEffect(list, [list]);
   const saved = useMemo<Saved>(() => (isLive ? { companies: work.companies, projects: work.projects, skills: work.skills.map((s) => s.name) } : SAMPLE_SAVED), [isLive, work.companies, work.projects, work.skills]);
-  const body = useMemo(() => (p ? confirmed(p, id, name, store.profile) : null), [p, id, name, store.profile]);
+  const final = useMemo(() => (p && !byProject ? withoutProjects(p) : p), [p, byProject]);
+  const body = useMemo(() => (final ? confirmed(final, id, name, store.profile) : null), [final, id, name, store.profile]);
 
   const read = async (file: string, text: string) => {
     setFailed(null); setBusy('Reading it');
     try {
       const out = isLive ? await importApi.read(file.slice(0, 120), text.trim().slice(0, MAX_TEXT)) : { importId: 'guest', name: file, proposal: await readHere(text, store.profile) };
-      setP(out.proposal); setId(out.importId); setName(file); setStep(0); setAt(null); setDone(null);
+      setP(out.proposal); setByProject(sortsByProject(out.proposal)); setId(out.importId); setName(file); setStep(0); setAt(null); setDone(null);
     } catch (e) { setFailed(messageOf(e)); }
     setBusy(null);
   };
@@ -84,7 +86,7 @@ export default function ImportPage() {
         open={done.import ? [{ icon: 'edit-3', label: 'Open your log', go: () => router.navigate('/log') }, { icon: 'file-text', label: 'Build a resume from it', go: () => router.navigate('/resume') }] : !isLive ? [{ icon: 'arrow-left', label: 'Back to the review', go: () => { setDone(null); setStep(4); } }] : [{ icon: 'edit-3', label: 'Open your log', go: () => router.navigate('/log') }]} />
     </Screen>
   );
-  if (!p || !body) return (
+  if (!p || !final || !body) return (
     <Screen title="Import a resume" lede="Turn the resume you have into a work log: every point under a job becomes an entry you can use again.">
       <Start busy={busy} failed={failed} guest={!isLive} read={read} sample={isLive ? undefined : () => read('asha-resume.txt', SAMPLE_RESUME)} past={past} undo={undo} />
     </Screen>
@@ -99,14 +101,14 @@ export default function ImportPage() {
           <View style={styles.main}>
             {step === 0 && <StepRead {...props} go={go} />}
             {step === 1 && <StepJobs {...props} />}
-            {step === 2 && <StepPoints {...props} />}
-            {step === 3 && <StepRest {...props} />}
-            {last && <StepAdd p={p} body={body} saved={saved} go={go} />}
+            {step === 2 && <StepPoints {...props} byProject={byProject} setByProject={setByProject} />}
+            {step === 3 && <StepRest {...props} byProject={byProject} />}
+            {last && <StepAdd p={final} body={body} saved={saved} go={go} />}
             {failed && <Warn>{failed}</Warn>}
             <SeePro when={failed} />
             <Card style={styles.foot}>
               {step > 0 ? <Button quiet icon="arrow-left" onPress={() => go(step - 1)}>{STEPS[step - 1]}</Button> : <T size="sm" tone="soft">Step 1 of {STEPS.length}</T>}
-              {last ? <Button icon="check" disabled={stuck || empty || !!busy} onPress={save}>{busy ?? 'Add all of this'}</Button> : <Button iconAfter="arrow-right" onPress={() => go(step + 1)}>{`Next: ${STEPS[step + 1]}`}</Button>}
+              {last ? <Button icon="check" disabled={stuck || empty || !!busy} onPress={save}>{busy ?? 'Add all of this'}</Button> : <Row>{step < STEPS.length - 2 && <Button quiet onPress={() => go(STEPS.length - 1)}>Skip to the end</Button>}<Button iconAfter="arrow-right" onPress={() => go(step + 1)}>{`Next: ${STEPS[step + 1]}`}</Button></Row>}
             </Card>
           </View>
           {wide && !last && <View style={styles.side}><View style={Platform.OS === 'web' ? styles.sticky : undefined}><Source lines={p.lines} at={at} name={name} /></View></View>}

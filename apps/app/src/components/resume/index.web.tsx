@@ -5,7 +5,9 @@ import type { Doc } from '@/data/resume-doc';
 import { Thumb } from './parts';
 
 export { CanvasEditor } from './editor';
+export { stepOf } from './fresh';
 export { Home } from './home';
+export { Journey } from './journey';
 export { PhonePanel, PhonePrint, WholePage } from './phone';
 export { PrintLayer, printNow, saveText, saveWord } from './print';
 export const Preview = ({ doc }: { doc: Doc }) => <Thumb doc={doc} />;

@@ -12,6 +12,9 @@
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 800; font-display: swap; src: url('../fonts/jetbrains-mono.woff2') format('woff2'); }
 @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../fonts/fraunces.woff2') format('woff2'); }
 @font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 300 700; font-display: swap; src: url('../fonts/space-grotesk.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 100 700; font-display: swap; src: url('../fonts/ibm-plex-sans.woff2') format('woff2'); }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 200 900; font-display: swap; src: url('../fonts/source-sans-3.woff2') format('woff2'); }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('../fonts/lora.woff2') format('woff2'); }
 @font-face { font-family: 'EB Garamond'; font-style: normal; font-weight: 400 800; font-display: swap; src: url('../fonts/eb-garamond.woff2') format('woff2'); }
 
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: light dark; scroll-padding-top: 84px; }
@@ -60,7 +63,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .ws-links a:hover, .win-facts a:hover { text-decoration-color: currentColor; }
 
 /* ---- Sections: the name at the left, what is in it at the right ---- */
-.ws-sec { padding: 72px 0; border-top: 1px solid var(--ws-line); display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px 40px; }
+.ws-sec { padding: calc(72px * var(--ws-space, 1)) 0; border-top: 1px solid var(--ws-line); display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px 40px; }
 main > .ws-sec:first-child { border-top: 0; padding-top: 0; }
 .ws-sec > h2 { font-size: 26px; line-height: 1.15; }
 .ws-sec-body { min-width: 0; }
@@ -163,3 +166,5 @@ main > .ws-sec:first-child { border-top: 0; padding-top: 0; }
   .ws.ws.ws .ws-cover { width: 38%; margin: 0 0 6pt; }
   .ws .ws-links a::after { content: ' (' attr(href) ')'; font-size: 8.5pt; }
 }
+/* a word longer than a phone is wide is cut, not let out at the side */
+.ws :is(h1, .ws-lead, .ws-say, .ws-open p) { overflow-wrap: anywhere; }

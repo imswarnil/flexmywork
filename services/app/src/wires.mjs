@@ -16,6 +16,6 @@ export const projectWire = (r) => ({ id: r.id, name: r.name, companyId: r.compan
   skills: (r.tech || []).map((name) => ({ id: skillId(name), name, icon: iconFor(name) })),
   images: r.images || [], cover: r.cover || "", createdAt: r.createdAt, updatedAt: r.updatedAt });
 /** `icon` is the person's own choice, else the built-in one for that name, else none. */
-export const skillWire = (r) => ({ id: r.id, name: r.name, level: r.level, wantToLearn: r.wantToLearn === true, icon: r.icon || iconFor(r.name), createdAt: r.createdAt, updatedAt: r.updatedAt });
+export const skillWire = (r) => ({ id: r.id, name: r.name, level: r.wantToLearn === true ? undefined : r.level, wantToLearn: r.wantToLearn === true, handsOn: r.handsOn === true, lastUsed: r.lastUsed || "", icon: r.icon || iconFor(r.name), createdAt: r.createdAt, updatedAt: r.updatedAt });
 export const jobWire = (r, withText = false) => ({ id: r.id, title: r.title, company: r.company || "", place: r.place || "", url: r.url || "", requirements: r.requirements || [],
   status: r.status || "saved", notes: r.notes || "", text: withText ? r.text || "" : undefined, hasText: !!r.text, createdAt: r.createdAt, updatedAt: r.updatedAt });

@@ -36,7 +36,8 @@ export function wholeProject(p: Partial<Project> & { id: string; name: string })
 export const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
 export type Level = (typeof LEVELS)[number];
 /** `icon` is a slug the app draws (components/skill-icon): the person's choice, or the one the API knows for the name. */
-export type Skill = { id: string; name: string; level?: Level; wantToLearn: boolean; icon?: string };
+export type Skill = { id: string; name: string; level?: Level; wantToLearn: boolean; handsOn?: boolean; /** yyyy-mm or yyyy, or '' when the log says it. */ lastUsed?: string; icon?: string };
+export type SkillPatch = { name: string; level?: Level | ''; wantToLearn?: boolean; handsOn?: boolean; lastUsed?: string };
 
 export const JOB_STATUS = ['saved', 'applied', 'interview', 'offer', 'closed'] as const;
 export type JobStatus = (typeof JOB_STATUS)[number];
@@ -75,7 +76,7 @@ export const live = {
 
   skills: async () => (await api.get<{ skills?: Skill[] }>('/skills')).skills ?? [],
   /** A skill is known by its name: saving a name that exists changes that skill. `level: ''` takes the level off. */
-  saveSkill: async (s: { name: string; level?: Level | ''; wantToLearn?: boolean; icon?: string }) => (await api.post<{ skill: Skill }>('/skill', given(s))).skill,
+  saveSkill: async (s: SkillPatch & { icon?: string }) => (await api.post<{ skill: Skill }>('/skill', given(s))).skill,
   removeSkill: async (id: string) => { await api.post('/skill-remove', { id }); },
 
   /** Each call counts towards a small daily limit: wait until the person stops typing. */

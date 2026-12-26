@@ -1,6 +1,7 @@
 // Small pieces the resume pages are built from: the theme's colours as CSS variables, buttons, a
 // switch, a row of choices, a slider, a menu that opens at a place, and a small picture of a page.
 import './editor.css';
+import './builder.css';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 
@@ -57,6 +58,18 @@ export function Slider({ label, value, range, unit, onChange }: { label: string;
 }
 export function Part({ title, note, children, action }: { title: string; note?: string; children: ReactNode; action?: ReactNode }) {
   return <section className="ed-part"><header><h3>{title}</h3>{action}</header>{note && <p className="ed-note">{note}</p>}{children}</section>;
+}
+
+const opened = new Set<string>(['Columns']);
+/** A group that opens on a press, with what is chosen now beside its name. Which ones are open is kept while the app is. */
+export function Fold({ title, now, warn, children }: { title: string; now: string; warn?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(() => opened.has(title));
+  return (
+    <section className="ed-fold">
+      <h3><button type="button" aria-expanded={open} onClick={() => { if (open) opened.delete(title); else opened.add(title); setOpen(!open); }}><b>{title}</b><span className={warn ? 'is-warn' : undefined}>{now}</span><Icon name={open ? 'chevron-up' : 'chevron-down'} size={15} tone="soft" /></button></h3>
+      {open && <div>{children}</div>}
+    </section>
+  );
 }
 
 /** Where a button stands in the window, for a menu that opens under it. */

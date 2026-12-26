@@ -116,6 +116,9 @@ async function unlink({ db, sub }, row) {
     }
   } else if (row.kind === "avatar") {
     if ((await get(db, sub, "PROFILE"))?.avatar === row.id) await patch(db, sub, "PROFILE", { avatar: "" }, { mustExist: true });
+  } else if (row.kind === "page-cover") {
+    const site = await get(db, sub, "SITE");
+    if (site?.sections?.cover?.fileId === row.id) await patch(db, sub, "SITE", { sections: { ...site.sections, cover: { show: false, fileId: "" } } }, { mustExist: true });
   } else {
     for (const d of (await all(db, sub, "DOC#")).filter((x) => x.fileId === row.id)) await patch(db, sub, `DOC#${d.id}`, { fileId: "" }, { mustExist: true });
   }

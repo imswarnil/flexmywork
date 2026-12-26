@@ -19,7 +19,7 @@ export type DocKind = (typeof DOC_KINDS)[number];
 export const DOC_KIND_NAME: Record<DocKind, string> = { offer: 'Offer', payslip: 'Payslip', certificate: 'Certificate', letter: 'Letter', review: 'Review', id: 'Identity', resume: 'Resume', contract: 'Contract', other: 'Other' };
 export type Doc = { id: string; name: string; folderId?: string; kind: DocKind; note: string; link: string; tags: string[]; companyId?: string; date: string; /** The id of the file kept with it, when there is one. */ fileId?: string; createdAt: string; updatedAt: string };
 
-export type Finding = { title: string; url: string; score: number; match: boolean; matched: string[]; firstSeen: string; lastSeen: string };
+export type Finding = { title: string; url: string; place?: string; score: number; match: boolean; matched: string[]; firstSeen: string; lastSeen: string };
 export type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[]; findings: Finding[]; lastChecked: string; lastResult: '' | 'ok' | 'empty'; createdAt: string; updatedAt: string };
 export type Checked = { watch: Watch; result: 'ok' | 'empty'; found: number; matches: number; fresh: Finding[]; message: string };
 

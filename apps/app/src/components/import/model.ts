@@ -73,6 +73,17 @@ export const allSkills = (p: Proposal, on: boolean): Proposal => ({ ...p, skills
 export const setStudy = (p: Proposal, i: number, change: Partial<Proposal['education'][number]>): Proposal => ({ ...p, education: p.education.map((e, n) => (n === i ? { ...e, ...change, sure: 'on' in change ? e.sure : 'sure' } : e)) });
 export const setListed = (p: Proposal, part: ListPart, i: number, change: { value?: string; on?: boolean }): Proposal => ({ ...p, [part]: p[part].map((x, n) => (n === i ? { ...x, ...change, sure: change.value ? 'sure' : x.sure } : x)) });
 
+// ---- With or without projects ----
+/** A project the resume writes about by itself, not only a name we saw in a point. */
+export const ownProject = (r: ProjectRead) => !r.savedId && (r.job === '' || r.about !== '' || r.highlights.length > 0);
+/** Does this resume sort its work by project? Most do not, and then nobody should be asked about it. */
+export const sortsByProject = (p: Proposal) => p.jobs.some((j) => j.points.some((x) => x.project && (x.projectWhy === 'heading' || x.projectWhy === 'saved')));
+/** The same review with every point filed under its job only. Projects the resume writes about stay. */
+export const withoutProjects = (p: Proposal): Proposal => ({
+  ...p, projects: p.projects.filter(ownProject),
+  jobs: p.jobs.map((j) => ({ ...j, points: j.points.map((x) => (x.project ? { ...x, project: '', projectSure: 'none' as const, projectWhy: '' as const } : x)) })),
+});
+
 // ---- What it comes to ----
 /** The projects that will exist after this: ticked new ones, and saved ones that a point is filed under. */
 const live = (p: Proposal) => p.projects.filter((x) => (x.savedId ? taken(p).some((t) => t.point.project === x.id) : x.on && x.name.trim()));

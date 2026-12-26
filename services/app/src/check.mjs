@@ -6,6 +6,7 @@ import { ID } from "./store.mjs";
 import { HANDLE, FILE_KINDS } from "./scope.mjs";
 import { RESERVED } from "./names.mjs";
 import { USES } from "./siteask.mjs";
+import { THEMES, SITE_ACCENTS, SITE_ORDER, checkDesign } from "./sitefile.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
 export class Refused extends Error {
@@ -264,6 +265,12 @@ export function skillFields(body) {
     out.level = body.level;
   }
   if (body.wantToLearn !== undefined) out.wantToLearn = yesNo(body.wantToLearn, "Want to learn");
+  if (body.handsOn !== undefined) out.handsOn = yesNo(body.handsOn, "Hands-on");
+  if (body.lastUsed !== undefined) {   // a month or a year, not later than next month (time zones); "" goes back to what the log says
+    const v = body.lastUsed, soon = new Date(Date.now() + 86400000).toISOString().slice(0, 7);
+    if (typeof v !== "string" || (v !== "" && (!/^(19[5-9]\d|20\d\d)(-(0[1-9]|1[0-2]))?$/.test(v) || v > soon))) throw new Refused("Last used is a month or a year that has started.");
+    out.lastUsed = v;
+  }
   if (body.icon !== undefined) {
     if (typeof body.icon !== "string" || (body.icon !== "" && !ICON.test(body.icon))) throw new Refused("An icon is a short lower-case name.");
     out.icon = body.icon;   // "" takes the person's choice off
@@ -368,12 +375,10 @@ export function docFields(body, { create }) {
 }
 
 // ---- The website: a handle, a theme, and what is shown ----
-export const THEMES = ["paper", "ink", "mono", "serif", "bold", "grid", "side", "poster"];
+/** What a page may look like is one list, shared with the app and the site file (sitefile.mjs). */
+export { THEMES, SITE_ACCENTS, SITE_ORDER };
 /** "theme" is the theme's own. The page's own file, apps/app/public/p/model.js, knows the same names. */
 export const SITE_FONTS = ["theme", "grotesk", "sans", "space", "serif", "book", "mono"];
-export const SITE_ACCENTS = ["theme", "orange", "teal", "blue", "violet", "rose", "green", "gold"];
-/** The parts of the page that can be put in another order. The top is always the top. */
-export const SITE_ORDER = ["about", "experience", "projects", "log", "skills", "education", "contact"];
 /** Words that can never be a handle (names.mjs). */
 export { RESERVED };
 const NOT_FREE = "That handle is not available.";
@@ -388,6 +393,16 @@ function section(v, what, { ids, all = true, max = LIMITS.siteItems } = {}) {
   out.items = [...new Set(items)];
   if (out.items.length > max) throw new Refused(`${what}: up to ${max}.`);
   return out;
+}
+/** What a picture shows, in the person's own words, for people who cannot see it. */
+const alt = (v) => (v === undefined || v === "" ? {} : { alt: oneLine(v, LIMITS.siteAlt, "What a picture shows") });
+/** The same for many: file id -> words, only for the pictures picked. A list of our own making, so no name from outside becomes a key. */
+function alts(v, items) {
+  if (v === undefined) return null;
+  if (!obj(v)) throw new Refused("What the pictures show: words for each.");
+  const out = {};
+  for (const file of items) if (Object.hasOwn(v, file)) { const words = oneLine(v[file], LIMITS.siteAlt, "What a picture shows"); if (words) out[file] = words; }
+  return Object.keys(out).length ? out : null;
 }
 export function siteFields(body) {
   const out = {};
@@ -415,11 +430,21 @@ export function siteFields(body) {
     if (s.certificates !== undefined) out.sections.certificates = section(s.certificates, "Certificates", { ids: ID, all: false, max: LIMITS.siteCertificates });
     if (s.cases !== undefined) out.sections.cases = section(s.cases, "Project pages");
     if (s.contact !== undefined) out.sections.contact = section(s.contact, "Contact");
-    if (s.photo !== undefined) out.sections.photo = section(s.photo, "Your picture");
-    if (s.pictures !== undefined) out.sections.pictures = section(s.pictures, "Pictures", { ids: ID, all: false, max: LIMITS.sitePictures });
+    if (s.photo !== undefined) out.sections.photo = { ...section(s.photo, "Your picture"), ...alt(s.photo.alt) };
+    if (s.cover !== undefined) out.sections.cover = { ...section(s.cover, "The picture at the top"), fileId: id(s.cover.fileId ?? "", "That picture is no longer here."), ...alt(s.cover.alt) };
+    if (s.pictures !== undefined) {
+      out.sections.pictures = section(s.pictures, "Pictures", { ids: ID, all: false, max: LIMITS.sitePictures });
+      const words = alts(s.pictures.alts, out.sections.pictures.items);
+      if (words) out.sections.pictures.alts = words;
+    }
     if (s.open !== undefined) out.sections.open = { ...section(s.open, "Open to work"), looking: block(s.open.looking ?? "", LIMITS.siteLooking, "What you look for") };
     if (s.resume !== undefined) out.sections.resume = { ...section(s.resume, "Resume"), fileId: id(s.resume.fileId ?? "", "That file is no longer here.") };
     if (!Object.keys(out.sections).length) delete out.sections;
+  }
+  if (body.design !== undefined) {
+    const { design, problem } = checkDesign(body.design, out.theme);
+    if (problem) throw new Refused(problem);
+    out.design = design;
   }
   if (body.font !== undefined) { if (!SITE_FONTS.includes(body.font)) throw new Refused("Unknown font."); out.font = body.font; }
   if (body.accent !== undefined) { if (!SITE_ACCENTS.includes(body.accent)) throw new Refused("Unknown colour."); out.accent = body.accent; }
@@ -505,6 +530,15 @@ export function supportFields(body) {
   return guard({ text });
 }
 
+/** A JPEG as a data address, whole from its first bytes to its last, and small. Nothing else: no other type, no link. */
+export function resumePhoto(v) {
+  if (typeof v !== "string" || v.length > LIMITS.resumePhoto) return false;
+  const text = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(v)?.[1];
+  if (!text || text.length % 4) return false;
+  const bytes = Buffer.from(text, "base64");
+  return bytes.length > 100 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9 && !looksSecret(bytes.toString("latin1"));
+}
+
 // ---- A resume document: the editor's own JSON, kept as it is given ----
 /**
  * Checks that `doc` is a JSON object of a sane size and depth with no key in its text, and answers it as
@@ -515,6 +549,10 @@ export function resumeDoc(doc) {
   if (!obj(doc)) throw bad;
   let nodes = 0;
   const texts = [];
+  // The one picture a resume may hold: a small JPEG in its head. It is checked as a picture and left out of the
+  // search for keys, which would take its long run of letters for one. Anywhere else such text is refused.
+  const photo = obj(doc.header) ? doc.header.photo : undefined;
+  if (photo !== undefined && !resumePhoto(photo)) throw new Refused("That photo could not be saved. Choose a JPEG, a PNG or a WebP again, and we make it small.");
   const walk = (v, depth) => {
     if ((nodes += 1) > LIMITS.resumeDocNodes || depth > LIMITS.resumeDocDepth) throw bad;
     if (typeof v === "string") texts.push(v);
@@ -523,7 +561,7 @@ export function resumeDoc(doc) {
     else if (typeof v === "object") for (const [k, x] of Object.entries(v)) { if (k.length > LIMITS.resumeDocKey) throw bad; walk(x, depth + 1); }
     else throw bad;
   };
-  walk(doc, 1);
+  walk(photo === undefined ? doc : { ...doc, header: { ...doc.header, photo: "" } }, 1);
   const body = JSON.stringify(doc), bytes = Buffer.byteLength(body);
   if (bytes > LIMITS.resumeDocBytes) throw new Refused(`That resume is too large to save. Keep it under ${Math.round(LIMITS.resumeDocBytes / 1024)} KB.`);
   if (looksSecret(texts.join("\n"))) throw new Refused(SECRET_LINE);
@@ -535,7 +573,7 @@ export const resumeDocName = (v) => guard({ name: oneLine(v, LIMITS.resumeName, 
 const IMAGES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 /** kind -> content type -> the ending the stored object gets. Anything not here is refused. */
 export const FILE_TYPES = {
-  "project-image": IMAGES, avatar: IMAGES,
+  "project-image": IMAGES, avatar: IMAGES, "page-cover": IMAGES,
   document: { "application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "image/png": "png", "image/jpeg": "jpg" },
 };
 export function fileFields(body) {

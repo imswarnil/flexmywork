@@ -21,7 +21,7 @@ export function StepRead({ p, change, go }: { p: Proposal; change: (p: Proposal)
         <View style={styles.found}>
           {found.filter(([, n]) => n > 0).map(([words, , step]) => <Act key={words} icon="check" onPress={() => go(step)}>{words}</Act>)}
         </View>
-        {check > 0 && <Row gap={6}><Icon name="eye" size={14} tone="soft" /><T size="sm" tone="soft">{count(check, 'part')} of your jobs and education could use a look. They are marked on the next pages.</T></Row>}
+        {check > 0 && <Row gap={6} style={styles.look}><Icon name="eye" size={14} tone="soft" /><T size="sm" tone="soft" style={styles.words}>{count(check, 'part')} of your jobs and education could use a look. They are marked on the next pages.</T></Row>}
       </Group>
       <Group title="You">
         {PARTS.map(([part, label, tall]) => {
@@ -40,4 +40,4 @@ export function StepRead({ p, change, go }: { p: Proposal; change: (p: Proposal)
     </>
   );
 }
-const styles = StyleSheet.create({ found: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one }, full: { flexBasis: 'auto' } });
+const styles = StyleSheet.create({ found: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one }, full: { flexBasis: 'auto' }, look: { flexWrap: 'nowrap', alignItems: 'flex-start' }, words: { flexShrink: 1 } });

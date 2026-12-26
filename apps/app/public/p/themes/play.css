@@ -1,0 +1,58 @@
+/* Play: round, bright and a little crooked. Cut paper and stickers, no lines anywhere. */
+.ws-t-play { --ws-bg: light-dark(#fff7ea, #1b1622); --ws-ink: light-dark(#2a1f3d, #fbf4ff); --ws-soft: light-dark(#5f5471, #bfb3cc); --ws-line: light-dark(#eadfce, #3b3247); --ws-card: light-dark(#ffffff, #2a2234); --ws-accent: light-dark(#c02a5b, #ff9fc0); --ws-solid: #c02a5b; --ws-on: #ffffff; --ws-band: #c02a5b;
+  --p1: #ffcf4a; --p2: #7fd9c4; --p3: #ffa58f; --p4: #a9c4ff; --p-ink: #2a1f3d; --ws-round: 36px; --ws-btn-round: 999px; --ws-wide: 1180px; --ws-size: 17.5px; --ws-tight: -0.045em; --ws-head-weight: 800; --ws-head: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif; --ws-body: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif; }
+.ws-t-play.ws-v-sorbet { --ws-bg: light-dark(#fdeef6, #20131c); --ws-ink: light-dark(#40163a, #ffeefa); --ws-soft: light-dark(#724c6c, #cdb0c6); --ws-card: light-dark(#ffffff, #301f2b); --ws-line: light-dark(#f0d3e4, #48323f); --ws-accent: light-dark(#8a2c9e, #eaa8ff); --ws-solid: #8a2c9e; --ws-band: #8a2c9e; --p1: #ffc2dd; --p2: #ffe39a; --p3: #c9b8ff; --p4: #b5ecd8; --p-ink: #40163a; --ws-head: 'Fraunces', Georgia, serif; --ws-head-weight: 700; }
+.ws-t-play.ws-v-jungle { --ws-bg: light-dark(#eef7e6, #111a12); --ws-ink: light-dark(#12331f, #edf8ea); --ws-soft: light-dark(#466150, #adc3b1); --ws-card: light-dark(#ffffff, #1c2a1e); --ws-line: light-dark(#d3e5c8, #30432f); --ws-accent: light-dark(#17693c, #8fe0a8); --ws-solid: #17693c; --ws-band: #17693c; --p1: #ffd24d; --p2: #8fdc8a; --p3: #ff9d6e; --p4: #8fd6e8; --p-ink: #12331f; --ws-head: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; --ws-head-weight: 700; }
+.ws-t-play .ws-nav { border: 0; }
+.ws-t-play .ws-nav ul a { padding: 7px 13px; border: 0; border-radius: 999px; }
+.ws-t-play .ws-nav ul { gap: 2px; align-items: center; }
+.ws-t-play .ws-nav ul a[aria-current] { background: var(--p1); color: var(--p-ink); }
+.ws-t-play .ws-hero { position: relative; overflow: hidden; }
+.ws-t-play .ws-hero:not(.ws-top-cover)::before { content: ''; position: absolute; width: min(58vw, 720px); aspect-ratio: 1; right: -8%; top: -16%; background: light-dark(var(--p1), color-mix(in srgb, var(--p1) 24%, var(--ws-bg))); border-radius: 58% 42% 47% 53% / 46% 55% 45% 54%; }
+.ws-t-play .ws-hero:not(.ws-top-cover)::after { content: ''; position: absolute; width: 190px; aspect-ratio: 1; left: 46%; bottom: 20px; background: light-dark(var(--p2), color-mix(in srgb, var(--p2) 26%, var(--ws-bg))); border-radius: 50% 50% 12% 50%; rotate: 14deg; }
+/* over a ground of the person's own, words must read across the shapes too */
+.ws-t-play.ws-own .ws-hero:not(.ws-top-cover)::before, .ws-t-play.ws-own .ws-hero:not(.ws-top-cover)::after { background: color-mix(in srgb, var(--ws-solid) 12%, var(--ws-bg)); }
+.ws-t-play .ws-hero-in { position: relative; z-index: 1; padding-top: 72px; padding-bottom: 96px; }
+.ws-t-play .ws-hero h1 { font-size: calc(clamp(56px, 11.4vw, 156px) * var(--ws-fit, 1)); line-height: 0.86; }
+.ws-t-play .ws-photo { aspect-ratio: 1; border-radius: 47% 53% 42% 58% / 55% 45% 55% 45%; rotate: 3deg; border: 10px solid var(--ws-card); }
+.ws-t-play .ws-sec { display: block; border: 0; padding: calc(56px * var(--ws-space, 1)) 0; }
+.ws-t-play .ws-sec > h2 { font-size: clamp(36px, 5.4vw, 68px); line-height: 1; margin-bottom: 32px; text-decoration: underline wavy var(--p3) 5px; text-underline-offset: 12px; padding-bottom: 14px; }
+.ws-t-play .ws-row:nth-child(even) .ws-sec > h2 { text-decoration-color: var(--p2); }
+.ws-t-play .ws-about { font-size: clamp(21px, 2.4vw, 28px); line-height: 1.45; }
+.ws-t-play .ws-jobs { display: grid; gap: 14px; }
+.ws-t-play .ws-job.ws-job { border: 0; padding: 26px 32px; background: var(--ws-card); border-radius: var(--ws-round); }
+.ws-t-play .ws-cards { gap: 24px; }
+.ws-t-play .ws-card { border-radius: var(--ws-round); padding: 16px 16px 24px; background: var(--p4); color: var(--p-ink); }
+.ws-t-play .ws-card:nth-child(4n + 2) { background: var(--p3); }
+.ws-t-play .ws-card:nth-child(4n + 3) { background: var(--p2); }
+.ws-t-play .ws-card:nth-child(4n + 4) { background: var(--p1); }
+.ws-t-play .ws-card :is(.ws-small, .ws-tech) { color: inherit; }
+.ws-t-play .ws-card-words { padding: 0 14px; }
+.ws-t-play .ws-card h3 { font-size: 28px; }
+.ws-t-play .ws-cards:not(.ws-bare) .ws-card:first-child h3 { font-size: clamp(34px, 4.4vw, 54px); }
+.ws-t-play .ws-cover { border-radius: calc(var(--ws-round) * 0.65); }
+.ws-t-play .ws-cover-none.ws-cover-none { background: rgb(255 255 255 / 0.45); color: inherit; }
+.ws-t-play .ws-opens:hover .ws-over { text-decoration-color: currentColor; }
+.ws-t-play .ws-log.ws-log { gap: 16px; }
+.ws-t-play .ws-log li.ws-log li, .ws-t-play .ws-log li { display: block; border: 0; background: var(--ws-card); border-radius: calc(var(--ws-round) * 0.7); padding: 22px 24px; }
+.ws-t-play .ws-log li:nth-child(3n + 2) { rotate: 0.8deg; }
+.ws-t-play .ws-log li:nth-child(3n) { rotate: -0.7deg; }
+.ws-t-play .ws-skills { display: flex; flex-wrap: wrap; gap: 10px; }
+.ws-t-play .ws-skills li { border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 600; background: var(--p1); color: var(--p-ink); }
+.ws-t-play .ws-skills li:nth-child(4n + 2) { background: var(--p2); }
+.ws-t-play .ws-skills li:nth-child(4n + 3) { background: var(--p4); }
+.ws-t-play .ws-skills li:nth-child(4n + 4) { background: var(--p3); }
+.ws-t-play .ws-skills small { color: inherit; font-weight: 400; }
+.ws-t-play .ws-edu li { border-color: var(--ws-line); }
+.ws-t-play .ws-contact { background: var(--ws-solid); color: var(--ws-on); border-radius: var(--ws-round); padding: 48px; }
+.ws-t-play .ws-contact .ws-btn { color: inherit; border-color: currentColor; }
+.ws-t-play .ws-contact .ws-btn-main { background: var(--p1); color: var(--p-ink); border-color: transparent; }
+@media (max-width: 760px) {
+  .ws-t-play { --ws-round: 26px; }
+  .ws-t-play .ws-hero-in { padding-top: 44px; padding-bottom: 60px; }
+  .ws-t-play .ws-hero::before { width: 92vw; right: -34%; top: -8%; }
+  .ws-t-play .ws-hero::after { display: none; }
+  .ws-t-play .ws-photo { width: 200px; }
+  .ws-t-play .ws-contact { padding: 28px 24px; }
+  .ws-t-play .ws-job.ws-job { padding: 20px 22px; }
+}

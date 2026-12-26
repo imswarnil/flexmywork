@@ -6,7 +6,7 @@ import { goalsRead, goalWrite, goalStep } from "../goals.mjs";
 import { planRead, planStep } from "../plan.mjs";
 import { text, oneOf, texts, yes, tidy, short, paged, DAY, PAGE } from "./kit.mjs";
 
-export const skillOut = (s) => tidy({ name: s.name, level: s.level });
+export const skillOut = (s) => tidy({ name: s.name, level: s.level, lastUsed: s.lastUsed, handsOn: s.handsOn || undefined });
 export const goalOut = (g) => tidy({ id: g.id, title: g.title, why: short(g.why, 500), target: g.target, status: g.status, steps: g.steps.map((s) => ({ id: s.id, text: s.text, done: s.done })), skills: g.skills });
 export const planStepOut = (s) => tidy({ id: s.id, title: s.title, reason: s.reason, done: s.done });
 
@@ -32,8 +32,8 @@ export default [
   },
   {
     name: "save_skill", title: "Save a skill", area: "learning", writes: true, destructive: true,
-    description: "Adds a skill, or changes the one with that name: its level, or whether the person wants to learn it.",
-    input: { name: text("", LIMITS.skillName), level: oneOf(LEVELS), wantToLearn: yes("true: a skill to learn.") }, required: ["name"],
+    description: "Adds a skill, or changes the one with that name: its level, when it was last used, whether they used it in real work, or whether they are learning it. A skill being learned has no level.",
+    input: { name: text("", LIMITS.skillName), level: oneOf(LEVELS), wantToLearn: yes("true: a skill they are learning."), handsOn: yes("true: used in real work. Only when the person says so."), lastUsed: text("yyyy-mm or yyyy.", 7) }, required: ["name"],
     async run(ctx, a) { const { skill } = await skillWrite(ctx.full, a); return { saved: { ...skillOut(skill), wantToLearn: skill.wantToLearn } }; },
     route: () => ["skill", {}],
   },

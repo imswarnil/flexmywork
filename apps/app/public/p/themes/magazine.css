@@ -1,0 +1,58 @@
+/* Magazine: a feature spread. A title that fills the page, numbered chapters, two columns of text, uneven pictures. */
+.ws-t-magazine { --ws-bg: light-dark(#ffffff, #121212); --ws-ink: light-dark(#121212, #f5f2ec); --ws-soft: light-dark(#5b5751, #aaa59c); --ws-line: light-dark(#d9d6d0, #34322f); --ws-card: light-dark(#f4f2ee, #1d1c1b); --ws-accent: light-dark(#b8201c, #ff9d92); --ws-solid: light-dark(#b8201c, #ff9d92); --ws-on: light-dark(#ffffff, #14161a); --ws-band: #b8201c;
+  --ws-round: 0px; --ws-btn-round: 0px; --ws-wide: 1280px; --ws-size: 18px; --ws-tight: -0.045em; --ws-head-weight: 400; --ws-head: 'Fraunces', Georgia, serif; --ws-body: 'Source Serif 4', Georgia, serif; --label: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+.ws-t-magazine.ws-v-sand { --ws-bg: light-dark(#f1e8d9, #191611); --ws-ink: light-dark(#23301f, #efe8da); --ws-soft: light-dark(#59594a, #b2ab9a); --ws-line: light-dark(#d2c5ae, #3b352b); --ws-card: light-dark(#e6dac6, #242018); --ws-accent: light-dark(#7a3d12, #f0b487); --ws-solid: light-dark(#23442c, #a9cfae); --ws-band: #23442c; --ws-head: 'EB Garamond', Georgia, serif; }
+.ws-t-magazine.ws-v-noir { --ws-bg: #0d0d0e; --ws-ink: #f6f3ee; --ws-soft: #aba69e; --ws-line: #33312f; --ws-card: #1a1a1b; --ws-accent: #e9c46a; --ws-solid: #e9c46a; --ws-on: #14161a; --ws-band: #e9c46a; --ws-band-on: #14161a; color-scheme: dark; --ws-head-weight: 300; }
+html:has(.ws-v-noir) { color-scheme: dark; }
+.ws-t-magazine .ws-nav { font-family: var(--label); font-size: 14px; border-bottom: 1px solid var(--ws-ink); }
+.ws-t-magazine .ws-me { font-family: var(--ws-head); font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.ws-t-magazine .ws-btn { font-family: var(--label); font-size: 15px; }
+.ws-t-magazine .ws-hero-in { padding-top: 40px; padding-bottom: 80px; }
+.ws-t-magazine .ws-hero h1 { font-size: calc(clamp(64px, 17vw, 260px) * var(--ws-fit, 1)); line-height: 0.8; padding-bottom: 0.1em; border-bottom: 1px solid var(--ws-ink); margin-left: -0.03em; }
+.ws-t-magazine .ws-with-photo .ws-hero-in { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.ws-t-magazine .ws-photo { grid-row: 2; grid-column: 2; aspect-ratio: 4 / 3; object-position: 50% 25%; }
+.ws-t-magazine .ws-hero-words { justify-content: flex-end; }
+.ws-t-magazine .ws-lead { font-family: var(--ws-head); font-size: clamp(26px, 3.4vw, 46px); line-height: 1.08; letter-spacing: -0.025em; }
+.ws-t-magazine :is(.ws-place, .ws-when, .ws-small, .ws-tech, .ws-links) { font-family: var(--label); font-size: 14.5px; }
+.ws-t-magazine .ws-rows { counter-reset: chapter; }
+.ws-t-magazine .ws-sec { display: block; border-top: 1px solid var(--ws-ink); padding: 14px 0 calc(104px * var(--ws-space, 1)); counter-increment: chapter; }
+.ws-t-magazine .ws-sec > h2 { font-family: var(--label); font-size: 15px; font-weight: 600; letter-spacing: 0; display: flex; justify-content: space-between; margin-bottom: 52px; }
+.ws-t-magazine .ws-sec > h2::after { content: counter(chapter); font-variant-numeric: tabular-nums; color: var(--ws-accent); }
+.ws-t-magazine .ws-sec-about .ws-sec-body { margin-left: calc(100% / 3); }
+.ws-t-magazine .ws-about { font-size: 21px; max-width: none; columns: 2; column-gap: 44px; }
+.ws-t-magazine .ws-about::first-letter { font-family: var(--ws-head); font-size: 4.6em; float: left; line-height: 0.74; padding: 0.06em 0.08em 0 0; color: var(--ws-accent); }
+.ws-t-magazine .ws-job { grid-template-columns: minmax(0, 1fr) auto; padding: 26px 0; }
+.ws-t-magazine .ws-job .ws-when { order: 1; }
+.ws-t-magazine .ws-job h3 { font-size: clamp(30px, 4.6vw, 62px); line-height: 1; }
+.ws-t-magazine .ws-job .ws-at { font-style: italic; font-size: 20px; margin-top: 8px; }
+.ws-t-magazine .ws-cards { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 64px 28px; align-items: start; }
+.ws-t-magazine .ws-cards.ws-cards .ws-card { grid-column: span 5; }
+.ws-t-magazine .ws-cards .ws-card.ws-card:first-child { grid-column: 1 / -1; }
+.ws-t-magazine .ws-cards .ws-card:nth-child(4n + 2), .ws-t-magazine .ws-cards .ws-card:nth-child(4n + 5) { grid-column: span 7; }
+.ws-t-magazine .ws-cards .ws-card:nth-child(4n + 3) .ws-cover, .ws-t-magazine .ws-cards .ws-card:nth-child(4n + 4) .ws-cover { aspect-ratio: 4 / 5; }
+.ws-t-magazine .ws-cards .ws-card h3 { font-size: 34px; line-height: 1; }
+.ws-t-magazine .ws-cards:not(.ws-bare) .ws-card:first-child h3 { font-size: clamp(40px, 6vw, 84px); }
+.ws-t-magazine .ws-cover-none { font-size: clamp(38px, 5.4vw, 80px); }
+.ws-t-magazine .ws-log li { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.ws-t-magazine .ws-entry { font-size: 21px; line-height: 1.4; }
+.ws-t-magazine .ws-skills { display: block; font-family: var(--ws-head); font-size: clamp(28px, 4vw, 54px); line-height: 1.12; letter-spacing: -0.03em; }
+.ws-t-magazine .ws-skills li { display: inline; border: 0; padding: 0; font-size: inherit; }
+.ws-t-magazine .ws-skills li:nth-child(even) { font-style: italic; color: var(--ws-accent); }
+.ws-t-magazine .ws-skills li:not(:last-child)::after { content: ', '; }
+.ws-t-magazine .ws-skills small { display: none; }
+.ws-t-magazine .ws-say { font-size: clamp(38px, 7vw, 100px); line-height: 0.96; max-width: 12em; }
+.ws-t-magazine .ws-row-two .ws-about { columns: auto; }
+.ws-t-magazine .ws-row-two .ws-sec-about .ws-sec-body { margin-left: 0; }
+.ws-t-magazine .ws-foot { font-family: var(--label); }
+@media (max-width: 760px) {
+  .ws-t-magazine .ws-hero-in, .ws-t-magazine .ws-with-photo .ws-hero-in { grid-template-columns: minmax(0, 1fr); padding-top: 24px; padding-bottom: 48px; }
+  .ws-t-magazine .ws-hero h1 { font-size: calc(clamp(60px, 21vw, 110px) * var(--ws-fit, 1)); line-height: 0.84; }
+  .ws-t-magazine .ws-photo { grid-row: auto; grid-column: 1; width: 100%; order: 0; aspect-ratio: 4 / 5; }
+  .ws-t-magazine .ws-sec { padding-bottom: 64px; }
+  .ws-t-magazine .ws-sec > h2 { margin-bottom: 28px; font-size: 15px; }
+  .ws-t-magazine .ws-sec-about .ws-sec-body { margin-left: 0; }
+  .ws-t-magazine .ws-about { columns: auto; font-size: 19px; }
+  .ws-t-magazine .ws-cards.ws-cards .ws-card.ws-card:nth-child(n) { grid-column: 1 / -1; }
+  .ws-t-magazine :is(.ws-job, .ws-log li) { grid-template-columns: minmax(0, 1fr); }
+  .ws-t-magazine .ws-job .ws-when { order: 0; }
+}

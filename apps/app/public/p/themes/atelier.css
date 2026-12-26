@@ -1,0 +1,61 @@
+/* Atelier: a quiet room. Thin letters, wide margins, a fine line round the page, pictures hung with their names below. */
+.ws-t-atelier { --ws-bg: light-dark(#faf8f3, #171613); --ws-ink: light-dark(#2b2822, #ebe6da); --ws-soft: light-dark(#6a6457, #aba494); --ws-line: light-dark(#ddd6c7, #38352d); --ws-card: light-dark(#f1ede3, #211f1a); --ws-accent: light-dark(#7c5a2b, #dfbf8c); --ws-solid: light-dark(#7c5a2b, #dfbf8c); --ws-on: light-dark(#ffffff, #14161a); --ws-band: #4a3b24;
+  --ws-round: 0px; --ws-btn-round: 0px; --ws-wide: 1080px; --ws-size: 20px; --ws-tight: -0.01em; --ws-head-weight: 400; --ws-head: 'EB Garamond', Georgia, serif; --ws-body: 'EB Garamond', Georgia, serif; }
+.ws-t-atelier.ws-v-olive { --ws-bg: light-dark(#eff0e6, #14160f); --ws-ink: light-dark(#2a2f1d, #e7ead9); --ws-soft: light-dark(#5d634a, #a7ad94); --ws-line: light-dark(#cfd3bd, #343929); --ws-card: light-dark(#e4e6d6, #1e2117); --ws-accent: light-dark(#525c26, #c9d48c); --ws-solid: light-dark(#525c26, #c9d48c); --ws-band: #3c4420; --ws-head: 'Fraunces', Georgia, serif; --ws-head-weight: 300; }
+.ws-t-atelier.ws-v-midnight { --ws-bg: #0e1424; --ws-ink: #ece7da; --ws-soft: #a6a9b4; --ws-line: #2b344a; --ws-card: #161e32; --ws-accent: #e2c58f; --ws-solid: #e2c58f; --ws-on: #14161a; --ws-band: #e2c58f; --ws-band-on: #14161a; color-scheme: dark; }
+html:has(.ws-v-midnight) { color-scheme: dark; }
+.ws-t-atelier .ws-shell { min-height: 100vh; }
+.ws-t-atelier .ws-shell::after { content: ''; position: fixed; inset: 14px; border: 1px solid var(--ws-line); pointer-events: none; z-index: 5; }
+.ws-t-atelier .ws-nav { border: 0; margin: 0 15px; font-size: 18px; padding-top: 15px; }
+.ws-t-atelier .ws-me { font-weight: 400; font-size: 21px; }
+.ws-t-atelier .ws-nav ul { font-style: italic; }
+.ws-t-atelier .ws-nav ul a[aria-current] { border-bottom-width: 1px; }
+.ws-t-atelier .ws-btn { border-width: 1px; font-weight: 400; font-size: 19px; padding: 9px 22px; }
+.ws-t-atelier .ws-nav .ws-btn { font-size: 17px; }
+.ws-t-atelier .ws-hero-in { padding-top: 120px; padding-bottom: 150px; gap: 40px 90px; }
+.ws-t-atelier .ws-with-photo .ws-hero-in { grid-template-columns: minmax(200px, 340px) minmax(0, 1fr); align-items: end; }
+.ws-t-atelier .ws-photo { order: -1; grid-row: 1 / span 2; grid-column: 1; aspect-ratio: 3 / 4; }
+.ws-t-atelier .ws-hero h1 { font-size: calc(clamp(54px, 8.6vw, 118px) * var(--ws-fit, 1)); line-height: 0.95; grid-column: -2 / -1; align-self: end; }
+.ws-t-atelier .ws-lead { font-style: italic; font-size: clamp(24px, 2.6vw, 32px); }
+.ws-t-atelier .ws-place, .ws-t-atelier .ws-links { font-size: 19px; }
+.ws-t-atelier .ws-sec { display: block; border: 0; padding: 0 0 calc(150px * var(--ws-space, 1)); }
+.ws-t-atelier .ws-ground .ws-sec { padding-top: calc(110px * var(--ws-space, 1)); padding-bottom: calc(110px * var(--ws-space, 1)); }
+.ws-t-atelier .ws-row:has(+ .ws-ground) .ws-sec { padding-bottom: 100px; }
+.ws-t-atelier .ws-ground + .ws-row:not(.ws-ground) .ws-sec { padding-top: 100px; }
+.ws-t-atelier .ws-sec > h2 { font-size: clamp(34px, 4vw, 52px); font-style: italic; text-align: center; margin-bottom: 64px; }
+.ws-t-atelier .ws-sec > h2::after { content: ''; display: block; width: 1px; height: 48px; background: var(--ws-accent); margin: 22px auto 0; }
+.ws-t-atelier .ws-about { font-size: clamp(24px, 2.5vw, 31px); line-height: 1.5; text-align: center; margin: 0 auto; max-width: 27em; }
+.ws-t-atelier .ws-jobs, .ws-t-atelier .ws-edu, .ws-t-atelier .ws-log { max-width: 780px; margin: 0 auto; }
+.ws-t-atelier .ws-job { display: block; text-align: center; padding: 34px 0; }
+.ws-t-atelier .ws-job h3 { font-size: 32px; }
+.ws-t-atelier .ws-job .ws-at { font-style: italic; font-size: 21px; }
+.ws-t-atelier .ws-job .ws-says { margin-left: auto; margin-right: auto; }
+.ws-t-atelier :is(.ws-when, .ws-at, .ws-small, .ws-tech) { font-size: 18px; }
+.ws-t-atelier .ws-cards { gap: 110px 90px; }
+.ws-t-atelier .ws-cards .ws-card.ws-card:not(:first-child):nth-child(odd) { margin-top: 70px; }
+.ws-t-atelier .ws-card.ws-card:first-child > .ws-cover { aspect-ratio: 2 / 1; }
+.ws-t-atelier .ws-cover { aspect-ratio: 4 / 3; margin-bottom: 22px; }
+.ws-t-atelier .ws-card-words { text-align: center; }
+.ws-t-atelier .ws-card h3 { font-size: 29px; font-style: italic; }
+.ws-t-atelier .ws-cards:not(.ws-bare) .ws-card:first-child h3 { font-size: 42px; }
+.ws-t-atelier .ws-cover-none.ws-cover-none { background: var(--ws-card); color: var(--ws-ink); font-style: italic; align-items: center; justify-content: center; text-align: center; border: 1px solid var(--ws-line); }
+.ws-t-atelier .ws-skills { display: block; text-align: center; font-size: 26px; line-height: 1.6; max-width: 30em; margin: 0 auto; }
+.ws-t-atelier .ws-skills li { display: inline; border: 0; font-size: inherit; padding: 0; }
+.ws-t-atelier .ws-skills li:not(:last-child)::after { content: ' \00b7 '; color: var(--ws-accent); }
+.ws-t-atelier .ws-skills small { display: none; }
+.ws-t-atelier .ws-contact { align-items: center; text-align: center; }
+.ws-t-atelier .ws-contact :is(.ws-actions, .ws-links) { justify-content: center; }
+.ws-t-atelier .ws-foot { font-size: 17px; padding-bottom: 56px; }
+@media (max-width: 760px) {
+  .ws-t-atelier { --ws-size: 19px; --ws-edge: 30px; }
+  .ws-t-atelier .ws-wrap { padding-left: 30px; padding-right: 30px; }
+  .ws-t-atelier .ws-nav .ws-wrap { padding-right: 0; padding-left: 14px; }
+  .ws-t-atelier .ws-hero-in, .ws-t-atelier .ws-with-photo .ws-hero-in { grid-template-columns: minmax(0, 1fr); padding-top: 52px; padding-bottom: 90px; }
+  .ws-t-atelier .ws-hero h1 { grid-column: 1; }
+  .ws-t-atelier .ws-shell::after { display: none; }
+  .ws-t-atelier .ws-photo { grid-row: auto; width: 70%; }
+  .ws-t-atelier .ws-sec { padding-bottom: 90px; }
+  .ws-t-atelier .ws-sec > h2 { margin-bottom: 36px; }
+  .ws-t-atelier .ws-cards { gap: 56px; }
+  .ws-t-atelier .ws-cards .ws-card.ws-card:not(:first-child):nth-child(odd) { margin-top: 0; }
+}

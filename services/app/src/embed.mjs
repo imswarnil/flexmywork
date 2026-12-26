@@ -46,11 +46,24 @@ export function cosine(a, b) {
 }
 
 const words = (text) => [...new Set(String(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*/gu) || [])].map((w) => w.replace(/[.-]+$/, "")).filter((w) => w.length > 1);
-/** How much of the question's words an entry holds, 0 to 1. The whole phrase found as it is counts a little more. */
+/** A word without its ending, so "reports" and "reporting" find "report", and "shipped" finds "ship". */
+function stem(raw) {
+  let w = raw;
+  if (w.length > 5 && w.endsWith("ies")) w = `${w.slice(0, -3)}y`;
+  else if (w.length > 4 && /(ss|x|ch|sh)es$/.test(w)) w = w.slice(0, -2);
+  else if (w.length > 3 && /[^su]s$/.test(w)) w = w.slice(0, -1);
+  if (w.length > 5 && w.endsWith("ing")) w = w.slice(0, -3);
+  else if (w.length > 4 && w.endsWith("ed")) w = w.slice(0, -2);
+  if (w.length > 3 && w.at(-1) === w.at(-2) && !/[sl]$/.test(w)) w = w.slice(0, -1);
+  return w.length > 4 && w.endsWith("e") ? w.slice(0, -1) : w;
+}
+// Words that ask a question and say nothing of what it is about. They count only when there is nothing else.
+const ASKING = new Set("what when where which who whom why how did do does done was were is are am the an and or of to in on at for from with by about my me we our it that this these those have has had any all some show tell list find".split(" "));
+/** How much of the question's words an entry holds, 0 to 1. The word as it is counts most, one of its other forms a little less, the whole phrase a little more. */
 export function wordScore(q, hay) {
-  const asked = words(q);
+  const all = words(q), about = all.filter((w) => !ASKING.has(w)), asked = about.length ? about : all;
   if (!asked.length) return 0;
-  const lower = hay.toLowerCase(), have = new Set(words(hay));
-  const hit = asked.filter((w) => have.has(w) || (w.length > 3 && lower.includes(w))).length / asked.length;
+  const lower = hay.toLowerCase(), have = new Set(words(hay)), stems = new Set([...have].map(stem));
+  const hit = asked.reduce((n, w) => n + (have.has(w) || (w.length > 3 && lower.includes(w)) ? 1 : stems.has(stem(w)) ? 0.9 : 0), 0) / asked.length;
   return Math.min(1, hit * 0.85 + (hit && lower.includes(q.toLowerCase().trim()) ? 0.15 : 0));
 }

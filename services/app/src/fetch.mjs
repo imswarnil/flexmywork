@@ -121,6 +121,8 @@ const UNPACK = { gzip: zlib.createGunzip, "x-gzip": zlib.createGunzip, deflate: 
 /** What may be read, and how much. */
 const PAGE = { types: /^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/, bytes: LIMITS.fetchBytes, redirects: LIMITS.redirects, ms: LIMITS.fetchMs };
 const DOCUMENT = { types: /^\s*application\/([\w.-]+\+)?json\s*(;|$)/, bytes: LIMITS.clientDocBytes, redirects: 0, ms: LIMITS.clientDocMs, accept: "application/json" };
+// the open job list of a hiring system (boards.mjs): one of a few fixed hosts, JSON, no redirect
+const BOARD = { types: /^\s*application\/json\s*(;|$)/, bytes: LIMITS.boardBytes, redirects: 0, ms: LIMITS.boardMs, accept: "application/json" };
 
 async function body(res, kind) {
   const type = String(res.headers["content-type"] || "").toLowerCase();
@@ -175,3 +177,5 @@ const makeFetch = (kind, { resolve = resolveAll, open = openHttps } = {}) => (ra
 export const makeFetchPage = (own) => { const get = makeFetch(PAGE, own); return async (raw) => { const { url, text } = await get(raw); return { url, html: text }; }; };
 /** The public document of a client: { url, text }, the text as it was sent. */
 export const makeFetchDocument = (own) => makeFetch(DOCUMENT, own);
+/** The open job list of a hiring system: { url, text }. */
+export const makeFetchBoard = (own) => makeFetch(BOARD, own);

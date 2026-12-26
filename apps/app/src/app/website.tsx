@@ -63,7 +63,7 @@ export default function Website() {
       {head}
       {desk.error && <Warn>{desk.error}</Warn>}
       {step === 'Choose' && <ChooseStep desk={desk} parts={parts} />}
-      {step === 'Look' && <LookStep desk={desk} />}
+      {step === 'Look' && <LookStep desk={desk} page={page} />}
       {step === 'Chat' && <ChatStep desk={desk} stats={stats} setStats={setStats} />}
       {step === 'Publish' && <PublishStep desk={desk} stats={stats} onInbox={() => router.navigate('/inbox')} />}
       {at < STEPS.length - 1 && <Row><Button iconAfter="arrow-right" onPress={() => setStep(STEPS[at + 1])}>{`Next: ${STEPS[at + 1].toLowerCase()}`}</Button></Row>}

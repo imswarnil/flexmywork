@@ -5,20 +5,10 @@
 import { api } from '@/lib/api';
 
 import { RESERVED } from '../../../../../services/app/src/names.mjs';
+import { without, type Design } from './design';
+import type { SiteTheme } from './themes';
 
-export const SITE_THEMES = ['paper', 'ink', 'mono', 'serif', 'bold', 'grid', 'side', 'poster'] as const;
-export type SiteTheme = (typeof SITE_THEMES)[number];
-/** Ground, ink and accent, for the small picture of each theme. */
-export const THEME_INFO: Record<SiteTheme, { name: string; says: string; colors: [string, string, string] }> = {
-  paper: { name: 'Paper', says: 'Warm and wide, with your name large. Our own look.', colors: ['#f6f4ee', '#14161a', '#d9430c'] },
-  ink: { name: 'Ink', says: 'Always dark. Each project is a wide picture.', colors: ['#0f1114', '#f1efe8', '#ff6a33'] },
-  mono: { name: 'Mono', says: 'A readme. Words only, and pictures when a project is opened.', colors: ['#fdfdfc', '#1b1d22', '#0f766e'] },
-  serif: { name: 'Serif', says: 'Set like a book, down the middle.', colors: ['#fbf8f1', '#221c18', '#8a1c3c'] },
-  bold: { name: 'Bold', says: 'A big band of colour on top.', colors: ['#2456c9', '#ffffff', '#f2b705'] },
-  grid: { name: 'Grid', says: 'Everything in tidy tiles.', colors: ['#eceff3', '#14161a', '#0f766e'] },
-  side: { name: 'Side', says: 'You on the left, your work beside it.', colors: ['#ffffff', '#1a1c20', '#6d3fc0'] },
-  poster: { name: 'Poster', says: 'Your name as large as it goes.', colors: ['#ffd84d', '#111111', '#111111'] },
-};
+export { SITE_THEMES, THEME_INFO, type SiteTheme } from './themes';
 export const SITE_FONTS = ['theme', 'grotesk', 'sans', 'space', 'serif', 'book', 'mono'] as const;
 export type SiteFont = (typeof SITE_FONTS)[number];
 export const FONT_NAME: Record<SiteFont, string> = { theme: 'From the theme', grotesk: 'Grotesk', sans: 'Plain', space: 'Space', serif: 'Serif', book: 'Book', mono: 'Mono' };
@@ -37,22 +27,23 @@ export type Sections = {
   about: Shown; links: Shown; experience: Pick; projects: Pick; skills: Pick; log: { show: boolean; items: string[] };
   education: Shown; certificates: { show: boolean; items: string[] }; contact: Shown; open: { show: boolean; looking: string };
   /** Each project opens as a window with its whole story. */ cases: Shown;
-  photo: Shown; /** File ids of the project pictures that may be copied to the public place. */ pictures: { show: boolean; items: string[] }; resume: { show: boolean; fileId: string };
+  photo: Shown & { /** What the picture shows, for people who cannot see it. */ alt?: string }; /** The wide picture at the top. */ cover: { show: boolean; fileId: string; alt?: string };
+  /** File ids of the project pictures that may be copied to the public place. */ pictures: { show: boolean; items: string[]; /** File id to what it shows. */ alts?: Record<string, string> }; resume: { show: boolean; fileId: string };
 };
 export type Prepared = { q: string; a: string };
 export type ChatSettings = { ask: boolean; write: boolean; use: SiteUse[]; answers: Prepared[] };
 export type Site = {
-  handle: string; published: boolean; publishedAt: string; theme: SiteTheme; font: SiteFont; accent: SiteAccent; order: SitePart[];
+  handle: string; published: boolean; publishedAt: string; theme: SiteTheme; font: SiteFont; accent: SiteAccent; order: SitePart[]; design: Design;
   /** Search engines may list the page. */ find: boolean;
   sections: Sections; chat: ChatSettings; updatedAt: string;
 };
 export type PublicProject = {
   name: string; about: string; tech: string[]; links: string[]; linkNames?: string[]; slug?: string; role?: string; summary?: string; highlights?: string[]; outcome?: string;
-  start?: string; end?: string; status?: string; teamSize?: number; cover?: string; images?: { src: string; caption: string }[];
+  start?: string; end?: string; status?: string; teamSize?: number; cover?: string; images?: { src: string; caption: string; alt?: string }[];
 };
 export type PublicPage = {
-  handle: string; theme: SiteTheme; font: SiteFont; accent: SiteAccent; order: SitePart[]; find: boolean;
-  name: string; headline: string; place: string; photo?: string; resume?: string; open?: { looking: string }; about: string; links: string[]; contact: boolean;
+  handle: string; theme: SiteTheme; font: SiteFont; accent: SiteAccent; order: SitePart[]; find: boolean; design?: Design;
+  name: string; headline: string; place: string; photo?: string; photoAlt?: string; top?: string; topAlt?: string; resume?: string; open?: { looking: string }; about: string; links: string[]; contact: boolean;
   experience: { company: string; role: string; industry: string; place: string; start: string; end: string; projects: PublicProject[] }[];
   projects: PublicProject[];
   skills: { name: string; level?: string; icon?: string }[];
@@ -67,13 +58,41 @@ export const LOG_LIMIT = 30, ANSWER_LIMIT = 12, PICTURE_LIMIT = 24, CERTIFICATE_
 export const HOST = 'flexmywork.com/';
 
 export const emptySite = (): Site => ({
-  handle: '', published: false, publishedAt: '', theme: 'paper', font: 'theme', accent: 'theme', order: [...SITE_ORDER], find: false, updatedAt: '',
+  handle: '', published: false, publishedAt: '', theme: 'paper', font: 'theme', accent: 'theme', order: [...SITE_ORDER], design: {}, find: false, updatedAt: '',
   sections: {
     about: { show: true }, links: { show: true }, experience: { show: true, items: 'all' }, projects: { show: true, items: 'all' }, skills: { show: true, items: 'all' }, log: { show: false, items: [] },
-    education: { show: false }, certificates: { show: false, items: [] }, contact: { show: true }, open: { show: false, looking: '' }, cases: { show: true }, photo: { show: false }, pictures: { show: false, items: [] }, resume: { show: false, fileId: '' },
+    education: { show: false }, certificates: { show: false, items: [] }, contact: { show: true }, open: { show: false, looking: '' }, cases: { show: true }, photo: { show: false }, cover: { show: false, fileId: '' }, pictures: { show: false, items: [] }, resume: { show: false, fileId: '' },
   },
   chat: { ask: false, write: false, use: [...SITE_USES], answers: [] },
 });
+
+/** A site as the API sent it, with what an older API leaves out. */
+export const whole = (site: Site): Site => ({ ...site, design: site.design ?? {}, sections: { ...site.sections, cover: site.sections.cover ?? { show: false, fileId: '' } } });
+
+// ---- What shows ----
+/** A section shows when the person switched it on and the design does not hide it. */
+export const isOn = (site: Site, part: SitePart): boolean => {
+  const s = site.sections, on = part === 'education' ? s.education.show || s.certificates.show : s[part].show;
+  return on && site.design.sections?.[part]?.show !== false;
+};
+/** Switches a section on or off. Both places that can hide it then say the same. */
+export function flip(site: Site, part: SitePart, show: boolean): Site {
+  const s = site.sections, design = without(site.design, part, 'show');
+  const sections: Sections = part === 'education' ? { ...s, education: { show }, certificates: { ...s.certificates, show: show && s.certificates.items.length > 0 } } : { ...s, [part]: { ...s[part], show } };
+  return { ...site, design, sections };
+}
+/** The page without the sections a design hides, as the API makes it: for a change the API has not answered yet. */
+export function hide(page: PublicPage, design: Design): PublicPage {
+  const off = (part: SitePart) => design.sections?.[part]?.show === false, out = { ...page };
+  if (off('about')) out.about = '';
+  if (off('experience')) { out.projects = [...page.experience.flatMap((j) => j.projects), ...page.projects]; out.experience = []; }
+  if (off('projects')) { out.projects = []; out.experience = out.experience.map((j) => ({ ...j, projects: [] })); }
+  if (off('log')) out.entries = [];
+  if (off('skills')) out.skills = [];
+  if (off('education')) { out.education = []; out.certificates = []; }
+  if (off('contact')) out.contact = false;
+  return out;
+}
 
 /** The handle as the API will keep it, and what is wrong with it, if anything. */
 export function checkHandle(raw: string): { handle: string; problem: string | null } {

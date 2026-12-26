@@ -5,6 +5,7 @@
 // typed by them, or it is one of their own log entries, word for word, with the day it was logged.
 import { track } from '@/lib/analytics';
 
+import { isPhoto, type ColumnPlan, type HeaderStyle, type HeadingStyle, type Pages } from './resume-layout';
 import { arranged, themeId, themeOf, type ThemeId } from './resume-templates';
 import type { Kind } from './sample';
 
@@ -38,7 +39,7 @@ export type Source = {
 export type Bullet = { id: string; text: string; from?: { id: string; date: string }; label?: string; level?: number; date?: string; hidden?: boolean };
 /** A job, a project, a degree, an award, a talk. `start` and `end` are "2026-05", "2026" or free text; an empty `end` with a `start` means now. */
 export type Item = { id: string; title: string; org: string; place: string; start: string; end: string; bullets: Bullet[]; ref?: { kind: 'company' | 'project'; id: string }; tech?: string; link?: string; hidden?: boolean };
-export const SECTION_KINDS = ['summary', 'experience', 'projects', 'side', 'skills', 'education', 'certificates', 'awards', 'publications', 'talks', 'opensource', 'volunteering', 'languages', 'interests', 'links', 'references', 'achievements', 'custom', 'facts', 'divider', 'spacer'] as const;
+export const SECTION_KINDS = ['summary', 'experience', 'projects', 'side', 'skills', 'education', 'certificates', 'awards', 'publications', 'talks', 'opensource', 'volunteering', 'languages', 'interests', 'links', 'references', 'achievements', 'custom', 'facts', 'quote', 'timeline', 'divider', 'spacer'] as const;
 export type SectionKind = (typeof SECTION_KINDS)[number];
 export type Column = 'main' | 'side';
 export type TitleStyle = 'theme' | 'caps' | 'plain' | 'rule' | 'band' | 'none';
@@ -49,7 +50,8 @@ export type SecStyle = { title?: TitleStyle; space?: Spacing; dates?: boolean; c
  *  `variant` picks between the shapes a kind can take (skills as tags, groups or bars). `size` is the
  *  height of a spacer, in points. */
 export type Sec = { id: string; kind: SectionKind; title: string; hidden?: boolean; column: Column; text: string; items: Item[]; bullets: Bullet[]; variant?: string; style?: SecStyle; size?: number };
-export type Header = { name: string; title: string; contact: Bullet[] };
+/** `photo` is a small JPEG inside the resume itself. It is drawn only while the design has it switched on. */
+export type Header = { name: string; title: string; contact: Bullet[]; photo?: string };
 
 export type Paper = 'a4' | 'letter';
 export type DateFormat = 'short' | 'long' | 'numbers' | 'year';
@@ -59,6 +61,9 @@ export type Design = {
   /** Text size in points, line height as a number, margins in millimetres, space between sections in points. */
   size: number; line: number; margin: number; gap: number;
   dates: DateFormat; bullets: BulletStyle; icons: boolean; monogram: boolean;
+  /** Choices on top of the template (resume-layout.ts). One that is missing is as the template has it.
+   *  `split` is the width of the side column in percent, `pages` how many the resume should be: 0 is any. */
+  columns?: ColumnPlan; split?: number; top?: HeaderStyle; heads?: HeadingStyle; photo?: boolean; pages?: Pages;
 };
 /** The job a version was made for. Its words are kept so the match can be seen again. */
 export type ForJob = { id?: string; title: string; company: string; text: string; asks?: string[] };
@@ -145,11 +150,11 @@ export const BULLET_STYLES: { id: BulletStyle; label: string }[] = [{ id: 'dot',
 export const LIMITS = { size: [8, 12, 0.5], line: [1.15, 1.7, 0.01], margin: [8, 26, 1], gap: [6, 22, 1] } as const;
 
 const BASE: Design = { theme: 'wove', paper: 'a4', accent: '#14161a', fonts: 'classic', size: 10.5, line: 1.38, margin: 18, gap: 13, dates: 'short', bullets: 'dot', icons: false, monogram: false };
-/** A template's own look. The paper and the two switches are the person's and are kept, and so is the way
- *  dates are written once they chose one themselves. */
+/** A template's own look. The paper, the switches and the number of pages are the person's and are kept, and so
+ *  is the way dates are written once they chose one themselves. Its columns, head and headings are its own again. */
 export function designFor(theme: ThemeId, keep?: Design): Design {
   const own = !!keep && keep.dates !== themeOf(keep.theme).set.dates;
-  return { ...BASE, ...themeOf(theme).set, ...(keep && { paper: keep.paper, icons: keep.icons, monogram: keep.monogram }), ...(own && { dates: keep.dates }), theme };
+  return { ...BASE, ...themeOf(theme).set, ...(keep && { paper: keep.paper, icons: keep.icons, monogram: keep.monogram, ...(keep.photo !== undefined && { photo: keep.photo }), ...(keep.pages !== undefined && { pages: keep.pages }) }), ...(own && { dates: keep.dates }), theme };
 }
 /** Puts a resume in a template. The words stay as they are, and so does their order unless it is asked for. */
 export function takeTemplate(doc: Doc, theme: ThemeId, order = false) {
@@ -241,7 +246,7 @@ const said = (text: string | undefined) => !!text && plain(text).trim() !== '';
 // ---- The kinds of section ----
 
 /** How the lines of a section are drawn. */
-export type ListShape = 'lines' | 'tags' | 'groups' | 'bars' | 'rows' | 'links' | 'tiles' | 'facts';
+export type ListShape = 'lines' | 'tags' | 'groups' | 'bars' | 'words' | 'rows' | 'links' | 'tiles' | 'facts' | 'by';
 export type KindGroup = 'Basics' | 'Work' | 'Proof' | 'About you' | 'Blocks';
 /** `ph` are the short prompts shown where a person is about to type. They are never printed. */
 export type KindInfo = {
@@ -256,7 +261,7 @@ export const KINDS: Record<SectionKind, KindInfo> = {
   side: { title: 'Side projects', says: 'What you built on your own', icon: 'coffee', group: 'Work', items: true, ph: { title: 'Project', org: 'Your part' } },
   opensource: { title: 'Open source', says: 'Code you gave away', icon: 'git-branch', group: 'Work', items: true, ph: { title: 'Project or library', org: 'Maintainer, or contributor' } },
   volunteering: { title: 'Volunteering', says: 'Unpaid work that counts', icon: 'heart', group: 'Work', items: true, ph: { title: 'What you did', org: 'Who for' } },
-  skills: { title: 'Skills', says: 'As tags, in groups, or with bars', icon: 'zap', group: 'Basics', side: true, list: 'tags', variants: [{ id: 'tags', label: 'Tags', list: 'tags' }, { id: 'groups', label: 'Groups', list: 'groups' }, { id: 'bars', label: 'Bars', list: 'bars' }], ph: {  } },
+  skills: { title: 'Skills', says: 'As names, in groups, or with levels', icon: 'zap', group: 'Basics', side: true, list: 'tags', variants: [{ id: 'tags', label: 'Tags', list: 'tags' }, { id: 'groups', label: 'Groups', list: 'groups' }, { id: 'words', label: 'Levels in words', list: 'words' }, { id: 'bars', label: 'Levels as bars', list: 'bars' }], ph: {  } },
   education: { title: 'Education', says: 'Degrees and courses', icon: 'book', group: 'Basics', side: true, items: true, ph: { title: 'Degree or course', org: 'School' } },
   certificates: { title: 'Certificates', says: 'Certificates and training', icon: 'check-circle', group: 'Proof', side: true, list: 'lines', ph: {  } },
   awards: { title: 'Awards', says: 'What you were recognised for', icon: 'award', group: 'Proof', items: true, ph: { title: 'Award', org: 'Who gave it' } },
@@ -266,9 +271,11 @@ export const KINDS: Record<SectionKind, KindInfo> = {
   languages: { title: 'Languages', says: 'What you speak, and how well', icon: 'globe', group: 'About you', side: true, list: 'rows', ph: {  } },
   interests: { title: 'Interests', says: 'What you do away from work', icon: 'compass', group: 'About you', side: true, list: 'tags', ph: {  } },
   links: { title: 'Links', says: 'Where to find your work', icon: 'link', group: 'About you', side: true, list: 'links', ph: {  } },
-  references: { title: 'References', says: 'On request, or named', icon: 'users', group: 'About you', side: true, text: true, ph: { text: 'Available on request.' } },
+  references: { title: 'References', says: 'On request, or named', icon: 'users', group: 'About you', side: true, text: true, ph: { text: 'Who may be asked and how to reach them, or that you give names on request.' } },
   custom: { title: 'Text block', says: 'Anything else, in your words', icon: 'type', group: 'Blocks', text: true, list: 'lines', ph: { text: 'Write here.' } },
   facts: { title: 'At a glance', says: 'Short facts in two columns', icon: 'grid', group: 'Blocks', list: 'facts', ph: {  } },
+  quote: { title: 'Quote', says: 'What someone wrote about your work', icon: 'message-square', group: 'Blocks', text: true, list: 'by', ph: { text: 'Their words, exactly as they wrote them.' } },
+  timeline: { title: 'Timeline', says: 'Dates down the side, a step each', icon: 'git-commit', group: 'Work', items: true, ph: { title: 'What happened', org: 'Where' } },
   divider: { title: 'Divider', says: 'A fine line across the column', icon: 'minus', group: 'Blocks', ph: {} },
   spacer: { title: 'Spacer', says: 'Empty room, as tall as you like', icon: 'maximize-2', group: 'Blocks', ph: {} },
 };
@@ -346,7 +353,7 @@ export function makeSection(kind: SectionKind, source: Source): Sec {
     s.bullets = source.skillRows.length ? source.skillRows.map((r) => ({ ...bullet(r.name), level: levelOf(r.level) })) : source.skills.map((x) => bullet(x));
     if (!s.bullets.length) s.bullets = empties(3);
   } else if (kind === 'links') { s.bullets = source.links.filter((l) => l.trim()).map((l) => bullet(l)); if (!s.bullets.length) s.bullets = empties(2); }
-  else if (kind === 'references') s.text = 'Available on request.';
+  else if (kind === 'quote') s.bullets = empties(1);
   else if (kind === 'facts') s.bullets = empties(4);
   else if (kind === 'achievements' || kind === 'interests') s.bullets = empties(3);
   else if (kind === 'certificates') { s.bullets = (source.certificates ?? []).map((t) => bullet(t)); if (!s.bullets.length) s.bullets = empties(2); }
@@ -355,6 +362,7 @@ export function makeSection(kind: SectionKind, source: Source): Sec {
     s.bullets = (source.languages ?? []).map((t) => { const m = /^(.+?)\s*\((.+)\)$/.exec(t.trim()); return m ? { ...bullet(m[1]), label: m[2] } : bullet(t); });
     if (!s.bullets.length) s.bullets = empties(2);
   }
+  else if (kind === 'timeline') s.items = [item(), item()];
   else if (kind === 'spacer') s.size = 18;
   else if (KINDS[kind].items) s.items = one();
   return s;
@@ -587,7 +595,8 @@ export function toText(doc: Doc): string {
     if (!shape || !rows.length) continue;
     if (shape === 'tags') out.push(rows.map((b) => p(b.text)).join(', '));
     else if (shape === 'groups') for (const b of rows) out.push([p(b.label), p(b.text)].filter(Boolean).join(': '));
-    else if (shape === 'bars') for (const b of rows) out.push(`- ${p(b.text)}${b.level ? ` (${LEVELS[b.level - 1]})` : ''}`);
+    else if (shape === 'bars' || shape === 'words') for (const b of rows) out.push(`- ${p(b.text)}${b.level ? ` (${LEVELS[b.level - 1]})` : ''}`);
+    else if (shape === 'by') for (const b of rows) out.push(p(b.text));
     else if (shape === 'rows') for (const b of rows) out.push(`- ${[p(b.text), p(b.label)].filter(Boolean).join(', ')}`);
     else if (shape === 'links' || shape === 'facts') for (const b of rows) out.push(`- ${[p(b.label), p(b.text)].filter(Boolean).join(': ')}`);
     else if (shape === 'tiles') for (const b of rows) out.push(`- ${[p(b.text), p(b.label)].filter(Boolean).join(' ')}`);
@@ -659,7 +668,7 @@ export function wholeDoc(d: unknown): Doc | null {
   return {
     v: 3, ...(job && { job }),
     id: typeof x.id === 'string' && x.id ? x.id : newId('r'), name: typeof x.name === 'string' ? x.name : 'Resume', updatedAt: Number(x.updatedAt) || Date.now(),
-    header: { name: x.header.name ?? '', title: x.header.title ?? '', contact: Array.isArray(x.header.contact) ? x.header.contact : [] },
+    header: { name: x.header.name ?? '', title: x.header.title ?? '', contact: Array.isArray(x.header.contact) ? x.header.contact : [], ...(isPhoto(x.header.photo) && { photo: x.header.photo }) },
     sections: x.sections.filter((s) => s && kinds.has(s.kind)).map((s) => ({ ...s, title: s.title ?? '', text: s.text ?? '', items: (s.items ?? []).map((i) => ({ ...i, bullets: i.bullets ?? [] })), bullets: s.bullets ?? [], column: s.column === 'side' ? 'side' : 'main' })),
     design: { ...designFor(theme), ...was, theme },
   };

@@ -4,27 +4,23 @@ import { useState } from 'react';
 
 import { Icon } from '@/components/icon';
 import type { CheckItem, Strength } from '@/data/resume-advice';
-import { KINDS, KIND_GROUPS, SECTION_KINDS, fromEntry, isBlock, makeSection, moveSection, placeSection, plain, themeOf, traceDay, usedEntries, type Doc, type Sel, type Source, type SrcEntry } from '@/data/resume-doc';
+import { KINDS, fromEntry, moveSection, plain, traceDay, usedEntries, type Doc, type Sel, type Source, type SrcEntry } from '@/data/resume-doc';
+import { layoutOf } from '@/data/resume-layout';
 import { KIND } from '@/data/sample';
 
-import { firstPlace } from './overlay';
 import { Btn, IconBtn, Part, Seg } from './parts';
 import { relatedTo } from './related';
 import type { SheetEdit } from './sheet';
 import { keyMove, sortList, sortRow, startDrag, type Move } from './sortable';
 
-export function ContentPanel({ doc, source, edit, strong, goTo }: { doc: Doc; source: Source; edit: SheetEdit; strong: Strength; goTo: (sel: Sel) => void }) {
-  const [all, setAll] = useState(false);
-  const { change, select, wantFocus } = edit, two = themeOf(doc.design.theme).columns === 2;
+export function ContentPanel({ doc, source, edit, strong, goTo, toWidgets }: { toWidgets: () => void; doc: Doc; source: Source; edit: SheetEdit; strong: Strength; goTo: (sel: Sel) => void }) {
+  const { change } = edit, layout = layoutOf(doc.design), two = layout.two;
   const move: Move = (id, list, before) => change((d) => moveSection(d, id, list === 'main' || list === 'side' ? list : null, before));
-  const add = (kind: (typeof SECTION_KINDS)[number]) => { const s = makeSection(kind, source); if (!isBlock(kind)) wantFocus(firstPlace(s)); change((d) => placeSection(d, s, two ? s.column : null, null)); select({ sec: s.id }); };
-  const lists = two ? ([['main', 'Wide column'], ['side', 'Narrow column']] as const) : ([['all', '']] as const);
-  const has = new Set(doc.sections.map((s) => s.kind)), kinds = SECTION_KINDS.filter((k) => !has.has(k) || KINDS[k].group === 'Blocks');
-  const offer = all ? kinds : kinds.filter((k) => ['summary', 'experience', 'projects', 'skills', 'education', 'certificates', 'languages', 'side'].includes(k));
+  const lists = two ? ([['main', layout.names.main], ['side', layout.names.side]] as const) : ([['all', '']] as const);
   return (
     <>
       <StrengthPart strong={strong} goTo={goTo} />
-      <Part title="On the page" note="Drag to reorder. Press a name to go there.">
+      <Part title="On the page" note={two ? 'Drag to reorder, or into the other column. Press a name to go there.' : 'Drag to reorder. Press a name to go there.'}>
         <div data-sort-root="">
           {lists.map(([list, label]) => (
             <div key={list}>
@@ -46,10 +42,7 @@ export function ContentPanel({ doc, source, edit, strong, goTo }: { doc: Doc; so
           ))}
         </div>
       </Part>
-      <Part title="Add a section">
-        {all ? KIND_GROUPS.map((g) => { const mine = offer.filter((k) => KINDS[k].group === g); return mine.length > 0 && <div key={g}><p className="ed-column">{g}</p><div className="ed-chips">{mine.map((k) => <Btn small key={k} icon={KINDS[k].icon as 'plus'} onPress={() => add(k)}>{KINDS[k].title}</Btn>)}</div></div>; }) : <div className="ed-chips">{offer.map((k) => <Btn small key={k} icon={KINDS[k].icon as 'plus'} onPress={() => add(k)}>{KINDS[k].title}</Btn>)}</div>}
-        <button type="button" className="ed-link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'More kinds'}</button>
-      </Part>
+      <div className="ed-part"><div><Btn small icon="plus" onPress={toWidgets}>Add to the page</Btn></div></div>
     </>
   );
 }
@@ -63,7 +56,7 @@ function StrengthPart({ strong, goTo }: { strong: Strength; goTo: (sel: Sel) => 
       {left.length === 0 && <p className="ed-note">Every check passes. Read it aloud once before you send it.</p>}
       {(open ? left : left.slice(0, 4)).map((c) => <CheckRow key={c.id} c={c} goTo={goTo} />)}
       {left.length > 4 && <button type="button" className="ed-link" onClick={() => setOpen(!open)}>{open ? 'Show fewer' : `${left.length - 4} more`}</button>}
-      {ok.length > 0 && <p className="ed-note"><Icon name="check" size={12} color="#1fa59c" /> {ok.length} of {strong.checks.length} are fine already.</p>}
+      {ok.length > 0 && <div className="ed-note"><Icon name="check" size={12} color="#1fa59c" /> {ok.length} of {strong.checks.length} are fine already.</div>}
     </Part>
   );
 }

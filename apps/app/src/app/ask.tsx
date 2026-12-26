@@ -8,7 +8,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { DateField, dateLabel } from '@/components/date-field';
 import { Icon } from '@/components/icon';
-import { Drop, MenuItem } from '@/components/popover';
+import { Select } from '@/components/picker';
 import { SkillIcon } from '@/components/skill-icon';
 import { Button, Card, Label, Notice, Pill, Row, Screen, Segmented, Split, T, Toggle, Warn } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
@@ -73,7 +73,6 @@ export default function Ask() {
   const change = (patch: AskFilter) => { const f = { ...filter, ...patch }; setFilter(f); if (answer) ask(text, f); };
   const byId = new Map((answer?.quotes ?? []).map((x) => [x.id, x]));
   const pick = (ids: string[]) => ids.map((id) => byId.get(id)).filter((x): x is Quote => !!x);
-  const project = work.projects.find((p) => p.id === filter.projectId);
   const ideas = [...IDEAS, ...work.projects.slice(0, 2).map((p) => `What did I do on ${p.name}?`)];
 
   const sections: { key: string; title: string; note: string; quotes: Quote[] }[] = !answer ? []
@@ -94,11 +93,7 @@ export default function Ask() {
             </View>
             {work.projects.length > 0 && (
               <View style={styles.block}>
-                <T size="xs" tone="soft">Project</T>
-                <Row><Drop icon="folder" hint="Project" width={280} label={project?.name ?? 'Any project'} menu={(close) => <>
-                  <MenuItem selected={!filter.projectId} onPress={() => { close(); change({ projectId: undefined }); }}>Any project</MenuItem>
-                  {work.projects.map((p) => <MenuItem key={p.id} selected={filter.projectId === p.id} onPress={() => { close(); change({ projectId: p.id }); }}>{p.name}</MenuItem>)}
-                </>} /></Row>
+                <Select label="Project" icon="folder" none="Any project" value={filter.projectId ?? ''} options={work.projects.map((p) => ({ id: p.id, label: p.name, note: work.companies.find((c) => c.id === p.companyId)?.name }))} onChange={(id) => change({ projectId: id || undefined })} />
               </View>
             )}
             <View style={styles.dates}>

@@ -1,6 +1,5 @@
 // Documents: a file manager for the papers of a working life. Folders are tiles in the middle, with
-// their files under them; the tree is on the left of a wide window, details open on the right only
-// when asked for. Files are dropped anywhere. The parts are in `components/files/`; the data is
+// their files under them; the path above them leads back up. Details open on the right only when asked for. Files are dropped anywhere. The parts are in `components/files/`; the data is
 // `data/documents` (the API for a signed-in person, made-up files for a guest, who sends nothing).
 import { useIsFocused } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -16,7 +15,7 @@ import { DocItem, FolderItem, ListHead, Shelf, StarterItem, type FolderInfo, typ
 import { QuickLook } from '@/components/files/look';
 import { ActionMenu, Ask, MoveWindow, NameWindow, type Action } from '@/components/files/menu';
 import { ALL, SOON, SORTS, childrenOf, expiryOf, fileNameFor, guessKind, matches, missingStarters, pathOf, sortDocs, starterIn, starterOf, starterPlace, under } from '@/components/files/rules';
-import { Crumbs, SpaceUsed, Tree } from '@/components/files/side';
+import { Crumbs, SpaceUsed } from '@/components/files/side';
 import { TransferPanel } from '@/components/files/transfers';
 import { docKey, folderKey, idOfKey, isFolder, things, useFiles } from '@/components/files/use-files';
 import { useKept } from '@/components/files/use-kept';
@@ -43,7 +42,7 @@ export default function Documents() {
   const theme = useTheme();
   const isLive = useLive();
   const width = useWindowDimensions().width;
-  const narrow = width < 640, treeFits = width >= 1080, panelFits = width >= 1280;
+  const narrow = width < 640, panelFits = width >= 1280;
   const desk = useFiles();
   const up = useTransfers(desk);
   const { companies } = useWorkData();
@@ -247,13 +246,13 @@ export default function Documents() {
         </Row>}>
         {desk.loading && !desk.data ? <Notice loading>Loading your documents.</Notice> : desk.error && !desk.data ? <Notice error={desk.error} onRetry={desk.reload} /> : (
           <View style={styles.columns} {...({ dataSet: { canvas: '' } } as object)}>
-            {treeFits && <View style={styles.side} {...still}>
-              <Card pad={false} style={styles.treeCard}><Tree folders={folders} place={here} soon={soonCount} all={docs.length} count={(id) => { const deep = under(folders, id); return docs.filter((d) => deep.includes(d.folderId ?? '')).length; }} onGo={go} /></Card>
-              {space && <SpaceUsed space={space} note={guestNote} />}
-            </View>}
             <View style={styles.main}>
               <Row style={styles.bar} gap={Spacing.two + 2}>
-                <View style={[styles.crumbs, narrow && styles.whole]}><Crumbs folders={folders} place={ghost ? place : here} onGo={go} /></View>
+                <View style={[styles.crumbs, narrow && styles.whole]}>{ghost || (here && !here.startsWith('*')) || !docs.length ? <Crumbs folders={folders} place={ghost ? place : here} onGo={go} /> : <Row gap={6}>
+                  <Pill icon="folder" selected={here === ''} onPress={() => go('')}>Folders</Pill>
+                  <Pill icon="layers" selected={here === ALL} onPress={() => go(ALL)}>{`All files ${docs.length}`}</Pill>
+                  {(soonCount > 0 || here === SOON) && <Pill icon="clock" selected={here === SOON} onPress={() => go(SOON)}>{`Runs out soon ${soonCount}`}</Pill>}
+                </Row>}</View>
                 {chosen.length > 0 || picking ? (
                   // The path stays where it is, so things can still be dropped on it while they are picked.
                   <Row gap={Spacing.two} style={[styles.picked, narrow && styles.whole, { backgroundColor: theme.backgroundSelected }]}>
@@ -302,7 +301,7 @@ export default function Documents() {
               {finding && order.length === 0 && <Notice icon="search" title="Nothing found." action={<Button quiet onPress={() => { setQ(''); setKind(null); }}>Show everything here</Button>}>{q.trim() ? `No document or folder in ${hereName} matches “${q.trim()}”${kind ? ` with the kind ${DOC_KIND_NAME[kind]}` : ''}.` : `There is no ${DOC_KIND_NAME[kind!].toLowerCase()} in ${hereName}.`}</Notice>}
 
               {ideasLast && starters.length > 0 && <View style={styles.section}>{ideasHead('More folders you may want')}<Shelf row={row} label="Folders" after={starterItems} /></View>}
-              {!treeFits && space && <SpaceUsed space={space} note={guestNote} />}
+              {space && <SpaceUsed space={space} note={guestNote} />}
             </View>
             {panelFits && panel && <View style={styles.panel} {...still}><Card>{panel}</Card></View>}
           </View>
@@ -344,8 +343,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   page: { flex: 1, minHeight: 0 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three + 4 },
-  side: { width: 226, gap: Spacing.two + 4 },
-  treeCard: { padding: 6 },
   main: { flex: 1, minWidth: 0, gap: Spacing.three + 4, minHeight: 480, paddingBottom: Spacing.five },
   panel: { width: 292 },
   bar: { minHeight: 46, alignItems: 'center' },

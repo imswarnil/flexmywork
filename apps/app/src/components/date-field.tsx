@@ -65,12 +65,14 @@ export function DateField({ label, value, onChange, mode = 'day', placeholder, b
   return (
     <View style={[styles.field, box]}>
       {label && <T size="xs" tone="soft">{label}</T>}
-      <Pressable ref={ref} onPress={() => (at ? close() : open())} accessibilityRole="button" accessibilityLabel={`${label ?? 'Date'}: ${value ? dateLabel(value) : 'not set'}. Opens a calendar`} accessibilityState={{ expanded: !!at }}
-        style={[styles.input, { borderColor: at ? theme.text : theme.line, backgroundColor: theme.background }]}>
-        <Icon name="calendar" size={14} tone="soft" />
-        <T size="sm" tone={value ? 'text' : 'soft'} style={styles.flex} numberOfLines={1}>{value ? dateLabel(value) : placeholder ?? (mode === 'month' ? 'Pick a month' : 'Pick a day')}</T>
-        {value !== '' && <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={`${emptyLabel}: ${label ?? 'date'}`} hitSlop={8}><Icon name="x" size={14} tone="soft" /></Pressable>}
-      </Pressable>
+      <View>
+        <Pressable ref={ref} onPress={() => (at ? close() : open())} accessibilityRole="button" accessibilityLabel={`${label ?? 'Date'}: ${value ? dateLabel(value) : 'not set'}. Opens a calendar`} accessibilityState={{ expanded: !!at }}
+          style={[styles.input, value !== '' && styles.withClear, { borderColor: at ? theme.text : theme.line, backgroundColor: theme.background }]}>
+          <Icon name="calendar" size={14} tone="soft" />
+          <T size="sm" tone={value ? 'text' : 'soft'} style={styles.flex} numberOfLines={1}>{value ? dateLabel(value) : placeholder ?? (mode === 'month' ? 'Pick a month' : 'Pick a day')}</T>
+        </Pressable>
+        {value !== '' && <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={`${emptyLabel}: ${label ?? 'date'}`} hitSlop={8} style={styles.clear}><Icon name="x" size={14} tone="soft" /></Pressable>}
+      </View>
       <Popover at={at} onClose={close} width={mode === 'month' ? 264 : 292} scroll={false}>
         {at && (
           <View style={styles.cal} accessibilityLabel="Calendar. Arrow keys move, Enter picks." {...(Platform.OS === 'web' ? ({ tabIndex: 0, onKeyDown: (e: { key: string; preventDefault: () => void }) => key({ nativeEvent: { key: e.key }, preventDefault: () => e.preventDefault() }), ref: (el: { focus?: () => void } | null) => el?.focus?.() } as object) : {})}>
@@ -105,6 +107,8 @@ const styles = StyleSheet.create({
   accent: { color: Brand.orange },
   field: { gap: 4 },
   input: { borderWidth: 1, borderRadius: 9, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.two + 2, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 42 },
+  clear: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 36, alignItems: 'center', justifyContent: 'center' },
+  withClear: { paddingRight: 36 },
   cal: { padding: Spacing.two + 2, gap: Spacing.two, ...({ outlineStyle: 'none' } as object) },
   head: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   title: { flex: 1, textAlign: 'center' },

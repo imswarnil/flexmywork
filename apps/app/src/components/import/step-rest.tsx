@@ -8,21 +8,21 @@ import { Spacing } from '@/constants/theme';
 import type { Proposal } from '@/data/import-api';
 import { iconFor } from '@/lib/skill-names';
 
-import { allSkills, setListed, setProject, setSkill, setStudy, taken, type ListPart } from './model';
+import { allSkills, ownProject, setListed, setProject, setSkill, setStudy, taken, type ListPart } from './model';
 import { Certainty, Group, count, useLook } from './parts';
 
 const LISTS: [ListPart, string, string][] = [['certificates', 'Certificates', 'Certificate'], ['languages', 'Languages', 'Language'], ['links', 'Links', 'Link']];
 
-export function StepRest({ p, change }: { p: Proposal; change: (p: Proposal) => void }) {
+export function StepRest({ p, change, byProject }: { p: Proposal; change: (p: Proposal) => void; byProject: boolean }) {
   const look = useLook();
-  const fresh = p.skills.filter((s) => !s.have), known = p.skills.length - fresh.length, uses = (id: string) => taken(p).filter((t) => t.point.project === id).length;
-  const none = !p.projects.length && !p.skills.length && !p.education.length && LISTS.every(([k]) => !p[k].length);
+  const fresh = p.skills.filter((s) => !s.have), known = p.skills.length - fresh.length, projects = byProject ? p.projects : p.projects.filter(ownProject), uses = (id: string) => !byProject ? 0 : taken(p).filter((t) => t.point.project === id).length;
+  const none = !projects.length && !p.skills.length && !p.education.length && LISTS.every(([k]) => !p[k].length);
   if (none) return <Group title="Nothing more was found" note="No projects, skills or education in this resume. Go on to the last page.">{null}</Group>;
   return (
     <>
-      {p.projects.length > 0 && (
+      {projects.length > 0 && (
         <Group title="Projects" note="From headings and names in your resume.">
-          {p.projects.map((r) => {
+          {projects.map((r) => {
             const job = p.jobs.find((j) => j.id === r.job), n = uses(r.id);
             const about = [job?.company.value, n ? count(n, 'point') : '', r.highlights.length ? count(r.highlights.length, 'highlight') : ''].filter(Boolean).join(' · ');
             if (r.savedId) return <Row key={r.id} style={styles.gap}><Pill icon="folder">{r.name}</Pill><T size="sm" tone="soft">You have this one already.{n ? ` ${count(n, 'point')} will go to it.` : ''}</T></Row>;

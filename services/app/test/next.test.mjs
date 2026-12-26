@@ -76,6 +76,22 @@ test("a document must be an object of a sane size and depth, with no key in it",
   assert.ok(!rowsOf(ADA, "R").some((r) => JSON.stringify(r).includes(AWS_KEY)));
 });
 
+test("the photo of a resume is a small whole JPEG or nothing, and the layout choices come back as they were sent", async () => {
+  // Long runs of mixed letters, as every photo has: they must not be taken for a key, and only in this one place.
+  const jpeg = (n, end = [0xff, 0xd9]) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(Array.from({ length: n }, (_, i) => (i * 73 + (i >> 3) * 31) % 256)), Buffer.from(end)]);
+  const data = (b, type = "image/jpeg") => `data:${type};base64,${b.toString("base64")}`, photo = data(jpeg(9000));
+  const design = { ...DOC.design, columns: "equal", split: 33, top: "band", heads: "rule", photo: true, pages: 1 };
+  const doc = { ...DOC, id: "with-photo", design, header: { ...DOC.header, photo }, sections: [...DOC.sections, { id: "q", kind: "quote", title: "Quote", column: "side", text: "Calm in a crisis.", items: [], bullets: [{ id: "q1", text: "A colleague" }], style: { title: "none" } }] };
+  const made = await call("POST", "/api/resume-doc", { doc });
+  assert.equal(made.status, 200, made.error);
+  assert.deepEqual((await get("/api/resume-doc", { id: made.resume.id })).resume.doc, doc);
+  const bad = ["", 7, null, "https://example.com/me.jpg", data(jpeg(9000), "image/svg+xml"), data(jpeg(9000), "image/png"), data(Buffer.from("<svg onload=alert(1)>".repeat(20))), data(jpeg(9000, [0, 0])), `${photo} onerror=x`, photo.slice(0, -3), data(jpeg(LIMITS.resumePhoto)),
+    data(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(`${" ".repeat(200)}${AWS_KEY} `), Buffer.from([0xff, 0xd9])]))];
+  for (const p of bad) assert.equal((await call("POST", "/api/resume-doc", { doc: { ...doc, header: { ...doc.header, photo: p } } })).status, 422, String(p).slice(0, 40));
+  for (const other of [{ ...DOC, photo }, { ...DOC, header: { ...DOC.header, title: photo } }, { ...DOC, sections: [{ photo }] }]) assert.equal((await call("POST", "/api/resume-doc", { doc: other })).status, 422, "a picture anywhere else");
+  assert.equal((await call("POST", "/api/resume-doc-remove", { id: made.resume.id })).status, 200);
+});
+
 test("resumes: another person's cannot be read, saved over or removed; the count and the day's saves are capped; the export holds them", async () => {
   assert.equal((await get("/api/resume-doc", { id: resume.id }, bob)).status, 400);
   assert.equal((await call("POST", "/api/resume-doc", { id: resume.id, rev: 4, doc: DOC }, bob)).status, 400);

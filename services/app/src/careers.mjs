@@ -15,7 +15,7 @@ const siteOf = (host) => host.split(".").slice(TWO_PART.test(host) ? -3 : -2).jo
 const under = (host, domain) => host === domain || host.endsWith(`.${domain}`);
 
 /** A link worth showing, as an absolute https address, or "". Never one to a private place or with a sign-in in it. */
-function shown(href, page) {
+export function shown(href, page) {
   let u;
   try { u = new URL(href, page); } catch { return ""; }
   if (u.protocol !== "https:" || u.port || u.username || u.password) return "";
@@ -32,7 +32,7 @@ const JOB_PATH = /\/(?:jobs?|careers?|positions?|openings?|vacanc(?:y|ies)|roles
 const FURNITURE = /^(?:careers?|jobs?|all jobs|view (?:all )?(?:jobs|openings|roles|positions)|see (?:all )?(?:jobs|openings|roles|positions)|open (?:roles|positions)|apply(?: now)?|learn more|read more|view (?:job|details|role)|details|home|about(?: us)?|contact(?: us)?|privacy(?: policy)?|terms(?: of (?:use|service))?|cookies?|sign in|log ?in|next|previous|back|menu|search|blog|press|benefits|our (?:team|values|story|culture)|life at .{1,40}|join (?:us|our team)|working (?:at|here).{0,40}|internships?|students?|teams?|locations?|departments?)$/i;
 
 const INLINE = new Set(["b", "i", "em", "strong", "u", "mark", "wbr", "sup", "sub"]);   // these do not end a title
-const str = (v) => (typeof v === "string" ? decodeEntities(v).replace(/\s+/g, " ").trim() : "");
+export const str = (v) => (typeof v === "string" ? decodeEntities(v).replace(/\s+/g, " ").trim() : "");
 const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 
 /** Every JobPosting in a JSON-LD block, wherever it is nested. */

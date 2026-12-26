@@ -40,7 +40,7 @@ function WatchForm({ start, onSave, onCancel }: { start: Draft; onSave: (d: Draf
         <Field label="Words that matter to you, with commas (optional)" value={f.keywords} onChangeText={(keywords) => set({ keywords })} autoCapitalize="none" placeholder="payments, remote" box={formStyles.half} />
         <Field label="Their careers page (optional)" value={f.url} onChangeText={(url) => set({ url })} maxLength={300} autoCapitalize="none" placeholder="https://" box={formStyles.half} />
       </View>
-      <T size="xs" tone="soft">With a careers page we can list its openings and mark the ones that match your titles. Give the link of the page that lists the jobs.</T>
+      <T size="xs" tone="soft">With a careers page we can list its openings and mark the ones that match your titles. Links from Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee work best, and so do company pages that use them.</T>
       <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={f.id ? 'Save' : 'Add dream role'} />
     </Card>
   );
@@ -61,7 +61,7 @@ function Opening({ f, fresh, company }: { f: Finding; fresh: boolean; company: s
       <View style={[styles.score, { backgroundColor: f.match ? theme.okBg : theme.backgroundSelected }]}><T size="xs" bold style={{ color: f.match ? theme.okText : theme.textSecondary }}>{f.score}</T></View>
       <View style={styles.flex}>
         <Row gap={6}><T size="sm" bold style={styles.shrink}>{f.title}</T>{fresh && <Pill dot={Brand.orange}>New</Pill>}</Row>
-        <T size="xs" tone="soft">{[f.matched.length ? `matches: ${f.matched.join(', ')}` : '', `first seen ${new Date(`${f.firstSeen}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}</T>
+        <T size="xs" tone="soft">{[f.place ?? '', f.matched.length ? `matches: ${f.matched.join(', ')}` : '', `first seen ${new Date(`${f.firstSeen}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}</T>
         {state !== 'idle' && state !== 'busy' && state !== 'saved' && <Warn>{state}</Warn>}
       </View>
       <Row gap={6} style={styles.nowrap}>
@@ -127,9 +127,9 @@ export default function Dream() {
             <Card>
               <Label>How a check works</Label>
               <Row gap={Spacing.two} style={styles.step}><Icon name="download" size={14} tone="soft" /><T size="sm" tone="soft" style={styles.flex}>We read the careers page once, when you press Check now. Nothing runs in the background yet.</T></Row>
-              <Row gap={Spacing.two} style={styles.step}><Icon name="list" size={14} tone="soft" /><T size="sm" tone="soft" style={styles.flex}>Job titles and their links are taken from the page. No link is followed.</T></Row>
+              <Row gap={Spacing.two} style={styles.step}><Icon name="list" size={14} tone="soft" /><T size="sm" tone="soft" style={styles.flex}>Job titles and their links come from the page, or from the open list of the hiring system behind it. No other link is followed.</T></Row>
               <Row gap={Spacing.two} style={styles.step}><Icon name="target" size={14} tone="soft" /><T size="sm" tone="soft" style={styles.flex}>The number beside an opening is how much of a title you want is in its title, out of 100, plus 10 for each of your words. 50 and above is a match.</T></Row>
-              <Row gap={Spacing.two} style={styles.step}><Icon name="alert-circle" size={14} tone="soft" /><T size="sm" tone="soft" style={styles.flex}>Some careers pages draw their list with scripts, which we do not run. Then we say so.</T></Row>
+              <Row gap={Spacing.two} style={styles.step}><Icon name="alert-circle" size={14} tone="soft" /><T size="sm" tone="soft" style={styles.flex}>Some companies keep their list where only a browser can read it. Then we say so.</T></Row>
             </Card>
           </>}>
           {form && <WatchForm key={form.id ?? 'new'} start={form} onSave={save} onCancel={() => setForm(null)} />}
@@ -160,8 +160,7 @@ export default function Dream() {
                 {rest.length > 0 && (all[w.id]
                   ? <View>{rest.map((x) => <Opening key={x.title + x.url} f={x} company={w.company} fresh={false} />)}</View>
                   : <Row><Pill icon="chevron-down" onPress={() => setAll({ ...all, [w.id]: true })}>{rest.length} other {rest.length === 1 ? 'opening' : 'openings'} on the page</Pill></Row>)}
-                <Row><Pill icon="edit-2" onPress={() => setForm({ id: w.id, company: w.company, titles: w.titles.join(', '), keywords: w.keywords.join(', '), url: w.url })}>Edit</Pill></Row>
-                <RemoveAsk what={w.company} note="What it found goes with it." onRemove={() => remove(w.id)} />
+                <Row gap={Spacing.two}><Button quiet icon="edit-2" onPress={() => setForm({ id: w.id, company: w.company, titles: w.titles.join(', '), keywords: w.keywords.join(', '), url: w.url })}>Edit</Button><RemoveAsk what={w.company} note="What it found goes with it." onRemove={() => remove(w.id)} /></Row>
               </Card>
             );
           })}
