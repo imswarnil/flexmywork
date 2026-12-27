@@ -97,9 +97,20 @@ json.dump({"Variables": {**shared, "TABLE_NAME": f"{s}-app", "SUPPORT_TABLE": f"
     "DATA_ROLE_ARN": f"arn:aws:iam::{e['ACCOUNT']}:role/{s}-app-data-role", "APP_CLIENT": e["CLIENT"], "APP_ORIGIN": e["APP_URL"], "SITECHAT_KEY": e["KEY"], "PROJECTS_KEY": e["BOARD"], "PROJECTS_SHOW_TEST": "yes", "PLAN_LIMITS": "on"}}, open(f"{sys.argv[1]}/app.env", "w"))
 json.dump({"Variables": {**shared, "TABLE_NAME": f"{s}-newsletter", "CONTACT_TABLE": f"{s}-contact", "SITE_URL": e["SITE"], "SEND_WELCOME": "false", "VOTE_SALT": e["SALT"]}}, open(f"{sys.argv[1]}/subscribe.env", "w"))
 PY
+settle() { # function, settings: adds what is new here and leaves what it has. Values go by file, never on the screen
+  aws lambda get-function-configuration --function-name "$1" --query Environment --output json > "$TMP/has.json"
+  python3 - "$TMP" "$2" <<'PY' || { echo "$1 has every setting"; return 0; }
+import json, sys
+t, name = sys.argv[1:]; has = json.load(open(f"{t}/has.json"))["Variables"]; want = json.load(open(f"{t}/{name}.env"))["Variables"]
+if not set(want) - set(has): sys.exit(1)
+json.dump({"Variables": {**want, **has}}, open(f"{t}/now.json", "w"))
+PY
+  aws lambda update-function-configuration --function-name "$1" --environment "file://$TMP/now.json" --query FunctionName --output text
+  aws lambda wait function-updated-v2 --function-name "$1"
+}
 make_fn() { # name, zip, role, handler, memory, seconds
   local FN="$S-$1"
-  aws lambda get-function --function-name "$FN" >/dev/null 2>&1 && return
+  if aws lambda get-function --function-name "$FN" >/dev/null 2>&1; then settle "$FN" "$2"; return; fi
   aws logs create-log-group --log-group-name "/aws/lambda/$FN" 2>/dev/null || true
   aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 14
   aws lambda create-function --function-name "$FN" --runtime nodejs24.x --architectures arm64 --handler "$4" --role "arn:aws:iam::$ACCOUNT:role/$S-$3" --timeout "$6" --memory-size "$5" \
