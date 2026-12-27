@@ -106,7 +106,7 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
     projects: () => (
       <>
         <Toggle on={sec.cases.show} onChange={(show) => set('cases', { ...sec.cases, show })}>Let each project open in full: role, what you did, outcome</Toggle>
-        {sec.cases.show && <Toggle on={!!sec.cases.story} onChange={(story) => set('cases', { show: true, story })}>Also show the problem, the features and what you learned</Toggle>}
+        {sec.cases.show && <Toggle on={!!sec.cases.story} onChange={(story) => set('cases', { show: true, story })}>Also show the problem, the results in figures, the features and what you learned</Toggle>}
         <PickList group="site-projects" pick={sec.projects} onChange={(p) => set('projects', p)} empty="You have no projects yet."
           all={parts.projects.map((p) => { const c = company(p.companyId); return { id: p.id, label: c?.confidential ? `a project at ${nameHere(c)}` : p.name, note: c ? (c.confidential ? 'Its name, pictures and links are not shown.' : c.name) : 'Side project' }; })} />
         <Label>Project pictures</Label>

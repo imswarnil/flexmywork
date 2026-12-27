@@ -87,7 +87,7 @@ export default function Inbox() {
   const beside = !id ? <Card><T size="sm" tone="soft">Choose a talk to read it.</T></Card>
     : problem?.id === id ? <><Warn>{problem.says}</Warn><Row><Button quiet onPress={() => open()}>Back to the list</Button></Row></>
       : here ? <TalkView key={here.id} talk={here} live={live} mail={data.mail} onTalk={took} onBack={wide ? undefined : () => open()} onGone={() => { setData({ ...data, talks: data.talks.filter((t) => t.id !== here.id) }); open(); }} />
-        : <Notice loading>Opening the talk.</Notice>;
+        : <Notice loading shape="chat">Opening the talk.</Notice>;
   return (
     <Screen title="Inbox" lede={LEDE}>
       {!wide ? (id ? beside : list) : <View style={styles.two}><View style={styles.left}>{list}</View><View style={styles.flex}>{beside}</View></View>}

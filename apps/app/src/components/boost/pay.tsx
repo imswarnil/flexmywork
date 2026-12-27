@@ -52,8 +52,8 @@ export function Rules() {
   return (
     <Card>
       <Label>How the board works</Label>
-      {['Listing is free. We look at each project first.', 'The most paid this week stands first. On the same sum, who paid first.', 'More than one boost in a week adds up.', 'On Monday, 00:00 UTC, everyone starts at zero again.', 'The first is also shown in the app, marked Promoted.', 'A boost has nothing to do with your plan.'].map((x) => <Check key={x} done>{x}</Check>)}
-      <Outside href={`${config.site}/projects`}>All the rules</Outside>
+      {['Listing is free. We look at each project first.', 'The most paid this week stands first. On the same sum, who paid first.', 'More than one boost in a week adds up.', 'On Monday, 00:00 UTC, everyone starts at zero again.', 'Number 1 is promoted on our homepage, in the blog and in the app.', 'A boost has nothing to do with your plan.'].map((x) => <Check key={x} done>{x}</Check>)}
+      <Outside href={`${config.site}/leaderboard`}>All the rules</Outside>
     </Card>
   );
 }

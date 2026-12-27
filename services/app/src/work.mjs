@@ -10,6 +10,8 @@ import { jobAt } from "./boards.mjs";
 import { readPage } from "./page.mjs";
 import { linkSkills, wire as entryWire } from "./log.mjs";
 import { readyFile, urlOf, fileWire } from "./files.mjs";
+import { holdsFigure } from "./results.mjs";
+import { tasksForget } from "./project-plan.mjs";
 
 export const byName = (a, b) => a.name.localeCompare(b.name);
 export const idOf = (body, gone) => {
@@ -60,9 +62,29 @@ const projects = kind({ prefix: "PROJECT#", name: "project", max: LIMITS.project
       const old = id ? await get(db, sub, `PROJECT#${id}`) : null, images = f.images ?? old?.images ?? [], mark = f.iconImage ?? old?.iconImage ?? "";
       if (mark && !images.some((i) => i.fileId === mark)) { if (f.iconImage) throw new Refused("The icon is one of the project's pictures."); f.iconImage = ""; }
     }
+    if (f.results) {   // the entry behind a figure must be theirs; one already there whose entry has since been removed just loses the link
+      const kept = new Set(id ? ((await get(db, sub, `PROJECT#${id}`))?.results || []).map((r) => r.entryId) : []);
+      f.results = await Promise.all(f.results.map(async ({ entryId, ...r }) => {
+        if (!entryId || (await get(db, sub, `ENTRY#${entryId}`))) return entryId ? { ...r, entryId } : r;
+        if (!kept.has(entryId)) throw new Refused("That entry is no longer here.");
+        return r;
+      }));
+    }
+    if (f.featureList || (f.images && id)) {   // and for the picture beside a feature
+      const old = id ? await get(db, sub, `PROJECT#${id}`) : null, images = new Set((f.images ?? old?.images ?? []).map((i) => i.fileId)), was = new Map((old?.featureList || []).map((x) => [x.text.toLowerCase(), x]));
+      if (f.featureList?.some((x) => x.fileId && !images.has(x.fileId))) throw new Refused("A feature's picture is one of the project's pictures.");
+      const list = f.featureList ? f.featureList.map((x) => (x.fileId === undefined ? { ...was.get(x.text.toLowerCase()), text: x.text } : x)) : old?.featureList;
+      if (list) f.featureList = list.map((x) => ({ text: x.text, ...(images.has(x.fileId) ? { fileId: x.fileId } : {}), ...(x.taskId ? { taskId: x.taskId } : {}) }));
+    }
     if (f.tech?.length) f.tech = await linkSkills(ctx, f.tech);   // written as the skills list has them; new ones join the list
   } });
-const jobs = kind({ prefix: "JOB#", name: "job", max: LIMITS.jobs, fields: jobFields, wire: jobWire });
+const jobs = kind({ prefix: "JOB#", name: "job", max: LIMITS.jobs, fields: jobFields, wire: jobWire,
+  async before({ db, sub }, f, id) {
+    if (f.resumeId && !(await get(db, sub, `RDOC#${f.resumeId}`))) throw new Refused("That resume is no longer here.");
+    // The day they applied is ours to note: when the job first moves on from Saved to Applied. Back to Saved takes it off.
+    if (f.status === "applied" && !(id && (await get(db, sub, `JOB#${id}`))?.appliedAt)) f.appliedAt = new Date().toISOString();
+    if (f.status === "saved" && id) f.appliedAt = "";
+  } });
 
 export const companiesRead = async (ctx) => ({ companies: await companies.list(ctx) });
 /** The company is saved first. Its site is then asked for its icon when the address is new; that can fail in silence, and never undoes the save. */
@@ -118,14 +140,15 @@ export async function projectRead(ctx, { id } = {}) {
     if (files[n]) images.push({ fileId: i.fileId, caption: i.caption || "", url: await urlOf(ctx, files[n]), name: fileWire(files[n]).name, type: files[n].type, size: files[n].size });
   }
   const filed = entries.filter((e) => e.projectId === row.id || (!e.projectId && e.project && e.project.toLowerCase() === row.name.toLowerCase()));
+  const figures = filed.filter((e) => holdsFigure(e.text)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, LIMITS.projectLatest).map(entryWire);   // for the person to look at when they write a result
   const days = filed.filter((e) => !e.dateFrom).map((e) => e.date).sort();   // a point read from a resume has no day of its own
   return { project: { ...projectWire(row), images, coverUrl: images.find((i) => i.fileId === row.cover)?.url || "", iconUrl: images.find((i) => i.fileId === row.iconImage)?.url || "" }, company: company ? companyWire(company) : null,
-    entries: { count: filed.length, firstDate: days[0] || "", lastDate: days.at(-1) || "", latest: filed.sort((a, b) => (a.date < b.date || (a.date === b.date && a.id < b.id) ? 1 : -1)).slice(0, LIMITS.projectLatest).map(entryWire) },
+    entries: { figures, count: filed.length, firstDate: days[0] || "", lastDate: days.at(-1) || "", latest: filed.sort((a, b) => (a.date < b.date || (a.date === b.date && a.id < b.id) ? 1 : -1)).slice(0, LIMITS.projectLatest).map(entryWire) },
     expiresIn: LIMITS.fileUrlSeconds };
 }
 export const projectWrite = async (ctx, body) => ({ project: await projects.write(ctx, body) });
-/** No entry is deleted, and none is changed: an entry's projectId then names nothing, which reads as no project. */
-export const projectRemove = async (ctx, body) => { await projects.remove(ctx, body); return {}; };
+/** No entry is deleted, and none is changed: an entry's projectId then names nothing, which reads as no project. Its plan goes with it. */
+export const projectRemove = async (ctx, body) => { await projects.remove(ctx, body); await tasksForget(ctx, body.id); return {}; };
 
 export const skillsRead = async ({ db, sub }) => ({ skills: (await all(db, sub, "SKILL#")).sort(byName).map(skillWire) });
 export async function skillWrite({ db, sub }, body) {
@@ -152,8 +175,8 @@ export async function jobRead({ db, sub }, { id } = {}) {
   return { job: jobWire(row, true) };
 }
 export const jobWrite = async (ctx, body) => ({ job: await jobs.write(ctx, body) });
-/** The notes made to prepare for it go with it. */
-export const jobRemove = async (ctx, body) => { await jobs.remove(ctx, body); await del(ctx.db, ctx.sub, `PREP#${body.id}`); return {}; };
+/** The notes made to prepare for it, and an offer written down for it, go with it. */
+export const jobRemove = async (ctx, body) => { await jobs.remove(ctx, body); await del(ctx.db, ctx.sub, `PREP#${body.id}`); await del(ctx.db, ctx.sub, `PAYJOB#${body.id}`); return {}; };
 
 /** Reads the page behind a link and answers the parts that matter. Nothing is saved, and nothing of the page is logged. */
 export async function link(ctx, body) {

@@ -38,7 +38,7 @@ export type Site = {
   sections: Sections; chat: ChatSettings; updatedAt: string; /** The page is public, and what is chosen here is not on it yet. */ changed?: boolean;
 };
 export type PublicProject = {
-  name: string; about: string; tech: string[]; links: string[]; linkNames?: string[]; slug?: string; role?: string; summary?: string; highlights?: string[]; outcome?: string;
+  name: string; about: string; tech: string[]; links: string[]; linkNames?: string[]; slug?: string; role?: string; summary?: string; highlights?: string[]; outcome?: string; results?: { label: string; value?: string; before?: string; after?: string; how?: string }[]; featureShots?: string[];
   start?: string; end?: string; status?: string; teamSize?: number; cover?: string; images?: { src: string; caption: string; alt?: string }[];
 };
 export type PublicPage = {

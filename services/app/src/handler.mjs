@@ -7,7 +7,7 @@
 //
 // Table flexmywork-app: pk USER#<sub>; sk PROFILE, ENTRY#<id>, COMPANY#<id>, PROJECT#<id>, SKILL#<id>,
 // JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>,
-// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, CHAT#<id> and CHATMSG#<chat>#<id> (chats with the log), GOAL#<id>, LISTING#<project>, LEARN#<id>, STRENGTH#<id>, SKILLIGNORE, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), GRANT#<id>, CODE#<id>, KEY#<id> and DEVAPP#<id> (other tools: grants.mjs), SEEN (the days the app
+// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, CHAT#<id> and CHATMSG#<chat>#<id> (chats with the log), INTERVIEW#<id> and INTERVIEWSAID#<id>#<q> (practice interviews), GOAL#<id>, LISTING#<project>, LEARN#<id>, STRENGTH#<id>, SKILLIGNORE, APPLY, TASK#<project>#<id> (a card of a project's plan), IDEAS, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), GRANT#<id>, CODE#<id>, KEY#<id> and DEVAPP#<id> (other tools: grants.mjs), SEEN (the days the app
 // was opened and the browsers tied to the account).
 // Bucket flexmywork-app-files-<account>: users/<sub>/<kind>/<id>.<ending>, reached only with that person's sign-in.
 // An id starts with the time it was made, so the newest page is one query and an edit never moves the
@@ -32,11 +32,15 @@
 //   wires.mjs    rows as the app gets them                     icons.mjs   technology names and their icons
 //   import.mjs   bringing in a resume: read, confirm, undo     propose.mjs what a resume could become (pure), resume-words.mjs its words
 //   rdocs.mjs    resume documents from the editor              goals.mjs   goals and their steps
+//   pay.mjs      what the person is paid and wants next: read by them alone
 //   skills.mjs   what the log shows of each skill, strengths   upskill.mjs what the person learns, and why
+//   apply.mjs    what a person types on every application form
+//   project-plan.mjs the board of a project   ideas.mjs, project-ideas.mjs   ideas for a project, by fixed rules   industries.mjs the one list
 //   files.mjs    the person's files                            bucket.mjs, sign.mjs   signed addresses into their folder
 //   sitechat.mjs the chat on a public page   siteask.mjs   its answers, from the published copy only
 //   sitemedia.mjs, sitepicture.mjs   the pictures of a public page   siteletter.mjs   the one email it sends
 //   plan-limits.mjs, plan-gate.mjs   what each plan may add, and the plan a person is on
+//   interview.mjs, interview-words.mjs   practice interviews: what is asked, and what was in an answer
 //   chats.mjs    saved chats with the log, and when they go     recall.mjs, ask-words.mjs   what a question finds and what is said
 //   listings.mjs a person's projects put forward for the board   projectboard.mjs, boost-rules.mjs   the board, who stands where, counting
 //   ask.mjs      ask your log: quotes, counted                 person.mjs  the person's row in the master table, and journeys
@@ -78,9 +82,14 @@ import * as goals from "./goals.mjs";
 import * as journey from "./journey.mjs";
 import * as skills from "./skills.mjs";
 import * as upskill from "./upskill.mjs";
+import { applyRead, applyWrite } from "./apply.mjs";
+import * as pay from "./pay.mjs";
 import { billingRead } from "./plan-gate.mjs";
 import { ask } from "./ask.mjs";
+import * as tasks from "./project-plan.mjs";
+import * as ideas from "./ideas.mjs";
 import * as chats from "./chats.mjs";
+import * as interview from "./interview.mjs";
 import { filesFor as realFilesFor } from "./bucket.mjs";
 import * as person from "./person.mjs";
 import { whereOf } from "../../api/src/signals.mjs";
@@ -95,18 +104,19 @@ const json = (statusCode, obj) => ({
 const READ = {
   me: people.meRead, entries: (ctx, q) => log.entriesRead(ctx, { before: q.before }), export: (ctx, q) => people.exportAll(ctx, { before: q.before }), resume: people.resumeRead,
   companies: work.companiesRead, projects: work.projectsRead, skills: work.skillsRead, jobs: work.jobsRead, job: work.jobRead,
-  docs: docs.docsRead, site: site.siteRead, "site-handle": site.handleRead, "site-stats": sitechat.statsRead, talks: sitechat.talksRead, talk: sitechat.talkRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }),
+  docs: docs.docsRead, site: site.siteRead, "site-handle": site.handleRead, "site-stats": sitechat.statsRead, talks: sitechat.talksRead, talk: sitechat.talkRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }), "prep-dates": prepare.prepDates,
   notifications: notes.notificationsRead, support: support.supportRead,
   resumes: rdocs.resumesRead, imports: imports.importsRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
   listings: listings.listingsRead, "listing-stats": listings.statsRead, promoted: board.promotedRead,
-  billing: billingRead, chats: chats.chatsRead, chat: (ctx, q) => chats.chatRead(ctx, { id: q.id, before: q.before }),
-  project: work.projectRead, goals: goals.goalsRead, journeys: journey.journeysRead, "jobs-fit": journey.jobsFit, upskill: upskill.upskillRead, "upskill-ideas": upskill.ideasRead, "skill-evidence": skills.evidenceRead, strengths: skills.strengthsRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead, connections: tools.connectionsRead,
+  billing: billingRead, chats: chats.chatsRead, interviews: interview.interviewsRead, interview: interview.interviewRead, chat: (ctx, q) => chats.chatRead(ctx, { id: q.id, before: q.before }),
+  project: work.projectRead, tasks: tasks.tasksRead, "project-ideas": ideas.ideasRead, goals: goals.goalsRead, journeys: journey.journeysRead, "jobs-fit": journey.jobsFit, upskill: upskill.upskillRead, "upskill-ideas": upskill.ideasRead, "skill-evidence": skills.evidenceRead, strengths: skills.strengthsRead, pay: pay.payRead, "pay-points": pay.payPoints, apply: applyRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead, connections: tools.connectionsRead,
 };
 const WRITE = {
   me: people.meWrite, "account-remove": people.accountRemove, resume: people.resumeWrite, "resume-apply": people.resumeApply,
   entry: (ctx, body) => log.entryWrite(ctx, body), "entry-remove": log.entryRemove, gifs: log.gifs, search: (ctx, body) => log.search(ctx, body), reindex: log.reindex,
   company: work.companyWrite, "company-icon": work.companyIcon, "company-remove": work.companyRemove, project: work.projectWrite, "project-remove": work.projectRemove,
-  skill: work.skillWrite, "skill-remove": work.skillRemove, "skill-ignore": skills.skillIgnore, strength: skills.strengthWrite, "strength-remove": skills.strengthRemove, upskill: upskill.upskillWrite, "upskill-remove": upskill.upskillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
+  task: tasks.taskWrite, "task-remove": tasks.taskRemove, "project-idea-hide": ideas.ideaHide, "project-idea-start": ideas.ideaStart,
+  skill: work.skillWrite, "skill-remove": work.skillRemove, "skill-ignore": skills.skillIgnore, strength: skills.strengthWrite, "strength-remove": skills.strengthRemove, pay: pay.payWrite, "pay-remove": pay.payRemove, "pay-next": pay.payNext, "pay-offer": pay.payOffer, apply: applyWrite, upskill: upskill.upskillWrite, "upskill-remove": upskill.upskillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
   doc: docs.docWrite, "doc-remove": docs.docRemove, folder: docs.folderWrite, "folder-remove": docs.folderRemove,
   site: site.siteWrite, "site-publish": site.sitePublish, "site-question-remove": sitechat.questionRemove,
   "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-refresh": watch.watchRefresh, "plan-draft": journey.planDraft, "watch-check": watch.watchCheck,
@@ -116,6 +126,7 @@ const WRITE = {
   "import-read": imports.importRead, "import-save": imports.importSave, "import-undo": imports.importUndo,
   "file-start": files.fileStart, "file-done": files.fileDone, "file-remove": files.fileRemove,
   ask: (ctx, body) => ask(ctx, body),   // as the app: the connector has no way to this route
+  "interview-start": interview.interviewStart, "interview-answer": interview.interviewAnswer, "interview-remove": interview.interviewRemove,
   "chat-ask": chats.chatAsk, "chat-rename": chats.chatRename, "chat-remove": chats.chatRemove, "chats-remove": chats.chatsRemove,
   listing: listings.listingWrite, "listing-off": listings.listingOff, "promoted-seen": board.promotedSeen,
   signal: person.signal,

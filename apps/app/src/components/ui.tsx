@@ -2,7 +2,7 @@
 // from these so they look like one product on web, iOS and Android.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
 
 import { Brand, BottomTabInset, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,6 +12,7 @@ import { SeePro } from './billing/see-pro';
 import { Flexa } from './flexa';
 import type { FlexaMood } from './flexa-drawing';
 import { Icon, type IconName } from './icon';
+import { Skeleton, type Shape } from './skeleton';
 
 type Tone = 'text' | 'soft';
 export const DANGER = '#b8330f';
@@ -64,10 +65,9 @@ export function liveOr(Live: ComponentType, Sample: ComponentType): ComponentTyp
 
 /** What a list shows while it loads, when it is empty and when it failed. Give `error` and `onRetry`
  *  for a failure, `loading` while waiting; otherwise it is the empty state with its one next step. */
-export function Notice({ title, children, loading, error, onRetry, action, icon, flexa }: { title?: string; children?: ReactNode; loading?: boolean; error?: string | null; onRetry?: () => void; action?: ReactNode; icon?: IconName; /** Flexa stands here in this mood, in place of the icon (web; phones show the icon). */ flexa?: FlexaMood }) {
+export function Notice({ title, children, loading, shape, error, onRetry, action, icon, flexa }: { title?: string; children?: ReactNode; loading?: boolean; /** The form of what is coming. */ shape?: Shape; error?: string | null; onRetry?: () => void; action?: ReactNode; icon?: IconName; /** Flexa stands here in this mood, in place of the icon (web; phones show the icon). */ flexa?: FlexaMood }) {
   const theme = useTheme();
-  // While something loads, Flexa writes. Phones, which cannot draw him yet, show a spinner.
-  if (loading) return <Card style={styles.notice}>{Platform.OS === 'web' ? <View accessibilityRole="progressbar" accessibilityLabel="Loading"><Flexa mood="joy" size={56} /></View> : <ActivityIndicator color={theme.textSecondary} accessibilityLabel="Loading" />}<T size="sm" tone="soft">{children ?? 'Loading.'}</T></Card>;
+  if (loading) return <Skeleton shape={shape} label={typeof children === 'string' ? children : 'Loading'} />;
   if (error) return (
     <Card style={styles.notice} >
       <Icon name="alert-triangle" size={22} color={theme.danger} />

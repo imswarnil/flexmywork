@@ -90,8 +90,8 @@ export function PickerList({ options, value, onPick, onAdd, empty, many, skills,
 }
 
 /** One of a list, as wide as the space it stands in. `none` is the first row and means no choice. */
-export function Select({ label, value, options, onChange, none, icon, placeholder = 'Choose one', empty = 'Nothing here yet.', lead }: {
-  label?: string; value: string; options: Option[]; onChange: (id: string) => void; none?: string; icon?: IconName; placeholder?: string; empty?: string; lead?: ReactNode;
+export function Select({ label, value, options, onChange, onAdd, none, icon, placeholder = 'Choose one', empty = 'Nothing here yet.', lead }: {
+  label?: string; value: string; options: Option[]; onChange: (id: string) => void; /** Lets a person type one that is not in the list. */ onAdd?: (name: string) => Promise<string | null> | void; none?: string; icon?: IconName; placeholder?: string; empty?: string; lead?: ReactNode;
 }) {
   const theme = useTheme();
   const one = options.find((o) => o.id === value), said = one?.label ?? none ?? placeholder;
@@ -106,7 +106,7 @@ export function Select({ label, value, options, onChange, none, icon, placeholde
             <Chevron open={open} />
           </View>
         )}
-        menu={(close) => <PickerList options={none ? [{ id: '', label: none }, ...options] : options} value={[value]} empty={empty} onPick={(id) => { close(); onChange(id); }} close={close} />} />
+        menu={(close) => <PickerList options={none ? [{ id: '', label: none }, ...options] : options} value={[value]} empty={empty} onAdd={onAdd} onPick={(id) => { close(); onChange(id); }} close={close} />} />
     </View>
   );
 }

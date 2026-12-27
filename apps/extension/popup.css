@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; --ink: #14161a; --soft: #5b5f69; --line: #d9d6cd; --page: #fff; }
+@media (prefers-color-scheme: dark) { :root { --ink: #f2f1ec; --soft: #a9acb5; --line: #3a3d45; --page: #17191e; } }
+body { width: 300px; margin: 0; padding: 16px; box-sizing: border-box; background: var(--page); color: var(--ink); font: 400 14.5px/1.45 system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 8px; }
+h1 { margin: 0; font-size: 16px; }
+p { margin: 12px 0; }
+#company { display: block; color: var(--soft); }
+.soft { color: var(--soft); font-size: 13px; }
+#said:empty { display: none; }
+button { width: 100%; min-height: 40px; border: 1px solid var(--ink); border-radius: 9px; background: var(--ink); color: var(--page); font: inherit; font-weight: 600; cursor: pointer; }
+button.quiet { border-color: var(--line); background: transparent; color: var(--ink); }
+button:focus-visible { outline: 2px solid #ff5a1f; outline-offset: 2px; }

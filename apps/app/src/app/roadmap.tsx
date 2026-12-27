@@ -18,7 +18,7 @@ export default function Plan() {
   const params = useLocalSearchParams<{ plan?: string }>();
   const { data, loading, error, reload } = useLoad(() => plans.list());
   const [setup, setSetup] = useState(false);
-  if (loading && !data) return <Screen title="Plan" lede={LEDE}><Notice loading>Opening your plan.</Notice></Screen>;
+  if (loading && !data) return <Screen title="Plan" lede={LEDE}><Notice loading shape="page">Opening your plan.</Notice></Screen>;
   if (!data) return <Screen title="Plan" lede={LEDE}><Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} /></Screen>;
   const mine = data.goals.filter(isPlan), other = data.goals.filter((g) => !isPlan(g));
   const one = mine.find((g) => g.id === params.plan) ?? mine[0], making = setup || !one;

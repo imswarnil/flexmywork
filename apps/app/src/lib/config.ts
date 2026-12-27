@@ -24,6 +24,8 @@ export const config = {
   /** EXPO_PUBLIC_EDITION=self: a copy somebody runs themselves (docs/self-hosting.md). What only the hosted version has
    *  is not shown: plans, the public website and its inbox, the Claude connector and API, our support chat, analytics. */
   self: process.env.EXPO_PUBLIC_EDITION === 'self',
+  /** Where a person gets the extension that fills in forms (docs/applying.md). Its page in the Chrome Web Store once it is there. */
+  extension: process.env.EXPO_PUBLIC_EXTENSION_URL || 'https://github.com/imswarnil/flexmywork/blob/main/docs/applying.md',
   /** The public site: privacy, terms and help live there. */
   site: 'https://flexmywork.com',
 } as const;

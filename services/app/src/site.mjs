@@ -126,7 +126,7 @@ export async function build(ctx, site, { media = new Map(), have, opens } = {}) 
     const images = p.images.filter((i) => media.has(i.fileId)).map((i) => ({ src: media.get(i.fileId), caption: clean(i.caption), ...given({ alt: clean(s.pictures.alts?.[i.fileId]) }) }));
     const names = base.links.map((url) => clean(p.linkList.find((l) => clean(l.url) === url)?.label));
     return { ...base, slug: slugs.get(p.id), ...given({ role: clean(p.role), summary: clean(p.summary), highlights: p.highlights.map(clean).filter(Boolean), outcome: clean(p.outcome), start: p.start, end: p.end, status: p.status,
-      ...(s.cases.story === true ? { kind: p.kind, problem: clean(p.problem), features: p.features.map(clean).filter(Boolean), learned: clean(p.learned) } : {}),   // only once its person says so
+      ...(s.cases.story === true ? { kind: p.kind, problem: clean(p.problem), ...told(p, clean, media), results: p.results.map((r) => given({ label: clean(r.label), value: clean(r.value), before: clean(r.before), after: clean(r.after), how: clean(r.how) })), learned: clean(p.learned) } : {}),   // only once its person says so
       teamSize: p.teamSize ?? undefined, linkNames: names.some(Boolean) ? names : undefined, cover: media.get(p.cover) || images[0]?.src, images }) };
   };
   const under = new Set(shownCompanies.map((c) => c.id));
@@ -152,6 +152,11 @@ export async function build(ctx, site, { media = new Map(), have, opens } = {}) 
     publishedAt: new Date().toISOString(),
   });
 }
+/** What a project has, and beside each line the picture its person put there, "" for none. The pictures are left out when no line has one. */
+function told(p, clean, media) {
+  const all = p.featureList.map((f) => ({ text: clean(f.text), src: (f.fileId && media.get(f.fileId)) || "" })).filter((f) => f.text);
+  return { features: all.map((f) => f.text), ...(all.some((f) => f.src) ? { featureShots: all.map((f) => f.src) } : {}) };
+}
 /** Every text goes through `clean`: confidential names are replaced, and an email address is taken out. */
 function cleaner(w) {
   const clean = (text) => (typeof text === "string" ? w.hide(text).replace(EMAIL, "").replace(/[ \t]{2,}/g, " ").trim() : "");
@@ -162,7 +167,7 @@ function cleaner(w) {
 /** A row has a largest size. When a page would pass it, the longest texts of its last projects go first. */
 function fit(page) {
   const list = [...page.experience.flatMap((j) => j.projects), ...page.projects], size = () => Buffer.byteLength(JSON.stringify(page));
-  for (let i = list.length - 1; i >= 0 && size() > LIMITS.siteBytes; i--) for (const k of ["learned", "problem", "features", "outcome", "highlights", "images", "summary"]) delete list[i][k];
+  for (let i = list.length - 1; i >= 0 && size() > LIMITS.siteBytes; i--) for (const k of ["learned", "problem", "featureShots", "features", "results", "outcome", "highlights", "images", "summary"]) delete list[i][k];
   if (size() > LIMITS.siteBytes) throw new Refused("That is more than one page can hold. Take some projects off it.");
   return page;
 }

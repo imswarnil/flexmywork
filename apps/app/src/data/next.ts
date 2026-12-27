@@ -13,6 +13,7 @@ import { api, ApiError } from '@/lib/api';
 import { useLive } from '@/lib/session';
 
 import { wholeProject, type Company, type Project, type ProjectDraft, type ProjectImage, type ProjectLink } from './live';
+import { holdsFigure } from '../../../../services/app/src/results.mjs';
 import { fromWire, type WireEntry } from './repo';
 import { COMPANIES, ENTRIES, GOALS, PROJECT_INFO, WORK, type Entry, type Kind } from './sample';
 import { COMPANY_ICONS, COMPANY_SITES, STORIES } from './sample-projects';
@@ -54,7 +55,7 @@ export type ProjectFull = {
   project: Omit<Project, 'images'> & { images: FullImage[] };
   company: Company | null;
   /** The entries filed under it: how many, from when to when, and the newest five. */
-  entries: { count: number; firstDate: string; lastDate: string; latest: Entry[] };
+  entries: { count: number; firstDate: string; lastDate: string; latest: Entry[]; /** The newest that hold a figure: to look at when writing a result. */ figures: Entry[] };
 };
 
 // ---- Ask your log ----
@@ -120,7 +121,7 @@ function put(url: string, headers: Record<string, string>, blob: Blob, onProgres
   });
 }
 
-type WireFull = { project: Omit<Project, 'images'> & { images?: FullImage[] }; company?: Company | null; entries?: { count?: number; firstDate?: string; lastDate?: string; latest?: WireEntry[] } };
+type WireFull = { project: Omit<Project, 'images'> & { images?: FullImage[] }; company?: Company | null; entries?: { count?: number; firstDate?: string; lastDate?: string; latest?: WireEntry[]; figures?: WireEntry[] } };
 
 export const liveNext: Next = {
   files: async (kind) => {
@@ -145,7 +146,7 @@ export const liveNext: Next = {
     return {
       project: { ...p, images: (out.project.images ?? []).filter((i) => i.url).map((i) => ({ ...i, caption: i.caption ?? '' })) },
       company: out.company ?? null,
-      entries: { count: out.entries?.count ?? 0, firstDate: out.entries?.firstDate ?? '', lastDate: out.entries?.lastDate ?? '', latest: (out.entries?.latest ?? []).map(fromWire) },
+      entries: { count: out.entries?.count ?? 0, firstDate: out.entries?.firstDate ?? '', lastDate: out.entries?.lastDate ?? '', latest: (out.entries?.latest ?? []).map(fromWire), figures: (out.entries?.figures ?? []).map(fromWire) },
     };
   },
   ask: async (q, filter = {}) => wholeAnswer(await api.post<Partial<Answer>>('/ask', { q, ...given(filter) }), q),
@@ -199,7 +200,7 @@ function makeSampleWork(): SampleWork {
     const now = /now|ongoing/i.test(p.dates);
     return wholeProject({
       id: `p-${slug(p.name)}`, name: p.name, companyId: company?.id, about: p.what, summary: p.what.split('. ')[0].replace(/\.$/, '') + '.', highlights: told.did ?? p.features, tech: p.tech,
-      kind: told.kind, problem: told.problem, features: told.features, learned: told.learned,
+      kind: told.kind, problem: told.problem, features: told.features, featureList: told.features?.map((text, k) => ({ text, fileId: i < 8 && k < captions.length && captions[k] ? `s-cover-${i + k * 20}` : '', taskId: '' })), results: told.results?.map((r) => ({ value: '', before: '', after: '', how: '', entryId: '', ...r })), learned: told.learned,
       role, status: now ? 'building' : 'shipped', ...(p.dates === 'Ongoing' ? { start: told.start ?? '', end: '' } : span(p.dates)), outcome, teamSize,
       links: linkList.map((l) => l.url), linkList, images: i < 8 ? captions.map((caption, k) => ({ fileId: `s-cover-${i + k * 20}`, caption })) : [], cover: i < 8 ? `s-cover-${i}` : '', coverUrl: i < 8 ? sampleCover(i) : undefined,
     });
@@ -286,7 +287,7 @@ export function makeSampleNext(): Next {
       const url = (fid: string) => sampleFiles.get(fid)?.url ?? (/^s-cover-(\d+)$/.test(fid) ? sampleCover(Number(fid.slice(8))) : '');
       const mine = ENTRIES.filter((e) => e.project === p.name);
       const days = mine.map(sampleEntryDay).sort();
-      return { project: { ...p, images: p.images.map((i) => ({ ...i, url: url(i.fileId) })).filter((i) => i.url) }, company: companies.find((c) => c.id === p.companyId) ?? null, entries: { count: mine.length, firstDate: days[0] ?? '', lastDate: days[days.length - 1] ?? '', latest: mine.slice(0, 5) } };
+      return { project: { ...p, images: p.images.map((i) => ({ ...i, url: url(i.fileId) })).filter((i) => i.url) }, company: companies.find((c) => c.id === p.companyId) ?? null, entries: { count: mine.length, firstDate: days[0] ?? '', lastDate: days[days.length - 1] ?? '', latest: mine.slice(0, 5), figures: mine.filter((e) => holdsFigure(e.text)).slice(0, 5) } };
     },
     ask: async (q, filter = {}) => sampleAsk(q, filter),
     goals: async () => goals,
@@ -333,7 +334,7 @@ export type WorkData = {
 };
 
 const byStart = (all: Company[]) => [...all].sort((a, b) => (b.start || '').localeCompare(a.start || ''));
-const sampleUrl = (id: string) => (id ? sampleFiles.get(id)?.url ?? (/^s-cover-\d+$/.test(id) ? sampleCover(Number(id.slice(8))) : undefined) : undefined);
+export const sampleUrl = (id: string) => (id ? sampleFiles.get(id)?.url ?? (/^s-cover-\d+$/.test(id) ? sampleCover(Number(id.slice(8))) : undefined) : undefined);
 const sampleData: Omit<WorkData, 'companies' | 'projects' | 'live'> = {
   loading: false, failed: null, reload: () => {},
   saveCompany: async (c) => {
@@ -351,7 +352,10 @@ const sampleData: Omit<WorkData, 'companies' | 'projects' | 'live'> = {
     const cover = p.cover !== undefined ? p.cover : old?.cover ?? '';
     const coverId = images.some((i) => i.fileId === cover) ? cover : '';
     const mark = p.iconImage ?? old?.iconImage ?? '', markId = images.some((i) => i.fileId === mark) ? mark : '';
-    const one = wholeProject({ ...old, ...(given(p) as Partial<Project>), id: old?.id ?? `p-${Date.now().toString(36)}`, name: p.name ?? old?.name ?? '', companyId: p.companyId === '' ? undefined : p.companyId ?? old?.companyId, linkList, links: linkList.map((l) => l.url), images, cover: coverId,
+    const had = new Map((old?.featureList ?? []).map((f) => [f.text.toLowerCase(), f]));
+    const featureList = (p.features ?? old?.featureList ?? []).map((f) => (typeof f === 'string' ? { fileId: '', taskId: '', ...had.get(f.toLowerCase()), text: f } : { fileId: '', taskId: '', ...f }))
+      .map((f) => ({ ...f, fileId: images.some((i) => i.fileId === f.fileId) ? f.fileId : '' }));
+    const one = wholeProject({ ...old, ...(given(p) as Partial<Project>), featureList, features: featureList.map((f) => f.text), id: old?.id ?? `p-${Date.now().toString(36)}`, name: p.name ?? old?.name ?? '', companyId: p.companyId === '' ? undefined : p.companyId ?? old?.companyId, linkList, links: linkList.map((l) => l.url), images, cover: coverId,
       coverUrl: sampleUrl(coverId), iconImage: markId, iconUrl: sampleUrl(markId) });
     setWork({ ...w, projects: (old ? w.projects.map((x) => (x.id === one.id ? one : x)) : [...w.projects, one]).sort((a, b) => a.name.localeCompare(b.name)) });
     return one;

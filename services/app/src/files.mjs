@@ -108,12 +108,14 @@ export async function fileRead(ctx, query) {
   return { file: fileWire(row), url: files.getUrl(row), expiresIn: LIMITS.fileUrlSeconds };
 }
 
-/** Takes a file off everything that pointed at it: a project's pictures and cover, the avatar, a document. */
+/** Takes a file off everything that pointed at it: a project's pictures and cover, the cards of its plan, the avatar, a document. */
 async function unlink({ db, sub }, row) {
   if (row.kind === "project-image") {
     for (const p of (await all(db, sub, "PROJECT#")).filter((x) => (x.images || []).some((i) => i.fileId === row.id) || x.cover === row.id)) {
-      await patch(db, sub, `PROJECT#${p.id}`, { images: (p.images || []).filter((i) => i.fileId !== row.id), cover: p.cover === row.id ? "" : p.cover }, { mustExist: true });
+      await patch(db, sub, `PROJECT#${p.id}`, { images: (p.images || []).filter((i) => i.fileId !== row.id), cover: p.cover === row.id ? "" : p.cover, ...(p.iconImage === row.id ? { iconImage: "" } : {}),
+        ...(p.featureList ? { featureList: p.featureList.map(({ fileId, ...f }) => (fileId && fileId !== row.id ? { ...f, fileId } : f)) } : {}) }, { mustExist: true });
     }
+    for (const t of (await all(db, sub, "TASK#")).filter((x) => (x.pictures || []).some((i) => i.fileId === row.id))) await patch(db, sub, t.sk, { pictures: t.pictures.filter((i) => i.fileId !== row.id) }, { mustExist: true });
   } else if (row.kind === "avatar") {
     if ((await get(db, sub, "PROFILE"))?.avatar === row.id) await patch(db, sub, "PROFILE", { avatar: "" }, { mustExist: true });
   } else if (row.kind === "page-cover") {

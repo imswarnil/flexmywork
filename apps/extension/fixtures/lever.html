@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Made-up form</title><style>label,.q,fieldset{display:block;margin:12px 0}input:not([type=radio],[type=checkbox]),textarea,select{display:block;width:320px}.gone{position:absolute;left:-9999px}</style><h1>Platform Engineer (made up)</h1><form><ul>
+<li><label><div>Resume/CV</div><div><a>Attach</a><input type="file" name="resume"></div></label></li>
+<li><label><div>Full name *</div><div><input name="name" type="text"></div></label></li>
+<li><label><div>Email *</div><div><input name="email" type="email"></div></label></li>
+<li><label><div>Phone</div><div><input name="phone" type="text"></div></label></li>
+<li><label><div>Current location</div><div><input name="location"></div></label></li>
+<li><label><div>Current company</div><div><input name="org"></div></label></li>
+<li><label><div>GitHub URL</div><div><input name="urls[GitHub]"></div></label></li>
+<li class="q"><div>What is your notice period?</div><div><textarea name="cards[a][field0]"></textarea></div></li>
+<li class="q"><div>Are you open to relocation?</div><ul><li><label><input type="radio" name="cards[b]" value="Yes"><span>Yes</span></label></li><li><label><input type="radio" name="cards[b]" value="No"><span>No</span></label></li></ul></li>
+<li><label><input type="checkbox" name="consent"> I agree to the privacy policy</label></li></ul>
+<button>Submit application</button></form><script>window.sent=0;document.forms[0].addEventListener("submit",e=>{e.preventDefault();window.sent++})</script></html>

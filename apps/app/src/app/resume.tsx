@@ -29,10 +29,10 @@ export default function Resume() {
   useEffect(() => { if (here && want) store.open(want); }, [here, want, store]);
 
   // A signed-in person's resume is filled from their saved data: wait for it.
-  if (r.live && (loading || work.loading)) return <Screen title="Resumes" lede={LEDE}><Notice loading>Loading your log.</Notice></Screen>;
+  if (r.live && (loading || work.loading)) return <Screen title="Resumes" lede={LEDE}><Notice loading shape="cards">Loading your log.</Notice></Screen>;
   if (r.live && failed) return <Screen title="Resumes" lede={LEDE}><Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} /></Screen>;
   // Nothing in this browser yet: the account may hold some, so wait for it before offering a first one.
-  if (r.live && !state.list.length && state.sync === 'loading') return <Screen title="Resumes" lede={LEDE}><Notice loading>Loading your resumes.</Notice></Screen>;
+  if (r.live && !state.list.length && state.sync === 'loading') return <Screen title="Resumes" lede={LEDE}><Notice loading shape="cards">Loading your resumes.</Notice></Screen>;
 
   // From one open resume to another the page stays, with the panel that was open.
   const open = (id: string) => { if (here) { store.open(id); router.setParams({ open: id }); } else { newPlace(); router.navigate({ pathname: '/resume', params: { open: id } }); } };

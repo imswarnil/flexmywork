@@ -82,21 +82,31 @@ self-host, paid hosted version.
 - The chat of public pages (`services/app/src/{siteask,sitechat,sitemedia}.mjs`, table `flexmywork-sitechat`): answers are quotes from the
   published page only; a stranger's message goes to a door the function can put into and never read. Published pictures are cleaned copies
   in a bucket of their own (`infra/create-site-media.sh`), never the private one.
+- Pay (`services/app/src/{pay,pay-text}.mjs`, app page `/pay`, `apps/app/src/data/pay{,-math}.ts`): the most private rows there are, for the person alone (`SECURITY.md`, "Pay"). What roles
+  are paid comes only from `packages/shared/pay-data.json`, made by `scripts/pay-data.mjs` from published sources; never write a figure by hand, estimate one or convert a currency.
 - Skills, strengths and Upskill (`services/app/src/{skills,upskill}.mjs`, `apps/app/src/data/{skill-groups,upskill}.ts`): strengths and what a person works on are private to them;
   they never go to a public page, a resume or the connector. Put a skill on Upskill with `useUpskill().save({ name, reasons })`.
+- Applying (`services/app/src/apply.mjs`, `apps/app/src/components/apply/`, the Chrome extension in `apps/extension/`; read `docs/applying.md`): the details are private to the person like
+  strengths. The extension fills in only on the job's own page and never presses a button of it; private questions (`SENSITIVE`) are never kept or filled. We never send an application.
 - Pictures of companies come only from the company's own site (`services/app/src/favicon.mjs`); no icon service is asked, and SVG is never taken. Show them with `components/marks.tsx`.
 - `selfhost/` runs the app without AWS: the same `makeHandler` over SQLite, its own sign-in (read `docs/self-hosting.md`). `EXPO_PUBLIC_EDITION=self` hides what only we host.
   A new expression in a DynamoDB call must work there too: CI runs the app API's tests on it.
-- Ask your log (`/ask`, `services/app/src/{chats,recall,ask-words}.mjs`, read `docs/ask.md`): saved chats are the one thing a plan's limit may delete. The seam for retrieval
+- Ask your log (`/ask`, `services/app/src/{chats,recall,ask-words}.mjs`, read `docs/ask.md`): saved chats, and practice interviews with them, are the one thing a plan's limit may delete. The seam for retrieval
   and a model is `recall.mjs`; whatever leaves us goes through its `outbound`.
+- Prepare (`apps/app/src/app/prepare.tsx`, `components/prepare/`): opens on the next interview with one thing to do (`data/prepare-next.ts`). Practice interview (`/interview`,
+  `services/app/src/interview.mjs`, rules in `interview-words.mjs`): Flexa asks, fixed rules count, never a score or a model. Text only, private always: keep `INTERVIEW#` out of `mcp/gate.mjs`. Questions are read aloud only
+  with a voice on the device (`lib/voice.ts`). They go after a while like chats do.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
 - Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind
   `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Three plans: Free, Plus, Pro (kept as `free`, `plus`, `premium`). Prices and the shown limits: `packages/shared/pricing.json`.
   Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Plus or Pro used in full, future credits included, would leave less than 75% of its price.
   Never put reading, editing, exporting or deleting a
   person's own things behind a plan, and never give Pro from a return address. Tests: `pnpm --filter @flexmywork/billing-api test`.
-- The project board (`flexmywork.com/projects`, app page `/boost`, console section Projects) and paid boosts: read `docs/payments.md`, "Boosts", and `SECURITY.md`, "The project board". Only the console puts a card up, only billing
+- The project board (`flexmywork.com/leaderboard`, app page `/boost`, console section Projects) and paid boosts: read `docs/payments.md`, "Boosts", and `SECURITY.md`, "The project board". Only the console puts a card up, only billing
   writes a boost. Rules: `services/app/src/boost-rules.mjs`, shown from `packages/shared/boost.json`. Never invent an entry, choose the promoted project by who is looking, or let a boost touch a plan.
+- A project has a problem, what changed and up to 6 results in figures (`services/app/src/results.mjs`), features with pictures, and a private plan, a board from Idea to Done
+  (`services/app/src/project-plan.mjs`, `apps/app/src/components/projects/plan/`). Never fill in a result for a person: point at their own entries that hold a figure. Project ideas are
+  fixed rules (`project-ideas.mjs`), and the page says so; a model would go in `choose` in `ideas.mjs`. Industries, one list: `services/app/src/industries.mjs`.
 - Skills: `apps/app/src/data/skill-list.{ts,json}` and the logos in `apps/app/public/skills` are made by `scripts/skill-icons.mjs` (Devicon, Simple Icons); do not edit the
   JSON by hand. A skill being learned has no level, on the server too. Any list to pick from: `Select` in `apps/app/src/components/picker.tsx`.
 - Files (`services/app/src/{files,bucket,sign}.mjs`): each person's pictures and documents sit in their own folder,
@@ -111,6 +121,10 @@ self-host, paid hosted version.
   which signs people in to the app only. Also personal API keys, developer apps (client id and secret) and REST at `/api/v1` (`rest.mjs`, the same tools under plain
   addresses). For builders: `docs/integrations.md`. Switched on by `infra/create-oauth.sh`; off without `OAUTH_SECRET`. A token names its person and is checked in that person's
   own rows, hashes only. Never send anyone to a return address that was not checked by `clientFor`, and never log a token.
+- What the app read is kept in memory (`apps/app/src/lib/reads.ts`): shown at once, read again behind when it is older than 90 seconds, forgotten when something that touches it is saved. A new write needs its line in
+  `TOUCHES`, or it clears everything; an answer with addresses that run out belongs in `SHORT`, one that must be fresh in `NEVER`. While a page waits it shows its own shape: `<Notice loading shape="rows">` (`components/skeleton.tsx`).
+- Number 1 on the leaderboard is shown by `Promoted.astro` (homepage, blog) and `PromotedCard` (Home and Projects in the app). Dodo's test products, webhook and settings: `scripts/setup-dodo.sh`.
+- Pages of the app and the console say `noindex` themselves, so their robots.txt lets a crawler read them. `app.flexmywork.com/llms.txt` (`apps/app/public/llms.txt`) says how an assistant connects: change it with the connector.
 - The app has guest mode ("Explore as a guest"): the made-up person, nothing sent or saved. App analytics
   (`apps/app/src/lib/analytics.ts`) send event names only and follow the same consent rule as the site.
 - The console also lists sign-in accounts (invite, disable, remove; never yourself or an owner), app usage, and has

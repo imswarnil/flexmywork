@@ -25,7 +25,7 @@ export default function Upskill() {
   return (
     <Screen title="Upskill" lede="What you are learning, why it matters, and what comes next." action={add(tab === 'Certificates' ? 'certificate' : 'skill', tab === 'Certificates' ? 'Add a certificate' : 'Add')}>
       <Segmented options={TABS} value={tab} onChange={setTab} icons={narrow ? undefined : { Overview: 'home', 'In progress': 'play', Certificates: 'award', Done: 'check-circle' }} />
-      {list.loading ? <Notice loading>Loading your list.</Notice> : list.failed ? <Notice error={list.failed} onRetry={list.reload} />
+      {list.loading ? <Notice loading shape="cards">Loading your list.</Notice> : list.failed ? <Notice error={list.failed} onRetry={list.reload} />
         : tab === 'Overview' ? <Overview list={list} onOpen={setOpen} onAdd={() => setAdding('skill')} go={setTab} />
         : tab === 'In progress' ? (of('doing').length + of('planned').length === 0
           ? <Notice flexa="idle" title="Nothing here yet" action={add('skill', 'Add one')}>Add a skill or a certificate, or pick one of the suggestions in Overview.</Notice>

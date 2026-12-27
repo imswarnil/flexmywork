@@ -22,7 +22,7 @@ import { STATUS } from './status';
 
 const FitPill = ({ fit }: { fit?: JobFit }) => (fit?.percent == null ? null : <Pill dot={fit.percent >= 70 ? Brand.teal : Brand.sun}>{fit.have.length} of {fit.have.length + fit.missing.length} skills</Pill>);
 
-export function JobPanel({ job, fit, icon, onChange, onRemoved, onClose }: { job: Job; fit?: JobFit; icon?: string; onChange: (job: Job) => void; onRemoved: () => void; onClose: () => void }) {
+export function JobPanel({ job, fit, icon, onApply, onChange, onRemoved, onClose }: { job: Job; fit?: JobFit; icon?: string; onApply: () => void; onChange: (job: Job) => void; onRemoved: () => void; onClose: () => void }) {
   const jobs = useJobs(), router = useRouter();
   const full = useLoad(() => (job.hasText ? jobs.one(job.id) : Promise.resolve(job)), `${job.id} ${job.hasText}`);
   const [notes, setNotes] = useState(job.notes);
@@ -35,7 +35,8 @@ export function JobPanel({ job, fit, icon, onChange, onRemoved, onClose }: { job
       <View style={styles.panel}>
         <Row gap={Spacing.three}><CompanyMark name={job.company || job.title} icon={icon} size={40} /><View style={styles.words}><T bold>{job.company || 'No company'}</T><T size="sm" tone="soft">{[job.place, `saved ${new Date(job.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}</T></View>{job.url !== '' && <Outside href={job.url}>Open the posting</Outside>}</Row>
         <Choice label="Where it stands" options={JOB_STATUS} names={(s) => STATUS[s].label} value={job.status} onChange={(status) => { if (status && status !== job.status) save({ status }).then((ok) => { if (ok) track('job_status_changed', { status }); }); }} />
-        <Row><Button icon="mic" onPress={() => go(() => router.navigate({ pathname: '/prepare', params: { job: job.id } }))}>Prepare for it</Button><Button quiet icon="file-text" onPress={() => go(() => router.navigate({ pathname: '/resume', params: { job: job.id } }))}>Resume for it</Button></Row>
+        {!!job.appliedAt && <T size="sm" tone="soft">You applied on {new Date(job.appliedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.</T>}
+        <Row>{job.status === 'saved' && <Button icon="send" onPress={() => go(onApply)}>Apply</Button>}<Button quiet={job.status === 'saved'} icon="mic" onPress={() => go(() => router.navigate({ pathname: '/prepare', params: { job: job.id } }))}>Prepare for it</Button><Button quiet icon="file-text" onPress={() => go(() => router.navigate({ pathname: '/resume', params: { job: job.id } }))}>Resume for it</Button>{job.status === 'offer' && <Button quiet icon="credit-card" onPress={() => go(() => router.navigate({ pathname: '/pay', params: { view: 'next-package' } }))}>Compare the offer</Button>}</Row>
         {fit && <JobSkills have={fit.have} missing={fit.missing} most={12} reason={{ kind: 'job', id: job.id, label: [job.title, job.company].filter(Boolean).join(', ') }} />}
         <Field label="Your notes" tall value={notes} onChangeText={setNotes} maxLength={2000} placeholder="Who you spoke to, what to ask, when to follow up" />
         {notes.trim() !== job.notes && <Row><Button quiet icon="check" onPress={() => save({ notes: notes.trim() })}>Save notes</Button></Row>}
@@ -48,7 +49,7 @@ export function JobPanel({ job, fit, icon, onChange, onRemoved, onClose }: { job
   );
 }
 
-function JobCard({ job, fit, icon, onOpen, onMove }: { job: Job; fit?: JobFit; icon?: string; onOpen: () => void; onMove: (s: JobStatus) => void }) {
+function JobCard({ job, fit, icon, onOpen, onApply, onMove }: { job: Job; fit?: JobFit; icon?: string; onOpen: () => void; onApply: () => void; onMove: (s: JobStatus) => void }) {
   return (
     <Card style={styles.card}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${job.title}${job.company ? ` at ${job.company}` : ''}`} style={styles.cardIn}>
@@ -59,12 +60,13 @@ function JobCard({ job, fit, icon, onOpen, onMove }: { job: Job; fit?: JobFit; i
         <FitPill fit={fit} />
         <Drop bare label={<View style={styles.dots}><Icon name="more-horizontal" size={18} tone="soft" /></View>} hint={`Move ${job.title}`} width={190} menu={(close) => JOB_STATUS.map((s) => <MenuItem key={s} selected={s === job.status} onPress={() => { close(); onMove(s); }}>{STATUS[s].label}</MenuItem>)} />
       </Row>
+      {job.status === 'saved' && <Row><Button quiet icon="send" label={`Apply for ${job.title}`} onPress={onApply}>Apply</Button></Row>}
     </Card>
   );
 }
 
-export function Applications({ jobs, fits, icons, open, setOpen, onChange, onRemoved, onAdd }: {
-  jobs: Job[]; fits: JobFit[]; icons: Record<string, string>; open: string; setOpen: (id: string) => void; onChange: (job: Job) => void; onRemoved: (id: string) => void; onAdd: () => void;
+export function Applications({ jobs, fits, icons, open, setOpen, onApply, onDetails, onChange, onRemoved, onAdd }: {
+  jobs: Job[]; fits: JobFit[]; icons: Record<string, string>; open: string; setOpen: (id: string) => void; onChange: (job: Job) => void; onRemoved: (id: string) => void; onAdd: () => void; onApply: (id: string) => void; onDetails: () => void;
 }) {
   const theme = useTheme(), api = useJobs(), wide = useWide(1180);
   const [at, setAt] = useState<JobStatus>('saved');
@@ -72,10 +74,11 @@ export function Applications({ jobs, fits, icons, open, setOpen, onChange, onRem
   const move = async (job: Job, status: JobStatus) => { setProblem(null); try { onChange(await api.save({ id: job.id, status })); track('job_status_changed', { status }); } catch (e) { setProblem(lineOf(e)); } };
   const one = jobs.find((j) => j.id === open), iconOf = (j: Job) => icons[j.company.toLowerCase()];
   const of = (s: JobStatus) => jobs.filter((j) => j.status === s);
-  const card = (j: Job) => <JobCard key={j.id} job={j} fit={fits.find((f) => f.id === j.id)} icon={iconOf(j)} onOpen={() => setOpen(j.id)} onMove={(s) => move(j, s)} />;
+  const card = (j: Job) => <JobCard key={j.id} job={j} fit={fits.find((f) => f.id === j.id)} icon={iconOf(j)} onOpen={() => setOpen(j.id)} onApply={() => onApply(j.id)} onMove={(s) => move(j, s)} />;
   if (!jobs.length) return <Notice icon="bookmark" title="No jobs saved yet." action={<Button icon="link" onPress={onAdd}>Add a job by link</Button>}>Save an opening, or paste the link of a job you found. Then follow it from saved to offer here.</Notice>;
   return (
     <>
+      <Row>{of('saved').length > 0 && <Button icon="send" onPress={() => onApply(of('saved')[0].id)}>{of('saved').length === 1 ? 'Apply to your saved job' : `Apply to your ${of('saved').length} saved jobs`}</Button>}<Button quiet icon="user" onPress={onDetails}>Application details</Button></Row>
       {problem && <Warn>{problem}</Warn>}
       {wide ? (
         <View style={styles.board}>
@@ -91,7 +94,7 @@ export function Applications({ jobs, fits, icons, open, setOpen, onChange, onRem
         {of(at).map(card)}
         {!of(at).length && <T size="sm" tone="soft">Nothing here.</T>}
       </>}
-      {one && <JobPanel key={one.id} job={one} fit={fits.find((f) => f.id === one.id)} icon={iconOf(one)} onClose={() => setOpen('')} onChange={onChange} onRemoved={() => { setOpen(''); onRemoved(one.id); }} />}
+      {one && <JobPanel key={one.id} job={one} fit={fits.find((f) => f.id === one.id)} icon={iconOf(one)} onClose={() => setOpen('')} onApply={() => onApply(one.id)} onChange={onChange} onRemoved={() => { setOpen(''); onRemoved(one.id); }} />}
     </>
   );
 }

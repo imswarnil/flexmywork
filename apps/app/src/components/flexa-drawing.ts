@@ -22,4 +22,4 @@ export const FLEXA_SVG = `
     <g class="f-m f-grin"><path d="M51 65h18a9 9 0 0 1-18 0z" fill="${C.ink}"/><path d="M55 71q5-3.5 10 0-5 4-10 0z" fill="#ff8a8a"/></g>
     </g>
   </g>`;
-export type FlexaMood = 'idle' | 'happy' | 'joy' | 'shy' | 'dance';
+export type FlexaMood = 'idle' | 'happy' | 'joy' | 'shy' | 'dance' | 'talk' | 'listen';

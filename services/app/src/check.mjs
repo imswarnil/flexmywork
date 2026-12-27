@@ -7,6 +7,7 @@ import { HANDLE, FILE_KINDS } from "./scope.mjs";
 import { RESERVED } from "./names.mjs";
 import { USES } from "./siteask.mjs";
 import { MARKS } from "./boost-rules.mjs";
+import { KINDS as INTERVIEWS, LENGTHS } from "./interview-words.mjs";
 import { THEMES, SITE_ACCENTS, SITE_ORDER, checkDesign } from "./sitefile.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
@@ -179,6 +180,7 @@ export function profileFields(body) {
   if (body.targetRole !== undefined) out.targetRole = oneLine(body.targetRole, LIMITS.targetRole, "The role you want");
   if (body.about !== undefined) out.about = block(body.about, LIMITS.about, "The about text");
   if (body.links !== undefined) out.links = links(body.links, LIMITS.profileLinks);
+  if (body.industries !== undefined) out.industries = list(body.industries, LIMITS.profileIndustries, LIMITS.industry, "Industries");
   if (body.education !== undefined) out.education = education(body.education);
   if (body.languages !== undefined) out.languages = list(body.languages, LIMITS.languages, LIMITS.language, "Languages");
   if (body.certificates !== undefined) out.certificates = list(body.certificates, LIMITS.certificates, LIMITS.certificate, "Certificates");
@@ -226,6 +228,72 @@ function labelled(v) {
   return out;
 }
 const NO_PICTURE = "That picture is no longer here.";
+/** A project's features: each a line, or a line with one of the project's pictures and the card of its plan it came from. A plain line says nothing about a picture, so work.mjs keeps the one it had. */
+function featuresOf(v) {
+  if (!Array.isArray(v)) throw new Refused("Features must be a list.");
+  const out = [];
+  for (const raw of v) {
+    const one = { text: oneLine(obj(raw) ? raw.text : raw, LIMITS.projectFeature, "One of the features") };
+    if (obj(raw)) { one.fileId = id(raw.fileId ?? "", NO_PICTURE); one.taskId = id(raw.taskId ?? "", "That card is no longer here."); }
+    if (one.text && !out.some((o) => o.text.toLowerCase() === one.text.toLowerCase())) out.push(one);
+  }
+  if (out.length > LIMITS.projectFeatures) throw new Refused(`Features: up to ${LIMITS.projectFeatures}.`);
+  return out;
+}
+/** What it changed, in figures: a label with a before and an after, or with one value. `entryId` is the entry that shows it, theirs only. */
+function resultsOf(v) {
+  if (!Array.isArray(v) || v.length > LIMITS.projectResults || !v.every(obj)) throw new Refused(`Results: a list of up to ${LIMITS.projectResults}.`);
+  return v.map((r) => {
+    const said = (k, max, what) => oneLine(r[k] ?? "", max, what);
+    const one = { label: said("label", LIMITS.resultLabel, "What was measured"), value: said("value", LIMITS.resultFigure, "A figure"), before: said("before", LIMITS.resultFigure, "The figure before"),
+      after: said("after", LIMITS.resultFigure, "The figure after"), how: said("how", LIMITS.resultHow, "How it was measured"), entryId: id(r.entryId ?? "", "That entry is no longer here.") };
+    if (!one.label) throw new Refused("A result needs a few words that say what was measured.");
+    if (!one.value && !one.after) throw new Refused("A result needs a figure: one value, or a before and an after.");
+    if (one.value && (one.before || one.after)) throw new Refused("A result is one value, or a before and an after, not both.");
+    return Object.fromEntries(Object.entries(one).filter(([, x]) => x));
+  });
+}
+export const TASK_COLUMNS = ["idea", "planned", "building", "done"];
+export const TASK_SIZES = ["small", "medium", "large"];
+/** One card of a project's plan (project-plan.mjs). */
+export function taskFields(body, { create }) {
+  const out = {};
+  if (body.title !== undefined || create) {
+    out.title = oneLine(body.title ?? "", LIMITS.taskTitle, "The title");
+    if (!out.title) throw new Refused("A card needs a title.");
+  }
+  if (body.problem !== undefined) out.problem = oneLine(body.problem, LIMITS.taskProblem, "The problem");
+  if (body.note !== undefined) out.note = block(body.note, LIMITS.taskNote, "The note");
+  if (body.column !== undefined || create) {
+    out.column = body.column ?? "idea";
+    if (!TASK_COLUMNS.includes(out.column)) throw new Refused("Unknown column.");
+  }
+  if (body.order !== undefined) {
+    if (typeof body.order !== "number" || !Number.isFinite(body.order) || Math.abs(body.order) > 1e9) throw new Refused("Invalid request.", 400);
+    out.order = body.order;
+  }
+  if (body.size !== undefined) {
+    if (body.size !== "" && !TASK_SIZES.includes(body.size)) throw new Refused("Unknown size.");
+    out.size = body.size;
+  }
+  if (body.due !== undefined) out.due = ahead(body.due, "The due day");
+  if (body.pictures !== undefined) out.pictures = pictures(body.pictures, LIMITS.taskPictures);
+  if (body.entryIds !== undefined) {
+    if (!Array.isArray(body.entryIds) || body.entryIds.length > LIMITS.taskEntries || body.entryIds.some((e) => typeof e !== "string" || !ID.test(e))) throw new Refused(`Entries: a list of up to ${LIMITS.taskEntries}.`);
+    out.entryIds = [...new Set(body.entryIds)];
+  }
+  return guard(create ? out : some(out));
+}
+/** Pictures as file ids with captions, each once. */
+function pictures(v, max) {
+  if (!Array.isArray(v) || v.length > max) throw new Refused(`Pictures: a list of up to ${max}.`);
+  const out = [];
+  for (const raw of v) {
+    if (!obj(raw) || typeof raw.fileId !== "string" || !ID.test(raw.fileId)) throw new Refused(NO_PICTURE);
+    if (!out.some((i) => i.fileId === raw.fileId)) out.push({ fileId: raw.fileId, caption: oneLine(raw.caption ?? "", LIMITS.projectCaption, "A caption") });
+  }
+  return out;
+}
 export function projectFields(body, { create }) {
   const out = {};
   if (body.name !== undefined || create) {
@@ -253,7 +321,9 @@ export function projectFields(body, { create }) {
     out.kind = body.kind;
   }
   if (body.problem !== undefined) out.problem = block(body.problem, LIMITS.projectStory, "The problem");
-  if (body.features !== undefined) out.features = list(body.features, LIMITS.projectFeatures, LIMITS.projectFeature, "Features");
+  if (body.features !== undefined) { out.featureList = featuresOf(body.features); out.features = out.featureList.map((f) => f.text); }   // `features` stays the plain lines, for everything that read it before
+  if (body.industry !== undefined) out.industry = oneLine(body.industry, LIMITS.industry, "The industry");
+  if (body.results !== undefined) out.results = resultsOf(body.results);
   if (body.learned !== undefined) out.learned = block(body.learned, LIMITS.projectStory, "What you learned");
   if (body.icon !== undefined) {
     if (typeof body.icon !== "string" || (body.icon !== "" && !ICON.test(body.icon))) throw new Refused("An icon is a short lower-case name.");
@@ -264,14 +334,7 @@ export function projectFields(body, { create }) {
     else if (!Number.isInteger(body.teamSize) || body.teamSize < 1 || body.teamSize > LIMITS.projectTeam) throw new Refused(`The team size is a whole number from 1 to ${LIMITS.projectTeam}.`);
     else out.teamSize = body.teamSize;
   }
-  if (body.images !== undefined) {
-    if (!Array.isArray(body.images) || body.images.length > LIMITS.projectImages) throw new Refused(`Pictures: a list of up to ${LIMITS.projectImages}.`);
-    out.images = [];
-    for (const raw of body.images) {
-      if (!obj(raw) || typeof raw.fileId !== "string" || !ID.test(raw.fileId)) throw new Refused(NO_PICTURE);
-      if (!out.images.some((i) => i.fileId === raw.fileId)) out.images.push({ fileId: raw.fileId, caption: oneLine(raw.caption ?? "", LIMITS.projectCaption, "A caption") });
-    }
-  }
+  if (body.images !== undefined) out.images = pictures(body.images, LIMITS.projectImages);
   if (body.cover !== undefined) out.cover = id(body.cover, NO_PICTURE);
   if (body.iconImage !== undefined) out.iconImage = id(body.iconImage, NO_PICTURE);
   return guard(create ? out : some(out));
@@ -327,6 +390,7 @@ export function jobFields(body, { create }) {
     if (!STATUSES.includes(body.status)) throw new Refused("Unknown status.");
     out.status = body.status;
   }
+  if (body.resumeId !== undefined) out.resumeId = id(body.resumeId, "That resume is no longer here.");
   return guard(create ? out : some(out));
 }
 
@@ -562,7 +626,8 @@ export function watchFields(body, { create }) {
 
 // ---- Interview preparation: the person's own notes ----
 export const CHECKS = ["gaps", "stories", "company", "questions", "link", "notes"];
-const THEME = /^(?:general|skill:[0-9a-f]{16}|duty:[0-9a-f]{12})$/;
+// a note belongs to a theme of the posting, to one of the questions every interview has (prepare-words.mjs), or to the job itself
+const THEME = /^(?:general|ask|after|about:(?:self|why|wrong|leave)|skill:[0-9a-f]{16}|duty:[0-9a-f]{12})$/;
 export function prepFields(body) {
   if (typeof body.jobId !== "string" || !ID.test(body.jobId)) throw new Refused("That job is no longer here.", 400);
   if (body.check !== undefined) {
@@ -671,6 +736,20 @@ export const SITUATIONS = ["first-job", "service-to-product", "laid-off", "grow"
 /** What a step can be measured by, from the person's own rows, so that nobody has to tick it. */
 export const MEASURES = ["entries", "numbers", "skill", "role", "resume", "resume-for-job", "follow", "saved", "applied", "interview", "ready", "projects", "strengths", "site", "learn-done"];
 const STEP_ID = /^[0-9a-f]{12}$/;
+/** A practice interview: the job, the resume ("" for none), what it asks about and how much. */
+export function interviewFields(body) {
+  if (typeof body.jobId !== "string" || !ID.test(body.jobId)) throw new Refused("That job is no longer here.", 400);
+  const kind = body.kind ?? "mixed", count = body.count ?? LENGTHS[0];
+  if (!INTERVIEWS.includes(kind) || !LENGTHS.includes(count)) throw new Refused("Pick one of the kinds and lengths shown.", 400);
+  return { jobId: body.jobId, resumeId: body.resumeId === undefined ? undefined : id(body.resumeId, "That resume is no longer here."), kind, count };
+}
+/** What was said to one question: `text`, or `more` for the one asked after it. Empty means they passed. */
+export function saidFields(body) {
+  if (typeof body.id !== "string" || !ID.test(body.id) || typeof body.question !== "string" || !/^q\d{1,2}$/.test(body.question)) throw new Refused("That practice interview is no longer here.", 400);
+  const part = body.more === undefined ? "text" : "more";
+  return guard({ id: body.id, question: body.question, [part]: block(body[part] ?? "", LIMITS.interviewAnswer, "An answer") });
+}
+
 export function goalFields(body, { create }) {
   const out = {};
   if (body.title !== undefined || create) {
@@ -719,6 +798,94 @@ export function goalFields(body, { create }) {
 export function goalStepFields(body) {
   if (typeof body.id !== "string" || !ID.test(body.id) || typeof body.stepId !== "string" || !STEP_ID.test(body.stepId)) throw new Refused("That step is no longer here.", 400);
   return { id: body.id, stepId: body.stepId, done: yesNo(body.done, "Done") };
+}
+
+// ---- Application details (apply.mjs) ----
+// Questions nobody has to answer to be considered, and numbers that open a bank account. Never kept, never filled.
+// The extension has the same line (apps/extension/match.js), and a test keeps the two alike.
+export const SENSITIVE = /\b(gender|sex|sexual|pronouns?|transgender|lgbt\w*|race|racial|ethnic\w*|hispanic|latin[oax]|caste|religio\w*|disab\w*|veterans?|marital|pregnan\w*|health|medical|criminal|convict\w*|felony|arrest\w*|date of birth|birth ?date|dob|age|social security|ssn|passport|aadhaa?r|pan (card|number)|national id\w*|tax id\w*|driver'?s? licen[cs]e|bank|iban|card number|password|passcode)\b/i;
+const APPLY_LENGTH = { firstName: 80, lastName: 80, email: 160, phone: 40, city: 80, country: 80, linkedin: 300, github: 300, website: 300, notice: 80, payNow: 80, payWanted: 80, permission: 200, relocate: 120 };
+const APPLY_WORDS = { firstName: "The first name", lastName: "The last name", email: "The email", phone: "The phone number", city: "The city", country: "The country", linkedin: "The LinkedIn address", github: "The GitHub address",
+  website: "The website", notice: "The notice period", payNow: "The pay now", payWanted: "The pay you want", permission: "The permission to work", relocate: "The line about moving" };
+export function applyFields(body) {
+  const out = {};
+  for (const [k, max] of Object.entries(APPLY_LENGTH)) if (body[k] !== undefined) out[k] = oneLine(body[k], max, APPLY_WORDS[k]);
+  if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) throw new Refused("That does not look like an email address.");
+  if (out.phone && !/^[+()\d][\d\s().-]{5,}$/.test(out.phone)) throw new Refused("A phone number is digits, with a + and the country first if you like.");
+  for (const k of ["linkedin", "github", "website"]) if (out[k]) {
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(out[k])) out[k] = `https://${out[k]}`;
+    if (!/^https?:\/\/[^\s/@]+\.[^\s]+$/i.test(out[k])) throw new Refused(`${APPLY_WORDS[k]} is a web address, like example.com.`);
+  }
+  if (body.answers !== undefined) {
+    if (!Array.isArray(body.answers) || body.answers.length > LIMITS.applyAnswers || !body.answers.every(obj)) throw new Refused(`Saved answers: up to ${LIMITS.applyAnswers}.`);
+    out.answers = body.answers.map((x) => ({ q: oneLine(x.q ?? "", LIMITS.applyQuestion, "A question"), a: block(x.a ?? "", LIMITS.applyAnswer, "An answer") })).filter((x) => x.q || x.a);
+    if (out.answers.some((x) => !x.q || !x.a)) throw new Refused("Each saved answer needs the question and the answer.");
+    if (out.answers.some((x) => SENSITIVE.test(x.q))) throw new Refused("We do not keep answers about who you are, your health, or id and bank numbers. Answer those on the form yourself, if you want to.");
+  }
+  return guard(some(out));
+}
+
+// ---- Pay (pay.mjs): read by the person alone ----
+const PAY_PARTS = { fixed: "The fixed pay", bonus: "The bonus", stock: "The shares", other: "The rest", joining: "The joining bonus", aim: "What you ask for", low: "What is enough", walk: "Where you walk away" };
+/** An amount, or null for none. Never a text: "12 lakh" is for the app to turn into a number. */
+const amountOf = (v, name) => {
+  if (v === null) return null;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > LIMITS.payMost) throw new Refused(`${PAY_PARTS[name]} is a number, without letters.`);
+  return Math.round(v * 100) / 100;
+};
+const oneOf = (v, list, words) => { if (!list.includes(v)) throw new Refused(words); return v; };
+const currencyOf = (v) => { if (typeof v !== "string" || !/^[A-Z]{3}$/.test(v)) throw new Refused("Pick a currency."); return v; };
+const countryOf = (v) => { if (typeof v !== "string" || !/^([A-Z]{2})?$/.test(v)) throw new Refused("Pick a country from the list."); return v; };
+const familyOf = (v) => { if (typeof v !== "string" || !/^[a-z0-9-]{0,40}$/.test(v)) throw new Refused("Pick a role from the list."); return v; };
+function where(body, out) {
+  if (body.role !== undefined) out.role = oneLine(body.role, 120, "The role");
+  if (body.country !== undefined) out.country = countryOf(body.country);
+  if (body.region !== undefined) out.region = oneLine(body.region, 80, "The region");
+  if (body.family !== undefined) out.family = familyOf(body.family);
+  if (body.years !== undefined) out.years = oneOf(body.years, ["", "0 to 2", "3 to 5", "6 to 10", "11 or more"], "Pick the years of work from the list.");
+}
+export function payFields(body, { create }) {
+  const out = {};
+  if (body.since !== undefined || create) {
+    if (typeof body.since !== "string" || !realDay(body.since) || body.since < "1950") throw new Refused("Say from which day, like 2026-04-01.");
+    out.since = body.since;
+  }
+  where(body, out);
+  if (body.company !== undefined) out.company = oneLine(body.company, LIMITS.companyName ?? 120, "The company");
+  if (body.city !== undefined) out.city = oneLine(body.city, 80, "The city");
+  if (body.currency !== undefined || create) out.currency = currencyOf(body.currency);
+  if (body.per !== undefined || create) out.per = oneOf(body.per, ["year", "month"], "The fixed pay is by the year or by the month.");
+  for (const k of ["fixed", "bonus", "stock", "other"]) if (body[k] !== undefined) out[k] = amountOf(body[k], k) ?? "";
+  if (create && !(out.fixed > 0)) throw new Refused("Write the fixed pay first.");
+  if (!create && out.fixed === "") throw new Refused("Write the fixed pay first.");
+  if (body.note !== undefined) out.note = block(body.note, LIMITS.payNote, "The note");
+  return guard(create ? out : some(out));
+}
+export function payNextFields(body) {
+  const out = {};
+  where(body, out);
+  if (body.currency !== undefined) out.currency = body.currency === "" ? "" : currencyOf(body.currency);
+  for (const k of ["aim", "low", "walk"]) if (body[k] !== undefined) out[k] = amountOf(body[k], k);
+  if (body.found !== undefined) {
+    if (!Array.isArray(body.found) || body.found.length > LIMITS.payFound || !body.found.every(obj)) throw new Refused(`Figures you found: up to ${LIMITS.payFound}.`);
+    out.found = body.found.map((x) => {
+      const url = oneLine(x.url ?? "", 500, "The link"), one = { label: oneLine(x.label ?? "", 120, "What the figure is"), url, currency: currencyOf(x.currency), per: oneOf(x.per, ["year", "month", "hour"], "A figure is by the year, the month or the hour."), low: amountOf(x.low, "low"), high: amountOf(x.high ?? x.low, "aim") };
+      if (!one.label || !(one.low > 0) || one.high < one.low) throw new Refused("A figure needs a name, and a lower amount that is not above the higher one.");
+      if (!/^https:\/\/[^\s/@]+\.[^\s]+$/i.test(url)) throw new Refused("Say where the figure is from, with a link that starts with https.");
+      return one;
+    });
+  }
+  return guard(some(out));
+}
+export function payOfferFields(body) {
+  if (typeof body.jobId !== "string" || !ID.test(body.jobId)) throw new Refused("That job is no longer here.", 400);
+  if (body.remove === true) return { jobId: body.jobId, remove: true };
+  const out = { jobId: body.jobId, currency: currencyOf(body.currency), per: oneOf(body.per, ["year", "month"], "The fixed pay is by the year or by the month.") };
+  for (const k of ["fixed", "bonus", "stock", "other", "joining"]) { const n = amountOf(body[k] ?? null, k); if (n !== null) out[k] = n; }
+  if (!(out.fixed > 0)) throw new Refused("Write the fixed pay of the offer first.");
+  if (body.answerBy) { if (typeof body.answerBy !== "string" || !realDay(body.answerBy)) throw new Refused("The day to answer by is a day, like 2027-02-10."); out.answerBy = body.answerBy; }
+  if (body.note) out.note = block(body.note, LIMITS.payNote, "The note");
+  return guard(out);
 }
 
 // ---- Strengths, and what the person works on (skills.mjs): their own notes, read by nobody else ----

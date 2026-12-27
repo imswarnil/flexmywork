@@ -51,8 +51,10 @@ Routes at a glance:
 | Goals | `goals` | `goal`, `goal-step`, `goal-remove` |
 | Upskill | `upskill`, `upskill-ideas` | `upskill`, `upskill-remove` |
 | What the log says of each skill, strengths | `skill-evidence`, `strengths` | `skill-ignore`, `strength`, `strength-remove` |
+| Pay, the next package, offers, points for the talk | `pay`, `pay-points` | `pay`, `pay-remove`, `pay-next`, `pay-offer` |
 | Entries | `entries` | `entry`, `entry-remove`, `gifs` |
 | Work | `companies`, `projects`, `project`, `skills` | `company`, `company-icon`, `company-remove`, `project`, `project-remove`, `skill`, `skill-remove` |
+| The plan of a project, ideas for one | `tasks`, `project-ideas` | `task`, `task-remove`, `project-idea-hide`, `project-idea-start` |
 | Jobs | `jobs`, `job` | `job`, `job-remove`, `link` |
 | Resume | `resume` | `resume`, `resume-apply` |
 | Bringing in a resume | `imports` | `import-read`, `import-save`, `import-undo` |
@@ -79,7 +81,7 @@ function's setting `PLAN_LIMITS` is `on`; until then the fixed limits below hold
 
 When adding one more would pass the plan's limit: 422 with `code: "plan"`, `limit` (`resumes`, `imports`, `fileBytes`, `dreamRoles`,
 `pagesRead`, `siteQuestions`, `claudeCalls`, `chatMessages`), `plan`, `max` and `more` (what the larger plans have), beside the line to show. Only adding is refused: what is there can always be read,
-changed, exported and removed, and the work log has no limit from a plan. Chats with the log are the one exception: see `POST chat-ask`. `account-remove` answers 422 with `code: "subscription"` while a
+changed, exported and removed, and the work log has no limit from a plan. Chats with the log, and practice interviews, are the exception: see `POST chat-ask` and "Practice interviews". `account-remove` answers 422 with `code: "subscription"` while a
 subscription would go on charging. Buying and managing are the billing function's: `/api/billing/shop`, `checkout`, `check`, `change`, `stay`, `portal` (`services/billing/src/handler.mjs`).
 
 ## Limits (all in `src/limits.mjs`)
@@ -113,9 +115,13 @@ subscription would go on charging. Buying and managing are the billing function'
 | A signed address for a file | works for 5 minutes | ask for a new one |
 | Goals | 30, each with up to 20 steps | 422 |
 | Pictures on one project | 12 | 422 |
+| Results in figures on one project | 6 | 422 |
+| Cards in one project's plan / in all | 100 / 1000, each with up to 4 pictures and 10 entries | 422 |
+| Industries a person is interested in | 5 | 422 |
 | Company icons read from their sites, a day | 40, each up to 24 KB, about 6 seconds in all | 429 when asked for; past it a save goes through without an icon |
 | Upskill items | 60, each with up to 40 steps, 80 topics, 200 lines of practice and 20 reasons | 422 |
 | Strengths and things to work on | 40 | 422 |
+| Pay, and figures the person found | 40, 10 | 422 |
 
 Days are UTC. Counters are rows in the person's own space that delete themselves. A call that is refused is
 not counted, except a GIF search that GIPHY itself failed.
@@ -136,7 +142,7 @@ Opening the app also brings the person's row in the master table up to date (`se
 most once an hour, when the token's email is verified. A failure there never changes this answer.
 
 ### `POST me`
-Body: any of `name` (80), `headline` (160), `place` (80), `about` (1000, new lines kept), `targetRole` (120),
+Body: any of `name` (80), `headline` (160), `place` (80), `about` (1000, new lines kept), `targetRole` (120), `industries` (up to 5 names, private to the person),
 `links` (up to 8, each up to 300), `languages` (up to 20, each up to 60), `certificates` (up to 40, each up to 200), `education` (up to 10 of `{ school (120), degree (160), start, end }`; `start`
 and `end` are `yyyy-mm`, `yyyy` or `""`; each needs a school or a degree; the list sent replaces the whole list).
 A field not sent is left alone; `""` or `[]` empties it.
@@ -147,12 +153,13 @@ Answer: `{ ok, name, headline, place, about, targetRole, links, education, avata
 Everything the person has, as one object. No vectors, no keys.
 ```json
 { "ok": true, "exportedAt": "2026-12-25T10:00:00.000Z",
-  "profile": { "name": "", "headline": "", "place": "", "about": "", "targetRole": "", "links": [], "education": [], "avatar": "" },
+  "profile": { "name": "", "headline": "", "place": "", "about": "", "targetRole": "", "industries": [], "links": [], "education": [], "avatar": "" },
   "entries": [Entry], "companies": [Company], "projects": [Project], "skills": [Skill],
   "jobs": [Job with text], "resume": { "name": "", "text": "", "savedAt": "" } | null,
   "folders": [Folder], "docs": [Doc], "site": Site, "watches": [Watch],
   "planDone": { "<step id>": "<time>" }, "prepare": [{ "jobId": "", "notes": {}, "checks": {} }],
   "support": [SupportMessage],
+  "projectPlans": [Task], "projectIdeas": { "hidden": [], "started": [] },
   "files": [File], "goals": [Goal], "claude": ClaudeSettings | null, "resumes": [Resume],
   "chats": [Chat with messages],
   "access": { "connections": [Connection], "keys": [Key], "apps": [App] },
@@ -296,6 +303,9 @@ Project {
   kind,                       // "" | "work" | "side" | "open-source" | "study" | "freelance"
   problem,                    // what was wrong before, several lines (1000)
   features: string[],         // what it has, up to 12, each one line (200)
+  featureList: { text, fileId, taskId }[],   // the same lines, each with one of `images` and the card of the plan it came from, or ""
+  results: { label, value, before, after, how, entryId }[],   // up to 6 figures the person wrote; `entryId`: their entry that shows it, or ""
+  industry,                   // its own, or "": then its company's counts
   learned,                    // what the person learned, several lines (1000)
   icon,                       // the name of one of the app's drawings (a slug), or ""
   iconImage,                  // a fileId from `images` used as its icon, or ""
@@ -319,7 +329,7 @@ A project saved before these fields existed reads the same, with the new ones em
 `name` (100, needed when new), `companyId` (one of the person's companies; `""` makes it a side project; an id
 that is not theirs: 422 `"That company is no longer here."`), `about` (500), `role`, `status`, `start`, `end`,
 `summary`, `highlights`, `outcome`, `teamSize` (`null` or `""` takes it off), `links`, `tech`, `images`, `cover`, `side`, `kind`, `problem`, `features`,
-`learned`, `icon`, `iconImage`.
+`learned`, `icon`, `iconImage`, `industry`, `results`.
 Answer `{ ok, project }`. Unknown `id`: 400 `"That project is no longer here."`.
 - `links` takes a list where each one is an address (as before) or `{ label, url }` (label up to 40). Up to 8.
 - `tech`: up to 20 names. A name already in the skills list is written as the list has it; a new one is added
@@ -327,6 +337,9 @@ Answer `{ ok, project }`. Unknown `id`: 400 `"That project is no longer here."`.
 - `images`: `[{ fileId, caption? }]` (caption up to 200). Every `fileId` must be a ready file of kind
   `project-image`. Sending the list replaces it: send it in the order to show. When `cover` is not in the new
   list it is cleared.
+- `features`: each a line of text (one that was there keeps its picture) or `{ text, fileId?, taskId? }`. `fileId` must be one of the project's `images`.
+- `results`: each needs a `label` (80) and a `value`, or an `after` with or without a `before` (40 each); `how` (200) says how it was measured.
+  An `entryId` that is not theirs is refused. The server never writes a result by itself.
 - `cover`: one of the project's `images`, or `""`. The same goes for `iconImage`, which is cleared when its picture goes.
 - `side: true` takes the project out of its company (the same as `companyId: ""`). `side: false` changes nothing.
 - 422 when the end is before the start.
@@ -337,7 +350,7 @@ Answer `{ ok, project }`. Unknown `id`: 400 `"That project is no longer here."`.
 { ok,
   project: Project & { images: { fileId, caption, url, name, type, size }[], coverUrl },
   company: Company | null,
-  entries: { count, firstDate, lastDate, latest: Entry[] (the newest 5) },
+  entries: { count, firstDate, lastDate, latest: Entry[] (the newest 5), figures: Entry[] (up to 5 that hold a figure) },
   expiresIn: 300 }
 ```
 `entries` are those filed under the project: `projectId` is this one, or (for older entries) no `projectId`
@@ -346,7 +359,21 @@ and a `project` name equal to this one's. A picture whose file is gone is left o
 ### `POST project-remove`
 `{ id }` → `{ ok: true }`. **No entry is deleted.** Entries that pointed at it keep their `projectId`, which now
 names nothing: show such an entry as having no project (look the id up in `projects`; not found means none).
-The free-text `project` on an entry is never touched.
+The free-text `project` on an entry is never touched. Its plan goes with it.
+
+### The plan: `GET tasks?projectId=<id>` → `{ ok, tasks: Task[], max }`
+```ts
+Task { id, projectId, title /* 200 */, problem /* 300 */, note /* 1000 */, column: "idea" | "planned" | "building" | "done",
+  order /* a number, smallest first */, size: "" | "small" | "medium" | "large", due /* a day or "" */,
+  pictures: { fileId, caption, url }[], entryIds: string[], doneAt, createdAt, updatedAt }
+```
+`POST task` `{ projectId, id?, ...what changes }` → `{ ok, task }`. `POST task-remove` `{ projectId, id }`. Private: a card is never on a public
+page, a resume or the connector. The app puts a finished one on the case study with `POST project` and `features`, when the person says so.
+
+### Ideas: `GET project-ideas` → `{ ok, ideas, basis: { entries, skills, jobs }, hidden }`
+Picked from a fixed list by rules (`src/project-ideas.mjs`): skills the log shows, skills saved jobs ask for, what is on Upskill, industries and the role
+wanted. Each idea has its reasons in `why`. **No model is asked.** `choose` in `src/ideas.mjs` is the one place to add one.
+`POST project-idea-hide` `{ id }` or `{ all: true }` (brings all back). `POST project-idea-start` `{ id }` → `{ ok, project, tasks }`.
 
 ### `GET skills` → `{ ok, skills: Skill[] }` (by name)
 ### `POST skill`
@@ -378,6 +405,19 @@ type Seen = { count: number; first: string; last: string; projects: { id: string
 ### `POST skill-ignore` `{ name, ignore: boolean }` → `{ ok, ignored: string[] }`
 Sets a suggestion aside so it is not made again, or takes it back.
 
+### Pay
+Rows `PAY#<id>`, `PAYNEXT` and `PAYJOB#<jobId>`. **Private always**, more than anything else: read only by these routes and by `GET export`. No public page,
+resume, chat, search, tool, model, log or analytics gets any of it (`test/pay.test.mjs`). An offer is a row of its own because tools can read jobs.
+- `GET pay` → `{ ok, pays, next, jobs, jobsRead }`. `jobs` are the saved jobs that state pay in their text (`stated: { currency, per, low, high, quote }`, read by the fixed
+  rules of `src/pay-text.mjs`; `currency` is `"$"` when the posting does not say whose dollar), hold an `offer`, or are at the stage `offer`.
+- `POST pay` makes `{ since, currency, per: "year" | "month", fixed, bonus?, stock?, other?, role?, company?, country?, region?, city?, family?, years?, note? }` or changes
+  `{ id, ...fields }`. `per` goes for `fixed` only; the rest is by the year. Amounts are numbers, `null` for none. `POST pay-remove` `{ id }`.
+- `POST pay-next` `{ role?, country?, region?, family?, years?, currency?, walk?, low?, aim?, found? }`: `walk <= low <= aim`. `found` is up to ten figures `{ label, url, currency, per, low, high }`.
+- `POST pay-offer` `{ jobId, currency, per, fixed, bonus?, stock?, other?, joining?, answerBy?, note? }`, or `{ jobId, remove: true }`. It goes with the job.
+- `GET pay-points` → `{ ok, since, entries, points: { kind, id, date, text, why }[] }`: the person's own words since the last change of pay, private entries left out.
+
+What a role is paid elsewhere is not asked here: the app carries `packages/shared/pay-data.json`, made by `scripts/pay-data.mjs`, and compares on the device.
+
 ### Strengths
 ```
 Strength { id, kind: "strength" | "work", title, text, doing, skills: string[], proof: { entryId, date, text }[], createdAt, updatedAt }
@@ -399,6 +439,7 @@ confidential company, and the names of its projects, are replaced (by the alias,
 ```ts
 type Job = { id: string; title: string; company: string; place: string; url: string; requirements: string[];
   status: "saved" | "applied" | "interview" | "offer" | "closed"; notes: string;
+  resumeId: string /* one of their resumes, "" for none */; appliedAt: string /* noted here when it moves to applied; back to saved takes it off. Never taken from a caller */;
   text?: string /* only from GET job and POST job */; hasText: boolean; createdAt: string; updatedAt: string };
 ```
 
@@ -430,11 +471,20 @@ themselves with scripts (some job boards) come back nearly empty: let the person
 ### `POST job`
 No `id`: new (`title` needed). `title` (160), `company` (120), `place` (120), `url` (300, `https://` or
 `http://`), `text` (up to 12 000, the same as `link` gives), `requirements` (up to 40 lines, each up to 300), `status` (default
-`saved`), `notes` (2000). Answer `{ ok, job }`. Unknown `id`: 400 `"That job is no longer here."`.
+`saved`), `notes` (2000), `resumeId` (one of their resumes; `""` takes it off; one that is not there: 422). Answer `{ ok, job }`. Unknown `id`: 400 `"That job is no longer here."`.
 ### `POST job-remove`
 `{ id }` → `{ ok: true }`. The notes made to prepare for it (`prepare-note`) go with it.
 
 ---
+
+### Application details
+What a person types again on every application form: one row, `APPLY`. **Private always**, like strengths: no public page, resume or tool of the
+connector reads it. It is in the export and goes with the account. Nothing here sends an application (`docs/applying.md`).
+
+- `GET apply` → `{ ok, apply: Apply | null }`; null until something was saved.
+- `POST apply` any of `firstName`, `lastName`, `email`, `phone`, `city`, `country`, `linkedin`, `github`, `website`, `notice`, `payNow`, `payWanted`,
+  `permission` (to work), `relocate`, and `answers: { q (300), a (2000) }[]` (30, replaces the list). `""` takes a field off. → `{ ok, apply }`.
+  A question about gender, race, health, a criminal record, age, or an id or bank number is 422 and never kept.
 
 ## Resume
 
@@ -533,7 +583,7 @@ Twice is fine. An undone import is not made again by a late repeat: read the res
 score), and `"words"` when it was words only: Bedrock is off or failed, the person's daily embeddings ran out,
 or `q` is empty. Private entries, and entries whose company is confidential, have no embedding and are found by
 words only. A vector is never in any answer.
-It looks through the newest 3000 entries. 200 searches a person a day, then 429.
+It looks through the newest 3000 entries. 60 searches a person a day, then 429.
 
 ### `POST reindex`
 `{}` → `{ ok, filled, cleared, left }`. Fills up to 25 entries (or as many as fit in 8 seconds) that have no embedding yet (saved while Bedrock
@@ -844,6 +894,9 @@ type Prepare = {
   gaps: string[];                      // the ids of themes with no evidence
   checklist: { id: string; text: string; done: boolean }[];
   note: string;                        // the person's general note for this job
+  common: { id: string; question: string; note: string; ready: boolean }[];   // four questions nearly every interview has, whatever the job
+  ask: string;                         // what they want to ask, one to a line
+  after: string;                       // how it went
 };
 ```
 → `{ ok, prepare: Prepare }`. Unknown job: 400 `"That job is no longer here."`.
@@ -862,14 +915,32 @@ type Prepare = {
   the job has one), `notes`.
 - Counts as one search of the day's 200 (429 past that).
 
+### `GET prep-dates`
+→ `{ ok, dates: { [jobId]: "yyyy-mm-dd" } }`: the interviews that have a day, for opening the page on the next one.
+
 ### `POST prepare-note`
 `{ jobId, themeId?, note?, check?, done? }`:
 - `{ jobId, themeId, note }` keeps the person's own answer for one theme (2000; `""` takes it off).
-  `themeId: "general"` is the note for the whole job.
+  `themeId: "general"` is the note for the whole job, `ask` what they want to ask (one to a line) and `after` how it went.
+  The ids of `common` take a `note` and `ready` like a theme.
 - `{ jobId, check: "<checklist id>", done: true | false }` ticks a checklist line.
 - `{ jobId, themeId, ready: true | false }` marks an answer as ready. `{ jobId, date: "yyyy-mm-dd" | "" }` sets the day of the interview.
 → `{ ok, prepare }` (this one is not counted as a search). Notes stay with the job and are removed with it
 (`job-remove`). An unknown `themeId` or job: 400.
+
+### Practice interviews
+| Call | Answer |
+| --- | --- |
+| `GET interviews` | `{ interviews: Meta[], max }`, newest first. `Meta`: `{ id, job: { id, title, company }, resume: { id, name } \| null, kind, count, createdAt, goesAt }` |
+| `GET interview?id=` | `{ interview: Meta & { questions, entries } }`. A question: `{ id, type, q, from, themeId?, skill?, backing: [entry ids], answer: { text, again, more, at } \| null, look }` |
+| `POST interview-start` `{ jobId, resumeId?, kind?, count? }` | the same. `kind`: `mixed`, `technical`, `about`; `count`: 5, 8, 12. Without `resumeId` the one sent with the job, else the newest; `""` for none |
+| `POST interview-answer` `{ id, question, text }` or `{ id, question, more }` | `{ question }`. `text` answers it (again: writes over it), `""` passes. `more` answers what was asked after it (`answer.again`) |
+| `POST interview-remove` `{ id }` | `{}` |
+
+- Questions, the one follow-up and `look` (length, "I", a result, a number, filler words, entries not mentioned) are fixed rules in
+  `src/interview-words.mjs`, which the app also runs for a guest. They read English. There is no score, and no model is asked.
+- Text only: no sound reaches us. Private to the person: not in the connector, on a public page or in a resume. In `export`.
+- The newest 10 are kept, each for as many days as the plan keeps an unused chat. 5 a day, 60 answers a day (429), 3,000 characters each (422).
 
 ---
 
@@ -1201,7 +1272,7 @@ sent to `POST upskill` as they are. No tool of the connector reads the upskill l
 ---
 
 ## The project board
-Cards on `flexmywork.com/projects` (`src/listings.mjs`, `src/projectboard.mjs`). Off without `PROJECTS_KEY`: reads answer `on: false`, writes 422.
+Cards on `flexmywork.com/leaderboard` (`src/listings.mjs`, `src/projectboard.mjs`). Off without `PROJECTS_KEY`: reads answer `on: false`, writes 422.
 `Card` = `{ id, name, line, link, icon, tech: string[], handle }`. `icon` is a name from `packages/shared/project-marks.json`. Money is in US cents.
 
 - `GET listings` → `{ ok, on, rules, listings: (Card & { project, showPage, state, shown, reason, sentAt, decidedAt, standing: { place, cents, of, total } | null })[] }`. `state`: `waiting`, `live`, `refused`, `hidden`, `off`, `unsent`. `shown`: a card is on the board now.

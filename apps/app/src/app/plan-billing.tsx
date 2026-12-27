@@ -41,7 +41,7 @@ export default function PlanBilling() {
   return (
     <Screen title="Plan and billing" lede="What you have, what you use, and what the other plans add.">
       {live && back && <Back from={back} confirm={confirm} />}
-      {!data ? <Notice loading={!error} error={error} onRetry={reload}>Loading your plan.</Notice> : (
+      {!data ? <Notice loading={!error} shape="cards" error={error} onRetry={reload}>Loading your plan.</Notice> : (
         <>
           <Split side={<AlwaysYours />}>
             <PlanNow billing={data.billing} shop={data.shop} checking={checking} onChanged={reload} />

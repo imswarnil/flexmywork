@@ -95,7 +95,15 @@
         if (p.problem) story.appendChild(part('The problem', el('p', 'win-text', p.problem)));
         if (p.features.length) {
           var does = el('ul', 'win-did');
-          p.features.forEach(function (f) { does.appendChild(el('li', '', f)); });
+          p.features.forEach(function (f, i) {
+            var line = el('li', '', f), src = p.featureShots[i];
+            if (src) {
+              var shot = el('img', 'win-shot');
+              shot.src = src; shot.alt = ''; shot.loading = 'lazy';
+              line.appendChild(shot);
+            }
+            does.appendChild(line);
+          });
           story.appendChild(part('What it does', does));
         }
         if (p.highlights.length) {
@@ -104,6 +112,16 @@
           story.appendChild(part('What ' + it.who() + ' did', did));
         }
         if (p.outcome) story.appendChild(part('What came of it', el('p', 'win-text', p.outcome)));
+        if (p.results.length) {
+          var figures = el('dl', 'win-results');
+          p.results.forEach(function (r) {
+            var one = el('div', '', '', el('dt', '', r.label), el('dd', '', r.value));
+            if (r.before) one.appendChild(el('dd', 'win-from', 'from ' + r.before));
+            if (r.how) one.appendChild(el('dd', 'win-how', r.how));
+            figures.appendChild(one);
+          });
+          story.appendChild(part('In figures', figures));
+        }
         if (p.learned) story.appendChild(part('What ' + it.who() + ' learned', el('p', 'win-text', p.learned)));
         var where = null;
         if (p.links.length) {

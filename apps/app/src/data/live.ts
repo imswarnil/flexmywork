@@ -5,6 +5,7 @@
 import { api } from '@/lib/api';
 
 import { fromWire, type WireEntry } from './repo';
+import type { ProjectResult } from '../../../../services/app/src/results.mjs';
 import type { SkillGroup } from './skill-groups';
 import type { Entry, Kind } from './sample';
 
@@ -14,6 +15,9 @@ export type ProjectStatus = (typeof PROJECT_STATUS)[number];
 export const STATUS_NAME: Record<ProjectStatus, string> = { idea: 'Idea', building: 'Ongoing', shipped: 'Done', paused: 'Paused' };
 export const PROJECT_KIND = ['work', 'side', 'open-source', 'study', 'freelance'] as const;
 export type ProjectKind = (typeof PROJECT_KIND)[number];
+/** One thing the project has, with one of its pictures beside it and the card of its plan it came from, when there are any. */
+export type Feature = { text: string; fileId: string; taskId: string };
+export type { ProjectResult };
 export type ProjectLink = { label: string; url: string };
 /** One picture of a project. `url` is a five-minute address, there only when one project is read in full. */
 export type ProjectImage = { fileId: string; caption: string; url?: string; name?: string };
@@ -23,11 +27,12 @@ export type Project = {
   id: string; name: string; companyId?: string; about: string; links: string[]; tech: string[];
   role: string; status: ProjectStatus | ''; start: string; end: string; summary: string; highlights: string[]; outcome: string;
   teamSize: number | null; linkList: ProjectLink[]; images: ProjectImage[]; cover: string; coverUrl?: string;
-  /** '' on one saved before there were kinds: `kindOf` in data/project says what it is then. */ kind: ProjectKind | ''; problem: string; features: string[]; learned: string;
+  /** '' on one saved before there were kinds: `kindOf` in data/project says what it is then. */ kind: ProjectKind | ''; problem: string; features: string[]; /** The same lines with their pictures. */ featureList: Feature[]; learned: string;
+  /** What it changed, in figures the person wrote. `outcome` is the same in words. */ results: ProjectResult[]; /** Its own, else '' and its company's counts. */ industry: string;
   /** One of the app's drawings by its name, or one of its pictures (a file id). Neither: the drawing that fits. */ icon: string; iconImage: string; iconUrl?: string;
 };
 /** What a project is saved with: `links` may carry labels, `teamSize: null` takes the number off. */
-export type ProjectDraft = Partial<Omit<Project, 'links' | 'linkList' | 'coverUrl' | 'iconUrl' | 'images'>> & { links?: (string | ProjectLink)[]; images?: { fileId: string; caption: string }[] };
+export type ProjectDraft = Partial<Omit<Project, 'links' | 'linkList' | 'coverUrl' | 'iconUrl' | 'images' | 'features' | 'featureList'>> & { features?: (string | { text: string; fileId?: string; taskId?: string })[]; links?: (string | ProjectLink)[]; images?: { fileId: string; caption: string }[] };
 /** A project as the API sends it, with every field there (one saved before the new fields reads the same, empty). */
 export function wholeProject(p: Partial<Project> & { id: string; name: string }): Project {
   const links = p.links ?? [];
@@ -36,7 +41,7 @@ export function wholeProject(p: Partial<Project> & { id: string; name: string })
     role: p.role ?? '', status: p.status ?? '', start: p.start ?? '', end: p.end ?? '', summary: p.summary ?? '', highlights: p.highlights ?? [], outcome: p.outcome ?? '',
     teamSize: typeof p.teamSize === 'number' ? p.teamSize : null, linkList: p.linkList ?? links.map((url) => ({ label: '', url })),
     images: (p.images ?? []).map((i) => ({ ...i, caption: i.caption ?? '' })), cover: p.cover ?? '', coverUrl: p.coverUrl || undefined,
-    kind: p.kind ?? '', problem: p.problem ?? '', features: p.features ?? [], learned: p.learned ?? '', icon: p.icon ?? '', iconImage: p.iconImage ?? '', iconUrl: p.iconUrl || undefined,
+    kind: p.kind ?? '', problem: p.problem ?? '', features: p.features ?? [], featureList: p.featureList ?? (p.features ?? []).map((text) => ({ text, fileId: '', taskId: '' })), results: p.results ?? [], industry: p.industry ?? '', learned: p.learned ?? '', icon: p.icon ?? '', iconImage: p.iconImage ?? '', iconUrl: p.iconUrl || undefined,
   };
 }
 export const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
@@ -47,7 +52,8 @@ export type SkillPatch = { name: string; level?: Level | ''; wantToLearn?: boole
 
 export const JOB_STATUS = ['saved', 'applied', 'interview', 'offer', 'closed'] as const;
 export type JobStatus = (typeof JOB_STATUS)[number];
-export type Job = { id: string; title: string; company: string; place: string; url: string; requirements: string[]; status: JobStatus; notes: string; text?: string; hasText: boolean; createdAt: string; updatedAt: string };
+export type Job = { id: string; title: string; company: string; place: string; url: string; requirements: string[]; status: JobStatus; notes: string;
+  /** The resume sent with it (RDOC), "" when none was picked. */ resumeId?: string; /** When it moved to Applied; the server notes it. */ appliedAt?: string; text?: string; hasText: boolean; createdAt: string; updatedAt: string };
 export type Page = { url: string; title: string; site: string; text: string; truncated: boolean; job: { title: string; company: string; place: string; type: string; description: string; requirements: string[] } | null };
 
 export type Gif = { gif: string; small: string; title: string };

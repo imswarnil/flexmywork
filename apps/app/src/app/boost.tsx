@@ -40,7 +40,7 @@ export default function BoostPage() {
     <Screen title="Listing and boost" lede={lede} action={project && <Button quiet icon="arrow-left" onPress={() => router.navigate({ pathname: '/projects', params: { project: project.id } })}>The project</Button>}>
       {list.live && back && <BoostBack from={back} check={check} />}
       {failed ? <Notice error={failed} onRetry={() => { list.reload(); work.reload?.(); }} />
-        : list.loading || work.loading ? <Notice loading>Loading your listings.</Notice>
+        : list.loading || work.loading ? <Notice loading shape="page">Loading your listings.</Notice>
         : !list.on ? <Notice icon="layers" title="The project board is not open yet.">Once it is, you can list your projects here.</Notice>
         : !open.length ? <Notice icon="layers" title="No project to list yet." action={<Button icon="plus" onPress={() => router.navigate({ pathname: '/projects', params: { add: '1' } })}>Add a project</Button>}>Add one first. A project at a company you marked confidential cannot be listed.</Notice>
         : (

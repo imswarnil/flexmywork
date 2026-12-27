@@ -46,6 +46,8 @@ Set on the element that holds him: `<div data-flexa data-mood="happy"><Flexa /><
 | `watch` | something he cares about is moving | eyes follow it (`--px`, `--py` on the holder) |
 | `dizzy` | you shake the cursor at him | spiral eyes, wobbles |
 | `dance` | you finished something | dances, arms up |
+| `talk` | he asks a question in a practice interview (app only) | his mouth moves while the voice speaks, and stops with it |
+| `listen` | you answer in a practice interview (app only) | leans in a little, eyes wide, a small nod now and then |
 
 His eyes follow whatever the holder points them at through the CSS variables `--px` and `--py` (pixels).
 All motion stops for people who ask for reduced motion.

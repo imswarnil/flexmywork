@@ -1,4 +1,4 @@
-// A person's projects on the public board (flexmywork.com/projects), the boosts they paid for, the numbers of each card,
+// A person's projects on the public board (flexmywork.com/leaderboard), the boosts they paid for, the numbers of each card,
 // and the one promoted project. A signed-in person's come from the server: listings and numbers from the app API, money
 // from the billing function (services/app/API.md, docs/payments.md). A guest gets a made-up listing, and nothing is sent.
 // Amounts here are only shown: what is charged and what counts is decided on the server and at the payment service.

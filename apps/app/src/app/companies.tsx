@@ -10,10 +10,13 @@ import { DateField } from '@/components/date-field';
 import { FormBar, RemoveAsk, formStyles } from '@/components/forms';
 import { Icon } from '@/components/icon';
 import { EntryRow } from '@/components/log';
+import { IndustrySelect } from '@/components/industry';
 import { CompanyMark, ProjectMark } from '@/components/marks';
+import { Select } from '@/components/picker';
 import { Button, Card, Check, Field, Label, More, Notice, Pill, Row, Screen, Split, Stat, T, Toggle, Warn } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { STATUS_NAME, publicName, years, type Company, type Project } from '@/data/live';
+import { industryOf, presentIndustries } from '@/data/industries';
 import { filedUnder, useWorkData } from '@/data/next';
 import { host, when } from '@/data/project';
 import { useStore } from '@/data/store';
@@ -45,7 +48,7 @@ function CompanyForm({ company, onDone }: { company?: Company; onDone: (id?: str
         <Field label="Company" value={f.name} onChangeText={(name) => set({ name })} maxLength={100} box={formStyles.half} autoFocus={!company} />
         <Field label="Your role there" value={f.role} onChangeText={(role) => set({ role })} maxLength={100} box={formStyles.half} placeholder="Like: Software Engineer" />
         <Field label="Website" value={f.website} onChangeText={(website) => set({ website })} maxLength={300} autoCapitalize="none" autoCorrect={false} inputMode="url" box={formStyles.whole} placeholder="Like: example.com" hint={live ? "We read its small icon once, so you know the company at a glance." : "Signed in, we read its small icon once."} />
-        <Field label="Industry" value={f.industry} onChangeText={(industry) => set({ industry })} maxLength={80} box={formStyles.third} placeholder="Like: Health" />
+        <View style={formStyles.third}><IndustrySelect value={f.industry} onChange={(industry) => set({ industry })} /></View>
         <Field label="Place" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} box={formStyles.third} />
         <DateField mode="month" label="From" value={f.start} onChange={(start) => set({ start })} box={formStyles.third} />
         <DateField mode="month" label="To" value={f.end} onChange={(end) => set({ end })} box={formStyles.third} placeholder="Still there" emptyLabel="Still there" />
@@ -121,7 +124,7 @@ function CompanyPage({ id }: { id: string }) {
   const back = () => router.setParams({ company: undefined });
   const all = <Button quiet icon="arrow-left" onPress={back}>All companies</Button>;
   const c = work.companies.find((x) => x.id === id);
-  if (work.loading) return <Screen title="Company" lede="One moment." action={all}><Notice loading>Loading the company.</Notice></Screen>;
+  if (work.loading) return <Screen title="Company" lede="One moment." action={all}><Notice loading shape="page">Loading the company.</Notice></Screen>;
   if (!c) return <Screen title="Company" lede="We could not open it." action={all}><Notice error={work.failed ?? 'That company is no longer here.'} onRetry={work.failed ? work.reload : undefined} /></Screen>;
   const projects = work.projects.filter((p) => p.companyId === c.id);
   const filed = entries.filter((e) => e.companyId === c.id || projects.some((p) => filedUnder([e], p).length > 0));
@@ -168,9 +171,10 @@ export default function Companies() {
   const work = useWorkData();
   const { entries } = useStore();
   const { company } = useLocalSearchParams<{ company?: string }>();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false), [field, setField] = useState('');
   if (company) return <CompanyPage key={company} id={company} />;
   const openOne = (id: string) => router.setParams({ company: id });
+  const industries = presentIndustries(work.companies.map((c) => industryOf(c.industry)));
   return (
     <Screen title="Companies" lede="Set up where you work once. Projects belong to a company, and entries to a project." action={<Button icon={adding ? 'x' : 'plus'} quiet={adding} onPress={() => setAdding(!adding)}>{adding ? 'Close' : 'Add a company'}</Button>}>
       <Split
@@ -185,10 +189,11 @@ export default function Companies() {
           <Card><Label>Removing a company</Label><T size="sm" tone="soft">No entry is deleted. The company&apos;s projects are kept and become side projects.</T></Card>
         </>}>
         {adding && <CompanyForm onDone={(id) => { setAdding(false); if (id) openOne(id); }} />}
+        {industries.length > 1 && <View style={styles.filter}><Select value={field} none="Every industry" icon="globe" options={industries.map((i) => ({ id: i, label: i }))} onChange={setField} /></View>}
         {work.loading ? <Notice loading>Loading your companies.</Notice>
           : work.failed ? <Notice error={work.failed} onRetry={work.reload} />
           : work.companies.length === 0 ? (!adding && <Notice icon="briefcase" title="No companies yet." action={<Row><Button icon="plus" onPress={() => setAdding(true)}>Add your first company</Button><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Fill from a resume</Button></Row>}>Add where you work now. Past jobs can come from your resume.</Notice>)
-          : work.companies.map((c) => {
+          : work.companies.filter((c) => !field || industryOf(c.industry) === field).map((c) => {
             const mine = work.projects.filter((p) => p.companyId === c.id);
             return (
               <Card key={c.id}>
@@ -215,6 +220,7 @@ export default function Companies() {
 
 const styles = StyleSheet.create({
   stats: { alignItems: 'stretch' },
+  filter: { maxWidth: 260, alignSelf: 'stretch' },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   between: { justifyContent: 'space-between', gap: Spacing.three, flexWrap: 'wrap' },
   nowrap: { flexWrap: 'nowrap' },

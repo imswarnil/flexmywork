@@ -9,6 +9,7 @@ import { CompletionCard } from '@/components/completion';
 import type { IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
 import { Composer, EntryRow, Heat } from '@/components/log';
+import { Skeleton } from '@/components/skeleton';
 import { Button, Divider, More, Notice, Panel, Row, Screen, Split, Stat, T, Tile } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useGlance, type Glance } from '@/data/glance';
@@ -87,6 +88,7 @@ export default function Home() {
   return (
     <Screen title={hello(profile.name.split(' ')[0])} lede={`${date}.${says}`} action={<Row><Link href="/ask" asChild><Button quiet icon="message-circle">Ask your log</Button></Link><Link href="/resume" asChild><Button quiet icon="file-text">Resumes</Button></Link></Row>}>
       {failed && <Notice error={error} onRetry={reload} />}
+      {loading ? <Skeleton shape="home" label="Loading your log" /> : <>
       <Row gap={Spacing.three} style={styles.stats}>
         <Stat icon="edit-3" label="This week" value={`${week}`} note={before ? `${before} the week before` : count(week, 'entry', 'entries')} onPress={() => router.navigate('/log')} />
         <Stat icon="zap" label="Days in a row" value={`${row}`} note={row && !today ? 'write today to keep it' : 'with an entry'} onPress={() => router.navigate('/log')} />
@@ -103,10 +105,11 @@ export default function Home() {
         <Composer />
         <NeedsYou glance={glance} />
         <Panel icon="clock" title="Latest entries" action={<Link href="/log"><More>Open the log</More></Link>}>
-          {entries.length === 0 && <T tone="soft">{loading ? 'Loading your log.' : 'Nothing yet. Write your first entry above.'}</T>}
+          {entries.length === 0 && <T tone="soft">Nothing yet. Write your first entry above.</T>}
           <View>{entries.slice(0, 5).map((e, i, all) => <EntryRow key={e.id} entry={e} compact dated last={i === all.length - 1} />)}</View>
         </Panel>
       </Split>
+      </>}
     </Screen>
   );
 }

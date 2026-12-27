@@ -1,0 +1,22 @@
+# Flexmywork, the app
+
+> The signed-in part of Flexmywork: a person's own work log, and what is made from it. Every page here is private to one person, so there is nothing to read without signing in. What Flexmywork is, its prices and its roadmap are on the public site.
+
+## Read about it
+- [What Flexmywork is](https://flexmywork.com/llms.txt): a short map of the public site
+- [Everything in one file](https://flexmywork.com/llms-full.txt): what it does and does not do, with questions and answers
+- [Source code](https://github.com/imswarnil/flexmywork): the public repository
+
+## Connect an assistant (MCP)
+- Address: https://app.flexmywork.com/api/mcp (streamable HTTP)
+- Sign-in: OAuth 2.1 with PKCE. A client finds everything by itself from https://app.flexmywork.com/.well-known/oauth-protected-resource/api/mcp and can register itself
+- Rights: `read`, or `read` and `write`. The person chooses, and can remove a connection at any time
+- What it gives: the person's own entries, projects, companies, skills and goals. Private entries are left out and names the person hides stay hidden. Nothing can be published through it
+- [Guide for Claude and other assistants](https://github.com/imswarnil/flexmywork/blob/main/docs/connector.md)
+
+## Build with it (REST)
+- [API description](https://app.flexmywork.com/api/v1/openapi.json): OpenAPI 3.1, open to anyone
+- [Guide](https://github.com/imswarnil/flexmywork/blob/main/docs/integrations.md): API keys, developer apps and OAuth
+
+## Good to know
+Accounts open from 1 January 2027. Until then only invited people can sign in.

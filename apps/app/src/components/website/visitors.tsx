@@ -41,7 +41,7 @@ export function VisitorsStep({ desk, parts, onInbox, onAnswer }: { desk: SiteDes
     </Row>
   );
   if (problem) return <>{top}<Notice error={problem} onRetry={again} /></>;
-  if (!data) return <>{top}<Notice loading>Counting.</Notice></>;
+  if (!data) return <>{top}<Notice loading shape="stats">Counting.</Notice></>;
   // an older API has no such numbers
   if (!data.on || !data.now) return <>{top}<Notice icon="bar-chart-2" title="Not switched on yet">Visits are not counted yet. Your page works without it.</Notice></>;
 

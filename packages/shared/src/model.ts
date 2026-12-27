@@ -46,7 +46,7 @@ export type User = {
 
 /** What a person says about themself. The API never stores an email address here. */
 /** `avatar` is a file id (kind avatar) or ''. `GET me` also answers `avatarUrl`, a short-lived address for it. */
-export type Profile = { name: string; headline: string; place: string; about: string; targetRole: string; links: string[]; education: Education[]; avatar?: Id | '' };
+export type Profile = { name: string; headline: string; place: string; about: string; targetRole: string; links: string[]; education: Education[]; /** Up to five that interest them. */ industries?: string[]; avatar?: Id | '' };
 export type Education = { school: string; degree: string; start: YearMonth; end: YearMonth };
 
 /** One thing you did. Kept deliberately small: dated text with tags and links. */
@@ -87,6 +87,9 @@ export type ProjectImage = { fileId: Id; caption: string };
 export type Project = {
   id: Id; name: string; companyId?: Id; about: string; links: string[]; tech: string[]; createdAt: IsoTime; updatedAt: IsoTime;
   side?: boolean; role?: string; status?: ProjectStatus | ''; start?: YearMonth; end?: YearMonth; summary?: string; highlights?: string[]; outcome?: string;
+  problem?: string; features?: string[]; learned?: string; /** '' and its company's counts. */ industry?: string;
+  /** The lines of `features`, each with a picture of the project and the card of its plan, or ''. */ featureList?: { text: string; fileId: Id | ''; taskId: Id | '' }[];
+  results?: { label: string; value: string; before: string; after: string; how: string; entryId: Id | '' }[];
   teamSize?: number | null; linkList?: { label: string; url: string }[]; skills?: { id: Id; name: string; icon?: string }[];
   images?: ProjectImage[]; cover?: Id | ''; coverUrl?: string;
 };
@@ -108,7 +111,7 @@ export type JobStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'closed';
 /** A job the person saved. `text` comes only when one job is read, not in the list. */
 export type Job = {
   id: Id; title: string; company: string; place: string; url: string; requirements: string[];
-  status: JobStatus; notes: string; text?: string; hasText: boolean; createdAt: IsoTime; updatedAt: IsoTime;
+  status: JobStatus; notes: string; resumeId?: Id | ""; appliedAt?: IsoTime | ""; text?: string; hasText: boolean; createdAt: IsoTime; updatedAt: IsoTime;
 };
 
 /** What `POST link` reads from a public page. `job` is null when the page is not a job posting. */

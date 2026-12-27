@@ -39,8 +39,9 @@ The first item is what opens at launch. The rest are planned on the same log and
 - A place for documents such as offer letters, payslips, certificates and appraisals, so they can be found
   in seconds. (Planned)
 - A leaderboard where people list projects for free. A paid boost places one higher for a week, with the amount shown.
-- A GitHub connection so pushes become entries, and a Claude connector so you can log work and ask your
-  log questions from Claude. (Planned)
+- A connector for Claude and other assistants, so you can log work and ask your log questions from there. How to
+  connect: https://app.flexmywork.com/llms.txt
+- A GitHub connection so pushes become entries. (Planned)
 
 ## What it does not do
 - It does not invent. If you never did something, it is not in your log and it does not go in your resume.

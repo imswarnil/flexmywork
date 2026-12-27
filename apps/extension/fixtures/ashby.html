@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Made-up form</title><style>label,.q,fieldset{display:block;margin:12px 0}input:not([type=radio],[type=checkbox]),textarea,select{display:block;width:320px}.gone{position:absolute;left:-9999px}</style><h1>Platform Engineer (made up)</h1><form></form><script>
+// drawn late, and with its own copy of the values, as pages made with a framework do
+setTimeout(() => { const f = document.forms[0], own = window.own = {};
+  for (const [id, label, type] of [['_name','Name','text'],['_email','Email','email'],['x1','Expected CTC','text'],['x2','Current CTC','text'],['x3','Why do you want to work here?','textarea'],['x4','Password','password']]) {
+    const d = document.createElement('div'), l = document.createElement('label'), i = document.createElement(type === 'textarea' ? 'textarea' : 'input'); l.htmlFor = i.id = id; l.textContent = label; if (type !== 'textarea') i.type = type;
+    i.addEventListener('input', () => { own[id] = i.value; }); d.append(l, i); f.append(d); } }, 1200);
+</script><script>window.sent=0;document.forms[0].addEventListener("submit",e=>{e.preventDefault();window.sent++})</script></html>

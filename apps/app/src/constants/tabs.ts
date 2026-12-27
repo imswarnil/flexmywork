@@ -8,7 +8,7 @@ import { config } from '@/lib/config';
 
 export const GROUPS = ['Every day', 'Your work', 'Next job', 'Yours', 'Account'] as const;
 export type Group = (typeof GROUPS)[number];
-type Item = { name: string; href: string; label: string; icon: IconName; group: Group; phone?: boolean; menu?: false; also?: string };
+type Item = { name: string; href: string; label: string; icon: IconName; group: Group; phone?: boolean; menu?: false; also?: string; /** The page of the sidebar that stays marked while this one is open. */ under?: string };
 
 export const PAGES = [
   { name: 'index', href: '/', label: 'Home', icon: 'home', group: 'Every day', phone: true, also: 'overview start' },
@@ -22,6 +22,8 @@ export const PAGES = [
   { name: 'resume', href: '/resume', label: 'Resumes', icon: 'file-text', group: 'Next job', phone: true, also: 'cv pdf word builder' },
   { name: 'dream', href: '/dream', label: 'Openings', icon: 'star', group: 'Next job', menu: false, also: 'dream roles target companies careers page' },
   { name: 'prepare', href: '/prepare', label: 'Prepare', icon: 'mic', group: 'Next job', also: 'interview questions' },
+  { name: 'interview', href: '/interview', label: 'Practice interview', icon: 'mic', group: 'Next job', menu: false, under: '/prepare', also: 'mock dummy interview rehearse speak aloud' },
+  { name: 'pay', href: '/pay', label: 'Pay', icon: 'credit-card', group: 'Next job', also: 'salary compensation package offer raise ctc wage negotiate' },
   { name: 'learn', href: '/learn', label: 'Upskill', icon: 'trending-up', group: 'Next job', also: 'learn learning gaps course skills to close certificate certification exam' },
   { name: 'goals', href: '/goals', label: 'Your own goals', icon: 'flag', group: 'Next job', menu: false, also: 'goals steps date' },
   { name: 'documents', href: '/documents', label: 'Documents', icon: 'folder', group: 'Yours', also: 'files payslip offer letter certificate' },
@@ -44,4 +46,5 @@ const HOSTED = ['website', 'inbox', 'plan-billing', 'boost', 'connect', 'integra
 export const SHOWN = (PAGES as readonly Page[]).filter((p) => !config.self || !HOSTED.includes(p.name));
 export const MENU = SHOWN.filter((p) => p.menu !== false);
 export const TABS = (PAGES as readonly Page[]).filter((p) => p.phone);
+export const menuAt = (path: string) => pageAt(path)?.under ?? path;
 export const pageAt = (path: string) => (PAGES as readonly Page[]).find((p) => p.href === path);

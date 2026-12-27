@@ -45,7 +45,7 @@ export function Authorize() {
   };
   if (gone) return <Door><Notice icon="check" title={`Back to ${data?.client.name ?? 'the tool'}`}>You can close this page if nothing opens.</Notice></Door>;
   if (error) return <Door><Notice error={error} onRetry={reload} /><Row style={styles.center}><Button quiet onPress={() => router.replace('/')}>Go to Flexmywork</Button></Row></Door>;
-  if (loading || !data) return <Door><Notice loading>Checking who is asking.</Notice></Door>;
+  if (loading || !data) return <Door><Notice loading shape="lines">Checking who is asking.</Notice></Door>;
   const { client, scopes } = data;
   return (
     <Door>
