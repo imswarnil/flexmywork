@@ -1,9 +1,9 @@
 // Three fields the project form is made of: a list written one line at a time, skills picked from the
 // person's own (or added there and then), and the project's icon.
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Drawing } from '@/components/drawing';
 import type { Picture } from '@/components/gallery';
 import { Icon } from '@/components/icon';
 import { ProjectMark, type Marked } from '@/components/marks';
@@ -89,7 +89,7 @@ export function IconField({ project, pictures, onChange }: { project: Marked & {
       <View style={styles.cells} accessibilityRole="radiogroup" accessibilityLabel="Icon of this project">
         {(Object.keys(PROJECT_ICONS) as ProjectIcon[]).map((name) => {
           const on = !project.iconImage && project.icon === name;
-          return <Pressable key={name} onPress={() => onChange({ icon: name, iconImage: '' })} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={name} {...({ title: name } as object)} style={cell(on)}><MaterialCommunityIcons name={PROJECT_ICONS[name]} size={21} color={on ? theme.text : theme.textSecondary} /></Pressable>;
+          return <Pressable key={name} onPress={() => onChange({ icon: name, iconImage: '' })} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={name} {...({ title: name } as object)} style={cell(on)}><Drawing name={PROJECT_ICONS[name]} size={21} color={on ? theme.text : theme.textSecondary} /></Pressable>;
         })}
       </View>
       {pictures.length > 0 && <View style={styles.cells} accessibilityLabel="Or one of its pictures">

@@ -1,15 +1,14 @@
 // A small picture for a skill, found by its name in this order: the product's own logo (`data/skill-list`, files in
 // `public/skills`, web only), a drawing for that product, a drawing for the kind of skill it is ("Public
 // speaking", "Payroll"), and a plain star for anything else. The logo stands on white, so a black one is seen in the dark too.
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { ComponentProps } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 
+import { Drawing, type DrawingName } from '@/components/drawing';
 import { kindOf, logoOf } from '@/data/skill-list';
 import { useTheme } from '@/hooks/use-theme';
 import { iconFor } from '@/lib/skill-names';
 
-type Glyph = ComponentProps<typeof MaterialCommunityIcons>['name'];
+type Glyph = DrawingName;
 
 // Slug to drawing. Several slugs share one drawing (every database is a database) when there is no
 // drawing of their own in the set.
@@ -44,8 +43,8 @@ export function SkillIcon({ name, icon, size = 14, color }: { name: string; icon
     return <View aria-hidden style={[styles.tile, { width: size, height: size, borderRadius: Math.max(3, size * 0.22) }, size > 20 && { boxShadow: theme.lift }]}><Image source={{ uri: `/skills/${logo}.svg` }} style={{ width: inside, height: inside }} resizeMode="contain" alt="" /></View>;
   }
   const glyph = GLYPH[icon || iconFor(name) || ''] ?? kindOf(name);
-  if (size <= 20) return <MaterialCommunityIcons name={glyph} size={size} color={color ?? theme.textSecondary} aria-hidden />;
-  return <View aria-hidden style={[styles.tile, { width: size, height: size, borderRadius: size * 0.22, backgroundColor: theme.backgroundSelected }]}><MaterialCommunityIcons name={glyph} size={Math.round(size * 0.58)} color={color ?? theme.textSecondary} /></View>;
+  if (size <= 20) return <Drawing name={glyph} size={size} color={color ?? theme.textSecondary} />;
+  return <View aria-hidden style={[styles.tile, { width: size, height: size, borderRadius: size * 0.22, backgroundColor: theme.backgroundSelected }]}><Drawing name={glyph} size={Math.round(size * 0.58)} color={color ?? theme.textSecondary} /></View>;
 }
 
 const styles = StyleSheet.create({ tile: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', overflow: 'hidden' } });

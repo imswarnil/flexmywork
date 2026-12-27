@@ -137,3 +137,11 @@ html:not([data-theme]) { background: #f7f6f3; }
 @keyframes fmw-wait-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fmw-wait { from { opacity: 1; } to { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { [data-wait] { animation: fmw-wait-in 0.01s 0.16s both; } }
+
+/* The very first screen (FirstMark in components/skeleton), before the app's code is here. */
+[data-ink] { background: #17181c; }
+[data-track] { background: rgba(128, 128, 128, 0.22); }
+[data-run] { animation: fmw-run 1.2s ease-in-out infinite; }
+@keyframes fmw-run { from { transform: translateX(-48px); } to { transform: translateX(120px); } }
+@media (prefers-color-scheme: dark) { [data-ink] { background: #f4f3ef; } }
+@media (prefers-reduced-motion: reduce) { [data-run] { animation: none; } }
