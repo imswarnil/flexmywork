@@ -7,14 +7,15 @@
   const TEXTS = { firstName: 80, lastName: 80, fullName: 170, email: 160, phone: 40, city: 80, country: 80, location: 170, linkedin: 300, github: 300, website: 300, notice: 80, payNow: 80, payWanted: 80, permission: 200, relocate: 120 };
   const TYPES = { 'application/pdf': 'pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx' };
   // The hiring systems we know: host -> how a posting's address becomes the address of its form.
-  const add = (end) => (path) => (path.endsWith(end) ? path : `${path.replace(/\/+$/, '')}${end}`);
+  const add = (re, end) => (u) => { if (re.test(u.pathname) && !u.pathname.endsWith(end)) u.pathname = `${u.pathname.replace(/\/+$/, '')}${end}`; };
   const SYSTEMS = [
-    [/^(job-boards|boards)(\.eu)?\.greenhouse\.io$/, (p) => p],
-    [/^jobs\.lever\.co$/, (p) => (/^\/[^/]+\/[0-9a-f-]{36}\/?$/i.test(p) ? add('/apply')(p) : p)],
-    [/^jobs\.ashbyhq\.com$/, (p) => (/^\/[^/]+\/[0-9a-f-]{36}\/?$/i.test(p) ? add('/application')(p) : p)],
-    [/^(jobs|careers)\.smartrecruiters\.com$/, (p) => p],
-    [/^apply\.workable\.com$/, (p) => (/^\/[^/]+\/j\/[^/]+\/?$/i.test(p) ? add('/apply/')(p) : p)],
-    [/^(?!(www|api|app|docs|support)\.)[a-z0-9-]+\.recruitee\.com$/, (p) => (/^\/o\/[^/]+\/?$/i.test(p) ? add('/c/new')(p) : p)],
+    // Many companies have Greenhouse send its posting on to their own site, where we may not fill. The form alone is always here.
+    [/^(job-boards|boards)(\.eu)?\.greenhouse\.io$/, (u) => { const m = /^\/([^/]+)\/jobs\/(\d+)\/?$/.exec(u.pathname); if (!m) return; u.host = u.host.replace(/^boards/, 'job-boards'); u.pathname = '/embed/job_app'; u.search = `?for=${m[1]}&token=${m[2]}`; u.hash = ''; }],
+    [/^jobs\.lever\.co$/, add(/^\/[^/]+\/[0-9a-f-]{36}\/?$/i, '/apply')],
+    [/^jobs\.ashbyhq\.com$/, add(/^\/[^/]+\/[0-9a-f-]{36}\/?$/i, '/application')],
+    [/^(jobs|careers)\.smartrecruiters\.com$/, (u) => { if (/^\/[^/]+\/\d+[^/]*\/?$/.test(u.pathname)) u.searchParams.set('oga', 'true'); }],   // "one-click apply": opens on the form
+    [/^apply\.workable\.com$/, add(/^\/[^/]+\/j\/[^/]+\/?$/i, '/apply/')],
+    [/^(?!(www|api|app|docs|support)\.)[a-z0-9-]+\.recruitee\.com$/, add(/^\/o\/[^/]+\/?$/i, '/c/new')],
   ];
   const system = (host) => SYSTEMS.find(([re]) => re.test(host));
   const text = (v, max) => typeof v === 'string' && v.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v);
@@ -40,17 +41,18 @@
 
   /** Is this page the one the job is on? The exact host, and on a host many companies share, the same company too. */
   function samePlace(job, page) {
-    const a = address(job), b = address(page);
-    if (!a || !b || a.host !== b.host) return false;
+    const a = address(job), b = address(page), house = (u) => u.host.replace(/^job-boards\./, 'boards.');   // Greenhouse's old and new name
+    if (!a || !b || house(a) !== house(b)) return false;
     if (!system(a.host) || a.host.endsWith('.recruitee.com')) return true;
-    const first = (u) => u.pathname.split('/').filter(Boolean).map((x) => x.toLowerCase());
-    const mine = first(a)[0], theirs = first(b);
-    if (!mine) return false;
-    if (theirs[0] === mine) return true;
-    return a.host.endsWith('.smartrecruiters.com') && theirs[0] === 'oneclick-ui' && theirs[theirs.indexOf('company') + 1] === mine;
+    const parts = (u) => u.pathname.split('/').filter(Boolean).map((x) => x.toLowerCase());
+    const company = (u) => { const p = parts(u);
+      if (u.host.endsWith('.greenhouse.io') && p[0] === 'embed') return (u.searchParams.get('for') || '').toLowerCase();
+      if (u.host.endsWith('.smartrecruiters.com') && p[0] === 'oneclick-ui') return p[p.indexOf('company') + 1];
+      return p[0]; };
+    return !!company(a) && company(a) === company(b);
   }
   /** Where the form is: the posting's own address, or the page beside it that holds the form. */
-  function formOf(url) { const u = address(url); if (!u) return ''; const s = system(u.host); if (s) u.pathname = s[1](u.pathname); return u.href; }
+  function formOf(url) { const u = address(url); if (!u) return ''; system(u.host)?.[1](u); return u.href; }
 
   Object.assign(FMW, { KEEP_MS, FILE_MAX, TEXTS, checkPacket, samePlace, formOf, known: (url) => { const u = address(url); return !!u && !!system(u.host); } });
 })();

@@ -10,7 +10,7 @@ const SHORT = /^\/(files|file|projects|project|tasks|me|site|docs)(\?|$)/;
 
 /** What a write makes old: nothing, the reads that start with these, or (not listed) everything. */
 const TOUCHES: Record<string, string[]> = {
-  '/signal': [], '/promoted-seen': [], '/search': [], '/ask': [], '/gifs': [], '/link': [], '/consent-look': [], '/import-read': [], '/file-start': [],
+  '/signal': [], '/write': ['/writer'], '/promoted-seen': [], '/search': [], '/ask': [], '/gifs': [], '/link': [], '/consent-look': [], '/import-read': [], '/file-start': [],
   '/plan-draft': [], '/notifications-read': [], '/support': [], '/support-read': [], '/talk-read': [],
   '/chat-ask': ['/chat', '/chats'], '/chat-rename': ['/chat', '/chats'], '/chat-remove': ['/chat', '/chats'], '/chats-remove': ['/chat', '/chats'],
   '/interview-start': ['/interview', '/interviews'], '/interview-answer': ['/interview'], '/interview-remove': ['/interview', '/interviews'],

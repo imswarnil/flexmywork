@@ -3,15 +3,18 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { SeePro } from '@/components/billing/see-pro';
 import { DateField, dateLabel } from '@/components/date-field';
 import { FormBar, formStyles } from '@/components/forms';
 import { Icon } from '@/components/icon';
 import { SkillIcon } from '@/components/skill-icon';
 import { Button, Card, Field, Label, Pill, Row, T, Tick, Warn } from '@/components/ui';
+import { FirstTime, Spent, useWriting } from '@/components/writer/improve';
 import { Spacing } from '@/constants/theme';
 import { SITUATIONS, todayIso, usePlans, type Asked, type Basis, type Draft } from '@/data/journey';
 import type { Situation } from '@/data/next';
 import { lineOf } from '@/data/use-load';
+import { saidYes, useWriter } from '@/data/writer';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
@@ -31,13 +34,20 @@ export function Setup({ missing, role: start, onDone, onCancel }: { missing: Ask
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const names = [...missing.slice(0, 10).map((m) => m.name), ...learn.filter((n) => !missing.slice(0, 10).some((m) => m.name === n))];
+  // The same plan, with reasons for this person and a few steps of their own (data/writer.ts).
+  const writer = useWriter(), mine = useWriting('roadmap');
+  const [okay, setOkay] = useState(saidYes), [first, setFirst] = useState(false), [fitted, setFitted] = useState(false);
+  const fit = async () => {
+    const got = await mine.run({ situation, role: role.trim(), target, hours, learn });
+    if (got) { setMade({ draft: got.draft, basis: got.basis }); setOff([]); setFitted(true); track('writing_taken', { task: 'roadmap' }); }
+  };
   const pick = (name: string) => setLearn(learn.includes(name) ? learn.filter((n) => n !== name) : [...learn, name].slice(0, 6));
   const addOther = () => { const name = other.trim(); if (name && !learn.some((n) => n.toLowerCase() === name.toLowerCase())) setLearn([...learn, name].slice(0, 6)); setOther(''); };
 
   const propose = async () => {
     if (!situation) return setProblem('Pick where you are starting from.');
     setBusy(true); setProblem(null);
-    try { setMade(await plans.draft({ situation, role: role.trim(), target, hours, learn })); setOff([]); }
+    try { setMade(await plans.draft({ situation, role: role.trim(), target, hours, learn })); setOff([]); setFitted(false); }
     catch (e) { setProblem(lineOf(e)); }
     setBusy(false);
   };
@@ -68,6 +78,14 @@ export function Setup({ missing, role: start, onDone, onCancel }: { missing: Ask
             {basis.jobs + basis.openings === 0 ? ' Save a few real postings first and we can name the skills they ask for.' : ''}
           </T>
         </View>
+        {writer.on && (first && !okay
+          ? <FirstTime onYes={() => { setOkay(true); fit(); }}><Button quiet onPress={() => setFirst(false)}>Not now</Button></FirstTime>
+          : <View style={styles.set}>
+            <Row><Button quiet icon="feather" disabled={mine.busy || busy || fitted} onPress={() => { if (okay) fit(); else setFirst(true); }}>{mine.busy ? 'Reading your log.' : fitted ? 'Made for you' : 'Fit it to me'}</Button></Row>
+            <T size="xs" tone="soft">{mine.busy ? 'This takes up to twenty seconds.' : fitted ? 'Reasons and extra steps now come from your own entries. Check them before you start.' : `Adds reasons from your log and a few steps this list misses. Uses about 15 to ${writer.costs.roadmap ?? 32} credits.`}</T>
+            {fitted && mine.out && <Spent used={mine.out.credits} />}
+            {mine.problem && <><Warn>{mine.problem}</Warn><SeePro when={mine.problem} /></>}
+          </View>)}
         {draft.phases.map((name, phase) => (
           <View key={name} style={styles.phase}>
             <T bold>{phase + 1}. {name}</T>

@@ -71,7 +71,7 @@ export function Used({ billing: b }: { billing: Billing }) {
   return (
     <Card>
       <Label>What you use</Label>
-      {!b.limitsOn && <T size="sm" tone="soft">These limits do not count yet. We will tell you before they do.</T>}
+      {!b.limitsOn && <T size="sm" tone="soft">{b.creditsOpen ? 'Only credits count for now.' : 'These limits do not count yet.'} We will tell you before {b.creditsOpen ? 'the other limits' : 'they'} do.</T>}
       {b.limits.filter((l) => (l.id !== 'credits' || b.creditsOpen) && l.id !== 'chatDays').map((l) => {
         const over = l.used >= l.max;
         return (

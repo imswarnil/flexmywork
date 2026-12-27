@@ -39,6 +39,9 @@ export type Events = {
   entry_added: { kind: 'shipped' | 'learned' | 'helped'; with_gif: boolean; with_project: boolean; is_private: boolean };
   entry_edited: undefined;
   entry_undone: undefined;
+  // Help with writing: which job was asked for or taken, never a word of it.
+  writing_asked: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' };
+  writing_taken: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' };
   entry_removed: undefined;
   voice_used: undefined;
   analytics_choice: { allowed: boolean };

@@ -36,9 +36,9 @@ move to a smaller plan the extra ones get a date 30 days on, which the list show
 
 ## Credits, and what each plan may cost
 `services/app/test/cost.test.mjs` works out what a person can cost when they use all of their plan every day, and fails when Plus or Pro would keep
-less than three quarters of its price. **Credits are in that sum already**, at `CREDIT_USD` each (`plan-limits.mjs`), though nothing uses them: what
-is built later must take one credit for each started US$0.005 that a language model costs us, and stop at the month's number. Then set
-`CREDITS_OPEN` there and `creditsOpen` in `pricing.json`. `SHOW=1 node --test test/cost.test.mjs` prints the figures.
+less than 60% of its price, after AWS and the payment fees. Credits are in that sum at their full cost, `CREDIT_USD` each (`plan-limits.mjs`): a job of the
+help with writing takes one credit for each started US$0.001 that a language model costs us, up to the month's number (`docs/writing.md`).
+When it is switched on, set `creditsOpen` in `pricing.json`. `SHOW=1 node --test test/cost.test.mjs` prints the figures.
 
 ## Boosts: a place on the project board
 A person lists a project from the app, we look at it in the console (Projects), and it shows on `flexmywork.com/leaderboard`. Listing is free. A **boost** is a

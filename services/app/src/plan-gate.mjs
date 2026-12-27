@@ -8,12 +8,13 @@
 import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { Refused } from "./check.mjs";
 import { TABLE, BILLING_TABLE, keyOf } from "./scope.mjs";
-import { CREDITS_OPEN, NAME, ORDER, PLANS, WORDS, limitsOn, planOf } from "./plan-limits.mjs";
+import { NAME, ORDER, PLANS, WORDS, limitsOn, planOf } from "./plan-limits.mjs";
 import { get, all, count, today } from "./store.mjs";
 import { asksThisMonth, chatOn } from "./sitechat.mjs";
 import { publicRow, refresh } from "./site.mjs";
 import { chatsUsed } from "./chats.mjs";
 import { LIMITS } from "./limits.mjs";
+import { writerOn } from "./model.mjs";
 
 const KEEP_MS = 60 * 1000, MAX_KEPT = 1000;
 const kept = new Map();   // sub -> { row, at }
@@ -44,9 +45,9 @@ export const forgetPlans = () => kept.clear();
 
 const SOME = { resumes: "You can still open, change and export every resume you have.", fileBytes: "Everything you have stored stays, and you can open and download it.",
   dreamRoles: "The ones you follow stay, and you can still check them.", imports: "The one you imported stays. You can also type or paste into a resume, or try again next month.",
-  claudeCalls: "It starts again tomorrow, and nothing in your log changes.", siteQuestions: "Your page stays up.",
+  claudeCalls: "It starts again tomorrow, and nothing in your log changes.", siteQuestions: "Your page stays up.", credits: "They start again next month. Writing it yourself is never limited.",
   pagesRead: "It starts again next month. You can still paste the text of a job yourself.", chatMessages: "Start a new chat to go on. This one stays, and you can still read it." };
-const MONTHLY = ["imports", "pagesRead", "siteQuestions", "claudeCalls"];   // these come back by themselves
+const MONTHLY = ["imports", "pagesRead", "siteQuestions", "claudeCalls", "credits"];   // these come back by themselves
 const NOTHING_TO_REMOVE = [...MONTHLY, "chatMessages"];
 /** The answer when a limit is met: 422, `code: "plan"`, the limit, and what the larger plans give. */
 export function needsMore(what, plan) {
@@ -100,6 +101,35 @@ export const countMonth = ({ db, sub }, what) => db.send(new UpdateCommand({
   ExpressionAttributeNames: { "#c": what }, ExpressionAttributeValues: { ":one": 1, ":x": Math.floor(Date.now() / 1000) + 40 * 86400 },
 }));
 
+// ---- Credits (writer.mjs). They count whether or not the limits of the plans are on. ----
+const spend = async ({ db, sub }, n, max) => (await db.send(new UpdateCommand({
+  TableName: TABLE, Key: keyOf(sub, monthKey()), UpdateExpression: "SET expiresAt = if_not_exists(expiresAt, :x) ADD #c :n",
+  ...(max === undefined ? {} : { ConditionExpression: "attribute_not_exists(#c) OR #c < :max" }), ReturnValues: "ALL_NEW",
+  ExpressionAttributeNames: { "#c": "credits" }, ExpressionAttributeValues: { ":n": n, ":x": Math.floor(Date.now() / 1000) + 40 * 86400, ...(max === undefined ? {} : { ":max": max }) },
+}))).Attributes.credits;
+/** What the plan gives this month and what is left of it. */
+export async function creditsNow(ctx) {
+  const [{ plan }, used] = await Promise.all([planFor(ctx), usedThisMonth(ctx, "credits")]), max = PLANS[plan].credits;
+  return { plan, max, left: Math.max(0, max - used) };
+}
+/** Takes `n` credits, all or none, in one step: two jobs at once cannot spend the same ones. */
+export async function takeCredits(ctx, n) {
+  let { plan } = await planFor(ctx);
+  for (const fresh of plan === "pro" ? [false] : [false, true]) {   // they may have paid a moment ago
+    if (fresh) ({ plan } = await planFor(ctx, { fresh: true }));
+    const max = PLANS[plan].credits;
+    if (n > max) continue;
+    try { await spend(ctx, n, max - n + 1); return; } catch (err) { if (err?.name !== "ConditionalCheckFailedException") throw err; }
+  }
+  const { left } = await creditsNow(ctx), no = needsMore("credits", plan);
+  throw left > 0 ? new Refused(`This can take up to ${n} credits and you have ${left} left this month. ${no.message}`, 422, no.more) : no;
+}
+/** Gives back what a job did not use. Answers what is left this month. */
+export async function giveBack(ctx, n) {
+  const { plan } = await planFor(ctx), used = n > 0 ? await spend(ctx, -n) : await usedThisMonth(ctx, "credits");
+  return Math.max(0, PLANS[plan].credits - used);
+}
+
 /**
  * Questions asked on their page this month. Their published copy holds how many it may answer; when the plan
  * has changed since it was made, it is made again. Never in the way: 0 when it cannot be read.
@@ -119,7 +149,7 @@ export async function billingRead(ctx) {
   const [chats, plan, resumes, files, dreamRoles, month, day] = await Promise.all([chatsUsed(ctx), planFor(ctx, { fresh: true }), count(db, sub, "RDOC#"), all(db, sub, "FILE#"), count(db, sub, "WATCH#"), get(db, sub, monthKey()), get(db, sub, `COUNT#${today()}`)]);
   const used = { resumes, imports: month?.imports || 0, pagesRead: month?.pagesRead || 0, credits: month?.credits || 0, fileBytes: files.reduce((n, f) => n + (f.size || 0), 0), dreamRoles, siteQuestions: await onTheirPage(ctx, plan.plan), claudeCalls: day?.claude || 0, ...chats, chatDays: 0 };   // chatDays is a length, not something used up
   const { charging: _charging, ...shown } = plan;
-  return { ...shown, limitsOn: limitsOn(), creditsOpen: CREDITS_OPEN,
+  return { ...shown, limitsOn: limitsOn(), creditsOpen: writerOn(),
     limits: Object.keys(PLANS.free).map((id) => ({ id, what: WORDS[id].what, bytes: id === "fileBytes", used: used[id], max: PLANS[plan.plan][id], free: PLANS.free[id], plus: PLANS.plus[id], pro: PLANS.pro[id] })) };
 }
 

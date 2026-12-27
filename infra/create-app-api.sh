@@ -94,15 +94,15 @@ if ! aws lambda get-function --function-name "$FN" >/dev/null 2>&1; then
   aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 30
   # no reserved concurrency: the account's limit is low, and reserving some would take it from the other functions
   aws lambda create-function --function-name "$FN" --runtime nodejs24.x --architectures arm64 --handler app/index.handler \
-    --role "arn:aws:iam::$ACCOUNT:role/$ROLE" --timeout 20 --memory-size 512 --zip-file "fileb://$TMP/app.zip" \
+    --role "arn:aws:iam::$ACCOUNT:role/$ROLE" --timeout 29 --memory-size 512 --zip-file "fileb://$TMP/app.zip" \
     --environment "Variables={TABLE_NAME=$TABLE,DATA_ROLE_ARN=arn:aws:iam::$ACCOUNT:role/$DATA_ROLE}" --query FunctionArn --output text
   aws lambda wait function-active --function-name "$FN"
 fi
-# Set every run, so a function made earlier gets them too. Reading a page by its link may take 8 seconds
+# Set every run, so a function made earlier gets them too. Help with writing may take 23 seconds, reading a page by its link 8,
 # and a search compares a few thousand vectors; the settings (environment) are not touched by this.
-if [ "$(aws lambda get-function-configuration --function-name "$FN" --query '[Timeout,MemorySize]' --output text | tr '\t' ' ')" != "20 512" ]; then
+if [ "$(aws lambda get-function-configuration --function-name "$FN" --query '[Timeout,MemorySize]' --output text | tr '\t' ' ')" != "29 512" ]; then
   aws lambda wait function-updated --function-name "$FN"
-  aws lambda update-function-configuration --function-name "$FN" --timeout 20 --memory-size 512 --query LastModified --output text
+  aws lambda update-function-configuration --function-name "$FN" --timeout 29 --memory-size 512 --query LastModified --output text
   aws lambda wait function-updated --function-name "$FN"
 fi
 

@@ -1,0 +1,57 @@
+// The language models we ask, and the one call that asks them. Two of them, both on Amazon Bedrock through its
+// "Geo India" addresses, so a request is answered in Mumbai or Hyderabad and nowhere else:
+//
+//   light   small jobs: tidying an entry or a line. A small fraction of a cent.
+//   heavy   jobs that weigh many things: fitting a resume to a job, a plan. About twenty times the price.
+//
+// Which job goes to which is said in writer-tasks.mjs. When the heavy one is not there, the light one answers in its
+// place; never the other way round, so nothing can cost more than was set aside for it. Prices are US$ for a million
+// tokens from AWS's price list for Mumbai (26 December 2026). Change an id and its price together: credits are
+// counted from them. Nothing is logged but the name of an error.
+export const MODELS = {
+  light: { id: "in.anthropic.claude-haiku-5-5", in: 0.11, out: 0.55 },
+  heavy: { id: "in.anthropic.claude-sonnet-5-6", in: 2.2, out: 11 },
+};
+const REGION = "ap-south-1";
+/** Off unless the function's setting WRITER is `on`. A copy somebody runs themselves has no such setting. */
+export const writerOn = () => process.env.WRITER === "on";
+
+/** How many tokens a text is at the most, near enough to set a price aside: other scripts take more than Latin letters. */
+export const tokensOf = (text) => { let n = 0; for (const c of text) n += c.charCodeAt(0) < 128 ? 0.34 : 1.2; return Math.ceil(n); };
+export const priceOf = (size, tokensIn, tokensOut) => (tokensIn * MODELS[size].in + tokensOut * MODELS[size].out) / 1e6;
+
+let client;
+async function invoke(modelId, body, signal) {
+  const { BedrockRuntimeClient, InvokeModelCommand } = await import("@aws-sdk/client-bedrock-runtime");   // part of the Lambda runtime
+  client ||= new BedrockRuntimeClient({ region: REGION, maxAttempts: 1 });
+  const out = await client.send(new InvokeModelCommand({ modelId, contentType: "application/json", accept: "application/json", body }), { abortSignal: signal });
+  return Buffer.from(out.body).toString("utf8");
+}
+
+/** One request. The light model answers without thinking first; the heavy one always thinks, and is asked to be brief about it. */
+const bodyOf = (size, { system, user, most }) => JSON.stringify({
+  anthropic_version: "bedrock-2023-05-31", max_tokens: most, system, messages: [{ role: "user", content: user }],
+  output_config: { effort: "low" }, ...(size === "light" ? { thinking: { type: "disabled" } } : {}),
+});
+
+/**
+ * Asks. `size` is light or heavy, `most` the most tokens it may write, `ms` the time it has.
+ * Answers { text, usd, size }: `text` is null when there is nothing to use (no answer in time, refused, cut off),
+ * and `usd` is what we pay for it either way, as far as we were told. Never throws.
+ */
+export const makeModel = (send = invoke) => async (ask) => {
+  const until = Date.now() + ask.ms;
+  let usd = 0;
+  for (const size of ask.size === "heavy" ? ["heavy", "light"] : ["light"]) {
+    const left = until - Date.now();
+    if (left < 2500 && size !== ask.size) break;   // too late for the second one
+    try {
+      const out = JSON.parse(await send(MODELS[size].id, bodyOf(size, ask), AbortSignal.timeout(Math.max(1, left))));
+      usd += priceOf(size, out.usage?.input_tokens || 0, out.usage?.output_tokens || 0);
+      const text = (out.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+      if (out.stop_reason === "end_turn" && text) return { text, usd, size };
+      console.error("model stop", size, /^[a-z_]{1,40}$/.test(out.stop_reason || "") ? out.stop_reason : "other");
+    } catch (err) { console.error("model error", size, err?.name || "error"); }
+  }
+  return { text: null, usd, size: ask.size };
+};

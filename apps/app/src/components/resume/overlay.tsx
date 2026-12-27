@@ -6,12 +6,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 
 import { Icon } from '@/components/icon';
 import { Popover } from '@/components/popover';
+import { ImprovePanel, enough } from '@/components/writer/improve';
 import type { Advice } from '@/data/resume-advice';
 import { KINDS, bullet, isBlock, linesAt, moveBullet, moveItem, moveSection, placeSection, plain, safeUrl, type Column, type Doc, type SectionKind, type Sel, type Source } from '@/data/resume-doc';
 import { layoutOf } from '@/data/resume-layout';
 import { makeWidget, type Widget } from '@/data/resume-widgets';
+import { wordsOfResume } from '@/data/resume-fit';
+import { useWriter } from '@/data/writer';
 
 import { ElMenu } from './el-menu';
+import { setLine, setSummary } from './suggest';
 import { rectOf, type Spot } from './parts';
 import { flushEdits, type SheetEdit } from './sheet';
 import { keyMove, startDrag, type Move } from './sortable';
@@ -32,7 +36,8 @@ export const firstPlace = (s: { id: string; text: string; items: { id: string }[
 
 export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLog, logCount }: { gone: (what: string) => void; paper: RefObject<HTMLDivElement | null>; canvas: RefObject<HTMLDivElement | null>; doc: Doc; source: Source; edit: SheetEdit; advice: Map<string, Advice[]>; openLog: (sec: string, item: string) => void; logCount: (item: string) => number }) {
   const [over, setOver] = useState<Over | null>(null), [gap, setGap] = useState<Gap | null>(null), [here, setHere] = useState<{ item: Box | null; line: Box | null }>({ item: null, line: null });
-  const [menu, setMenu] = useState<{ at: Spot; of: Over } | null>(null), [adding, setAdding] = useState<{ at: Spot; gap: Gap } | null>(null), [tips, setTips] = useState<Spot | null>(null);
+  const [menu, setMenu] = useState<{ at: Spot; of: Over } | null>(null), [adding, setAdding] = useState<{ at: Spot; gap: Gap } | null>(null), [tips, setTips] = useState<Spot | null>(null), [better, setBetter] = useState<{ at: Spot; of: Sel } | null>(null);
+  const { on: writing } = useWriter();
   const layout = layoutOf(doc.design), two = layout.two, { change, sel, select, wantFocus } = edit;
   const busy = useRef(false);
   useEffect(() => { busy.current = !!menu || !!adding; }, [menu, adding]);
@@ -86,6 +91,8 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
   const add = (w: Widget) => { if (!adding) return; const s = makeWidget(w, doc, source); if (!isBlock(s.kind)) wantFocus(firstPlace(s)); change((d) => placeSection(d, s, adding.gap.column, adding.gap.before)); select({ sec: s.id }); setAdding(null); setGap(null); };
   const newLine = () => { if (!sel?.item) return; const b = bullet(); wantFocus(b.id); change((d) => { linesAt(d, sel.sec, sel.item)?.push(b); }); };
 
+  const lineAt = (at: Sel) => linesAt(doc, at.sec, at.item)?.find((b) => b.id === at.line), wordsAt = (at: Sel) => lineAt(at)?.text ?? '';
+  const canBetter = writing && !!sel?.line && enough(plain(wordsAt(sel)));
   const name = over ? { sec: 'section', item: 'entry', line: 'line' }[over.kind] : '';
   const mine = sel?.line ? advice.get(sel.line) ?? [] : [], item = sel?.item ? doc.sections.find((s) => s.id === sel.sec)?.items.find((i) => i.id === sel.item) : undefined;
   const works = sel ? ['experience', 'projects', 'side', 'opensource', 'volunteering'].includes(doc.sections.find((s) => s.id === sel.sec)?.kind ?? '') : false, n = item ? logCount(item.id) : 0;
@@ -106,6 +113,7 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
         <div className="ov-side ov-hold" style={{ top: here.item.top - 4, left: pageW + 10 }}>
           <button type="button" title="Add a line" aria-label="Add a line" onMouseDown={(e) => e.preventDefault()} onClick={newLine}><Icon name="plus" size={16} /></button>
           <button type="button" title={n ? `${n} more in your log for this one` : 'Lines from your log'} aria-label={`Lines from your log${n ? `, ${n} for this one` : ''}`} onClick={() => openLog(sel!.sec, sel!.item!)}><Icon name="book-open" size={15} />{n > 0 && <b>{n > 9 ? '9+' : n}</b>}</button>
+          {canBetter && <button type="button" title="Improve this line" aria-label="Improve this line" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { const at = rectOf(e.currentTarget); flushEdits(); setBetter({ at, of: sel! }); }}><Icon name="feather" size={15} /></button>}
         </div>
       )}
       {here.line && mine.length > 0 && (
@@ -115,7 +123,9 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
         <div className="ov-tips">{mine.map((a) => <div key={a.id}><b>{a.say}</b><span>{a.how}</span>{a.fix && <button type="button" className="ed-btn is-small" onClick={() => { const s = sel!; change((d) => { const l = linesAt(d, s.sec, s.item)?.find((b) => b.id === s.line); if (l) l.text = a.fix!; }); setTips(null); }}>Take it out</button>}</div>)}</div>
       </Popover>
       <Popover at={adding?.at ?? null} onClose={() => { setAdding(null); setGap(null); }} width={270}><WidgetMenu pick={add} /></Popover>
-      <Popover at={menu?.at ?? null} onClose={() => setMenu(null)} width={250}>{menu && <ElMenu doc={doc} of={selOf(menu.of)} act={{ change, gone }} close={() => { setMenu(null); setOver(null); }} />}</Popover>
+      <Popover at={menu?.at ?? null} onClose={() => setMenu(null)} width={250}>{menu && <ElMenu doc={doc} of={selOf(menu.of)} act={{ change, gone, improve: writing ? () => setBetter({ at: menu.at, of: selOf(menu.of) }) : undefined }} close={() => { setMenu(null); setOver(null); }} />}</Popover>
+      <Popover at={better?.at ?? null} onClose={() => setBetter(null)} width={400}>{better && <ImprovePanel key={better.of.line ?? 'summary'} task={better.of.line ? 'line' : 'summary'} text={better.of.line ? plain(wordsAt(better.of)) : wordsOfResume(doc)} body={better.of.line ? { id: lineAt(better.of)?.from?.id } : { role: doc.job?.title || plain(doc.header.title ?? '') }}
+        onUse={(text) => change((d) => { if (better.of.line) setLine(d, better.of.line, text); else setSummary(d, text); })} close={() => setBetter(null)} />}</Popover>
       <Format paper={paper} />
     </div>
   );

@@ -3,11 +3,19 @@
 <head><meta charset="utf-8"><title>Flexmywork Apply</title><link rel="stylesheet" href="popup.css"></head>
 <body>
   <header><img src="icons/48.png" alt="" width="24" height="24"><h1>Flexmywork Apply</h1></header>
-  <section id="none" hidden><p>Nothing is waiting. Press Apply on a job in Flexmywork, and its form is filled in here.</p></section>
+  <section id="none" hidden>
+    <p>Nothing is waiting.</p>
+    <p class="soft">Open Jobs in Flexmywork and press Apply. If a form was just filled in, its details are already forgotten: press Apply again for another go.</p>
+    <a id="open" target="_blank" rel="noopener">Open my jobs</a>
+  </section>
   <section id="job" hidden>
     <p><strong id="title"></strong><span id="company"></span></p>
     <button id="fill" type="button">Fill in this page</button>
-    <p class="soft">Only on <span id="host"></span>. You read it and send it yourself.</p>
+    <div id="ask" hidden>
+      <p>This page is on <strong id="there"></strong>, and the job's link is on <span id="host"></span>. Fill in your details here only if this is the company's own form.</p>
+      <button id="yes" type="button">Yes, fill in here</button>
+    </div>
+    <p class="soft">Open the form first. You read it and send it yourself.</p>
     <button id="forget" type="button" class="quiet">Forget these details</button>
   </section>
   <p id="said" role="status"></p>

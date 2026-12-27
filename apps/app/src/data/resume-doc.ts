@@ -1,8 +1,9 @@
 // The resume document: what a resume is made of, the looks it can take, the fonts it can use, how one
 // is built from a person's own data, and where the person's resumes are kept. No React in here.
 //
-// One rule runs through all of it: nothing is written for the person. A line on a resume is either
-// typed by them, or it is one of their own log entries, word for word, with the day it was logged.
+// One rule runs through all of it: nothing is put on it for the person. A line on a resume is either
+// typed by them, or it is one of their own log entries, word for word, with the day it was logged, or it
+// is a suggestion they pressed to take (docs/writing.md).
 import { track } from '@/lib/analytics';
 
 import { detailHref, detailOf, isDetail, safeUrl, tidyDetail, type DetailKind } from './resume-details';

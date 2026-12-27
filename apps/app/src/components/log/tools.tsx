@@ -11,6 +11,7 @@ import { PickerList, type Option } from '@/components/picker';
 import { Drop, IconButton, MenuItem } from '@/components/popover';
 import { useSkillOptions } from '@/components/projects/fields';
 import { SkillIcon } from '@/components/skill-icon';
+import { Improve } from '@/components/writer/improve';
 import { Button, Field, Row, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useWorkData } from '@/data/next';
@@ -132,6 +133,7 @@ export function Tools({ open, today, onRemove, ...props }: Props & { open: boole
       {tool('tags', 'hash', 'Tag', 'Set the tags')}
       {day !== '' && <DateField value={day} max={today} onChange={(date) => { if (date && date !== day) save({ date }); }} trigger={<Chip plain icon="calendar">Day</Chip>} />}
       {tool('links', 'link', 'Link', 'Add or change a link')}
+      {!entry.sensitive && <Improve task="entry" text={entry.text} body={{ id: entry.id }} onUse={(text) => save({ text })} face={<Chip plain icon="feather">Improve</Chip>} />}
       {live && gifsOn() && tool('gif', 'image', 'GIF', entry.gif ? 'Change the GIF' : 'Add a GIF', undefined, 340)}
       <Pressable onPress={() => save({ sensitive: !entry.sensitive })} accessibilityRole="switch" accessibilityState={{ checked: !!entry.sensitive }} accessibilityLabel="Private" {...({ title: 'Private stays in your log, out of resumes and answers.' } as object)}><Chip plain on={!!entry.sensitive} icon={entry.sensitive ? 'lock' : 'unlock'}>Private</Chip></Pressable>
       <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove this entry" {...({ title: 'Remove this entry' } as object)}><Chip plain icon="trash-2" /></Pressable>

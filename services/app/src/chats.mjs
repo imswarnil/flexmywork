@@ -111,9 +111,8 @@ export async function chatAsk(ctx, body) {
   const history = chat ? (await all(db, sub, rowsOf(chat.id), LIMITS.chatHistory)).reverse().map((m) => ({ q: m.q, at: m.at, text: m.text })) : [];
 
   const got = await retrieve({ question: f.q, history, filter: f.filter }, ctx);
-  // CREDITS: once an answer costs something, look here whether the month has any left (plan-gate.mjs `room`, "credits") ...
+  // No model answers here: a person can ask for the answer "in a few words" beside it (writer-tasks.mjs, `answer`), which takes a credit.
   const said = await answer({ question: f.q, history, ...got }, ctx);
-  // ... and count here what it took, at least one for each started CREDIT_USD (plan-limits.mjs). `said.credits` is 0 today.
 
   const at = new Date().toISOString(), goes = now() + lim.days * DAY, rowsUntil = goes + chatSpare(lim.days) * DAY;
   const message = { id: newId(at), q: f.q, at, filter: Object.keys(f.filter).length ? f.filter : undefined, text: said.text, mode: got.mode, total: got.total, sources: said.sources };

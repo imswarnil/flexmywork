@@ -8,6 +8,7 @@
   const OFF = /\b(captcha|recaptcha|hcaptcha|turnstile|honeypot|verification code|security code|one[- ]time code)\b/i;
   const CONSENT = /\b(i (agree|accept|consent|confirm|acknowledge|certify|have read)|privacy (policy|notice)|terms (of|and)|consent|gdpr|data protection|marketing|newsletter|signature|sign here)\b/i;
   const OTHERS = /\b(refer\w*|references?|emergency|managers?|supervisor|recruiter|spouse|parents?|father|mother|school|university|college|company|companies|employers?|organi[sz]ation|middle|maiden|friend|contact person|how did you)\b/i;
+  const IMPORT = /\b(auto ?fill\w*|import|parse)\b/i;   // "upload your resume and we fill this in": theirs would write over ours
   const TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'select', 'radio', 'file', 'number', 'search', ''];
 
   // job_application[first_name] and firstName both read "first name"
@@ -43,6 +44,7 @@
     if (SENSITIVE.test(about)) return { why: 'sensitive' };
     if (OFF.test(about)) return { why: 'off' };
     if (CONSENT.test(label)) return { why: 'consent' };
+    if (type === 'file' && IMPORT.test(label)) return { why: 'off' };
     if (type === 'file') return RESUME.test(`${label} | ${words(field.name)} | ${words(field.id)}`) && !/\bcover\b/.test(label) ? { key: 'file' } : { why: 'unknown' };
     if (label) {   // an answer they wrote themselves for this very question comes first
       const own = answers.find((x) => same(x.q, field.label));
@@ -55,7 +57,7 @@
     for (const said of [label, label ? '' : words(field.placeholder), label ? '' : words(field.name) || words(field.id)]) {
       if (!said) continue;
       for (const [key, re] of RULES) if (re.test(said)) {
-        if (PLAIN.includes(key) && (said.length > SHORT || (OTHERS.test(said) && key !== 'website'))) return { why: 'unknown' };
+        if (PLAIN.includes(key) && (said.length > SHORT || /^if\b/.test(said) || (OTHERS.test(said) && key !== 'website'))) return { why: 'unknown' };
         // yes or no to one country says nothing about another: only a saved answer to that question picks from a list
         if (key === 'permission' && type === 'select') return { why: 'unknown' };
         return { key };
@@ -77,5 +79,5 @@
   /** Which of a list's choices says the same as the answer: its place, or -1. Only the same words count, never "nearly". */
   const pickOf = (choices, value) => { const v = words(value); return v ? choices.findIndex((c) => words(c) === v) : -1; };
 
-  Object.assign(FMW, { SENSITIVE, matchField, valueOf, pickOf, same, words });
+  Object.assign(FMW, { SENSITIVE, CONSENT, RESUME, matchField, valueOf, pickOf, same, words });
 })();

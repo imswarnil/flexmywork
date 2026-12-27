@@ -25,6 +25,7 @@ import { Picker } from './picker';
 import { useSkillOptions } from './projects/fields';
 import { SkillIcon } from './skill-icon';
 import { Button, Card, DANGER, Pill, Row, T, Warn } from './ui';
+import { Improve } from '@/components/writer/improve';
 
 export { EntryCard, EntryRow } from './log/entry';
 
@@ -143,6 +144,7 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
           <Picker icon="award" hint="Skills this entry shows" label={skillsOn.length ? `${skillsOn.length} ${skillsOn.length === 1 ? 'skill' : 'skills'}` : 'Skills'} value={skillsOn} options={allSkills} onPick={pickSkill} onAdd={(name) => { pickSkill(name.slice(0, 40)); }} many skills empty="No skills yet. Type one to add it." />
           {live && !noGifs && <Pressable onPress={() => setGifOpen(!gifOpen)} accessibilityRole="button" accessibilityState={{ expanded: gifOpen }} accessibilityLabel={gif ? 'Change the GIF' : 'Add a GIF'} style={[styles.chip, { borderColor: gifOpen || gif ? theme.text : theme.line, backgroundColor: theme.backgroundElement }]}><Icon name="image" size={13} tone={gif ? 'text' : 'soft'} /><T size="xs" bold={!!gif}>GIF</T></Pressable>}
           <LockToggle on={sensitive} onChange={setSensitive} />
+          {!sensitive && !warn && !voice.recording && <Improve back task="entry" text={clean} body={{ companyId, projectId }} onUse={(next) => setText([next, ...tags.map((t) => `#${t}`)].join(' '))} />}
         </Row>
         <Row gap={Spacing.two} style={styles.barRight}>
           {voice.supported && !voice.recording && (

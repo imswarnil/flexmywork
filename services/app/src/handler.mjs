@@ -42,6 +42,7 @@
 //   plan-limits.mjs, plan-gate.mjs   what each plan may add, and the plan a person is on
 //   interview.mjs, interview-words.mjs   practice interviews: what is asked, and what was in an answer
 //   chats.mjs    saved chats with the log, and when they go     recall.mjs, ask-words.mjs   what a question finds and what is said
+//   writer.mjs   help with writing: what it may cost, writer-tasks.mjs its jobs and how each is asked, writer-words.mjs plain words, model.mjs the two models
 //   listings.mjs a person's projects put forward for the board   projectboard.mjs, boost-rules.mjs   the board, who stands where, counting
 //   ask.mjs      ask your log: quotes, counted                 person.mjs  the person's row in the master table, and journeys
 //
@@ -89,6 +90,8 @@ import { ask } from "./ask.mjs";
 import * as tasks from "./project-plan.mjs";
 import * as ideas from "./ideas.mjs";
 import * as chats from "./chats.mjs";
+import { makeModel } from "./model.mjs";
+import { write, writerRead } from "./writer.mjs";
 import * as interview from "./interview.mjs";
 import { filesFor as realFilesFor } from "./bucket.mjs";
 import * as person from "./person.mjs";
@@ -109,7 +112,7 @@ const READ = {
   resumes: rdocs.resumesRead, imports: imports.importsRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
   listings: listings.listingsRead, "listing-stats": listings.statsRead, promoted: board.promotedRead,
   billing: billingRead, chats: chats.chatsRead, interviews: interview.interviewsRead, interview: interview.interviewRead, chat: (ctx, q) => chats.chatRead(ctx, { id: q.id, before: q.before }),
-  project: work.projectRead, tasks: tasks.tasksRead, "project-ideas": ideas.ideasRead, goals: goals.goalsRead, journeys: journey.journeysRead, "jobs-fit": journey.jobsFit, upskill: upskill.upskillRead, "upskill-ideas": upskill.ideasRead, "skill-evidence": skills.evidenceRead, strengths: skills.strengthsRead, pay: pay.payRead, "pay-points": pay.payPoints, apply: applyRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead, connections: tools.connectionsRead,
+  project: work.projectRead, tasks: tasks.tasksRead, "project-ideas": ideas.ideasRead, goals: goals.goalsRead, journeys: journey.journeysRead, "jobs-fit": journey.jobsFit, upskill: upskill.upskillRead, "upskill-ideas": upskill.ideasRead, "skill-evidence": skills.evidenceRead, strengths: skills.strengthsRead, pay: pay.payRead, "pay-points": pay.payPoints, apply: applyRead, writer: writerRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead, connections: tools.connectionsRead,
 };
 const WRITE = {
   me: people.meWrite, "account-remove": people.accountRemove, resume: people.resumeWrite, "resume-apply": people.resumeApply,
@@ -129,7 +132,7 @@ const WRITE = {
   "interview-start": interview.interviewStart, "interview-answer": interview.interviewAnswer, "interview-remove": interview.interviewRemove,
   "chat-ask": chats.chatAsk, "chat-rename": chats.chatRename, "chat-remove": chats.chatRemove, "chats-remove": chats.chatsRemove,
   listing: listings.listingWrite, "listing-off": listings.listingOff, "promoted-seen": board.promotedSeen,
-  signal: person.signal,
+  signal: person.signal, write,
   goal: goals.goalWrite, "goal-step": goals.goalStep, "goal-remove": goals.goalRemove, "claude-settings": claude.settingsWrite,
   "consent-look": tools.consentLook, "consent-answer": tools.consentAnswer, "connection-remove": tools.connectionRemove, key: tools.keyWrite, "key-remove": tools.keyRemove,
   "dev-app": tools.devAppWrite, "dev-app-secret": tools.devAppSecret, "dev-app-remove": tools.devAppRemove,
@@ -153,11 +156,11 @@ async function readMany(ctx, body, route) {
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Everything but `jwks` has a real default; tests pass their own. */
-export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), fetchDocument = makeFetchDocument(), fetchBoard = makeFetchBoard(), fetchHead = makeFetchHead(), fetchIcon = makeFetchIcon(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
+export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), model = makeModel(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), fetchDocument = makeFetchDocument(), fetchBoard = makeFetchBoard(), fetchHead = makeFetchHead(), fetchIcon = makeFetchIcon(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
-  const deps = { embed, gifSearch, fetchPage, fetchDocument, fetchBoard, fetchHead, fetchIcon, letter, captcha };
+  const deps = { embed, model, gifSearch, fetchPage, fetchDocument, fetchBoard, fetchHead, fetchIcon, letter, captcha };
 
   // The connector's own way in (infra/create-connector.sh): CloudFront adds a header only it knows.
   const edge = process.env.EDGE_SECRET;

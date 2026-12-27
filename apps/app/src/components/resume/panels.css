@@ -25,3 +25,11 @@
 .ed-gone.is-here { position: sticky; top: 8px; left: 0; bottom: auto; margin: 10px auto 0; transform: none; animation: none; z-index: 40; width: max-content; }
 .ed-phone-look { position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 30; border-radius: 22px; box-shadow: 0 0 0 3px var(--ed-bg), var(--ed-float); transform: translateX(-50%); } .ed-phone-look .ed-btn { min-height: 42px; padding: 8px 20px; border-radius: 22px; font-family: var(--font-text, sans-serif); cursor: pointer; }
 @media (max-width: 760px) { .ed-phone .ol-row { min-height: 46px; } .ed-phone :is(.ol-grip, .ol-row .ed-icon, .dt .ed-icon) { width: 36px; height: 40px; } .ed-phone .dt > li { margin-left: -6px; } .ed-phone .dt-in input, .ed-phone .ed-input { font-size: 16px; } }
+
+/* A suggestion beside what is there */
+.ed-fit { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 11px 12px; border: 1px solid var(--ed-line); border-radius: var(--ed-control); background: var(--ed-el); }
+.ed-fit del { color: var(--ed-soft); font-size: 13px; line-height: 1.45; text-decoration: none; }
+.ed-fit p { margin: 0; line-height: 1.5; }
+.ed-fit small { color: var(--ed-ok); font-size: 13px; }
+.ed-fit.is-done { background: var(--ed-sel); }
+.ed-fit-head { font-size: 13px; margin-top: 4px; }
