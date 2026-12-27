@@ -262,7 +262,7 @@ async function letter(ctx, body, tools) {
   const { list, text } = shownOf(tools, rows.slice(0, 24), 1400), voice = await tools.voice(), known = `${line(body.job?.title, LIMITS.jobTitle)} ${line(body.job?.company, LIMITS.jobCompany)}`;
   return {
     user: join(part("how this person writes, for the sound only and not for facts", voice), part("the job", job), part("entries of their work log", text),
-      `Write a short letter for this job, as the person, saying "I".
+      `Write a short letter for this job, as the person. It is a letter, so every sentence is a whole one and says "I" or "my", also when their log leaves that out.
 opening: one sentence that names the job and the company and says plainly that they apply. No praise of the company.
 proof: 3 to 5 sentences on work from the entries that matters for this job, the closest first, figures kept. Name the entries each stands on. Never say they have a skill, tool or duty that their entries do not show, and do not name the company here.
 close: one sentence that offers to talk. No thanks in advance.
