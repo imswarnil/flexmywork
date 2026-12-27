@@ -1,6 +1,6 @@
 # Ask your log: how it works, and how to make it smarter
 
-The page `/ask` is a chat with a person's own work log. Today **no model writes anything**: an answer is one counted line and the person's own
+The page `/ask` is a chat with a person's own work log. Today **no model writes the answer**: it is one counted line and the person's own
 entries, word for word. This page says how that works, and then walks through the steps to retrieval and a model, smallest first.
 
 ## How it works today
@@ -80,7 +80,7 @@ filter in the query. And deleting an entry or an account must delete its vectors
 ### 6. Claude, with citations
 Now `answer` may write a sentence or two. Only that function changes:
 1. Call `outbound(...)`. If no passage is left, keep today's answer and call nothing.
-2. Look whether the month has credits left. The two places are marked `CREDITS` in `chats.mjs`.
+2. Take the credits first and give back what was not used: `takeCredits` and `giveBack` in `plan-gate.mjs`, as `write` in `writer.mjs` does.
 3. Send the passages as one [custom content document](https://platform.claude.com/docs/en/build-with-claude/citations#custom-content-documents) with citations on, one block for each entry. The answer
    then points at the blocks it used, and the block's number gives the entry's id.
 4. Drop every sentence without a citation. Answer `sources` with the ids that were cited. Citations prove where a sentence points, not that it says the same, so the entries stay visible under it.
@@ -101,6 +101,10 @@ Add to the test set, for each question, what a right answer must say. Then check
 
 Later ideas, only when the numbers ask for them: [a reranker](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank.html), a model that rewrites follow-ups, and [an answer that appears as it is written](https://docs.aws.amazon.com/lambda/latest/dg/configuration-response-streaming.html).
 
+### Already there: "In a few words"
+Under an answer, a person can ask for it in one to four sentences (the `answer` job in `docs/writing.md`). It gets the entries that were found and nothing else,
+drops every sentence that names no entry, and is not kept with the chat. It has the credits, the limits and the India-only models that step 6 needs.
+
 ## What it costs
 - **Today**: reads and writes in DynamoDB. One question reads the person's log. It counts as one of the day's 60 searches.
 - **Embeddings**: one small call for each entry saved and each question, at most `embedsPerDay`.
@@ -108,4 +112,4 @@ Later ideas, only when the numbers ask for them: [a reranker](https://docs.aws.a
   may cost us: take one for each started `CREDIT_USD`, worked out from the token counts in the answer.
 
 Prices change, so they are not written here: [Bedrock](https://aws.amazon.com/bedrock/pricing/). After any change run `SHOW=1 node --test test/cost.test.mjs` in `services/app`, which fails when a plan
-would keep less than three quarters of its price.
+would keep less than 60% of its price.

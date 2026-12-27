@@ -2,7 +2,7 @@
 // the service fast for everyone else. Later these move to a LIMITS row per plan (docs/architecture.md).
 export const LIMITS = {
   bodyBytes: 16 * 1024,     // one request
-  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "import-read": 200 * 1024, "import-save": 600 * 1024, "resume-doc": 256 * 1024, site: 48 * 1024, upskill: 64 * 1024 },   // the routes that carry a page of text, or a resume document
+  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "import-read": 200 * 1024, "import-save": 600 * 1024, "resume-doc": 256 * 1024, site: 48 * 1024, upskill: 64 * 1024, write: 32 * 1024 },   // the routes that carry a page of text, or a resume document
   readsAtOnce: 12,          // GETs in one `POST read`
   entryText: 2000,          // characters in one entry
   tags: 10, tagLength: 32,
@@ -43,6 +43,10 @@ export const LIMITS = {
   embedText: 4000,
   reindex: 25,              // entries filled by one call to reindex,
   reindexMs: 8000,          // or as many as fit in this time
+  writesPerDay: 60, heavyWritesPerDay: 10,   // help with writing: jobs a day, and of those the heavy ones. What a month may cost is the plan's credits
+  writerDay: 3000,          // credits a day for everybody together: US$3. The setting WRITER_DAY says another number
+  writerMisses: 3,          // answers a month we could not use and paid for ourselves
+  writerRecent: 40, writerLines: 20, writerEntries: 10,   // entries read for how a person writes, lines and entries weighed for a job
   searchesPerDay: 60,       // each can read the whole log; test/cost.test.mjs says what that costs
   searchQuery: 200,
   searchScan: 3000,         // the newest entries a search looks through

@@ -36,8 +36,9 @@ Never 403 or 404 (CloudFront turns those into a page).
   `"This looks like it holds a key or a password. Take it out and save again."`. That check runs on every free
   text field of every route below.
 - A field the API does not name is ignored, never stored.
-- A request body may be 16 KB; `job` may be 64 KB, `resume` 200 KB, `resume-doc` 256 KB and `upskill` 64 KB.
-- **No model writes anything here.** The only model call is the embedding of an entry for search. The plan,
+- A request body may be 16 KB; `job` may be 64 KB, `resume` 200 KB, `resume-doc` 256 KB, `upskill` 64 KB and `write` 32 KB.
+- **A model writes only when `write` is called**, and what it writes is a suggestion that is not saved ("Help with writing"). The only other
+  model call is the embedding of an entry for search. The plan,
   the interview preparation, the careers check, the resume reader and `ask` are plain rules over the person's own
   rows: every count, date and line they answer comes from something the person wrote or saved.
 - **Two routes need no sign-in:** `GET public` (a published page) and `POST forget-visitor`. Every other route does.
@@ -94,6 +95,8 @@ subscription would go on charging. Buying and managing are the billing function'
 | Searches of the log a day | 200 | 429 |
 | Chats kept / questions in one / days an unused one is kept, while plans do not count | 50 / 100 / 180 | the oldest chat goes / 422 / it deletes itself |
 | A question in a chat / a chat's name | 500 / 80 characters | 422 |
+| Help with writing a day: all jobs / heavy ones | 60 / 10 | 429 |
+| Credits a month, on Free / Plus / Pro, also while plans do not count | 40 / 400 / 1,000 | 422, `code: "plan"` |
 | Embeddings a day (entries saved, edits, searches, reindex) | 300 | never an error: the entry is saved and filled in later, search falls back to words |
 | Companies / projects / skills / saved jobs | 50 / 200 / 200 / 100 | 422 `"You can keep up to 50 here. Remove one first."` |
 | Folders / documents / watches | 50 / 500 / 20 | 422, the same line |
@@ -1144,6 +1147,28 @@ the profile's avatar, a document's `fileId`.
 `avatar: <file id or "">` and `avatarUrl: <five-minute address or "">`. Setting a new one removes the old file.
 
 ---
+
+## Help with writing
+
+How it works, what is sent and what it costs: `docs/writing.md`. Off without the setting `WRITER`.
+
+`GET writer` → `{ on: false }`, or `{ on, plan, max, left, costs: { <task>: <most credits> } }`.
+
+`POST write` `{ task, ... }` → `{ task, credits, left, ... }`: a suggestion. Nothing is saved.
+
+| `task` | Send | Get |
+| --- | --- | --- |
+| `entry` | `text`, `how` (`clear`, `short` or `fix`), and `id`, `companyId`, `projectId`, `private` when known | `text`, `same` (true: already good) |
+| `line` | the same, up to 600 characters. `id` is the entry behind the line | `text`, `same` |
+| `project` | the same, and `field`: `problem`, `outcome`, `about`, `learned` or `did` | `text`, `same` |
+| `summary` | `text` (the resume as words), `role` | `text` |
+| `tailor` | `job: { title, company, text }`, `summary`, `lines: [{ id, text, from }]` (20), `entries: [id]` (10) | `summary`, `lines: [{ id, text }]`, `add: [{ id, text }]` (`id` is the entry) |
+| `roadmap` | what `plan-draft` takes | what `plan-draft` answers, with reasons and steps of their own |
+| `steps` | `title`, `why`, `steps: [text]` | `steps: [text]` |
+| `answer` | `q`, `entries: [id]` (6) | `lines: [{ text, from: [id] }]` (none: they do not answer it), `leftOut` |
+
+422 when the text is private, confidential, or holds a key, an email address or a long number; when an answer could not be used; and
+with `code: "plan"` when the credits are used up. 429 when the day is.
 
 ## Ask your log
 

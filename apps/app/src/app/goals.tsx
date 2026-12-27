@@ -13,6 +13,7 @@ import { Drop, IconButton, MenuItem } from '@/components/popover';
 import { Select } from '@/components/picker';
 import { SkillIcon } from '@/components/skill-icon';
 import { Button, Card, Check, Field, Label, Notice, Pill, Progress, Row, Screen, Segmented, Split, T, Warn, useWide } from '@/components/ui';
+import { StepIdeas } from '@/components/writer/step-ideas';
 import { Brand, Spacing } from '@/constants/theme';
 import { useMore } from '@/data/more';
 import { GOAL_STATUS, GOAL_STATUS_NAME, useNext, type Goal, type GoalStatus } from '@/data/next';
@@ -73,7 +74,7 @@ function GoalForm({ goal, jobs, watches, onSave, onCancel }: { goal?: Goal; jobs
             <IconButton icon="trash-2" size={32} label={`Remove step ${i + 1}`} onPress={() => set({ steps: f.steps.filter((_, k) => k !== i) })} />
           </Row>
         ))}
-        {f.steps.length < 20 && <Row><Pill icon="plus" onPress={() => set({ steps: [...f.steps, { text: '' }] })}>Add a step</Pill></Row>}
+        {f.steps.length < 20 && <Row><Pill icon="plus" onPress={() => set({ steps: [...f.steps, { text: '' }] })}>Add a step</Pill><StepIdeas title={f.title} why={f.why} steps={f.steps.map((s) => s.text.trim()).filter(Boolean)} onTake={(text) => set({ steps: [...f.steps.filter((s) => s.text.trim()), { text }].slice(0, 20) })} /></Row>}
       </View>
       <View style={styles.steps}>
         <T size="sm" bold>What it is for, if you like</T>

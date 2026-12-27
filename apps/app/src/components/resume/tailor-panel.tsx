@@ -1,6 +1,6 @@
 // The Tailor panel: one job, saved or pasted, held against the resume. What it asks for that is on the
 // page, what the log could back up, and what is not there. Lines are added by a press, in the person's own
-// words; a skill is added only when they say they have it. The version is kept under the job's name.
+// words, or in the ones we suggest when they ask for that (suggest.tsx); a skill is added only when they say they have it. The version is kept under the job's name.
 import { useEffect, useMemo, useState } from 'react';
 
 import { live, type Job } from '@/data/live';
@@ -9,6 +9,7 @@ import { bullet, fromEntry, section, versionFor, type Doc, type ForJob, type Sou
 import { OPENINGS } from '@/data/sample';
 import { messageOf } from '@/lib/api';
 
+import { FitToJob } from './suggest';
 import { EntryLine } from './log-panel';
 import { Btn, Part } from './parts';
 import { homeFor } from './related';
@@ -58,6 +59,7 @@ function PickJob({ isLive, pick }: { isLive: boolean; pick: (j: ForJob) => void 
 function Against({ doc, source, job, change, other, own, make }: { doc: Doc; source: Source; job: ForJob; change: Change; other: () => void; own: boolean; make: () => void }) {
   const m = useMemo(() => matchJob(job, doc, source.entries, source.skills), [job, doc, source]);
   const where = (id: string) => { const at = homeFor(doc, id, source), it = at && doc.sections.find((s) => s.id === at.sec)?.items.find((i) => i.id === at.item); return { at, name: it ? it.org || it.title : '' }; };
+  const support = [...new Map(m.support.flatMap((t) => t.entries).map((e) => [e.id, e])).values()];
   const skill = (t: Term) => change((d) => { let s = d.sections.find((x) => x.kind === 'skills' && !x.hidden); if (!s) { s = section('skills'); d.sections.push(s); } s.bullets = s.bullets.filter((b) => b.text.trim() || b.label); if (s.variant === 'groups' && s.bullets.length) s.bullets[s.bullets.length - 1].text += `, ${t.term}`; else s.bullets.push(bullet(t.term)); });
   const said = (list: Term[]) => { const a = list.filter((t) => t.asked), b = list.filter((t) => !t.asked); return [...a, ...b]; };
   return (
@@ -67,6 +69,7 @@ function Against({ doc, source, job, change, other, own, make }: { doc: Doc; sou
         <p className="ed-note">{m.covered.length} of {m.covered.length + m.support.length + m.missing.length} things it asks for are on your resume.</p>
         {own ? <p className="ed-note">This version is kept for this job.</p> : <Btn small main icon="copy" onPress={make}>Make a version for this job</Btn>}
       </Part>
+      <FitToJob key={job.title + job.company} doc={doc} job={job} entries={support} where={(id) => where(id).at ?? null} change={change} />
       {m.support.length > 0 && (
         <Part title="You could add" note="Your log or your skills speak of these.">
           {said(m.support).map((t) => { const s = t as (typeof m.support)[number]; return (

@@ -10,6 +10,7 @@ import { companyOptions } from '@/components/marks';
 import { IndustrySelect } from '@/components/industry';
 import { Select } from '@/components/picker';
 import { Button, Card, Field, Label, Row, Segmented, T } from '@/components/ui';
+import { Improve } from '@/components/writer/improve';
 import { Spacing } from '@/constants/theme';
 import { PROJECT_KIND, PROJECT_STATUS, STATUS_NAME, publicName, type Feature, type ProjectKind, type ProjectLink, type ProjectResult, type ProjectStatus } from '@/data/live';
 import { useWorkData, type ProjectFull } from '@/data/next';
@@ -49,6 +50,7 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
   const set = (patch: Partial<Draft>) => setF((now) => ({ ...now, ...patch }));
   const company = work.companies.find((c) => c.id === f.companyId);
   const long = lasted(f);
+  const place = { projectId: full?.project.id, companyId: f.companyId || undefined };   // whether its words may be sent for a suggestion is decided by these
   const no = (at: Part, why: string) => { setPart(at); setProblem(why); };
   const save = async () => {
     const team = f.teamSize.trim() === '' ? null : Number(f.teamSize);
@@ -92,21 +94,23 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
           <DateField mode="month" label="Started" value={f.start} onChange={(start) => set({ start })} box={formStyles.third} />
           {f.status !== 'building' && <DateField mode="month" label="Ended" value={f.end} onChange={(end) => set({ end })} box={formStyles.third} placeholder={f.status === 'shipped' ? 'Pick a month' : 'Still going'} emptyLabel={f.status === 'shipped' ? 'Clear' : 'Still going'} />}
           <Field label="Team size" value={f.teamSize} onChangeText={(teamSize) => set({ teamSize: teamSize.replace(/[^0-9]/g, '') })} keyboardType="number-pad" maxLength={5} placeholder="You included" box={formStyles.third} />
-          {!full && <ProblemFields problem={f.problem} outcome={f.outcome} onChange={set} />}
+          {!full && <ProblemFields place={place} problem={f.problem} outcome={f.outcome} onChange={set} />}
           {long !== '' && <T size="sm" tone="soft" style={formStyles.whole}>That is {long}{f.end ? '' : ' so far'}.</T>}
         </View>
       )}
       {part === 'Problem and result' && (
         <View style={styles.stack}>
-          <View style={formStyles.grid}><ProblemFields problem={f.problem} outcome={f.outcome} onChange={set} /></View>
+          <View style={formStyles.grid}><ProblemFields place={place} problem={f.problem} outcome={f.outcome} onChange={set} /></View>
           <ResultsEditor results={f.results} entries={entries} onChange={(results) => set({ results })} />
         </View>
       )}
       {part === 'Story' && (
         <View style={styles.stack}>
           <Field label="What it is" tall value={f.about} onChangeText={(about) => set({ about })} maxLength={500} placeholder="A few plain sentences" />
+          <Improve back task="project" text={f.about} body={{ ...place, field: 'about' }} onUse={(about) => set({ about: about.slice(0, 500) })} />
           <LinesField label="What you did" lines={f.did} onChange={(did) => set({ did })} max={12} maxLength={300} placeholder="Like: Wrote the plan and moved the first table" hint="Enter starts a new line. A resume uses these." />
           <Field label="What you learned" tall value={f.learned} onChangeText={(learned) => set({ learned })} maxLength={1000} placeholder="What you would tell someone starting the same thing" />
+          <Improve back task="project" text={f.learned} body={{ ...place, field: 'learned' }} onUse={(learned) => set({ learned })} />
         </View>
       )}
       {part === 'What it has' && (

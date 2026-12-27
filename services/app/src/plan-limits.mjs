@@ -9,8 +9,8 @@
 //     a smaller plan the oldest ones too many go 30 days later, with the day shown beside each. The entries they
 //     quoted, and everything else a person made, are never touched.
 //     Practice interviews (interview.mjs) go the same way after `chatDays`; the newest ten are kept on every plan.
-//   - What a plan may use, all of it, every day, must leave three quarters of its price (test/cost.test.mjs).
-//     Credits count there at their full cost already, though nothing uses them yet (CREDITS_OPEN).
+//   - What a plan may use, all of it, every day, must leave 60% of its price, credits included (test/cost.test.mjs).
+//   - Credits are the one number that always holds, also while the limits are off: a language model costs money.
 //   - Nothing is enforced unless the function's setting PLAN_LIMITS is `on`.
 // Reading a person's plan and the refusals are in plan-gate.mjs. This file has no imports, so the billing
 // function uses it too.
@@ -18,11 +18,11 @@ const MB = 1024 * 1024;
 
 export const PLANS = {
   // pagesRead: job links and careers pages we open for them, a month. siteQuestions: asked by visitors of their
-  // website, a month. claudeCalls: requests from Claude and other tools, a day. credits: a month, for later.
+  // website, a month. claudeCalls: requests from Claude and other tools, a day. credits: help with writing, a month.
   // chats: with the log, kept at once. chatMessages: questions in one of them. chatDays: how long an unused one is kept.
-  free: { resumes: 1, imports: 1, fileBytes: 10 * MB, dreamRoles: 1, pagesRead: 10, siteQuestions: 5, claudeCalls: 5, chats: 5, chatMessages: 20, chatDays: 30, credits: 0 },
-  plus: { resumes: 3, imports: 2, fileBytes: 100 * MB, dreamRoles: 3, pagesRead: 40, siteQuestions: 50, claudeCalls: 25, chats: 30, chatMessages: 60, chatDays: 180, credits: 20 },
-  pro: { resumes: 10, imports: 5, fileBytes: 500 * MB, dreamRoles: 10, pagesRead: 150, siteQuestions: 150, claudeCalls: 100, chats: 200, chatMessages: 200, chatDays: 365, credits: 60 },
+  free: { resumes: 1, imports: 1, fileBytes: 10 * MB, dreamRoles: 1, pagesRead: 10, siteQuestions: 5, claudeCalls: 5, chats: 5, chatMessages: 20, chatDays: 30, credits: 40 },
+  plus: { resumes: 3, imports: 2, fileBytes: 100 * MB, dreamRoles: 3, pagesRead: 40, siteQuestions: 50, claudeCalls: 25, chats: 30, chatMessages: 60, chatDays: 180, credits: 400 },
+  pro: { resumes: 10, imports: 5, fileBytes: 500 * MB, dreamRoles: 10, pagesRead: 150, siteQuestions: 150, claudeCalls: 100, chats: 200, chatMessages: 200, chatDays: 365, credits: 1000 },
 };
 /** How many days old a followed company's list may be before opening the app reads it again. Each reading is one of the plan's pages. */
 export const OPENINGS_EVERY = { free: 7, plus: 3, pro: 3 };
@@ -33,11 +33,10 @@ export const NAME = { free: "Free", plus: "Plus", pro: "Pro" };
 export const STORED = { free: "free", plus: "plus", pro: "premium" };
 const READ = { plus: "plus", premium: "pro" };
 /**
- * Credits are for help that asks a language model. Nothing asks one yet, so nothing uses them. Whatever is built
- * must charge at least one credit for each started CREDIT_USD of what the model costs us, whichever model it is:
- * the prices are worked out with that.
+ * Credits pay for help that asks a language model (writer.mjs). A job takes one credit for each started CREDIT_USD of
+ * what the model costs us, whichever model it was: tidying a line is one credit, fitting a resume to a job about twenty.
  */
-export const CREDITS_OPEN = false, CREDIT_USD = 0.005;
+export const CREDIT_USD = 0.001;
 
 const size = (bytes) => (bytes >= 1024 * MB ? `${bytes / (1024 * MB)} GB` : `${Math.round(bytes / MB)} MB`);
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -53,7 +52,7 @@ export const WORDS = {
   chats: { what: "Chats with your log you keep", has: (n) => many(n, "saved chat") },
   chatMessages: { what: "Questions in one chat", has: (n) => `${many(n, "question")} in one chat` },
   chatDays: { what: "Days an unused chat is kept", has: (n) => `${many(n, "day")} for an unused chat` },
-  credits: { what: "Credits, a month", has: (n) => `${many(n, "credit")} a month` },
+  credits: { what: "Credits for help with writing, a month", has: (n) => `${many(n, "credit")} for help with writing a month` },
 };
 
 /** Days the questions of a chat may outlive it, so that using a chat does not write all of them again each time (chats.mjs). */

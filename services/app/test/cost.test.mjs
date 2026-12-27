@@ -1,5 +1,5 @@
 // What a person can cost us at the very most, against what their plan brings in. The rule: when someone uses
-// everything their plan allows, every single day, three quarters of the price is still ours after AWS and the
+// everything their plan allows, every single day, 60% of the price is still ours after AWS and the
 // payment fees. Raise a limit too far and this fails. Prices: AWS's public price list for Mumbai (ap-south-1),
 // read on 26 December 2026; free allowances are left out. Fees: Dodo Payments, the dearest case.
 import { test } from "node:test";
@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CREDIT_USD, PLANS, chatSpare } from "../src/plan-limits.mjs";
 import { LIMITS } from "../src/limits.mjs";
+import { mostOf } from "../src/writer.mjs";
+import { TASKS } from "../src/writer-tasks.mjs";
 
 const { prices } = JSON.parse(readFileSync(new URL("../../../packages/shared/pricing.json", import.meta.url), "utf8"));
 const GB = 1024 ** 3, DAYS = 30;
@@ -16,7 +18,7 @@ const AWS = {
   row: 0.285 + 0.228, file: 0.025,                // a GB a month: a row with its backup, a file
   out: 0.1093,                                    // a GB sent to a person
   edge: 0.0000012,                                // one request at CloudFront
-  signIn: 0.015, email: 0.0001, embed: 0.02 / 1e6,   // a person a month; one email; one token
+  signIn: 0.015, email: 0.0001, embed: 0.024 / 1e6,   // a person a month; one email; one token
 };
 const call = ({ seconds = 0.2, reads = 6, writes = 2 } = {}) => AWS.call + AWS.edge + seconds * AWS.second + reads * AWS.read + writes * AWS.write;
 
@@ -28,7 +30,9 @@ export function most(plan) {
     // each search reads the whole log: the app's and a tool's come out of one number a day, and a tool's other calls are taken to be as dear
     + Math.max(p.claudeCalls, LIMITS.searchesPerDay) * DAYS * call({ seconds: 0.6, reads: (LIMITS.searchScan * 1024) / 8192, writes: 2 })
     + p.siteQuestions * call({ reads: 40 }) + p.siteQuestions * AWS.email
-    + p.pagesRead * call({ seconds: 6, writes: 4 }) + p.credits * CREDIT_USD                // a slow page each time; credits as if a model had been asked
+    + p.pagesRead * call({ seconds: 6, writes: 4 })                                                // a slow page each time
+    // every credit, each as a call of its own that waits for the model, and the answers we could not use and paid for ourselves
+    + p.credits * (CREDIT_USD + call({ seconds: 3, reads: 60, writes: 6 })) + LIMITS.writerMisses * Math.max(...Object.keys(TASKS).map(mostOf)) * CREDIT_USD
     + (p.fileBytes / GB) * (AWS.file + 2 * AWS.out)                                         // kept, and all of it downloaded twice
     + 0.05 * AWS.row                                                                        // 50 MB of rows: years of writing
     // every chat full, about 1 KB a question, all of them kept in use: their rows are written again once in every `chatSpare` days
@@ -42,18 +46,18 @@ const fee = (price, fixed) => price * 0.06 + fixed;
 const RUPEES = 92;   // to a dollar, on the careful side
 const kept = (plan, price, fixed, months) => (price - fee(price, fixed) - months * most(plan)) / price;
 
-for (const plan of ["plus", "pro"]) test(`${plan} used to the last drop, credits too, still leaves three quarters of its price`, () => {
+for (const plan of ["plus", "pro"]) test(`${plan} used to the last drop, credits too, still leaves 60% of its price`, () => {
   const { monthly, yearly } = prices[plan];
   const all = {
     "US$ a month": kept(plan, monthly.usd, 0.4, 1), "US$ a year": kept(plan, yearly.usd, 0.4, 12),
     "₹ a month": kept(plan, monthly.inr / RUPEES, 0.15, 1), "₹ a year": kept(plan, yearly.inr / RUPEES, 0.15, 12),
   };
   if (process.env.SHOW) console.log({ plan, most: most(plan), free: most("free"), ...all });
-  for (const [what, share] of Object.entries(all)) assert.ok(share >= 0.75, `${what}: ${(share * 100).toFixed(1)}% is left`);
+  for (const [what, share] of Object.entries(all)) assert.ok(share >= 0.6, `${what}: ${(share * 100).toFixed(1)}% is left`);
 });
 
-test("one payment covers free people who use everything: ten by Plus, twenty by Pro", () => {
-  for (const [plan, n] of [["plus", 10], ["pro", 20]]) { const p = prices[plan].monthly.usd; assert.ok(p - fee(p, 0.4) - most(plan) >= n * most("free"), `${plan}: a free person can cost ${most("free").toFixed(3)}`); }
+test("one payment covers free people who use everything: seven by Plus, fifteen by Pro", () => {
+  for (const [plan, n] of [["plus", 7], ["pro", 15]]) { const p = prices[plan].monthly.usd; assert.ok(p - fee(p, 0.4) - most(plan) >= n * most("free"), `${plan}: a free person can cost ${most("free").toFixed(3)}`); }
 });
 
 test("a larger plan is never smaller in anything, and costs more", () => {

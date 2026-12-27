@@ -8,6 +8,7 @@ import { dateLabel } from '@/components/date-field';
 import { Flexa } from '@/components/flexa';
 import { Icon } from '@/components/icon';
 import { Button, Notice, Pill, Row, T } from '@/components/ui';
+import { ShortAnswer } from '@/components/writer/short-answer';
 import { Radius, Spacing } from '@/constants/theme';
 import type { Message, Source } from '@/data/ask-chats';
 import { useWorkData, type AskFilter } from '@/data/next';
@@ -67,6 +68,7 @@ function Turn({ message: m, entries }: { message: Message; entries: Map<string, 
           <Pressable onPress={copy} accessibilityRole="button" accessibilityLabel="Copy this answer" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.copy, hovered && { backgroundColor: theme.backgroundSelected }]}>
             <Icon name={copied === 'Copied' ? 'check' : 'copy'} size={14} tone="soft" /><T size="xs" tone="soft" accessibilityLiveRegion="polite">{copied || 'Copy'}</T>
           </Pressable>
+          {found.some((s) => !s.private) && <ShortAnswer q={m.q} sources={found.filter((s) => !s.private)} whenOf={whenOf} />}
           <T size="xs" tone="soft">{m.mode === 'meaning' ? 'Found by meaning' : 'Found by words'}</T>
         </Row>}
       </View>

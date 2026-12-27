@@ -203,7 +203,7 @@ test("job links and careers pages share one number a month, and a page that coul
   give(plus); assert.equal((await read()).status, 200);
 });
 
-test("credits are shown as not open yet, and what a row says about the next plan", async () => {
+test("credits are shown as not open while nothing asks a model, and what a row says about the next plan", async () => {
   give({ ...paid, next: { plan: "plus", period: "monthly", at: later(15) } });
   const r = await call("GET", "/api/billing");
   assert.deepEqual([r.creditsOpen, r.limits.find((l) => l.id === "credits").used, r.next.plan, r.next.period], [false, 0, "plus", "monthly"]);

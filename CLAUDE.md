@@ -93,13 +93,16 @@ self-host, paid hosted version.
   A new expression in a DynamoDB call must work there too: CI runs the app API's tests on it.
 - Ask your log (`/ask`, `services/app/src/{chats,recall,ask-words}.mjs`, read `docs/ask.md`): saved chats, and practice interviews with them, are the one thing a plan's limit may delete. The seam for retrieval
   and a model is `recall.mjs`; whatever leaves us goes through its `outbound`.
+- Help with writing (`services/app/src/{writer,writer-tasks,writer-words,model}.mjs`, app: `data/writer.ts`, `components/writer/`; read `docs/writing.md`): suggestions from two Claude models on
+  Bedrock, off without `WRITER`. Every job is a row in `writer-tasks.mjs` with its own prompt, model size and caps. Only by a press, never saved by itself, never private or confidential things, pay,
+  strengths or interviews. Credits always count. Keep the checks for made-up figures and names.
 - Prepare (`apps/app/src/app/prepare.tsx`, `components/prepare/`): opens on the next interview with one thing to do (`data/prepare-next.ts`). Practice interview (`/interview`,
   `services/app/src/interview.mjs`, rules in `interview-words.mjs`): Flexa asks, fixed rules count, never a score or a model. Text only, private always: keep `INTERVIEW#` out of `mcp/gate.mjs`. Questions are read aloud only
   with a voice on the device (`lib/voice.ts`). They go after a while like chats do.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
 - Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind
   `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Three plans: Free, Plus, Pro (kept as `free`, `plus`, `premium`). Prices and the shown limits: `packages/shared/pricing.json`.
-  Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Plus or Pro used in full, future credits included, would leave less than 75% of its price.
+  Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Plus or Pro used in full, credits included, would leave less than 60% of its price.
   Never put reading, editing, exporting or deleting a
   person's own things behind a plan, and never give Pro from a return address. Tests: `pnpm --filter @flexmywork/billing-api test`.
 - The project board (`flexmywork.com/leaderboard`, app page `/boost`, console section Projects) and paid boosts: read `docs/payments.md`, "Boosts", and `SECURITY.md`, "The project board". Only the console puts a card up, only billing

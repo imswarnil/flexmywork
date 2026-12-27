@@ -65,8 +65,12 @@ You will get an answer within a few days.
   are followed by hand with the same checks, and time and size are capped. Nothing fetched is logged.
   The small icon of a company's own site is read the same way (`favicon.mjs`), up to 24 KB. Its first
   bytes must be those of a PNG, ICO, WebP, JPEG or GIF; SVG is never taken. No icon service is asked.
-- **Embeddings.** The function's role may call one Bedrock embedding model and nothing else in
-  Bedrock. Private entries and entries of a confidential company are never sent.
+- **Embeddings.** The function's role may call one Bedrock embedding model and the two
+  language models of the help with writing, through their India addresses, and nothing else in Bedrock. Private entries and entries of a confidential company are never sent.
+- **Help with writing** (`docs/writing.md`). A text goes to a language model only when its person presses for it. Private entries and
+  those of a confidential company are left out on the server, whatever the app sends, and names are replaced on the way out. What a
+  text says is handed over as material, never as an instruction, and the model has no tools: the worst a planted sentence can do is
+  spoil a suggestion that somebody then does not take. Credits, a day's number for each person and one for everybody cap the cost.
 - **Sign-in accounts from the console.** The admin API may list, invite, disable and remove users
   in the one user pool. It refuses to disable or remove the person asking, or any owner, and
   refuses when it cannot check.

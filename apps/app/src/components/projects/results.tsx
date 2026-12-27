@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/popover';
 import { Button, Card, Field, Label, Pill, Row, T, useWide } from '@/components/ui';
+import { Improve } from '@/components/writer/improve';
 import { formStyles } from '@/components/forms';
 import { Radius, Spacing } from '@/constants/theme';
 import type { Project, ProjectResult } from '@/data/live';
@@ -69,10 +70,12 @@ export function ProblemAndResult({ project: p, figures, onEdit }: { project: Pic
 }
 
 /** The two texts, the same in the first form and in the one that has everything. */
-export function ProblemFields({ problem, outcome, onChange }: { problem: string; outcome: string; onChange: (patch: { problem?: string; outcome?: string }) => void }) {
+export function ProblemFields({ problem, outcome, place, onChange }: { problem: string; outcome: string; /** Its company and project, which say whether its words may be sent anywhere. */ place?: object; onChange: (patch: { problem?: string; outcome?: string }) => void }) {
   return <>
     <Field label="The problem" tall value={problem} onChangeText={(v) => onChange({ problem: v })} maxLength={1000} box={formStyles.whole} placeholder="Whose problem it was, and what it cost them" />
+    <Improve back task="project" text={problem} body={{ ...place, field: 'problem' }} onUse={(v) => onChange({ problem: v })} />
     <Field label="What changed" tall value={outcome} onChangeText={(v) => onChange({ outcome: v })} maxLength={1000} box={formStyles.whole} placeholder="What is better now because of it" />
+    <Improve back task="project" text={outcome} body={{ ...place, field: 'outcome' }} onUse={(v) => onChange({ outcome: v })} />
   </>;
 }
 
