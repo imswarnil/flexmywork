@@ -125,6 +125,7 @@ export function Tools({ open, today, onRemove, ...props }: Props & { open: boole
   const tool = (what: What, icon: IconName, words: string, hint: string, lead?: ReactNode, width = 300) => <Drop bare scroll={what === 'gif' || what === 'kind'} width={width} hint={hint} label={<Chip plain icon={icon} lead={lead}>{words}</Chip>} menu={menu[what]} style={styles.drop} />;
   return (
     <View {...data({ tools: open ? 'open' : 'shut' })} style={styles.tools} accessibilityLabel="Change this entry" role="group">
+      {!entry.sensitive && <View {...data({ always: '1' })}><Improve task="entry" text={entry.text} body={{ id: entry.id }} onUse={(text) => save({ text })} /></View>}
       {tool('kind', 'circle', KIND[entry.kind].label, `Kind: ${KIND[entry.kind].label}. Press to change it.`, <View style={[styles.dot, { backgroundColor: KIND[entry.kind].color }]} />, 190)}
       {/* The company and the project, once set, are changed by pressing their own chip above. */}
       {!place.company && !place.project && tool('company', 'briefcase', 'Company', 'Set the company')}
@@ -133,7 +134,6 @@ export function Tools({ open, today, onRemove, ...props }: Props & { open: boole
       {tool('tags', 'hash', 'Tag', 'Set the tags')}
       {day !== '' && <DateField value={day} max={today} onChange={(date) => { if (date && date !== day) save({ date }); }} trigger={<Chip plain icon="calendar">Day</Chip>} />}
       {tool('links', 'link', 'Link', 'Add or change a link')}
-      {!entry.sensitive && <Improve task="entry" text={entry.text} body={{ id: entry.id }} onUse={(text) => save({ text })} face={<Chip plain icon="feather">Improve</Chip>} />}
       {live && gifsOn() && tool('gif', 'image', 'GIF', entry.gif ? 'Change the GIF' : 'Add a GIF', undefined, 340)}
       <Pressable onPress={() => save({ sensitive: !entry.sensitive })} accessibilityRole="switch" accessibilityState={{ checked: !!entry.sensitive }} accessibilityLabel="Private" {...({ title: 'Private stays in your log, out of resumes and answers.' } as object)}><Chip plain on={!!entry.sensitive} icon={entry.sensitive ? 'lock' : 'unlock'}>Private</Chip></Pressable>
       <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove this entry" {...({ title: 'Remove this entry' } as object)}><Chip plain icon="trash-2" /></Pressable>

@@ -5,8 +5,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { SeePro } from '@/components/billing/see-pro';
 import { Drop } from '@/components/popover';
+import { Icon } from '@/components/icon';
 import { Button, Pill, Row, T, Warn } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Brand, Radius, Spacing } from '@/constants/theme';
 import { lineOf } from '@/data/use-load';
 import { saidYes, sayYes, useWriter, write, type Given, type How, type Task } from '@/data/writer';
 import { useTheme } from '@/hooks/use-theme';
@@ -28,6 +29,12 @@ export function FirstTime({ children, onYes }: { children?: ReactNode; onYes: ()
     </View>
   );
 }
+
+/** The button of every kind of help with writing: the feather is orange, so it is easy to find. */
+export const Feather = ({ children }: { children: string }) => <Pill lead={<Icon name="feather" size={13} color={Brand.orange} />}>{children}</Pill>;
+
+/** Said when it is pressed before there is anything to work on. */
+export const TooShort = ({ children, close }: { children: string; close: () => void }) => <View style={styles.panel}><T size="sm">{children}</T><Row><Button quiet onPress={close}>Close</Button></Row></View>;
 
 /** What it took and what is left. */
 export function Spent({ used }: { used: number }) {
@@ -82,17 +89,18 @@ export function ImprovePanel({ task, text, body, onUse, close }: { task: TextTas
 }
 
 /**
- * The button with its panel. It is not there when help with writing is off, or when there are too few words. With `back`
+ * The button with its panel. It is not there when help with writing is off. With too few words it
+ * says what it needs. With `back`
  * it offers the person's own words again for as long as the suggestion stands unchanged.
  */
 export function Improve({ task, text, body, onUse, face, back }: { task: TextTask; text: string; body?: object; onUse: (text: string) => void; /** How the button looks, when a pill does not fit. */ face?: ReactNode; back?: boolean }) {
   const { on } = useWriter();
   const [was, setWas] = useState<{ mine: string; used: string } | null>(null);
-  if (!on || !enough(text)) return null;
+  if (!on) return null;
   const use = (next: string) => { setWas({ mine: text, used: next }); onUse(next); };
   return (
     <Row gap={6} style={styles.inline}>
-      <Drop bare width={400} hint="Suggest better words for this" label={face ?? <Pill icon="feather">Improve</Pill>} menu={(close) => <ImprovePanel task={task} text={text} body={body} onUse={use} close={close} />} />
+      <Drop bare width={400} hint="Suggest better words for this" label={face ?? <Feather>Improve</Feather>} menu={(close) => !enough(text) ? <TooShort close={close}>Write a few words first, at least three. Then press Improve and we suggest a clearer way to say it.</TooShort> : <ImprovePanel task={task} text={text} body={body} onUse={use} close={close} />} />
       {back && was && was.used.trim() === text.trim() && <Pill icon="rotate-ccw" onPress={() => { onUse(was.mine); setWas(null); }}>Put mine back</Pill>}
     </Row>
   );

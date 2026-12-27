@@ -4,12 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { SeePro } from '@/components/billing/see-pro';
 import { Drop } from '@/components/popover';
-import { Button, Pill, Row, T, Warn } from '@/components/ui';
+import { Button, Row, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { saidYes, useWriter } from '@/data/writer';
 import { track } from '@/lib/analytics';
 
-import { FirstTime, Spent, enough, useWriting } from './improve';
+import { Feather, FirstTime, Spent, TooShort, enough, useWriting } from './improve';
 
 type Props = { title: string; why: string; steps: string[]; onTake: (step: string) => void };
 function Panel({ title, why, steps, onTake, close }: Props & { close: () => void }) {
@@ -34,8 +34,8 @@ function Panel({ title, why, steps, onTake, close }: Props & { close: () => void
 
 export function StepIdeas(props: Props) {
   const { on } = useWriter();
-  if (!on || !enough(props.title)) return null;
-  return <Drop bare width={420} hint="Suggest steps for this goal" label={<Pill icon="feather">Suggest steps</Pill>} menu={(close) => <Panel {...props} close={close} />} />;
+  if (!on) return null;
+  return <Drop bare width={420} hint="Suggest steps for this goal" label={<Feather>Suggest steps</Feather>} menu={(close) => !enough(props.title) ? <TooShort close={close}>Write the goal first, in three words or more. Then we suggest steps for it.</TooShort> : <Panel {...props} close={close} />} />;
 }
 
 const styles = StyleSheet.create({ panel: { gap: Spacing.two + 4, padding: Spacing.three }, step: { flexWrap: 'nowrap', justifyContent: 'space-between' }, words: { flex: 1, minWidth: 0 } });
