@@ -62,7 +62,7 @@ const topics = [['question', 'A question'], ['bug', 'Something is broken'], ['id
   text.addEventListener('input', () => { count.textContent = `${text.value.length} / 2000`; });
   const show = (t: string, kind?: 'ok' | 'err') => { msg.textContent = t; msg.style.color = kind === 'err' ? 'var(--err)' : kind === 'ok' ? 'var(--ok)' : 'var(--muted)'; };
   watchCaptcha(form);
-  // "Report" on a project (/projects) comes here with the number of its card, and nothing else is taken from the address
+  // "Report" on a project (/leaderboard) comes here with the number of its card, and nothing else is taken from the address
   const reported = new URLSearchParams(location.search).get('project') || '';
   if (/^[0-9a-f]{16}$/.test(reported)) { field<HTMLSelectElement>('topic').value = 'other'; text.value = `I want to report the project with number ${reported} on flexmywork.com/projects.\n\nWhat is wrong with it: `; text.dispatchEvent(new Event('input')); }
   form.addEventListener('submit', async (e) => {

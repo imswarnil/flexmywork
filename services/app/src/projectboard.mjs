@@ -1,4 +1,4 @@
-// The project board: flexmywork.com/projects, and the one promoted project in the app. This file holds what
+// The leaderboard: flexmywork.com/leaderboard, and its number 1, promoted on the site and in the app. This file holds what
 // is shared: the table flexmywork-projects, who stands where, and the counting. A person's own listing is
 // listings.mjs; the rules and their numbers are boost-rules.mjs.
 //
@@ -118,17 +118,18 @@ export async function seen(own, event, body) {
 }
 
 // ---- The one promoted project, in the app ----
-/** `GET promoted`: the first on the board while it is boosted, else null. The same for everyone. `mine` so that a maker is told, not counted. */
+/** `GET promoted`: the first on the board, the same for everyone, or null while it is empty. `cents` 0: nobody paid, and the app must
+ *  not call it promoted. `mine` so that a maker is told, not counted. */
 export async function promotedRead(ctx) {
   if (!boardOn()) return { item: null, week: weekOf() };
   const b = await board(ctx.own()), top = b.items[0];
-  return { item: top?.cents ? { ...shown(top.card, { cents: top.cents, place: 1 }), mine: top.card.owner === ctx.sub } : null, week: b.week };
+  return { item: top ? { ...shown(top.card, { cents: top.cents, place: 1 }), mine: top.card.owner === ctx.sub } : null, week: b.week };
 }
 /** `POST promoted-seen` { what: app | click | maker, ids: [card] } from the app. A maker's own look is not counted. */
 export async function promotedSeen(ctx, body) {
   const [id] = askedFor(body, ["app", "click", "maker"]);
   if (!boardOn()) return {};
   const top = (await board(ctx.own())).items[0];
-  if (top?.cents && top.card.id === id && top.card.owner !== ctx.sub) await count(ctx.own(), `account ${ctx.sub}`, body.what, [id]);
+  if (top && top.card.id === id && top.card.owner !== ctx.sub) await count(ctx.own(), `account ${ctx.sub}`, body.what, [id]);
   return {};
 }

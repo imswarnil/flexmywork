@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '6';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
+  var VERSION = '7';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
   var HOME = 'https://flexmywork.com';
   var D = root.FmwDesign, THEMES = Object.keys(D.STYLES);   // design.js comes first
   var FONTS = ['theme', 'grotesk', 'sans', 'space', 'serif', 'book', 'mono'];

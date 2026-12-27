@@ -28,8 +28,7 @@ ${await postLinks()}
 - [Blog feed](${SITE}/rss.xml): new posts, as RSS
 
 ## More
-- [Projects](${SITE}/projects): projects people listed, and the rules by which a paid boost places one higher
-- [Leaderboard](${SITE}/leaderboard): side projects placed by bidding; opens after launch
+- [Leaderboard](${SITE}/leaderboard): projects people listed, and the rules by which a paid boost places one higher
 - [Contact](${SITE}/contact): a form and one email address
 - [Privacy](${SITE}/privacy): what the site collects while it is a waitlist
 - [Terms](${SITE}/terms): the terms for the website while it is a waitlist

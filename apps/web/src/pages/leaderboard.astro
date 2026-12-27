@@ -1,41 +1,60 @@
 ---
+// The leaderboard. The page is static; the projects come from the app API (GET /api/public-projects) and are drawn by
+// scripts/leaderboard.ts with text nodes only, since strangers wrote them. No made-up project, and no structured data for the
+// list, because the built page does not hold one.
 import Page from '../layouts/Page.astro';
-import Podium from '../components/Podium.astro';
 import Stats from '../components/Stats.astro';
 import WaitlistForm from '../components/WaitlistForm.astro';
+import { OPEN, RULES } from '../data/projects';
+import '../styles/leaderboard.css';
 ---
-<Page bare title="Flexmywork leaderboard: side projects, placed by bidding" description="The Flexmywork leaderboard: side projects from real work logs, placed by bidding, beside the site's live visitor numbers. It opens after launch in 2027." path="/leaderboard" heading="Leaderboard" wide>
-  <div class="mx-auto max-w-4xl">
-    <div class="mb-6 text-center">
-      <p class="font-mono text-[0.72rem] uppercase tracking-[0.14em] text-[#d9450f]">Leaderboard</p>
-      <p class="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em]">Anyone can bid to come first.</p>
+<Page bare title="Leaderboard: projects people made on Flexmywork, ranked weekly" description="Projects that people on Flexmywork made. A paid boost places one higher for a week, with the amount in the open. The rest follow, newest first." path="/leaderboard" heading="Leaderboard" wide>
+  <div class="mx-auto max-w-5xl">
+    <div class="mb-8 text-center">
+      <p class="font-display text-[clamp(2rem,5vw,3.2rem)] font-extrabold leading-[1.05] tracking-[-0.04em]">Who stands first this week?</p>
+      <p class="mx-auto mt-3 max-w-xl text-soft">Projects made by people here. Number 1 is promoted on our homepage, in the blog and in the app.</p>
+      <a class="pb-add" href="https://app.flexmywork.com/boost">List your project</a>
     </div>
-    <Podium />
-    <Stats class="mt-6" />
+    <div class="pb" data-board>
+      <ol class="pb-podium" data-podium aria-busy="true" aria-label="The first three">{[1, 2, 3].map((n) => <li class={`pb-step is-${n}`}><div class="pb-card"></div><div class="pb-block"><b>{n}</b></div></li>)}</ol>
+      <p class="pb-status" data-status role="status" hidden></p>
+      <p class="pb-week" data-week></p>
+      <noscript><p class="pb-status">The leaderboard needs scripts, and this browser does not run them. The rules below can be read without.</p></noscript>
+      <section data-rest hidden aria-labelledby="pb-rest"><div class="pb-head"><h2 id="pb-rest">After the first three</h2></div><ol class="pb-list" data-rest-list start="4"></ol></section>
+      <section data-past hidden aria-labelledby="pb-past"><div class="pb-head"><h2 id="pb-past">Last week</h2></div><ol class="pb-past" data-past-list></ol></section>
+    </div>
+    <Stats class="mt-12" />
 
     <h2 class="mt-16 text-center font-display text-3xl font-extrabold tracking-[-0.03em]">How it works</h2>
     <div class="how mt-6">
       <figure>
         <svg viewBox="0 0 160 110" aria-hidden="true"><rect x="34" y="18" width="92" height="74" rx="10" fill="#fffdf8" stroke="#14161a" stroke-width="2.5" /><rect x="44" y="28" width="30" height="30" rx="7" fill="#ffd9c8" /><path d="M82 34h34M82 46h24M44 70h72M44 80h48" stroke="#14161a" stroke-width="4" stroke-linecap="round" opacity=".35" /><circle cx="126" cy="18" r="13" fill="#1fa59c" /><path d="M120 18h12M126 12v12" stroke="#fff" stroke-width="3" stroke-linecap="round" /></svg>
-        <figcaption><b>1</b> Add your project</figcaption>
+        <figcaption><b>1</b> List your project</figcaption>
       </figure>
       <span class="arrow" aria-hidden="true">→</span>
       <figure>
         <svg viewBox="0 0 160 110" aria-hidden="true"><rect x="22" y="56" width="70" height="40" rx="9" fill="#fffdf8" stroke="#14161a" stroke-width="2.5" /><rect x="30" y="64" width="22" height="22" rx="6" fill="#ffd9c8" /><path d="M60 70h24M60 80h16" stroke="#14161a" stroke-width="4" stroke-linecap="round" opacity=".35" /><circle cx="118" cy="34" r="20" fill="#f2b705" stroke="#14161a" stroke-width="2.5" /><path d="M118 24v20M112 29h9a4 4 0 0 1 0 8h-6a4 4 0 0 0 0 8h9" fill="none" stroke="#14161a" stroke-width="2.5" stroke-linecap="round" transform="translate(0 -3)" /><path d="M104 56q-14 10 -18 14m0 0l1 -9m-1 9l9 0" fill="none" stroke="#14161a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        <figcaption><b>2</b> Place a bid</figcaption>
+        <figcaption><b>2</b> Boost it for the week</figcaption>
       </figure>
       <span class="arrow" aria-hidden="true">→</span>
       <figure>
         <svg viewBox="0 0 160 110" aria-hidden="true"><rect x="16" y="62" width="40" height="40" rx="5" fill="#f2b705" /><rect x="60" y="34" width="40" height="68" rx="5" fill="#ff5a1f" /><rect x="104" y="80" width="40" height="22" rx="5" fill="#1fa59c" /><rect x="66" y="8" width="28" height="20" rx="5" fill="#fffdf8" stroke="#14161a" stroke-width="2.5" /><path d="M124 70v-30m0 0l-8 9m8 -9l8 9" fill="none" stroke="#14161a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><text x="80" y="62" text-anchor="middle" font-size="20" font-weight="800" font-family="system-ui" fill="#14161a">1</text></svg>
-        <figcaption><b>3</b> Highest bid stands first</figcaption>
+        <figcaption><b>3</b> The highest sum stands first</figcaption>
       </figure>
       <span class="arrow" aria-hidden="true">→</span>
       <figure>
         <svg viewBox="0 0 160 110" aria-hidden="true"><circle cx="80" cy="55" r="36" fill="none" stroke="#14161a" stroke-width="2.5" stroke-dasharray="5 7" /><path d="M80 30v25l16 10" fill="none" stroke="#14161a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M116 22a44 44 0 0 1 8 44m0 0l-10 -5m10 5l4 -11" fill="none" stroke="#ff5a1f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        <figcaption><b>4</b> Outbid? Bid again, anytime</figcaption>
+        <figcaption><b>4</b> Monday starts again at zero</figcaption>
       </figure>
     </div>
-    <p class="mt-6 text-center text-sm text-soft">The examples above are made up. The real board, its rules and what a place costs are on <a href="/projects" class="font-semibold text-ink underline">Projects</a>.</p>
+
+    <section class="pb-rules" aria-labelledby="pb-rules">
+      <h2 id="pb-rules">The rules</h2>
+      {!OPEN && <p class="pb-closed">Boosting is not open yet. Nobody can pay for a place today.</p>}
+      <dl>{RULES.map((r) => <div><dt>{r.q}</dt><dd>{r.a}</dd></div>)}</dl>
+      <p>The same in the <a href="/terms#boosts">terms</a>. Something here that should not be? Press Report on it, or <a href="/contact">write to us</a>.</p>
+    </section>
+
     <div class="mt-12 text-center">
       <h2 class="font-display text-2xl font-extrabold tracking-[-0.03em]">Want a place on day one?</h2>
       <p class="mt-1 text-soft">Join the list and you hear the moment it opens.</p>
@@ -43,6 +62,7 @@ import WaitlistForm from '../components/WaitlistForm.astro';
     </div>
   </div>
 </Page>
+<script>import '../scripts/leaderboard';</script>
 
 <style>
   .how { display: grid; grid-template-columns: 1fr; gap: 0.5rem; align-items: center; }

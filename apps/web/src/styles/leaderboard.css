@@ -1,0 +1,53 @@
+/* The leaderboard: the podium, everyone after it, last week's three, and the rules. */
+.pb-add { display: inline-block; margin-top: 1.4rem; padding: 0.7rem 1.3rem; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; transition: background 0.15s, color 0.15s; }
+.pb-add:hover { background: var(--accent); color: var(--ink); }
+.pb { display: grid; gap: 1.2rem; }
+.pb-status { text-align: center; color: var(--soft); } .pb-status[hidden], .pb section[hidden] { display: none; }
+.pb-week { text-align: center; font-size: 0.95rem; color: var(--soft); min-height: 1.5em; }
+.pb section { margin-top: 2.2rem; } .pb-head { margin-bottom: 1.1rem; }
+.pb-head h2, .pb-rules h2 { font-family: var(--font-display); font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; }
+
+/* the podium: first in the middle, in the order 1, 2, 3 for a screen reader */
+.pb-podium { display: grid; grid-template-columns: 1fr 1.12fr 1fr; align-items: end; gap: 0.9rem; }
+.pb-step { display: grid; gap: 0.7rem; min-width: 0; } .pb-step.is-1 { order: 2; } .pb-step.is-2 { order: 1; } .pb-step.is-3 { order: 3; }
+.pb-card { display: grid; justify-items: center; gap: 0.55rem; padding: 1.2rem 1rem; border: 1px solid var(--line); border-radius: 1.4rem; background: var(--card); text-align: center; }
+.is-1 .pb-card { border-color: var(--ink); padding-block: 1.5rem; }
+.pb-card h3 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; overflow-wrap: anywhere; } .is-1 .pb-card h3 { font-size: 1.5rem; }
+.pb-card.is-free { border-style: dashed; border-color: #c9c3b4; background: none; } .is-free a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent); }
+.pb-block { display: grid; place-items: start center; padding-top: 0.6rem; border-radius: 1.1rem 1.1rem 0 0; color: var(--ink); }
+.pb-block b { font-family: var(--font-display); font-size: 2.6rem; font-weight: 800; line-height: 1; }
+.is-1 .pb-block { height: 11rem; background: var(--accent); } .is-2 .pb-block { height: 7.2rem; background: var(--sun); } .is-3 .pb-block { height: 4.4rem; background: #1fa59c; }
+.pb-podium[aria-busy] .pb-card { min-height: 11rem; background: rgb(20 22 26 / 0.05); border-color: transparent; animation: pb-wait 1.4s ease-in-out infinite alternate; }
+@keyframes pb-wait { to { background: rgb(20 22 26 / 0.1); } }
+.pb-paid { padding: 0.2rem 0.75rem; border-radius: 99px; background: var(--sun); color: var(--ink); font-weight: 700; } .pb-new { padding: 0.15rem 0.7rem; border: 1px solid var(--line); border-radius: 99px; font-size: 0.88rem; color: var(--soft); }
+
+/* everyone after the third */
+.pb-list { border: 1px solid var(--line); border-radius: 1.4rem; background: var(--card); overflow: hidden; }
+.pb-row { display: grid; grid-template-columns: 1.8rem auto minmax(0, 1fr) auto; align-items: start; gap: 0.4rem 1rem; padding: 1.1rem 1.3rem; } .pb-row + .pb-row { border-top: 1px solid var(--line); }
+.pb-place { align-self: start; padding-top: 0.65rem; font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; color: var(--soft); text-align: right; }
+.pb-words { display: grid; gap: 0.4rem; min-width: 0; } .pb-row h3 { font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.pb h3 a:hover, .pb-past a:hover { color: #d9450f; } .pb a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.pb-mark { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 0.9rem; background: #f1ede2; color: var(--ink); }
+.pb-mark svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .is-1 .pb-mark { width: 3.8rem; height: 3.8rem; background: #ffe9d6; color: #d9450f; } .is-1 .pb-mark svg { width: 1.8rem; height: 1.8rem; }
+.pb-line { color: var(--soft); overflow-wrap: anywhere; }
+.pb-tech { display: flex; flex-wrap: wrap; gap: 0.35rem; } .pb-tech li { padding: 0.15rem 0.6rem; border-radius: 99px; background: #f1ede2; color: var(--soft); font-size: 0.85rem; overflow-wrap: anywhere; }
+.pb-foot { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.9rem; color: var(--soft); } .pb-card .pb-foot { justify-content: center; }
+.pb-foot a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); } .pb-foot a:hover { color: var(--ink); text-decoration-color: var(--accent); }
+.pb-host { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--ink); }
+.pb-past { display: grid; gap: 0.5rem; max-width: 34rem; } .pb-past li { display: grid; grid-template-columns: 1.2rem auto minmax(0, 1fr) auto; align-items: center; gap: 0.8rem; font-weight: 600; }
+.pb-past .pb-mark { width: 2.2rem; height: 2.2rem; border-radius: 0.7rem; } .pb-past .pb-mark svg { width: 1.1rem; height: 1.1rem; } .pb-past a { overflow-wrap: anywhere; } .pb-past li > span:last-child { color: var(--soft); }
+@media (max-width: 700px) {
+  .pb-podium { grid-template-columns: 1fr; gap: 0.8rem; } .pb-step.is-1, .pb-step.is-2, .pb-step.is-3 { order: 0; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 0; }
+  .pb-step .pb-block { grid-row: 1; height: auto; place-items: center; padding: 0; border-radius: 1.2rem 0 0 1.2rem; } .pb-block b { font-size: 1.9rem; } .pb-step .pb-card { border-radius: 0 1.2rem 1.2rem 0; border-left: 0; } .pb-podium[aria-busy] .pb-card { min-height: 7rem; }
+  .pb-row { grid-template-columns: auto minmax(0, 1fr) auto; padding: 1rem; } .pb-place { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pb-podium[aria-busy] .pb-card { animation: none; } }
+
+.pb-rules { margin-top: 4.5rem; }
+.pb-rules dl { display: grid; gap: 1.8rem 2.5rem; margin-top: 1.6rem; }
+@media (min-width: 760px) { .pb-rules dl { grid-template-columns: 1fr 1fr; } }
+.pb-rules dt { font-family: var(--font-display); font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; }
+.pb-rules dd { margin-top: 0.35rem; color: var(--soft); line-height: 1.6; }
+.pb-rules > p { margin-top: 2rem; color: var(--soft); } .pb-rules a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent); }
+.pb-rules .pb-closed { display: inline-block; margin-top: 0.9rem; padding: 0.4rem 0.9rem; border-radius: 99px; background: var(--sun); color: var(--ink); font-weight: 600; }
+@media (max-width: 480px) { .pb-rules .pb-closed { border-radius: 1rem; } }

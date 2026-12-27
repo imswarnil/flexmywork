@@ -31,6 +31,9 @@ function handler(event) {
     return goTo('https://flexmywork.com' + uri + (qs.length ? '?' + qs.join('&') : ''), 301, 'Moved Permanently');
   }
 
+  // The leaderboard was at /projects for a few days.
+  if (site && (uri === '/projects' || uri === '/projects/')) return goTo('https://' + host + '/leaderboard', 301, 'Moved Permanently');
+
   if (uri.startsWith('/api/')) return request;
   var parts = uri.toLowerCase().split('/').filter(function (part) { return part !== ''; });
   var taken = NAMES.length === 0;

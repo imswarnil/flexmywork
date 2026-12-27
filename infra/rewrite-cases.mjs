@@ -14,6 +14,8 @@ export const CASES = [
   [SITE, "/login", "/login/index.html"], [SITE, "/blog/a-post", "/blog/a-post/index.html"], [SITE, "/asha/work", "/asha/work/index.html"], [SITE, "/ab", "/ab/index.html"],
   [SITE, "/a--b", "/a--b/index.html"], [SITE, "/-asha", "/-asha/index.html"], [SITE, "/as_ha", "/as_ha/index.html"], [SITE, "/%61sha", "/%61sha/index.html"], [SITE, `/${"a".repeat(31)}`, `/${"a".repeat(31)}/index.html`],
   [SITE, "/robots.txt", "/robots.txt"], [SITE, "/p/p.css", "/p/p.css"], [SITE, "/p/themes/brutal.css", "/p/themes/brutal.css"], [STAGING, "/p/themes/card.css", "/p/themes/card.css"], [APP, "/p/themes/card.css", "/p/themes/card.css"], [SITE, "/fonts/inter.woff2", "/fonts/inter.woff2"], [SITE, "/unsubscribe.html", "/unsubscribe/index.html"], [SITE, "/api/public", "/api/public"],
+  // the leaderboard was at /projects for a few days; in the app that is a page of its own
+  [SITE, "/projects", "https://flexmywork.com/leaderboard"], [SITE, "/projects/", "https://flexmywork.com/leaderboard"], [STAGING, "/projects", "https://staging.flexmywork.com/leaderboard"], [APP, "/projects", "/projects/index.html"],
   // the older address
   [APP, "/p/asha", "https://flexmywork.com/asha"], [APP, "/p/asha/", "https://flexmywork.com/asha"], [APP, "/p/asha/tracking-api", "https://flexmywork.com/asha#project-tracking-api"],
   [SITE, "/p/asha", "https://flexmywork.com/asha"], [STAGING, "/p/asha", "https://staging.flexmywork.com/asha"], [APP, "/p/preview.html", "/p/preview.html"], [SITE, "/p/", PAGE],
