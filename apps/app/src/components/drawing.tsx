@@ -1,14 +1,13 @@
-// The large set of drawings (Material Community Icons) for skills and projects. Its list of names alone is 186 KB and its font over
-// 1 MB, so both are fetched the first time a page shows a drawing, never on the way to signing in. Until then its place is kept empty.
+// The drawings for skills and projects: the ones we name, cut from Material Community Icons (Apache 2.0) by scripts/drawing-font.mjs.
+// The whole set is 1.3 MB, which nobody should wait for. After naming a new drawing, run that script (a test says so when it was forgotten).
 // Everything else in the app uses the small set in `icon.tsx`.
-import { Suspense, lazy, type ComponentProps } from 'react';
-import { View } from 'react-native';
-
+import createIconSet from '@expo/vector-icons/createIconSet';
 import type Drawings from '@expo/vector-icons/MaterialCommunityIcons';
+import type { ComponentProps } from 'react';
 
-const Set = lazy(() => import('@expo/vector-icons/MaterialCommunityIcons'));
+import names from '../../assets/drawings/drawings.json';
+
+const Cut = createIconSet(names, 'drawings', require('../../assets/drawings/drawings.ttf'));
 export type DrawingName = ComponentProps<typeof Drawings>['name'];
 
-export const Drawing = ({ name, size, color }: { name: DrawingName; size: number; color: string }) => (
-  <Suspense fallback={<View style={{ width: size, height: size }} />}><Set name={name} size={size} color={color} aria-hidden /></Suspense>
-);
+export const Drawing = ({ name, size, color }: { name: DrawingName; size: number; color: string }) => <Cut name={name as keyof typeof names} size={size} color={color} aria-hidden />;

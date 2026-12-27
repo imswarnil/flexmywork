@@ -1,0 +1,1 @@
+Drawings from [Material Design Icons](https://github.com/Templarian/MaterialDesign) (Pictogrammers, Apache License 2.0), cut down to the ones the app names by `scripts/drawing-font.mjs`. Changed: every other drawing and the names inside the font were left out.
