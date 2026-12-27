@@ -133,7 +133,7 @@ test("the link route gives back the parts that matter, per person, capped per da
   const out = await call("POST", "/api/link", { url: "https://jobs.example.com/1" });
   assert.equal(out.status, 200);
   assert.deepEqual([out.page.url, out.page.title, out.page.text, out.page.job.company, out.page.job.requirements], ["https://jobs.example.com/1", "Data Analyst at Lumen", "# Data Analyst\n\n## Requirements\n\n- SQL", "Lumen", ["SQL"]]);
-  assert.equal(rows.size, 1, "nothing of the page is stored: only today's counter");
+  assert.deepEqual([...rows.keys()].map((k) => k.split("|")[1].split("#")[0]), ["COUNT", "COUNT"], "nothing of the page is stored: only how many, today and this month");
   for (const url of ["http://jobs.example.com/1", "https://10.0.0.1/", "https://2130706433/", "https://localhost/", undefined, 5]) assert.equal((await call("POST", "/api/link", { url })).status, 422, String(url));
   const key = `USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 10)}`;
   assert.deepEqual([rows.get(key).links, fetched.length], [1, 1], "a refused address is neither fetched nor counted");

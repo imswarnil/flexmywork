@@ -10,13 +10,13 @@ import { APP_CLIENT, ISSUER } from "../../api/src/token.mjs";
 export const TEST_KEY = ["dodo", "test", "made-up-for-tests"].join("_");
 export const LIVE_KEY = ["dodo", "live", "made-up-for-tests"].join("_");
 export const SIGNING = `whsec_${randomBytes(24).toString("base64")}`;
-export const MONTHLY = "pdt_monthly_made_up", YEARLY = "pdt_yearly_made_up", EDGE = "edge-made-up";
+export const MONTHLY = "pdt_monthly_made_up", YEARLY = "pdt_yearly_made_up", PLUS = "pdt_plus_made_up", PLUS_YEARLY = "pdt_plus_yearly_made_up", EDGE = "edge-made-up";
 export const ADA = "11111111-aaaa-4aaa-8aaa-111111111111", BOB = "22222222-bbbb-4bbb-8bbb-222222222222";
 export const DAY = 86400000;
 
 export const settings = (over = {}) => {
   for (const k of ["BILLING_ALLOW_LIVE", "BILLING_TESTERS", "BILLING_ENVIRONMENT"]) delete process.env[k];
-  Object.assign(process.env, { DODO_PAYMENTS_ENVIRONMENT: "test_mode", DODO_PAYMENTS_API_KEY: TEST_KEY, DODO_PAYMENTS_WEBHOOK_KEY: SIGNING, DODO_PAYMENTS_PRODUCT_ID: MONTHLY, DODO_PAYMENTS_PRODUCT_ID_YEARLY: YEARLY, EDGE_SECRET: EDGE, ...over });
+  Object.assign(process.env, { DODO_PAYMENTS_ENVIRONMENT: "test_mode", DODO_PAYMENTS_API_KEY: TEST_KEY, DODO_PAYMENTS_WEBHOOK_KEY: SIGNING, DODO_PAYMENTS_PRODUCT_ID: MONTHLY, DODO_PAYMENTS_PRODUCT_ID_YEARLY: YEARLY, DODO_PAYMENTS_PRODUCT_ID_PLUS: PLUS, DODO_PAYMENTS_PRODUCT_ID_PLUS_YEARLY: PLUS_YEARLY, EDGE_SECRET: EDGE, ...over });
   for (const [k, v] of Object.entries(over)) if (v === undefined) delete process.env[k];
 };
 
@@ -86,6 +86,16 @@ export async function makeDodo({ pay } = {}) {
       return say(200, out);
     }
     if (parts[0] === "checkouts" && parts[2] === "expire") { const s = state.sessions.get(parts[1]); if (s.payment_id) return say(409, { code: "CHECKOUT_SESSION_NOT_OPEN" }); s.expired = true; return say(200, {}); }
+    if (parts[0] === "subscriptions" && parts[2] === "change-plan") {
+      const s = state.subscriptions.get(parts[1]);
+      if (!s) return say(404, { code: "NOT_FOUND" });
+      if (req.method === "DELETE") { delete s.scheduled_change; return say(200, {}); }
+      if (parts[3] === "preview") return say(200, { immediate_charge: { effective_at: s.next_billing_date, line_items: [], summary: { currency: "USD", total_amount: 750, customer_credits: 0 } }, new_plan: s });
+      if (state.decline) return say(state.decline, { code: "PAYMENT_FAILED" });
+      if (body.effective_at === "next_billing_date") s.scheduled_change = { id: "chg_1", product_id: body.product_id, effective_at: s.next_billing_date };
+      else if (!state.slow) { delete s.scheduled_change; Object.assign(s, { product_id: body.product_id, next_billing_date: new Date(Date.now() + 30 * DAY).toISOString() }); }
+      return say(200, {});
+    }
     const found = { checkouts: state.sessions, payments: state.payments, subscriptions: state.subscriptions }[parts[0]]?.get(parts[1]);
     if (req.method === "GET" && found) { const { body: _b, ...rest } = found; return say(200, rest); }
     if (req.method === "POST" && parts[0] === "customers" && parts[2] === "customer-portal") return say(200, { link: `${state.pages || "https://test.customer.dodopayments.com"}/session/${parts[1]}` });

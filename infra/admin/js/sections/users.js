@@ -79,7 +79,7 @@ function list(d) {
   const C = {
     stage: multi(Object.entries(STAGES).map(([id, s]) => [id, s[0], s[2], s[3]]), [], { label: 'Stage', placeholder: 'Any stage', icon: 'layers', search: false, onPick: (v) => set({ stage: v }) }),
     status: select(any('List: any', Object.entries(LIST)), '', { label: 'Newsletter list', icon: 'mail', onPick: (v) => set({ status: v }) }),
-    plan: select(any('Any plan', [['free', 'Free'], ['premium', 'Premium']]), '', { label: 'Plan', icon: 'premium', onPick: (v) => set({ plan: v }) }),
+    plan: select(any('Any plan', [['free', 'Free'], ['plus', 'Plus'], ['premium', 'Pro'], ['paid', 'Plus or Pro']]), '', { label: 'Plan', icon: 'premium', onPick: (v) => set({ plan: v }) }),
     country: select(any('Any country', uniq('country').map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1]))), '', { label: 'Country', icon: 'globe', onPick: (v) => set({ country: v }) }),
     source: select(any('Joined anywhere', uniq('source').map((s) => [s, sourceName(s)])), '', { label: 'Joined from', icon: 'source', onPick: (v) => set({ source: v }) }),
     device: select(any('Any device', Object.entries(DEVICE).map(([id, x]) => [id, x[0], x[1]])), '', { label: 'Device', icon: 'phone', onPick: (v) => set({ device: v }) }),

@@ -69,15 +69,15 @@ Routes at a glance:
 | Other tools | `connections` | `consent-look`, `consent-answer`, `connection-remove`, `key`, `key-remove`, `dev-app`, `dev-app-secret`, `dev-app-remove` |
 
 ## Plans
-`GET billing` → `{ ok, plan: "free" | "pro", by: "" | "owner" | "dodo", state, period, periodEnd, until, renews, canManage, limitsOn, limits: [{ id, what, bytes, used, max, free, pro }] }`.
+`GET billing` → `{ ok, plan: "free" | "plus" | "pro", next, by: "" | "owner" | "dodo", state, period, periodEnd, until, renews, canManage, limitsOn, creditsOpen, limits: [{ id, what, bytes, used, max, free, plus, pro }] }`.
 `state`: `none`, `given`, `active`, `cancelling`, `cancelled`, `late`, `paused`, `expired`, `failed`, `refunded`, `disputed`, `ended`. Never an id.
 The numbers are in `src/plan-limits.mjs`, the check in `src/plan-gate.mjs`, the row in `services/DATA.md` section 6. They count only when the
 function's setting `PLAN_LIMITS` is `on`; until then the fixed limits below hold alone. `test/cost.test.mjs` fails when a plan could cost more than a quarter of its price.
 
 When adding one more would pass the plan's limit: 422 with `code: "plan"`, `limit` (`resumes`, `imports`, `fileBytes`, `dreamRoles`,
-`siteQuestions`, `claudeCalls`), `plan`, `max` and `pro`, beside the line to show. Only adding is refused: what is there can always be read,
+`pagesRead`, `siteQuestions`, `claudeCalls`), `plan`, `max` and `more` (what the larger plans have), beside the line to show. Only adding is refused: what is there can always be read,
 changed, exported and removed, and the work log has no limit from a plan. `account-remove` answers 422 with `code: "subscription"` while a
-subscription would go on charging. Buying and managing are the billing function's: `/api/billing/shop`, `checkout`, `check`, `portal` (`services/billing/src/handler.mjs`).
+subscription would go on charging. Buying and managing are the billing function's: `/api/billing/shop`, `checkout`, `check`, `change`, `stay`, `portal` (`services/billing/src/handler.mjs`).
 
 ## Limits (all in `src/limits.mjs`)
 

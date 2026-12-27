@@ -1,6 +1,6 @@
 import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { ADA, BOB, DAY, EDGE, LIVE_KEY, MONTHLY, SIGNING, TEST_KEY, YEARLY, ada, bob, caller, jwks, logged, makeDodo, makeTables, payment, settings, signed, subscription, token } from "./fake.mjs";
+import { ADA, BOB, DAY, EDGE, LIVE_KEY, MONTHLY, PLUS, PLUS_YEARLY, SIGNING, TEST_KEY, YEARLY, ada, bob, caller, jwks, logged, makeDodo, makeTables, payment, settings, signed, subscription, token } from "./fake.mjs";
 import { makeHandler } from "../src/handler.mjs";
 import { environment, makeDodo as realClient, mayBuy } from "../src/settings.mjs";
 import { planOf } from "../../app/src/plan-limits.mjs";
@@ -20,7 +20,7 @@ const plan = (sub = ADA) => planOf(t.row(sub, "PLAN"));
 const NOW = Date.now(), iso = (ms) => new Date(ms).toISOString();
 /** Ada opened a checkout, paid, and Dodo said so. */
 async function paid({ at = Date.now() - 60000, sub = {} } = {}) {
-  assert.equal((await call("POST", "checkout", { period: "monthly" })).status, 200);
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" })).status, 200);
   assert.equal((await hook(signed("payment.succeeded", payment(), { at: at - 10 }))).status, 200);
   assert.equal((await hook(signed("subscription.active", subscription(sub), { at }))).status, 200);
   assert.equal(plan().plan, "pro");
@@ -32,7 +32,7 @@ test("live mode is refused without a second yes, and a key for the other mode is
     settings(over);
     assert.throws(() => environment(), { name: "NotReady" }, JSON.stringify(Object.keys(over)));
     const lines = await logged(async () => {
-      const r = await call("POST", "checkout", { period: "monthly" });
+      const r = await call("POST", "checkout", { plan: "pro", period: "monthly" });
       assert.deepEqual([r.status, r.code], [422, "off"]);
       assert.equal((await hook(signed("subscription.active", subscription()))).status, 500, "Dodo tries again, for when it is put right");
     });
@@ -49,14 +49,14 @@ test("live mode is refused without a second yes, and a key for the other mode is
 
 // ---- Who may buy ----
 test("in test mode only the team and named testers may start a checkout", async () => {
-  const no = await call("POST", "checkout", { period: "monthly" }, bob);
+  const no = await call("POST", "checkout", { plan: "pro", period: "monthly" }, bob);
   assert.equal(no.status, 422);
-  assert.match(no.error, /Pro opens soon/);
+  assert.match(no.error, /Plus and Pro open soon/);
   assert.equal(dodo.asked.length, 0);
   assert.equal(t.billing.size, 0, "nothing was written");
   assert.deepEqual([(await call("GET", "shop", null, bob)).open, (await call("GET", "shop")).open], [false, true]);
   settings({ BILLING_TESTERS: `someone-else-1, ${BOB}` });
-  assert.equal((await call("POST", "checkout", { period: "monthly" }, bob)).status, 200);
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" }, bob)).status, 200);
   for (const groups of [["admin"], "[owner support]"]) assert.equal(mayBuy({ sub: "x", "cognito:groups": groups }), true);
   for (const groups of [["moderator"], ["owners"], undefined]) assert.equal(mayBuy({ sub: "x", "cognito:groups": groups }), false);
 });
@@ -69,7 +69,7 @@ test("every route needs the app's sign-in", async () => {
 
 // ---- Checkout ----
 test("a checkout is made on the server: our product, our return address, and only an opaque id", async () => {
-  const r = await call("POST", "checkout", { period: "yearly", product_id: "pdt_cheaper", amount: 1, return_url: "https://evil.example", account: BOB });
+  const r = await call("POST", "checkout", { plan: "pro", period: "yearly", product_id: "pdt_cheaper", amount: 1, return_url: "https://evil.example", account: BOB });
   assert.equal(r.status, 200);
   assert.match(r.url, /^https:\/\/test\.checkout\.dodopayments\.com\//);
   const sent = dodo.asked[0];
@@ -81,46 +81,46 @@ test("a checkout is made on the server: our product, our return address, and onl
   assert.ok(!sent.body.confirm, "no payment is made here");
   assert.ok(!r.text.includes(ADA));
   assert.equal(plan().plan, "free", "opening a checkout gives nothing");
-  assert.equal((await call("POST", "checkout", { period: "weekly" })).status, 422);
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "weekly" })).status, 422);
   settings({ DODO_PAYMENTS_PRODUCT_ID_YEARLY: undefined });
-  assert.equal((await call("POST", "checkout", { period: "yearly" })).status, 422);
-  assert.deepEqual((await call("GET", "shop")).periods, ["monthly"]);
-  assert.equal((await call("POST", "checkout", { period: "monthly" }, token({ email_verified: false }))).status, 422);
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "yearly" })).status, 422);
+  assert.ok(!(await call("GET", "shop")).sold.some((x) => x.plan === "pro" && x.period === "yearly"));
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" }, token({ email_verified: false }))).status, 422);
 });
 
 test("one open checkout is used again for a few minutes, two presses at once make one, another choice closes the first", async () => {
-  const [a, b] = await Promise.all([call("POST", "checkout", { period: "monthly" }), call("POST", "checkout", { period: "monthly" })]);
-  const c = await call("POST", "checkout", { period: "monthly" });
+  const [a, b] = await Promise.all([call("POST", "checkout", { plan: "pro", period: "monthly" }), call("POST", "checkout", { plan: "pro", period: "monthly" })]);
+  const c = await call("POST", "checkout", { plan: "pro", period: "monthly" });
   assert.equal(a.url, b.url); assert.equal(a.url, c.url);
   assert.equal(dodo.state.sessions.size, 1);
-  const d = await call("POST", "checkout", { period: "yearly" });
+  const d = await call("POST", "checkout", { plan: "pro", period: "yearly" });
   assert.notEqual(d.url, a.url);
   assert.equal(dodo.state.sessions.get("cks_" + a.url.split("_").at(-1)).expired, true, "the first page cannot be paid as well");
   // a payment was started on the page: Dodo's page works once, so a fresh one is made
   const s = [...dodo.state.sessions.values()].at(-1); s.payment_id = "pay_x"; s.payment_status = "failed";
-  assert.notEqual((await call("POST", "checkout", { period: "yearly" })).url, d.url);
+  assert.notEqual((await call("POST", "checkout", { plan: "pro", period: "yearly" })).url, d.url);
   // an old one is not used again
   const row = t.row(ADA, "ASKED"); row.keyAt -= 11 * 60000;
   const n = dodo.state.sessions.size;
-  await call("POST", "checkout", { period: "yearly" });
+  await call("POST", "checkout", { plan: "pro", period: "yearly" });
   assert.equal(dodo.state.sessions.size, n + 1);
 });
 
 test("tries are counted, and somebody who has Pro is not sold it twice", async () => {
-  for (let i = 0; i < 20; i += 1) assert.equal((await call("POST", "checkout", { period: "monthly" })).status, 200);
-  assert.equal((await call("POST", "checkout", { period: "monthly" })).status, 429);
+  for (let i = 0; i < 20; i += 1) assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" })).status, 200);
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" })).status, 429);
   t.billing.clear();
   await paid();
-  assert.match((await call("POST", "checkout", { period: "yearly" })).error, /already have a subscription/);
+  assert.match((await call("POST", "checkout", { plan: "pro", period: "yearly" })).error, /already have a subscription/);
   t.billing.set(`USER#${ADA}|PLAN`, { pk: `USER#${ADA}`, sk: "PLAN", plan: "premium", by: "owner", state: "active" });
-  assert.match((await call("POST", "checkout", { period: "yearly" })).error, /gave it to you/);
+  assert.match((await call("POST", "checkout", { plan: "pro", period: "yearly" })).error, /gave it to you/);
 });
 
 test("Dodo down, or a strange address, is a plain sentence and gives nothing", async () => {
   dodo.state.pages = "https://dodopayments.com.evil.example";
-  try { await logged(async () => assert.equal((await call("POST", "checkout", { period: "monthly" })).status, 500)); } finally { delete dodo.state.pages; }
+  try { await logged(async () => assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" })).status, 500)); } finally { delete dodo.state.pages; }
   const down = caller(makeHandler({ dodo: dodo.client({ baseURL: "http://127.0.0.1:9" }), db: t.db, jwks }));
-  const lines = await logged(async () => { const r = await down.call("POST", "checkout", { period: "monthly" }); assert.deepEqual([r.status, r.error], [500, "That did not work. Try again."]); });
+  const lines = await logged(async () => { const r = await down.call("POST", "checkout", { plan: "pro", period: "monthly" }); assert.deepEqual([r.status, r.error], [500, "That did not work. Try again."]); });
   assert.ok(!/11111111|ada@|made-up/.test(lines.join()), "no id, address or key in the log");
 });
 
@@ -138,7 +138,7 @@ test("the webhook answers only what came through CloudFront, and that way in ser
 });
 
 test("only a good and fresh signature is read", async () => {
-  await call("POST", "checkout", { period: "monthly" });
+  await call("POST", "checkout", { plan: "pro", period: "monthly" });
   const before = t.billing.size, body = subscription();
   const cases = {
     "another key": signed("subscription.active", body, { key: `whsec_${Buffer.from("another made up signing key").toString("base64")}` }),
@@ -160,7 +160,7 @@ test("only a good and fresh signature is read", async () => {
 });
 
 test("a webhook that comes twice is done once, and one that failed is done again", async () => {
-  await call("POST", "checkout", { period: "monthly" });
+  await call("POST", "checkout", { plan: "pro", period: "monthly" });
   const w = signed("subscription.active", subscription(), { id: "msg_same" });
   let fail = true;
   t.trouble.next = (kind, i) => (fail && kind === "PutCommand" && String(i.Item.sk).startsWith("SUB#") ? "ProvisionedThroughputExceededException" : null);
@@ -187,7 +187,7 @@ test("an unknown product, a stranger, and somebody who never opened a checkout g
   await logged(async () => assert.equal((await hook(signed("subscription.active", subscription({ metadata: { account: BOB } })))).status, 200, "nothing to try again"));
   assert.equal(plan(BOB).plan, "free");
   assert.equal(t.row(BOB, "PLAN"), undefined);
-  await call("POST", "checkout", { period: "monthly" });
+  await call("POST", "checkout", { plan: "pro", period: "monthly" });
   for (const over of [{ product_id: "pdt_something_else" }, { metadata: {} }, { metadata: { account: "a#b" } }, { status: "dancing" }]) await logged(async () => assert.equal((await hook(signed("subscription.active", subscription(over)))).status, 200));
   assert.equal(plan().plan, "free");
   await logged(async () => { for (const type of ["customer.created", "checkout_session.expired", "subscription", "<b>"]) assert.equal((await hook(signed(type, {}))).status, 200); });
@@ -206,10 +206,10 @@ test("paid: Pro at once, with the day it renews, and the console's copy", async 
 });
 
 test("a payment alone never gives Pro, and a failed first payment says so", async () => {
-  await call("POST", "checkout", { period: "monthly" });
+  await call("POST", "checkout", { plan: "pro", period: "monthly" });
   await hook(signed("payment.succeeded", payment()));
   assert.equal(plan().plan, "free");
-  t.billing.clear(); await call("POST", "checkout", { period: "monthly" });
+  t.billing.clear(); await call("POST", "checkout", { plan: "pro", period: "monthly" });
   await hook(signed("payment.failed", payment({ status: "failed" })));
   await hook(signed("subscription.failed", subscription({ status: "failed" })));
   assert.deepEqual([plan().plan, plan().state], ["free", "failed"]);
@@ -257,7 +257,7 @@ test("cancelled: Pro to the end of the paid time, at once or at the next date", 
   await hook(signed("subscription.cancelled", subscription({ status: "cancelled", next_billing_date: iso(NOW + 60 * DAY) }), { at: NOW + 2 }));
   assert.deepEqual([plan().plan, plan().state, plan().renews], ["pro", "cancelled", false]);
   assert.equal(planOf(t.row(ADA, "PLAN"), NOW + 31 * DAY).plan, "free", "the paid time is what we last heard while it ran");
-  assert.equal((await call("POST", "checkout", { period: "monthly" })).status, 200, "they may subscribe again");
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" })).status, 200, "they may subscribe again");
 });
 
 test("cancelled while a payment was failing: the grace, not the paid month", async () => {
@@ -282,7 +282,7 @@ test("expired, paused and resumed, changed to yearly", async () => {
 });
 
 test("out of order: older news never undoes newer", async () => {
-  await call("POST", "checkout", { period: "monthly" });
+  await call("POST", "checkout", { plan: "pro", period: "monthly" });
   await hook(signed("subscription.expired", subscription({ status: "expired" }), { at: NOW + 5000 }));
   await hook(signed("subscription.active", subscription(), { at: NOW }));
   assert.equal(plan().plan, "free");
@@ -290,7 +290,7 @@ test("out of order: older news never undoes newer", async () => {
   await hook(signed("subscription.on_hold", subscription({ status: "on_hold" }), { at: NOW + 5500 }));
   assert.deepEqual([plan().plan, plan().state], ["pro", "active"]);
   // the subscription's news before its payment's
-  t.billing.clear(); await call("POST", "checkout", { period: "monthly" });
+  t.billing.clear(); await call("POST", "checkout", { plan: "pro", period: "monthly" });
   await hook(signed("subscription.active", subscription(), { at: NOW + 10 }));
   await hook(signed("payment.succeeded", payment(), { at: NOW }));
   assert.equal(plan().plan, "pro");
@@ -331,7 +331,7 @@ let n = 0;
 test("two subscriptions: Pro while either counts, and the end of the old one does not touch the new one", async () => {
   await paid();
   await hook(signed("subscription.cancelled", subscription({ status: "cancelled" }), { at: NOW }));
-  await call("POST", "checkout", { period: "yearly" });
+  await call("POST", "checkout", { plan: "pro", period: "yearly" });
   await hook(signed("subscription.active", subscription({ subscription_id: "sub_2", product_id: YEARLY, next_billing_date: iso(NOW + 365 * DAY) }), { at: NOW + 1 }));
   await hook(signed("subscription.expired", subscription({ status: "expired" }), { at: NOW + 2 }));
   assert.deepEqual([plan().plan, plan().period, plan().renews], ["pro", "yearly", true]);
@@ -371,7 +371,7 @@ test("a test payment does not count once we are live", async () => {
 
 // ---- Coming back ----
 test("the return page gives nothing by itself; asking Dodo about our own session does", async () => {
-  await call("POST", "checkout", { period: "monthly" });
+  await call("POST", "checkout", { plan: "pro", period: "monthly" });
   let r = await call("POST", "check", { subscription_id: "sub_of_somebody", status: "active" });
   assert.deepEqual([r.plan.plan, r.payment], ["free", "none"]);
   const s = [...dodo.state.sessions.values()][0];
@@ -402,4 +402,105 @@ test("no secret is in the source, and the webhook key is made up", async () => {
   const { readdirSync, readFileSync } = await import("node:fs");
   assert.ok(SIGNING.startsWith("whsec_") && MONTHLY.includes("made_up"));
   for (const f of readdirSync(new URL("../src/", import.meta.url))) assert.ok(!/dodo_(test|live)_[A-Za-z0-9]|whsec_[A-Za-z0-9]/.test(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")), f);
+});
+
+// ---- Three plans, and moving between them ----
+/** Ada pays for a plan, and Dodo knows the subscription too. */
+async function onPlan(product, over = {}) {
+  dodo.state.slow = false; dodo.state.decline = 0;
+  const s = subscription({ product_id: product, ...over });
+  dodo.state.subscriptions.set("sub_1", s);
+  await call("POST", "checkout", { plan: "plus", period: "monthly" });
+  await hook(signed("subscription.active", s, { at: Date.now() - 60000 }));
+  dodo.asked.length = 0;
+  return s;
+}
+const changes = () => dodo.asked.filter((a) => a.method === "POST" && a.path.endsWith("/change-plan"));
+
+test("four products, each its own plan and period; Plus is Plus, and the console's copy says so", async () => {
+  for (const [p, want] of [[PLUS, "plus monthly"], [PLUS_YEARLY, "plus yearly"], [MONTHLY, "pro monthly"], [YEARLY, "pro yearly"]]) {
+    t.billing.clear(); await onPlan(p);
+    assert.equal(`${plan().plan} ${plan().period}`, want);
+    assert.equal(t.people.get("ada@example.com").plan, want.startsWith("plus") ? "plus" : "premium");
+  }
+  for (const body of [{ period: "monthly" }, { plan: "free", period: "monthly" }, { plan: "gold", period: "monthly" }, { plan: "plus", period: "weekly" }]) assert.equal((await call("POST", "checkout", body)).status, 422);
+  settings({ DODO_PAYMENTS_PRODUCT_ID_PLUS: undefined });
+  t.billing.clear(); assert.match((await call("POST", "checkout", { plan: "plus", period: "monthly" })).error, /not open yet/);
+  assert.deepEqual((await call("GET", "shop")).sold.map((x) => `${x.plan} ${x.period}`), ["pro monthly", "pro yearly", "plus yearly"]);
+});
+
+test("up: first what it costs, then a yes, and the larger plan starts at once", async () => {
+  await onPlan(PLUS);
+  const look = await call("POST", "change", { plan: "pro", period: "monthly" });
+  assert.deepEqual([look.look.now, look.look.amount, look.look.currency], [true, 750, "USD"]);
+  assert.deepEqual([changes().length, plan().plan], [0, "plus"], "looking changes nothing");
+  assert.equal((await call("POST", "change", { plan: "pro", period: "monthly", sure: "true" })).look.now, true, "only a real yes counts");
+  const done = await call("POST", "change", { plan: "pro", period: "monthly", sure: true });
+  assert.deepEqual([done.status, done.plan.plan, done.plan.next], [200, "pro", null]);
+  const { body } = changes()[0];
+  assert.deepEqual([body.product_id, body.effective_at, body.proration_billing_mode, body.on_payment_failure], [MONTHLY, "immediately", "prorated_immediately", "prevent_change"]);
+});
+
+test("up, with a payment that takes its time or fails: the old plan stays until Dodo says otherwise", async () => {
+  const s = await onPlan(PLUS); dodo.state.slow = true;
+  const r = await call("POST", "change", { plan: "pro", period: "monthly", sure: true });
+  assert.deepEqual([r.status, r.plan.plan, r.asked.now], [200, "plus", true]);
+  await hook(signed("subscription.plan_changed", { ...s, product_id: MONTHLY }, { at: Date.now() + 1000 }));
+  assert.equal(plan().plan, "pro");
+  t.billing.clear(); await onPlan(PLUS); dodo.state.decline = 402;
+  const no = await call("POST", "change", { plan: "pro", period: "monthly", sure: true });
+  assert.deepEqual([no.status, plan().plan], [422, "plus"]); assert.match(no.error, /as it was/);
+  dodo.state.decline = 0;
+});
+
+test("down: nothing changes until the paid time ends, it can be taken back, and then the smaller plan starts", async () => {
+  const s = await onPlan(MONTHLY);
+  const look = await call("POST", "change", { plan: "plus", period: "monthly" });
+  assert.deepEqual([look.look.now, look.look.at], [false, plan().periodEnd]);
+  let r = await call("POST", "change", { plan: "plus", period: "monthly", sure: true });
+  assert.deepEqual([r.plan.plan, r.plan.next.plan, r.plan.next.period, r.plan.next.at], ["pro", "plus", "monthly", s.next_billing_date]);
+  assert.deepEqual([changes()[0].body.effective_at, changes()[0].body.proration_billing_mode], ["next_billing_date", "full_immediately"]);
+  r = await call("POST", "stay", {});
+  assert.deepEqual([r.plan.plan, r.plan.next], ["pro", null]);
+  assert.equal((await call("POST", "stay", {})).status, 422);
+  await call("POST", "change", { plan: "plus", period: "monthly", sure: true });
+  await hook(signed("subscription.plan_changed", { ...s, product_id: PLUS, scheduled_change: null, next_billing_date: iso(NOW + 60 * DAY) }, { at: Date.now() + 5000 }));
+  assert.deepEqual([plan().plan, plan().next, t.people.get("ada@example.com").plan], ["plus", null, "plus"]);
+});
+
+test("the same plan: by the year starts now, by the month waits; a larger plan by the month starts now", async () => {
+  for (const [from, to, now] of [[MONTHLY, ["pro", "yearly"], true], [YEARLY, ["pro", "monthly"], false], [PLUS_YEARLY, ["pro", "monthly"], true], [MONTHLY, ["plus", "yearly"], false]]) {
+    t.billing.clear(); await onPlan(from);
+    assert.equal((await call("POST", "change", { plan: to[0], period: to[1] })).look.now, now, `${from} to ${to}`);
+  }
+});
+
+test("no change without a subscription in good order, for a stranger, or to the same plan", async () => {
+  const go = (body = { plan: "pro", period: "monthly", sure: true }, who) => call("POST", "change", body, who);
+  assert.match((await go()).error, /no subscription/);
+  assert.equal((await go(undefined, bob)).status, 422);
+  assert.equal((await go(undefined, null)).status, 401);
+  const s = await onPlan(PLUS);
+  assert.match((await go({ plan: "plus", period: "monthly", sure: true })).error, /plan you are on/);
+  await hook(signed("subscription.updated", { ...s, cancel_at_next_billing_date: true }, { at: Date.now() - 100 }));
+  assert.match((await go()).error, /set to end/);
+  await hook(signed("subscription.on_hold", { ...s, status: "on_hold" }, { at: Date.now() - 50 }));
+  assert.match((await go()).error, /did not go through/);
+  t.billing.set(`USER#${ADA}|PLAN`, { pk: `USER#${ADA}`, sk: "PLAN", plan: "plus", by: "owner", state: "active" });
+  assert.match((await go()).error, /no subscription/);
+  assert.equal(changes().length, 0);
+  assert.equal((await call("POST", "checkout", { plan: "pro", period: "monthly" })).status, 200, "a given Plus does not stand in the way of paying for Pro");
+});
+
+test("a row from before there were two plans is still Pro", async () => {
+  await onPlan(MONTHLY);
+  const row = t.row(ADA, "SUB#sub_1"); delete row.plan;
+  await hook(signed("payment.succeeded", payment(), { at: Date.now() }));
+  assert.equal(plan().plan, "pro");
+});
+
+test("a change right after paying is not taken for older news", async () => {
+  const s = await onPlan(PLUS);
+  await hook(signed("subscription.updated", s, { at: Date.now() }));
+  assert.equal((await call("POST", "change", { plan: "pro", period: "monthly", sure: true })).plan.plan, "pro");
 });

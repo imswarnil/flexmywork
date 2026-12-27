@@ -24,7 +24,7 @@ export const LIMITS = { perRun: 40, perPersonDays: 1, steps: 20 };
 const MAX = 50, MAX_CONDITIONS = 10, MAX_ENTER = 500, RUN_MS = 20000, GAP_MS = Number(process.env.JOURNEY_GAP_MS ?? 110), ID = /^[a-z0-9-]{4,40}$/, HOUR = 3600000;
 export const TRIGGERS = { joined: ["Joined the list", ""], account: ["Got an account", ""], never: ["Has an account and never opened the app", "days"], away: ["Not seen for a while", "days"], caseClosed: ["A case was closed", ""], notePinned: ["Wrote in the guestbook", ""], label: ["Got a label or tag", "label"] };
 const FIELDS = {
-  status: ["On the list", "choice", ["active", "unsubscribed", "none"]], plan: ["Plan", "choice", ["free", "premium"]], account: ["Has an account", "choice", ["yes", "no"]], topic: ["Chose the topic", "choice", ALL_TOPICS], label: ["Has the label or tag", "text"], tag: ["Has the tag", "text"],
+  status: ["On the list", "choice", ["active", "unsubscribed", "none"]], plan: ["Plan", "choice", ["free", "plus", "premium"]], account: ["Has an account", "choice", ["yes", "no"]], topic: ["Chose the topic", "choice", ALL_TOPICS], label: ["Has the label or tag", "text"], tag: ["Has the tag", "text"],
   country: ["Country", "text"], source: ["Joined from", "text"], daysSinceJoined: ["Days since they joined", "number"], daysSinceSeen: ["Days since they opened the app", "number"], daysSinceAccount: ["Days since they got an account", "number"], opens: ["Days they opened the app", "number"], entries: ["Entries they saved", "number"],
 };
 // Three that come ready, all off. They have no row until they are changed or turned on.

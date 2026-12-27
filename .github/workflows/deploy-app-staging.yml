@@ -1,0 +1,55 @@
+# The app's staging: every push to the branch `staging` that changes the app is published to
+# https://staging-app.flexmywork.com, beside the site's staging, so both show the same state of the work.
+# The live app is not published from here: a maintainer does that by hand (scripts/deploy-app.sh).
+# It uses the same short-lived role as the site. The app's files go to a folder of the site's staging bucket.
+name: Deploy app to staging
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - 'apps/app/**'
+      - 'packages/shared/**'
+      - 'scripts/deploy-app.sh'
+      - 'infra/environments.sh'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-app-staging.yml'
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: Deploy the app to staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: deploy-app-staging
+      cancel-in-progress: false
+    environment:
+      name: staging
+      url: https://staging-app.flexmywork.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Build and publish
+        run: scripts/deploy-app.sh staging
+      - name: Smoke test
+        run: |
+          source infra/environments.sh staging
+          curl -fsS -o /dev/null -w "home %{http_code}\n" "$APP_URL/"
+          curl -fsS -o /dev/null -w "plans %{http_code}\n" "$APP_URL/plan-billing"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL/no/such/page")" = "404"

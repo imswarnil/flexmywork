@@ -5,7 +5,7 @@
 import { LIMITS } from "./limits.mjs";
 import { Refused, watchFields } from "./check.mjs";
 import { get, patch, bump, today, count as countRows } from "./store.mjs";
-import { room } from "./plan-gate.mjs";
+import { room, mayRead, didRead } from "./plan-gate.mjs";
 import { kind, idOf } from "./work.mjs";
 import { checkUrl } from "./fetch.mjs";
 import { openings, fit } from "./careers.mjs";
@@ -56,6 +56,7 @@ export async function watchCheck(ctx, body) {
   if (!row) throw new Refused(GONE, 400);
   if (!row.url) throw new Refused("Add the careers page link first.");
   checkUrl(row.url);
+  await mayRead(ctx);
   if (!(await bump(db, sub, "checks", LIMITS.watchChecksPerDay))) throw new Refused(`That is ${LIMITS.watchChecksPerDay} checks today, which is the limit. Check again tomorrow.`, 429);
   let listed;
   try { listed = await readOpenings(deps, row.url); }
@@ -63,6 +64,7 @@ export async function watchCheck(ctx, body) {
     if (err instanceof Refused) throw new Refused(err.message.replace(" Paste the job text instead.", ""), err.status);   // that advice is for a pasted job link
     throw err;
   }
+  await didRead(ctx);
   const now = new Date().toISOString(), day = now.slice(0, 10);
   if (!listed.length) {
     const saved = await patch(db, sub, `WATCH#${id}`, { lastChecked: now, lastResult: "empty" }, { mustExist: true });

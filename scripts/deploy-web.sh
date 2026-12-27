@@ -24,10 +24,11 @@ echo "==> Uploading to s3://$BUCKET"
 aws s3 sync "$DIST/_astro" "s3://$BUCKET/_astro" --delete --cache-control "public,max-age=31536000,immutable" --only-show-errors
 # 2. Everything else except pages: an hour in browsers, a day at the edge (cleared on every deploy).
 # media/ holds pictures uploaded from the admin console: they are not in the build, so they are never deleted here
-aws s3 sync "$DIST" "s3://$BUCKET" --delete --exclude "_astro/*" --exclude "media/*" --exclude "*.html" --exclude "*.txt" --exclude "*.xml" \
+# _app/ on staging is the app (scripts/deploy-app.sh staging): it is not touched either
+aws s3 sync "$DIST" "s3://$BUCKET" --delete --exclude "_astro/*" --exclude "media/*" --exclude "_app/*" --exclude "*.html" --exclude "*.txt" --exclude "*.xml" \
   --cache-control "public,max-age=3600,s-maxage=86400" --only-show-errors
 # 3. Pages and crawler files: always revalidated, so a deploy is visible at once.
-aws s3 sync "$DIST" "s3://$BUCKET" --delete --exclude "*" --include "*.html" --include "*.txt" --include "*.xml" \
+aws s3 sync "$DIST" "s3://$BUCKET" --delete --exclude "*" --include "*.html" --include "*.txt" --include "*.xml" --exclude "_app/*" --exclude "media/*" \
   --cache-control "public,max-age=0,must-revalidate" --only-show-errors
 
 echo "==> Clearing the CloudFront cache"

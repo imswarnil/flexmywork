@@ -2,17 +2,16 @@
 // person and says what goes away. The API refuses the owner and yourself; those actions are not offered here.
 import { sure, ask, say, undo, copy } from '../../ui.js';
 import { api } from '../../api.js';
-import { nameOf, invited } from './bits.js';
+import { nameOf, invited, PLANS } from './bits.js';
 
 export const unsubscribe = async (p, again) => {
   if (!(await sure({ title: `Unsubscribe ${nameOf(p)}`, go: 'Unsubscribe', kind: 'stop', text: [`${p.email} gets no more newsletters or journeys from us.`, p.note && 'Their guestbook note comes down and does not come back.'].filter(Boolean) }))) return;
   await api('person', { email: p.email, status: 'unsubscribed' });
   undo('Unsubscribed.', async () => { await api('person', { email: p.email, status: 'active' }); again(); }); again();
 };
-export const setPlan = async (p, again) => {
-  const to = p.plan === 'premium' ? 'free' : 'premium';
+export const setPlan = async (p, to, again) => {
   await api('person', { email: p.email, plan: to });
-  undo(to === 'premium' ? `${nameOf(p)} is on Premium now.` : `${nameOf(p)} is on Free now.`, async () => { await api('person', { email: p.email, plan: p.plan }); again(); }); again();
+  undo(`${nameOf(p)} is on ${PLANS[to]} now.`, async () => { await api('person', { email: p.email, plan: p.plan }); again(); }); again();
 };
 export const disable = async (p, again) => {
   if (!(await sure({ title: `Disable the account of ${nameOf(p)}`, go: 'Disable', kind: 'stop', text: [`${p.email} cannot sign in to the app until you enable the account again.`, 'Nothing they saved is deleted.'] }))) return;
@@ -36,7 +35,7 @@ export const actionsFor = (p, { go, again, gone }) => [
   go && { label: 'Open', icon: 'person', run: () => go() }, { label: 'Write an email', icon: 'mail', run: () => go('emails') }, { label: 'Copy the address', icon: 'copy', run: () => copy(p.email, 'Address') }, '-',
   !p.account && { label: 'Invite to the app', icon: 'send', run: async () => { if (await invited(p.email)) again(); } },
   p.account === 'invited' && { label: 'Send the invitation again', icon: 'send', run: () => invited(p.email, true) },
-  { label: p.plan === 'premium' ? 'Move to Free' : 'Move to Premium', icon: 'premium', run: () => setPlan(p, again) },
+  ...Object.keys(PLANS).filter((x) => x !== p.plan).map((x) => ({ label: `Move to ${PLANS[x]}`, icon: 'premium', run: () => setPlan(p, x, again) })),
   p.status === 'active' && { label: 'Unsubscribe', icon: 'signout', run: () => unsubscribe(p, again) },
   p.accountId && !p.you && !p.locked && '-',
   p.accountId && !p.you && !p.locked && (p.account === 'disabled' ? { label: 'Enable the account', icon: 'power', run: () => enable(p, again) } : { label: 'Disable the account', icon: 'power', run: () => disable(p, again) }),

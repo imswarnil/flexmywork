@@ -10,7 +10,8 @@ CloudFront. There are two environments.
 | Bucket | `flexmywork-web-staging-424052746059` | `flexmywork-web-424052746059` |
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
-| API | none (forms report that the service is not reachable) | `/api/*` goes to the `flexmywork-subscribe` Lambda |
+| App | https://staging-app.flexmywork.com, from the same branch | https://app.flexmywork.com, by hand |
+| API | its own functions and tables (`flexmywork-staging-*`) | `/api/*` goes to the `flexmywork-subscribe` Lambda |
 
 ## How a change travels
 
@@ -28,13 +29,29 @@ The admin page has no staging: it is worked on locally and published straight to
 |---|---|---|
 | `flexmywork.com` | The public site (`apps/web`) | `staging.flexmywork.com` |
 | `www.flexmywork.com` | Redirects to `flexmywork.com` | |
-| `app.flexmywork.com` | The product app (`apps/app`), behind sign-in | `staging-app.flexmywork.com`, to be made when the app is first deployed |
+| `app.flexmywork.com` | The product app (`apps/app`), behind sign-in | `staging-app.flexmywork.com` |
 | `admin.flexmywork.com` | The team's console, owner and admin only | none: local, then live |
 | `flexmywork.auth.ap-south-1.amazoncognito.com` | The sign-in page | the same one |
 
 Each address has its own private bucket and its own CloudFront distribution, so a mistake in one cannot
-change another. A new address is made with `infra/create-site.sh`. The app will get the same two-branch
-flow as the site: `staging` publishes to its staging address, `main` to the live one.
+change another. A new address is made with `infra/create-site.sh`. The one exception is the app's staging: its files are the folder
+`_app/` of the site's staging bucket, so the pipeline's role needed no new rights.
+
+## Staging for the site and the app
+
+A push to `staging` publishes both: `Deploy site` when the site changed, `Deploy app to staging` when the app did. The live site follows from
+`main`; the live app is published by hand (`scripts/deploy-app.sh`), after its API.
+
+Staging has its own data. Everything has the live name with `staging-` in it (`flexmywork-staging-app`), starts empty and is never filled from
+the live tables. It cannot send email, and its rights name nothing that is live. Sign-in uses the same accounts through a client of its own, so a
+sign-in made on staging opens nothing on the live app.
+
+1. `infra/create-staging-app.sh`: the address of the app's staging. Done.
+2. `infra/create-staging-api.sh`: tables, roles, functions and paths. Done. Run it again after a change to one of the role policies in `infra/`:
+   staging's roles are written from the same files.
+3. After a change in `services/api` or `services/app`: `scripts/deploy-staging-api.sh` first, and the live scripts once it looks right.
+
+Not on staging: payments, files, pictures of public pages, the Claude connector, and the admin console.
 
 ## The admin API and console
 

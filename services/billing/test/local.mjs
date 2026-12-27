@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import assert from "node:assert/strict";
-import { ADA, DAY, EDGE, MONTHLY, YEARLY, jwks, makeDodo, makeTables, payment, settings, signed, subscription, token } from "./fake.mjs";
+import { ADA, DAY, EDGE, jwks, makeDodo, makeTables, payment, settings, signed, subscription, token } from "./fake.mjs";
 import { makeHandler as billingHandler } from "../src/handler.mjs";
 import { makeHandler as appHandler } from "../../app/src/handler.mjs";
 import { forgetPlans } from "../../app/src/plan-gate.mjs";
@@ -39,7 +39,7 @@ async function pages(req, res, url, state) {
     const s = state.sessions.get(id), back = new URL(s.body.return_url);
     if (!act) { html(res, "Pay for Flexmywork Pro", [["Pay with a card that works", `/session/${id}/pay`], ["Pay with a card that is declined", `/session/${id}/declined`], ["Pay, and tell the shop later", `/session/${id}/slow`], ["Go back", s.body.cancel_url.replace("https://app.flexmywork.com", site)]]); return true; }
     const ok = act !== "declined"; n += 1;
-    const yearly = s.body.product_cart[0].product_id === YEARLY, sub = subscription({ subscription_id: `sub_${n}`, product_id: yearly ? YEARLY : MONTHLY, status: ok ? "active" : "failed", metadata: s.body.metadata, next_billing_date: new Date(Date.now() + (yearly ? 365 : 30) * DAY).toISOString() });
+    const product = s.body.product_cart[0].product_id, yearly = /yearly/.test(product), sub = subscription({ subscription_id: `sub_${n}`, product_id: product, status: ok ? "active" : "failed", metadata: s.body.metadata, next_billing_date: new Date(Date.now() + (yearly ? 365 : 30) * DAY).toISOString() });
     const pay = payment({ payment_id: `pay_${n}`, subscription_id: sub.subscription_id, status: ok ? "succeeded" : "failed", metadata: s.body.metadata });
     if (act !== "slow") { state.subscriptions.set(sub.subscription_id, sub); state.payments.set(pay.payment_id, pay); Object.assign(s, { payment_id: pay.payment_id, payment_status: pay.status });
       await send(ok ? "payment.succeeded" : "payment.failed", pay); await send(ok ? "subscription.active" : "subscription.failed", sub); }
@@ -85,17 +85,20 @@ else {
     step("the first resume is saved", (await resume("One")).status === 200);
     const no = await resume("Two");
     step(`the second is refused: "${no.error}"`, no.status === 422 && no.code === "plan");
-    let page = (await call("POST", "billing/checkout", { period: "monthly" })).url;
+    let page = (await call("POST", "billing/checkout", { plan: "pro", period: "monthly" })).url;
     step("the payment page is one of Dodo's", page.startsWith(`${dodo.base}/session/cks_`));
     let back = await press(`${new URL(page).pathname}/declined`);
     step("a declined card brings the person back without Pro", back.startsWith(`${site}/plan-billing?back=checkout`) && (await call("POST", "billing/check", {})).payment === "failed");
-    page = (await call("POST", "billing/checkout", { period: "yearly" })).url;
+    page = (await call("POST", "billing/checkout", { plan: "pro", period: "yearly" })).url;
     back = await press(`${new URL(page).pathname}/pay`);
     const now = await call("POST", "billing/check", {});
     step(`paid: the person is on Pro, by the year, until ${now.plan.periodEnd.slice(0, 10)}`, now.plan.plan === "pro" && now.plan.period === "yearly");
     step("the second resume is saved now", (await resume("Two")).status === 200);
     step("the console's list says premium, paid", tables.people.get("ada@example.com").plan === "premium" && tables.people.get("ada@example.com").planBy === "dodo");
     step("the account cannot be removed while it would go on charging", (await call("POST", "account-remove", { confirm: "delete my account" })).code === "subscription");
+    const move = async (plan, period, sure) => { const r = await call("POST", "billing/change", { plan, period, sure }); forgetPlans(); return r; };
+    step("down to Plus: it waits for the paid time to end", (await move("plus", "monthly")).look.now === false && (await move("plus", "monthly", true)).plan.next.plan === "plus" && (await call("GET", "billing")).plan === "pro");
+    step("taken back: Pro goes on", (await call("POST", "billing/stay", {})).plan.next === null);
     const portal = (await call("POST", "billing/portal", {})).url;
     await press(`${new URL(portal).pathname}/cancel`);
     const after = await call("GET", "billing");

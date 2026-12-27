@@ -1,4 +1,4 @@
-/* The pricing page: the switch, the two plans, the table and the questions. */
+/* The pricing page: the switch, the three plans, the table and the questions. */
 .plans { display: grid; justify-items: center; gap: 2rem; }
 .switch { display: none; gap: 0.25rem; padding: 0.3rem; border: 1px solid var(--line); border-radius: 99px; background: var(--card); }
 .js .switch { display: inline-flex; }
@@ -7,8 +7,8 @@
 .switch button span { margin-left: 0.35rem; font-size: 0.8rem; color: var(--teal); }
 .switch button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .switch button[aria-pressed="true"] span { color: var(--sun); }
-.plan-grid { display: grid; gap: 1.5rem; width: 100%; max-width: 54rem; }
-@media (min-width: 760px) { .plan-grid { grid-template-columns: 1fr 1fr; } }
+.plan-grid { display: grid; gap: 1.5rem; width: 100%; max-width: 72rem; }
+@media (min-width: 960px) { .plan-grid { grid-template-columns: repeat(3, 1fr); } }
 .plan { display: flex; flex-direction: column; padding: 1.9rem; border: 1px solid var(--line); border-radius: 1.6rem; background: var(--card); }
 .plan.pro { border-color: var(--ink); box-shadow: 0.45rem 0.45rem 0 var(--accent); }
 .plan h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; letter-spacing: -0.03em; }
@@ -17,7 +17,7 @@
 .plan-price { margin-top: 1.4rem; color: var(--soft); }
 .plan-price strong { margin-right: 0.15rem; font-family: var(--font-display); font-size: 3.2rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--ink); }
 .plan-note { margin-top: 0.4rem; font-size: 0.9rem; color: var(--soft); }
-@media (min-width: 760px) { .plan-note { min-height: 2.7rem; } }
+@media (min-width: 960px) { .plan-note { min-height: 2.7rem; } }
 .plan-go { margin-top: 1.2rem; padding: 0.75rem 1.2rem; border: 1px solid var(--ink); border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; text-align: center; transition: background 0.15s, border-color 0.15s, color 0.15s; }
 .plan-go:hover { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .plan-go.quiet { background: transparent; color: var(--ink); }
@@ -27,6 +27,7 @@
 .plan-all + ul { margin-top: 0.8rem; }
 .plan li { position: relative; padding-left: 1.4rem; color: var(--soft); }
 .plan li::before { content: ''; position: absolute; left: 0; top: 0.5em; width: 0.65rem; height: 0.65rem; border-radius: 3px; background: var(--teal); }
+.plan.plus li::before { background: var(--sun); }
 .plan.pro li::before { background: var(--accent); }
 
 .compare, .asked { max-width: 54rem; margin: 5rem auto 0; }
@@ -39,7 +40,7 @@
 .compare tbody tr > * { padding: 0.75rem 0.5rem; border-top: 1px solid var(--line); }
 .compare .group th { padding-top: 1.8rem; border-top: 0; font-weight: 700; color: var(--ink); }
 .compare tbody th { color: var(--soft); }
-@media (max-width: 560px) { .compare td, .compare thead th + th { width: 4.4rem; padding-inline: 0.2rem; font-size: 0.95rem; } .compare tbody th { padding-left: 0; } .plan { padding: 1.5rem; } }
+@media (max-width: 560px) { .compare td, .compare thead th + th { width: 3.6rem; padding-inline: 0.15rem; font-size: 0.85rem; } .compare tbody th { padding-left: 0; } .plan { padding: 1.5rem; } }
 
 .asked dl { display: grid; gap: 1.8rem 2.5rem; margin-top: 1.6rem; }
 @media (min-width: 760px) { .asked dl { grid-template-columns: 1fr 1fr; } }

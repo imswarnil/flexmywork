@@ -7,7 +7,7 @@ const REGION = process.env.POOL_REGION || "ap-south-1";
 const POOL = process.env.POOL_ID || "ap-south-1_UdlcFcDxy";
 export const ISSUER = `https://cognito-idp.${REGION}.amazonaws.com/${POOL}`;
 // identifiers, not secrets
-export const APP_CLIENT = "7anptoo7senphlgv70ihs3a2a8";
+export const APP_CLIENT = process.env.APP_CLIENT || "7anptoo7senphlgv70ihs3a2a8";   // staging has a client of its own, so its sign-ins open nothing in production
 export const ADMIN_CLIENT = "4qllilp2co4vql63natav7vftp";
 
 let keys = null, fetchedAt = 0;

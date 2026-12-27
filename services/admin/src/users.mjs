@@ -4,7 +4,7 @@
 import { ALL_SEGMENTS, ALL_TOPICS } from "../../api/src/topics.mjs";
 import * as accounts from "./accounts.mjs";
 import * as manage from "./manage.mjs";
-import { planOf, tellApp } from "./plan.mjs";
+import { PLANS, planId, planOf, tellApp } from "./plan.mjs";
 import * as support from "./support.mjs";
 import { countryName, DEVICES, forgetVisitors, visitsOf } from "./signals.mjs";
 import { bad, CONTACT_TABLE, day, DAY, drop, each, EMAIL_RE, gone, isTime, known, line, no, ok, rangeOf, row, rowsOf, save, scanAll, soft, TABLE, words } from "./kit.mjs";
@@ -39,7 +39,7 @@ export function merge(p, a, talk, who) {
   const m = {
     email, name, initials: initials(name, email), status: p?.status || "none", account, accountId: a?.id || null,
     group: a?.groups?.includes("owner") ? "owner" : a?.groups?.includes("admin") ? "admin" : "", you: !!a && accounts.isSelf(who, a), locked: !!a?.groups?.includes("owner"),
-    plan: p?.plan === "premium" ? "premium" : "free", planBy: ["dodo", "owner"].includes(p?.planBy) ? p.planBy : "", source: p ? p.source || "landing" : "app", firstFrom: p?.firstFrom || "", firstPage: p?.firstPage || "", country: p?.country || "", region: p?.region || "", device: p?.device || "",
+    plan: planId(p?.plan), planBy: ["dodo", "owner"].includes(p?.planBy) ? p.planBy : "", source: p ? p.source || "landing" : "app", firstFrom: p?.firstFrom || "", firstPage: p?.firstPage || "", country: p?.country || "", region: p?.region || "", device: p?.device || "",
     joined: p?.createdAt || a?.created || null, accountAt: a?.created || p?.accountAt || null, lastSeenAt: p?.lastSeenAt || null, leftAt: p?.unsubscribedAt || null,
     opens: p?.opens || 0, entries: p?.entries || 0, tags: list(p?.tags).sort(), segments: list(p?.segments), topics: list(p?.topics), sent: p?.sentCount || 0, lastSentAt: p?.lastSentAt || null, lastEmail: p?.lastEmail || null,
     cases: talk === null ? null : Math.max(p?.caseCount || 0, talk?.n || 0), openCases: talk === null ? null : talk?.open || 0, note: !!p?.wall, ownerNote: !!p?.note_owner,
@@ -90,7 +90,7 @@ export async function namesOf(emails) {
 // ---- Numbers about everyone, and what they suggest ----
 /** Does a person fit a filter? The page does the same with the list it has (API.md, "Filter"). */
 export function fits(p, f = {}) {
-  return (!f.status || p.status === f.status) && (!f.stage?.length || f.stage.includes(p.stage)) && (!f.plan || p.plan === f.plan) && (!f.source || p.source === f.source) && (!f.country || p.country === f.country) && (!f.region || p.region === f.region) && (!f.device || p.device === f.device)
+  return (!f.status || p.status === f.status) && (!f.stage?.length || f.stage.includes(p.stage)) && (!f.plan || (f.plan === "paid" ? p.plan !== "free" : p.plan === f.plan)) && (!f.source || p.source === f.source) && (!f.country || p.country === f.country) && (!f.region || p.region === f.region) && (!f.device || p.device === f.device)
     && (!f.account || (f.account === "any" ? !!p.account : f.account === "none" ? !p.account : p.account === f.account)) && (!f.tag || p.tags.includes(f.tag)) && (!f.segment || p.segments.includes(f.segment)) && (!f.topic || p.topics.includes(f.topic))
     && (!f.power || p.power) && (!f.note || p.note) && (!f.cases || (f.cases === "open" ? p.openCases > 0 : p.cases > 0)) && (!f.joinedWithin || (daysSince(p.joined) ?? 1e9) <= f.joinedWithin) && (!f.leftWithin || (p.status === "unsubscribed" && (daysSince(p.leftAt) ?? 1e9) <= f.leftWithin));
 }
@@ -109,7 +109,7 @@ export async function peopleStats(q, who) {
     w("active", "Active this week", { stage: ["active"] }, canSay ? count({ stage: ["active"] }) - was(wasActive) : null),
     w("inactive", "Not seen for a week", { stage: ["quiet", "away"] }, canSay ? count({ stage: ["quiet", "away"] }) - was((p) => wasOpened(p) && !wasActive(p)) : null),
     w("never", "Never opened the app", { stage: ["never", "invited"] }, count({ stage: ["never", "invited"] }) - was((p) => p.accountMade && Date.parse(p.accountMade) <= then && !wasOpened(p))),
-    w("premium", "Premium", { plan: "premium" }, null), w("premiumIdle", "Premium, not using it", { plan: "premium", stage: notActive }, null), w("power", "Most active", { power: true }, null),
+    w("premium", "On a larger plan", { plan: "paid" }, null), w("premiumIdle", "Larger plan, not using it", { plan: "paid", stage: notActive }, null), w("power", "Most active", { power: true }, null),
     w("new", "New", { joinedWithin: days }, fresh - during((p) => p.joined, then - days * DAY, then)), w("left", "Left the list", { leftWithin: days }, leavers - during(left, then - days * DAY, then)),
   ];
   const group = (pick, name = (x) => x) => { const by = {}; for (const p of all) { const k = pick(p); by[k] = (by[k] || 0) + 1; } return Object.entries(by).map(([id, n]) => ({ id, name: id ? name(id) : "Not known", n })).sort((a, b) => b.n - a.n || a.id.localeCompare(b.id)).slice(0, 60); };
@@ -119,15 +119,15 @@ export async function peopleStats(q, who) {
     say("openCases", { cases: "open" }, (n) => `${some(n, "person is", "people are")} waiting for an answer.`, "look"),
     accountsRead && say("never", { stage: ["never"] }, (n) => `${some(n, "person", "people")} signed up and never opened the app.`, "journey"),
     accountsRead && say("invited", { stage: ["invited"] }, (n) => `${some(n, "person was", "people were")} invited and ${n === 1 ? "has" : "have"} not signed in yet.`, "invite"),
-    say("premiumIdle", { plan: "premium", stage: notActive }, (n) => `${some(n, "person has", "people have")} premium and ${n === 1 ? "was" : "were"} not here this week.`, "email"),
+    say("premiumIdle", { plan: "paid", stage: notActive }, (n) => `${some(n, "person has", "people have")} Plus or Pro and ${n === 1 ? "was" : "were"} not here this week.`, "email"),
     say("quiet", { stage: ["quiet"] }, (n) => `${some(n, "person was", "people were")} active, and not seen for a week or more.`, "email"),
     say("power", { power: true, plan: "free" }, (n) => `${some(n, "person opens", "people open")} the app often and ${n === 1 ? "is" : "are"} on the free plan. Ask what they like.`, "email"),
     accountsRead && say("noAccount", { status: "active", account: "none" }, (n) => `${some(n, "person is", "people are")} on the list without an account.`, "invite"),
   ].filter(Boolean);
   const place = (p) => (p.region ? `${p.region}${p.country ? `, ${countryName(p.country)}` : ""}` : "");
   // paid and given apart, where the row says which: `planBy` is written by whoever changed the plan last
-  const premium = { paid: was((p) => p.plan === "premium" && p.planBy === "dodo"), given: was((p) => p.plan === "premium" && p.planBy === "owner"), unknown: was((p) => p.plan === "premium" && !p.planBy) };
-  return ok({ days, accountsRead, premium, widgets, perDay, suggestions, by: { source: group((p) => p.source), country: group((p) => p.country, countryName), region: group((p) => p.region, (r) => place(all.find((p) => p.region === r))), device: group((p) => p.device, (d) => DEVICES[d] || d), stage: group((p) => p.stage, (s) => STAGES[s]), plan: group((p) => p.plan, (x) => (x === "premium" ? "Premium" : "Free")) } });
+  const premium = { paid: was((p) => p.plan !== "free" && p.planBy === "dodo"), given: was((p) => p.plan !== "free" && p.planBy === "owner"), unknown: was((p) => p.plan !== "free" && !p.planBy) };
+  return ok({ days, accountsRead, premium, widgets, perDay, suggestions, by: { source: group((p) => p.source), country: group((p) => p.country, countryName), region: group((p) => p.region, (r) => place(all.find((p) => p.region === r))), device: group((p) => p.device, (d) => DEVICES[d] || d), stage: group((p) => p.stage, (s) => STAGES[s]), plan: group((p) => p.plan, (x) => PLANS[x]) } });
 }
 
 // ---- One person ----
@@ -169,7 +169,7 @@ const cleanTags = (v) => [...new Set(v.map((t) => line(t, 24)).filter(Boolean))]
 export async function personWrite(body, who) {
   const email = personKey(body.email);
   if (!email) return bad("Unknown person.");
-  if (body.plan !== undefined && !["free", "premium"].includes(body.plan)) return bad("A plan is free or premium.");
+  if (body.plan !== undefined && !Object.hasOwn(PLANS, body.plan)) return bad("A plan is Free, Plus or Pro.");
   if (body.tags !== undefined && !Array.isArray(body.tags)) return bad("Tags are a list.");
   let p = await row(email);
   if (!p?.status) {

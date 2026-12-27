@@ -27,7 +27,8 @@ export const goUser = (email) => open('users', email);
 const tipped = (el, words) => { if (words) el.dataset.tip = words; return el; };
 
 export const stagePill = (id) => { const s = STAGES[id] || [titleCase(id), 'plain', 'info', '']; return tipped(pill(s[1], s[0]), s[3]); };
-export const planPill = (plan) => (plan === 'premium' ? h('span', { class: 'pill pp-premium' }, icon('premium', 12), 'Premium') : h('span', { class: 'muted' }, 'Free'));
+export const PLANS = { free: 'Free', plus: 'Plus', premium: 'Pro' };
+export const planPill = (plan) => (plan === 'premium' || plan === 'plus' ? h('span', { class: 'pill pp-' + plan }, icon('premium', 12), PLANS[plan]) : h('span', { class: 'muted' }, 'Free'));
 export const place = (p, small) => (p?.country ? h('span', { class: 'pp-place' }, flag(p.country), small ? countryName(p.country) : [p.region, countryName(p.country)].filter(Boolean).join(', ')) : h('span', { class: 'muted' }, 'Not known'));
 export const deviceLine = (id) => (DEVICE[id] ? h('span', { class: 'pp-ic' }, icon(DEVICE[id][1], 15), DEVICE[id][0]) : h('span', { class: 'muted' }, 'Not known'));
 /** a time as people say it, with the exact time on hover */

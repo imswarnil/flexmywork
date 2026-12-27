@@ -64,7 +64,7 @@ ${faqs.map((f) => `Q: ${f.q}\nA: ${f.a}`).join('\n\n')}
 ${PRICING}
 ${TABLE.map((g) => `
 ${g.title}:
-${g.rows.map(([what, free, pro]) => `- ${what}: ${free === pro ? 'both plans' : `Free ${free}, Pro ${pro}`}`).join('\n')}`).join('\n')}
+${g.rows.map(([what, free, plus, pro]) => `- ${what}: ${free === true ? 'every plan' : `Free ${free}, Plus ${plus}, Pro ${pro}`}`).join('\n')}`).join('\n')}
 
 ${QUESTIONS.map((f) => `Q: ${f.q}\nA: ${f.a}`).join('\n\n')}
 

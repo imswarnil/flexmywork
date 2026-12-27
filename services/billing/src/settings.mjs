@@ -3,8 +3,10 @@
 //   DODO_PAYMENTS_ENVIRONMENT        test_mode. live_mode only counts together with BILLING_ALLOW_LIVE=yes
 //   DODO_PAYMENTS_API_KEY            starts with dodo_test_ (scripts/set-dodo-keys.sh)
 //   DODO_PAYMENTS_WEBHOOK_KEY        the signing secret of the webhook endpoint
-//   DODO_PAYMENTS_PRODUCT_ID         the monthly product
-//   DODO_PAYMENTS_PRODUCT_ID_YEARLY  the yearly product, optional
+//   DODO_PAYMENTS_PRODUCT_ID              Pro by the month
+//   DODO_PAYMENTS_PRODUCT_ID_YEARLY       Pro by the year
+//   DODO_PAYMENTS_PRODUCT_ID_PLUS         Plus by the month
+//   DODO_PAYMENTS_PRODUCT_ID_PLUS_YEARLY  Plus by the year. Any of the four may be missing: it is then not sold
 //   BILLING_TESTERS                  account ids that may pay with a test card, with commas between
 // Set by infra/create-billing.sh: BILLING_TABLE, PEOPLE_TABLE, EDGE_SECRET (the header only CloudFront knows).
 import DodoPayments from "dodopayments";
@@ -24,13 +26,15 @@ export function environment(env = process.env) {
   if (String(env.DODO_PAYMENTS_API_KEY || "").startsWith(wrong)) throw new NotReady("the key is for the other mode");
   return mode;
 }
-/** The products we sell: product id -> period. Nothing else is ever sold or granted. */
+const SOLD = [["", "pro", "monthly"], ["_YEARLY", "pro", "yearly"], ["_PLUS", "plus", "monthly"], ["_PLUS_YEARLY", "plus", "yearly"]];
+/** The products we sell: product id -> { plan, period }. Nothing else is ever sold or granted. */
 export function products(env = process.env) {
   const out = new Map();
-  if (PRODUCT.test(env.DODO_PAYMENTS_PRODUCT_ID || "")) out.set(env.DODO_PAYMENTS_PRODUCT_ID, "monthly");
-  if (PRODUCT.test(env.DODO_PAYMENTS_PRODUCT_ID_YEARLY || "")) out.set(env.DODO_PAYMENTS_PRODUCT_ID_YEARLY, "yearly");
+  for (const [end, plan, period] of SOLD) { const id = env[`DODO_PAYMENTS_PRODUCT_ID${end}`]; if (PRODUCT.test(id || "") && !out.has(id)) out.set(id, { plan, period }); }
   return out;
 }
+/** The product of a plan and a period, or undefined when it is not sold. */
+export const productOf = (plan, period, env = process.env) => [...products(env)].find(([, p]) => p.plan === plan && p.period === period)?.[0];
 /** The official client. Its address follows from the environment and nothing else. */
 export function makeDodo(env = process.env) {
   const mode = environment(env);

@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# Publish the app's web build to app.flexmywork.com. By hand, from your own machine.
-# Live mode by default: sign-in, then the profile and work log saved through the app API. EXPO_PUBLIC_MODE=preview
-# shows the designed screens on made-up sample data instead. The files are public like any website; they hold no data.
+# Publish the app's web build.
+#   scripts/deploy-app.sh             app.flexmywork.com, by hand from your own machine. The pipeline cannot
+#   scripts/deploy-app.sh staging     staging-app.flexmywork.com. A push to the branch `staging` does this by itself
+# How each is built (live, or on the made-up person) is in infra/environments.sh; EXPO_PUBLIC_MODE overrides it.
+# The files are public like any website; they hold no data.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-export AWS_PROFILE="${AWS_PROFILE:-flexmywork}" AWS_REGION=ap-south-1 AWS_PAGER=""
-BUCKET="flexmywork-app-$(aws sts get-caller-identity --query Account --output text)" DIST_ID=E2QJTY9IJ5H3JA
+ENV_NAME="${1:-production}"
+source "$ROOT/infra/environments.sh" "$ENV_NAME"
+if [ -z "${CI:-}" ]; then export AWS_PROFILE="${AWS_PROFILE:-flexmywork}"; fi
+export AWS_REGION AWS_DEFAULT_REGION="$AWS_REGION" AWS_PAGER=""
+export EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-$APP_MODE}" EXPO_PUBLIC_CLIENT_ID="$APP_CLIENT"
+TO="s3://$APP_BUCKET$APP_FOLDER"
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 
-echo "==> Building"
-(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && EXPO_PUBLIC_MODE="${EXPO_PUBLIC_MODE:-live}" pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
+echo "==> Building for $ENV_NAME, mode $EXPO_PUBLIC_MODE"
+(cd "$ROOT/apps/app" && pnpm exec tsc --noEmit && pnpm exec expo export --platform web --output-dir "$OUT/site" >/dev/null)
 cd "$OUT/site"
 # Icon fonts are exported under a folder named after the package, with "+" in it. S3 reads "+" in an
 # address as a space, so those files would never load: give every such folder a plain name and point the
@@ -35,9 +41,10 @@ for f in *.html; do n="${f%.html}"; case "$n" in index|+not-found|_sitemap) ;; *
 cp "+not-found.html" 404.html; rm -f _sitemap.html
 printf 'User-agent: *\nDisallow: /\n' > robots.txt
 
-echo "==> Uploading to s3://$BUCKET"
+echo "==> Uploading to $TO"
 # the files of the public page (p/) keep their names when they change, so they are asked for again like the pages
-aws s3 sync . "s3://$BUCKET" --delete --exclude "*.html" --exclude "robots.txt" --exclude "p/*" --cache-control "public,max-age=31536000,immutable" --only-show-errors
-aws s3 sync . "s3://$BUCKET" --delete --exclude "*" --include "*.html" --include "robots.txt" --include "p/*" --cache-control "public,max-age=0,must-revalidate" --only-show-errors
-aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" --query Invalidation.Status --output text
-echo "==> Done: https://app.flexmywork.com"
+aws s3 sync . "$TO" --delete --exclude "*.html" --exclude "robots.txt" --exclude "p/*" --cache-control "public,max-age=31536000,immutable" --only-show-errors
+aws s3 sync . "$TO" --delete --exclude "*" --include "*.html" --include "robots.txt" --include "p/*" --cache-control "public,max-age=0,must-revalidate" --only-show-errors
+# on staging there is nothing to clear: pages are asked for again each time, and the other files never change under one name
+[ -z "$APP_DISTRIBUTION" ] || aws cloudfront create-invalidation --distribution-id "$APP_DISTRIBUTION" --paths "/*" --query Invalidation.Status --output text
+echo "==> Done: $APP_URL"
