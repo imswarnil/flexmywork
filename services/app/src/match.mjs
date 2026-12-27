@@ -2,6 +2,7 @@
 // they want and what their own log shows. Fixed rules, no model: the same opening always gets the same answer, with
 // the words that decided it. Only openings that fit are kept, so nobody has to read a company's whole list.
 import { wordsOf } from "./careers.mjs";
+import { asksOf } from "./plan.mjs";
 
 // What a job is, by the noun of its title. Two different nouns are two different jobs: a designer is no manager.
 const NOUNS = { engineer: "engineer", developer: "engineer", programmer: "engineer", sde: "engineer", swe: "engineer", coder: "engineer", manager: "manager", designer: "designer", analyst: "analyst", scientist: "scientist",
@@ -61,7 +62,7 @@ export function wants(row, { profile = {}, companies = [] } = {}) {
  * One opening against that: { score 0 to 100, match, matched, have, missing }. `finder` and `mine` (keys of the skills their log or
  * list shows) are used when the opening came with text. With nothing known about the person every opening fits, with no score.
  */
-export function score(opening, want, { finder, mine = new Set(), from = 50 } = {}) {
+export function score(opening, want, { finder, mine = new Set(), from = 50, company = "" } = {}) {
   const title = opening.title.toLowerCase(), text = `${title}\n${(opening.text || "").toLowerCase()}`, place = (opening.place || "").toLowerCase();
   const none = { score: 0, match: false, matched: [], have: [], missing: [] };
   if (want.exclude.length && holds(title, want.exclude)) return none;
@@ -70,7 +71,7 @@ export function score(opening, want, { finder, mine = new Set(), from = 50 } = {
   let best = { part: 0, shared: [] };
   for (const t of want.titles) { const f = titleFit(opening.title, t); if (f.part > best.part) best = f; }
   const keys = want.keywords.filter((k) => text.includes(k.toLowerCase()));
-  const asked = finder && opening.text ? [...finder.find(`${opening.title}\n${opening.text}`)] : [];
+  const asked = finder && opening.text ? [...asksOf(finder, `${opening.title}\n${opening.text}`, company)] : [];
   const have = asked.filter(([k]) => mine.has(k)).map(([, n]) => n), missing = asked.filter(([k]) => !mine.has(k)).map(([, n]) => n);
   const out = { matched: [...new Set([...best.shared.filter(Boolean), ...keys.map((k) => k.toLowerCase())])].slice(0, 8), have: have.slice(0, 8), missing: missing.slice(0, 8) };
   if (!want.titles.length && !want.keywords.length) return { ...out, score: 0, match: true };

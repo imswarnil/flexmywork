@@ -91,7 +91,7 @@ export function Setup({ missing, role: start, onDone, onCancel }: { missing: Ask
           const on = s.id === situation;
           return (
             <Pressable key={s.id} onPress={() => { setSituation(s.id); setProblem(null); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
-              style={({ hovered }: { hovered?: boolean }) => [styles.choice, { borderColor: on ? theme.text : theme.line, backgroundColor: on || hovered ? theme.backgroundSelected : theme.background }]}>
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.choice, { borderColor: on ? theme.text : theme.line, backgroundColor: on || hovered ? theme.backgroundSelected : theme.background }]}>
               <Icon name={s.icon} size={18} color={on ? theme.accent : undefined} tone="soft" />
               <View style={styles.flex}><T size="sm" bold>{s.name}</T><T size="xs" tone="soft">{s.line}</T></View>
             </Pressable>

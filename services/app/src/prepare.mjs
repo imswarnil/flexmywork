@@ -7,7 +7,7 @@ import { LIMITS } from "./limits.mjs";
 import { Refused, prepFields } from "./check.mjs";
 import { ID, get, patch, bump, today } from "./store.mjs";
 import { wire as entryWire } from "./log.mjs";
-import { gather, jobWords } from "./plan.mjs";
+import { asksOf, gather, jobWords } from "./plan.mjs";
 import { daysOf } from "./prepare-days.mjs";
 
 const GONE = "That job is no longer here.";
@@ -39,7 +39,7 @@ function make(job, prep, { entries, finder }) {
   const top = (list) => list.sort(newest).slice(0, LIMITS.prepareEvidence).map(({ entry, score }) => ({ entry: entryWire(entry), score }));
   const shows = entries.map((e) => ({ e, seen: finder.seen(e), words: new Set(mainWords([e.text, (e.tags || []).join(" "), e.project, (e.skills || []).join(" ")].filter(Boolean).join("\n"))) }));
   const themes = [];
-  for (const [key, name] of [...finder.find(jobWords(job))].slice(0, LIMITS.prepareSkills)) {
+  for (const [key, name] of [...asksOf(finder, jobWords(job), job.company)].slice(0, LIMITS.prepareSkills)) {
     const named = (e) => (e.skills || []).some((s) => finder.keyOf(s) === key);
     themes.push({ id: `skill:${hash(key, 16)}`, kind: "skill", title: name, question: `Tell me about a time you used ${name}.`,
       evidence: top(shows.filter((x) => x.seen.has(key)).map((x) => ({ entry: x.e, score: named(x.e) ? 1 : 0.8 }))) });

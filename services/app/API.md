@@ -1159,8 +1159,8 @@ Up to 30 goals. → `{ ok, goal }`
 ### `POST goal-remove` `{ id }` → `{ ok }`
 
 ### Plans (a goal with a `situation`)
-- `POST plan-draft { situation, role?, target?, hours?, learn?: string[] }` → `{ ok, draft, basis }`. `situation` is `first`, `product`, `laidoff`, `grow`,
-  `switch` or `return`. The steps come from fixed lists (`src/journey-steps.mjs`, which the app uses for a guest too) and the skills from the
+- `POST plan-draft { situation, role?, target?, hours?, learn?: string[] }` → `{ ok, draft, basis }`. `situation` is `first-job`, `service-to-product`, `laid-off`,
+  `grow`, `change-field` or `return`. The steps come from fixed lists (`src/journey-steps.mjs`, which the app uses for a guest too) and the skills from the
   person's saved jobs and openings, as many as the weekly hours hold (20 hours a skill). Nothing is saved: send the draft to `POST goal`.
 - `GET journeys` → `{ ok, goals: Goal[], missing: { name, where: string[] }[] }`. A step with a `measure` (`{ by, of?, need }`) carries `now`, counted from the log,
   resumes, jobs, companies, projects and the website since the plan began, and is `done` when it gets there. A tick by hand always counts.

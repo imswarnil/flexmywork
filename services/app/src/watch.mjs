@@ -89,7 +89,7 @@ async function look(ctx, row, me) {
   }
   const key = (f) => f.title.toLowerCase();   // an opening is known by its title: a link may be used again for another role
   const before = new Map((row.findings || []).map((f) => [key(f), f])), want = wants(row, me);
-  const fits = listed.map((o) => ({ title: o.title, url: o.url, ...(o.place ? { place: o.place } : {}), ...score(o, want, { finder: me.finder, mine: me.mine, from: LIMITS.watchMatch }),
+  const fits = listed.map((o) => ({ title: o.title, url: o.url, ...(o.place ? { place: o.place } : {}), ...score(o, want, { finder: me.finder, mine: me.mine, from: LIMITS.watchMatch, company: row.company }),
     firstSeen: before.get(key(o))?.firstSeen || day, lastSeen: day })).filter((f) => f.match).sort(order);
   const fresh = fits.filter((f) => !before.has(key(f)));
   const saved = await patch(db, sub, sk, { ...extra, findings: fits.slice(0, LIMITS.watchFindings), listed: listed.length, lastResult: "ok" }, { mustExist: true });

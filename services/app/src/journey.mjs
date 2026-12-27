@@ -7,7 +7,7 @@
 import { LIMITS } from "./limits.mjs";
 import { Refused, SITUATIONS } from "./check.mjs";
 import { all, get, today } from "./store.mjs";
-import { gather, jobWords } from "./plan.mjs";
+import { asksOf, gather, jobWords } from "./plan.mjs";
 import { goalWire, goalOrder } from "./goals.mjs";
 import { propose, HOURS_A_SKILL } from "./journey-steps.mjs";
 
@@ -19,7 +19,7 @@ export function gaps({ jobs, watches, entries, skills, finder }) {
   const mine = new Set(skills.filter((s) => !s.wantToLearn).map((s) => finder.keyOf(s.name))), asked = new Map();
   for (const e of entries) for (const [k] of finder.seen(e)) mine.add(k);
   const ask = (k, name, where) => { const a = asked.get(k) || { name, where: [] }; if (!a.where.includes(where)) a.where.push(where); asked.set(k, a); };
-  for (const j of jobs.filter((x) => (x.status || "saved") !== "closed")) for (const [k, n] of finder.find(jobWords(j))) ask(k, n, [j.title, j.company].filter(Boolean).join(", "));
+  for (const j of jobs.filter((x) => (x.status || "saved") !== "closed")) for (const [k, n] of asksOf(finder, jobWords(j), j.company)) ask(k, n, [j.title, j.company].filter(Boolean).join(", "));
   for (const w of watches) for (const f of w.findings || []) for (const n of [...(f.have || []), ...(f.missing || [])]) ask(finder.keyOf(n), n, `${f.title}, ${w.company}`);
   const list = [...asked].sort((a, b) => b[1].where.length - a[1].where.length || a[1].name.localeCompare(b[1].name));
   return { mine, missing: list.filter(([k]) => !mine.has(k)).map(([, a]) => a), have: list.filter(([k]) => mine.has(k)).map(([, a]) => a) };
@@ -29,7 +29,7 @@ export function gaps({ jobs, watches, entries, skills, finder }) {
 export async function jobsFit(ctx) {
   const data = await gather(ctx), { mine } = gaps(data);
   return { fits: data.jobs.map((j) => {
-    const asked = [...data.finder.find(jobWords(j))], have = asked.filter(([k]) => mine.has(k)).map(([, n]) => n);
+    const asked = [...asksOf(data.finder, jobWords(j), j.company)], have = asked.filter(([k]) => mine.has(k)).map(([, n]) => n);
     return { id: j.id, have: have.slice(0, 20), missing: asked.filter(([k]) => !mine.has(k)).map(([, n]) => n).slice(0, 20), percent: asked.length ? Math.round((have.length / asked.length) * 100) : null };
   }) };
 }

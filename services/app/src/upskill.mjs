@@ -8,7 +8,7 @@ import { Refused, upskillFields } from "./check.mjs";
 import { newId, skillId, get, put, patch, del, all, today } from "./store.mjs";
 import { idOf } from "./work.mjs";
 import { iconFor } from "./icons.mjs";
-import { gather, jobWords } from "./plan.mjs";
+import { asksOf, gather, jobWords } from "./plan.mjs";
 
 const GONE = "That is no longer in your upskill list.";
 const ticks = (list) => (list || []).map((s) => ({ id: s.id, text: s.text, done: s.done === true, doneAt: s.doneAt || "" }));
@@ -102,7 +102,7 @@ export async function ideasRead(ctx) {
     const idea = ideas.get(key) || { name: mine?.name || name, icon: mine?.icon || iconFor(name), learning: mine?.wantToLearn === true, reasons: [] };
     idea.reasons = joined(idea.reasons, [reason]); ideas.set(key, idea);
   };
-  for (const j of jobs.filter((x) => (x.status || "saved") !== "closed")) for (const [key, name] of finder.find(jobWords(j))) ask(key, name, { kind: "job", id: j.id, label: jobLabel(j) });
+  for (const j of jobs.filter((x) => (x.status || "saved") !== "closed")) for (const [key, name] of asksOf(finder, jobWords(j), j.company)) ask(key, name, { kind: "job", id: j.id, label: jobLabel(j) });
   for (const w of watches) for (const [key, name] of finder.find([...(w.titles || []), ...(w.keywords || [])].join("\n"))) ask(key, name, { kind: "watch", id: w.id, label: watchLabel(w) });
   for (const g of goals.filter((x) => (x.status || "open") === "open")) for (const name of g.skills || []) ask(finder.keyOf(name), name, { kind: "goal", id: g.id, label: g.title });
   for (const s of skills) if (s.wantToLearn === true && !ideas.has(finder.keyOf(s.name))) ask(finder.keyOf(s.name), s.name, { kind: "self", label: "You marked it as learning" });

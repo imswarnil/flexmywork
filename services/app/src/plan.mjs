@@ -82,6 +82,11 @@ export async function gather({ db, sub }) {
     all(db, sub, "JOB#"), all(db, sub, "WATCH#"), all(db, sub, "ENTRY#", LIMITS.searchScan), all(db, sub, "GOAL#")]);
   return { profile, skills, projects, jobs, watches, entries, goals, finder: skillFinder(skills, projects) };
 }
+/** The skills an employer asks for, without its own name: an opening at GitLab says GitLab in every line, which is no skill to learn. */
+export function asksOf(finder, text, company = "") {
+  const bare = company.replace(/[,.]?\s+(inc|ltd|llc|limited|gmbh|corp|corporation|pvt ltd|private limited)\.?$/i, "").trim(), own = bare && finder.keyOf(bare);
+  return new Map([...finder.find(text)].filter(([key]) => key !== own));
+}
 export const jobWords = (j) => [j.title, ...(j.requirements || []), j.text].filter(Boolean).join("\n");
 
 function make({ profile, skills, jobs, watches, entries, goals = [], finder }, done = {}) {
@@ -103,7 +108,7 @@ function make({ profile, skills, jobs, watches, entries, goals = [], finder }, d
   const open = jobs.filter((j) => (j.status || "saved") !== "closed");
   const asked = new Map(), perJob = new Map();
   const ask = (key, name, where, id) => { const a = asked.get(key) || { key, name, jobs: new Set(), watches: new Set() }; a[where].add(id); asked.set(key, a); };
-  for (const j of open) { const found = finder.find(jobWords(j)); perJob.set(j.id, found); for (const [key, name] of found) ask(key, name, "jobs", j.id); }
+  for (const j of open) { const found = asksOf(finder, jobWords(j), j.company); perJob.set(j.id, found); for (const [key, name] of found) ask(key, name, "jobs", j.id); }
   for (const w of watches) for (const [key, name] of finder.find([...(w.titles || []), ...(w.keywords || [])].join("\n"))) ask(key, name, "watches", w.id);
   const total = (a) => a.jobs.size + a.watches.size;
   const byAsk = (a, b) => total(b) - total(a) || a.name.localeCompare(b.name);

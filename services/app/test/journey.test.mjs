@@ -115,3 +115,10 @@ test("an interview date spreads what is left over the days before it", async (t)
   assert.deepEqual([done.themes[0].ready, done.days.some((d) => d.items.includes(id))], [true, false]);
   assert.equal((await call("POST", "/api/prepare-note", { jobId: jobs[0].id, date: "tomorrow" })).status, 422);
 });
+
+test("an employer's own name is no skill to learn, and is one anywhere else", async () => {
+  const { asksOf, skillFinder } = await import("../src/plan.mjs");
+  const finder = skillFinder([], []), text = "GitLab is hiring. You know Kubernetes and GitLab.";
+  assert.deepEqual([...asksOf(finder, text, "GitLab, Inc.").values()], ["Kubernetes"]);
+  assert.deepEqual([...asksOf(finder, text, "Example Co").values()].sort(), ["GitLab", "Kubernetes"]);
+});
