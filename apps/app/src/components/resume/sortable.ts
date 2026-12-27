@@ -14,11 +14,12 @@ export type Move = (id: string, list: string, beforeId: string | null) => void;
 /** Where something new was let go. `onto` is the row it was dropped on, for things that join a row. */
 export type Drop = { list: string; group: string; beforeId: string | null; onto?: string };
 
-export const sortList = (group: string, list: string, more?: { accepts?: string; wrap?: boolean }) => ({ 'data-sort-list': list, 'data-sort-group': group, 'data-accepts': more?.accepts, 'data-sort-flow': more?.wrap ? 'wrap' : undefined });
+export const sortList = (group: string, list: string, more?: { accepts?: string; wrap?: boolean; /** A list down a narrow panel: the row stays in its lane while it is carried. */ lane?: boolean }) => ({ 'data-sort-list': list, 'data-sort-group': group, 'data-accepts': more?.accepts, 'data-sort-flow': more?.wrap ? 'wrap' : undefined, 'data-sort-lane': more?.lane ? '' : undefined });
 export const sortRow = (group: string, id: string) => ({ 'data-sort-id': id, 'data-sort-group': group });
 
 const rowsOf = (list: HTMLElement, group: string) => Array.from(list.querySelectorAll<HTMLElement>(`[data-sort-id][data-sort-group="${group}"]`)).filter((r) => r.closest('[data-sort-list]') === list);
-const listsOf = (root: ParentNode, group: string) => Array.from(root.querySelectorAll<HTMLElement>(`[data-sort-list][data-sort-group="${group}"]`));
+/** The lists of a group. The root may be the one list itself. */
+const listsOf = (root: HTMLElement, group: string) => { const is = `[data-sort-list][data-sort-group="${group}"]`; return [...(root.matches(is) ? [root] : []), ...Array.from(root.querySelectorAll<HTMLElement>(is))]; };
 const rootOf = (el: HTMLElement): HTMLElement => el.closest<HTMLElement>('[data-sort-root]') ?? document.body;
 
 function say(text: string) {
@@ -73,12 +74,22 @@ function locate(lists: HTMLElement[], x: number, y: number, skip?: HTMLElement):
   return { list, before, line: `left:${box.left}px;width:${box.width}px;top:${top}px;height:3px` };
 }
 
-/** Near the top or bottom of a scrolling panel, scroll it. */
-function nudge(scroller: HTMLElement | null, y: number) {
-  if (!scroller) return;
-  const s = scroller.getBoundingClientRect();
-  if (y < s.top + 40) scroller.scrollTop -= 16;
-  else if (y > s.bottom - 40) scroller.scrollTop += 16;
+/** Near the top or bottom of a scrolling panel, scroll it, for as long as the pointer stays there. `after` places things again.
+ *  `end` is how far `own` could scroll before the drag: the row being carried makes it longer, and must not lead it on. */
+function nudger(after: () => void, own?: HTMLElement | null, end = Infinity) {
+  let scroller: HTMLElement | null = null, y = 0, frame = 0;
+  const step = () => {
+    frame = 0;
+    if (!scroller) return;
+    const s = scroller.getBoundingClientRect(), near = y < s.top + 44 ? y - s.top - 44 : y > s.bottom - 44 ? y - s.bottom + 44 : 0, was = scroller.scrollTop;
+    if (!near) return;
+    const to = scroller.scrollTop + Math.sign(near) * Math.min(14, 2 + Math.abs(near) / 4);
+    scroller.scrollTop = scroller === own ? Math.min(to, Math.max(end, 0)) : to;
+    if (scroller.scrollTop === was) return;
+    after();
+    frame ||= requestAnimationFrame(step);
+  };
+  return { at: (el: HTMLElement | null, to: number) => { scroller = el; y = to; frame ||= requestAnimationFrame(step); }, stop: () => { scroller = null; cancelAnimationFrame(frame); } };
 }
 /** A drag ends with a click on whatever is under the pointer: swallow that one. */
 function eatClick() {
@@ -104,19 +115,27 @@ export function startDrag(e: ReactPointer<HTMLElement>, group: string, onMove: M
   line.className = 'sort-line';
   let moved = false;
   let target: { list: string; beforeId: string | null } | null = null;
+  // The row is carried by the pointer, so what the panel scrolls meanwhile is added to its way.
+  const own = row.closest<HTMLElement>('[data-sort-scroll]'), from = own?.scrollTop ?? 0, furthest = own ? own.scrollHeight - own.clientHeight : 0;
+  let x = startX, y = startY;
 
+  const place = () => {
+    row.style.transform = `translate(${home.dataset.sortLane === undefined ? (x - startX) / scale : 0}px, ${(y - startY + (own?.scrollTop ?? 0) - from) / scale}px)`;
+    const at = locate(listsOf(root, group), x, y, row);
+    if (!at) return;
+    line.style.cssText = at.line;
+    target = { list: at.list.dataset.sortList ?? '', beforeId: at.before?.dataset.sortId ?? null };
+    scroll.at(at.list.closest<HTMLElement>('[data-sort-scroll]'), y);
+  };
+  const scroll = nudger(place, own, furthest);
   const move = (ev: PointerEvent) => {
-    const dx = ev.clientX - startX, dy = ev.clientY - startY;
-    if (!moved && Math.hypot(dx, dy) < 4) return;
+    x = ev.clientX; y = ev.clientY;
+    if (!moved && Math.hypot(x - startX, y - startY) < 4) return;
     if (!moved) { moved = true; row.classList.add('is-dragging'); document.body.classList.add('is-sorting'); document.body.appendChild(line); }
-    row.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
-    const place = locate(listsOf(root, group), ev.clientX, ev.clientY, row);
-    if (!place) return;
-    line.style.cssText = place.line;
-    target = { list: place.list.dataset.sortList ?? '', beforeId: place.before?.dataset.sortId ?? null };
-    nudge(place.list.closest<HTMLElement>('[data-sort-scroll]'), ev.clientY);
+    place();
   };
   const end = (drop: boolean) => {
+    scroll.stop();
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', cancel);
@@ -160,7 +179,10 @@ export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; l
   let lit: HTMLElement | null = null;
   const light = (el: HTMLElement | null) => { if (lit === el) return; lit?.classList.remove('is-target'); lit = el; lit?.classList.add('is-target'); };
 
+  let last: PointerEvent | null = null;
+  const scroll = nudger(() => { if (last) move(last); });
   const move = (ev: PointerEvent) => {
+    last = ev;
     if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
     if (!moved) { moved = true; document.body.classList.add('is-sorting'); document.body.appendChild(ghost); document.body.appendChild(line); }
     ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY + 10}px)`;
@@ -168,9 +190,9 @@ export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; l
     over = ev.clientX >= s.left && ev.clientX <= s.right && ev.clientY >= s.top && ev.clientY <= s.bottom;
     target = null;
     line.style.display = 'none';
-    if (!over) { light(null); ghost.classList.remove('is-over'); return; }
+    if (!over) { scroll.stop(); light(null); ghost.classList.remove('is-over'); return; }
     ghost.classList.add('is-over');
-    nudge(stage, ev.clientY);
+    scroll.at(stage, ev.clientY);
     if (opts.onto) {
       let best: HTMLElement | null = null, d = Infinity;
       root.querySelectorAll<HTMLElement>(`[data-onto~="${opts.accepts}"]`).forEach((el) => { const n = away(el.getBoundingClientRect(), ev.clientX, ev.clientY); if (n < d) { d = n; best = el; } });
@@ -185,6 +207,7 @@ export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; l
     target = { list: place.list.dataset.sortList ?? '', group: place.list.dataset.sortGroup ?? '', beforeId: place.before?.dataset.sortId ?? null };
   };
   const end = (drop: boolean) => {
+    scroll.stop();
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', cancel);

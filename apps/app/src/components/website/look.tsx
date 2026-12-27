@@ -1,4 +1,4 @@
-// Step two of the Website page: how it looks. Four small rooms: a theme, its colours and letters, how the page is laid
+// Look, on the Website page. Four small rooms: a theme, its colours and letters, how the page is laid
 // out, and all of that as one file. Each changes the same `design` (design.ts), and the preview shows it at once.
 import { useState } from 'react';
 

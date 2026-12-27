@@ -11,6 +11,7 @@
 import { heard, knownStatus, paidWith, planRow, stopped } from "./state.mjs";
 import { ACCOUNT } from "./store.mjs";
 import { products } from "./settings.mjs";
+import { settleBoost } from "./boost.mjs";
 import { STORED, planOf } from "../../app/src/plan-limits.mjs";
 
 const MAX_BODY = 512 * 1024;
@@ -47,6 +48,9 @@ const asked = async ({ store, env }, account) => (await store.get(account, "ASKE
 
 const DISPUTE = { "dispute.opened": true, "dispute.challenged": true, "dispute.accepted": true, "dispute.expired": true, "dispute.lost": true, "dispute.won": false, "dispute.cancelled": false };
 
+const BOOST_NEWS = new Set(["payment.succeeded", "payment.failed", "payment.processing", "payment.cancelled"]);
+const boosted = async (ctx, payment, news) => ((await settleBoost(ctx, idOf(payment.metadata), payment.metadata?.boost, payment, news)) ? "done" : "not ours");
+
 /** Does what one verified event asks for. Answers a word for the log. */
 async function act(ctx, { type, data, at }) {
   const { store, dodo } = ctx;
@@ -56,6 +60,8 @@ async function act(ctx, { type, data, at }) {
     if (!account || !(await asked(ctx, account))) return "not ours";
     return (await takeIn(ctx, account, data, at)) ? "done" : "unknown state";
   }
+  // A boost names itself in the metadata we wrote. What the event says is not used: the payment is read again at Dodo.
+  if (BOOST_NEWS.has(type) && data.metadata?.boost) return boosted(ctx, await dodo.payments.retrieve(data.payment_id));
   if (type === "payment.succeeded" || type === "payment.failed") {
     const account = await accountOf(ctx, data, { ask: true });
     if (!account || !(await asked(ctx, account))) return "not ours";
@@ -67,8 +73,9 @@ async function act(ctx, { type, data, at }) {
     return "done";
   }
   if (type === "refund.succeeded" || Object.hasOwn(DISPUTE, type)) {
-    if (type === "refund.succeeded" && data.is_partial) return "partial refund";
     const payment = await dodo.payments.retrieve(data.payment_id);   // a refund or a dispute names a payment only
+    if (payment.metadata?.boost) return boosted(ctx, payment, type === "refund.succeeded" ? { refund: { ...data, status: "succeeded" } } : { dispute: { ...data, dispute_status: type.replace(".", "_") } });
+    if (type === "refund.succeeded" && data.is_partial) return "partial refund";
     if (!payment.subscription_id) return "not ours";
     const account = await accountOf(ctx, payment, { ask: true });
     if (!account || !(await asked(ctx, account))) return "not ours";

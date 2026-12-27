@@ -6,10 +6,11 @@
 import { useMemo } from 'react';
 
 import { api } from '@/lib/api';
+import { daysOf } from '../../../../services/app/src/prepare-days.mjs';
 import { useLive } from '@/lib/session';
 
-import { live, type Company, type Parsed, type Project, type Skill } from './live';
-import { fromWire, type Profile, type WireEntry } from './repo';
+import { live } from './live';
+import { fromWire, type WireEntry } from './repo';
 import { COMPANIES, ENTRIES, FILES, FOLDERS, LOG_SKILLS, OPENINGS, PERSON, type Entry } from './sample';
 
 export type { Education } from './repo';
@@ -19,8 +20,10 @@ export type DocKind = (typeof DOC_KINDS)[number];
 export const DOC_KIND_NAME: Record<DocKind, string> = { offer: 'Offer', payslip: 'Payslip', certificate: 'Certificate', letter: 'Letter', review: 'Review', id: 'Identity', resume: 'Resume', contract: 'Contract', other: 'Other' };
 export type Doc = { id: string; name: string; folderId?: string; kind: DocKind; note: string; link: string; tags: string[]; companyId?: string; date: string; /** The id of the file kept with it, when there is one. */ fileId?: string; createdAt: string; updatedAt: string };
 
-export type Finding = { title: string; url: string; place?: string; score: number; match: boolean; matched: string[]; firstSeen: string; lastSeen: string };
-export type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[]; findings: Finding[]; lastChecked: string; lastResult: '' | 'ok' | 'empty'; createdAt: string; updatedAt: string };
+/** An opening that fits. `have` and `missing` are the skills its text names, against the person's log; empty when the list gave no text. */
+export type Finding = { title: string; url: string; place?: string; score: number; match: boolean; matched: string[]; have?: string[]; missing?: string[]; firstSeen: string; lastSeen: string };
+/** `listed` is how many openings the company had in all; only those that fit are in `findings`. */
+export type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[]; exclude?: string[]; place?: string; icon?: string; listed?: number; findings: Finding[]; lastChecked: string; lastResult: '' | 'ok' | 'empty'; createdAt: string; updatedAt: string };
 export type Checked = { watch: Watch; result: 'ok' | 'empty'; found: number; matches: number; fresh: Finding[]; message: string };
 
 export type StepKind = 'goal' | 'learn' | 'refresh' | 'prove' | 'log' | 'apply';
@@ -36,7 +39,9 @@ export type Plan = {
 export type PrepJob = { id: string; title: string; company: string; status: string; hasText: boolean };
 export type Prepare = {
   job: PrepJob;
-  themes: { id: string; kind: 'skill' | 'duty'; title: string; question: string; evidence: { entry: Entry; score: number }[]; note: string }[];
+  themes: { id: string; kind: 'skill' | 'duty'; title: string; question: string; evidence: { entry: Entry; score: number }[]; note: string; /** The person can answer it aloud. */ ready: boolean }[];
+  /** The day of the interview, or ''. */ date: string;
+  /** What is left, spread over the days up to it: ids of themes and of checklist lines. */ days: { date: string; items: string[] }[];
   gaps: string[];
   checklist: { id: string; text: string; done: boolean }[];
   note: string;
@@ -47,15 +52,6 @@ export type Notification = { id: string; kind: string; title: string; body: stri
 export type Message = { id: string; at: string; from: 'person' | 'team'; text: string };
 export type Thread = { status: 'none' | 'open' | 'answered' | 'closed'; unread: boolean; lastAt: string };
 
-/** What the person ticked on the import page. Only what is sent is touched. */
-export type Apply = {
-  profile?: Partial<Profile>;
-  companies?: Partial<Company>[];
-  projects?: { name: string; about: string; tech: string[]; links: string[]; company?: string }[];
-  skills?: string[];
-};
-export type Applied = { profile: Profile | null; companies: Company[]; projects: Project[]; skills: Skill[]; skipped: number };
-
 export interface More {
   docs(): Promise<{ folders: Folder[]; docs: Doc[] }>;
   saveFolder(f: { id?: string; name?: string; parentId?: string }): Promise<Folder>;
@@ -65,16 +61,18 @@ export interface More {
   removeDoc(id: string): Promise<void>;
 
   watches(): Promise<{ watches: Watch[]; checksLeft: number }>;
-  saveWatch(w: Partial<Pick<Watch, 'id' | 'company' | 'url' | 'titles' | 'keywords'>>): Promise<Watch>;
+  saveWatch(w: Partial<Pick<Watch, 'id' | 'company' | 'url' | 'titles' | 'keywords' | 'exclude' | 'place'>>): Promise<Watch>;
   removeWatch(id: string): Promise<void>;
   checkWatch(id: string): Promise<Checked>;
+  /** Reads again the lists that are a few days old. Asked once when the app is opened. */
+  refreshWatches(): Promise<{ read: number; fresh: number }>;
 
   plan(): Promise<Plan>;
   planStep(id: string, done: boolean): Promise<Plan>;
 
   prepJobs(): Promise<PrepJob[]>;
   prepare(jobId: string): Promise<Prepare>;
-  prepareNote(body: { jobId: string; themeId?: string; note?: string; check?: string; done?: boolean }): Promise<Prepare>;
+  prepareNote(body: { jobId: string; themeId?: string; note?: string; ready?: boolean; date?: string; check?: string; done?: boolean }): Promise<Prepare>;
 
   notifications(): Promise<{ notifications: Notification[]; unread: number }>;
   readNotifications(ids?: string[]): Promise<void>;
@@ -98,6 +96,8 @@ export const liveMore: More = {
   removeWatch: async (id) => { await api.post('/watch-remove', { id }); },
   checkWatch: async (id) => { const out = await api.post<Checked>('/watch-check', { id }); return { ...out, fresh: out.fresh ?? [] }; },
 
+  refreshWatches: () => api.post<{ read: number; fresh: number }>('/watch-refresh', {}),
+
   plan: async () => (await api.get<{ plan: Plan }>('/plan')).plan,
   planStep: async (id, done) => (await api.post<{ plan: Plan }>('/plan-step', { id, done })).plan,
 
@@ -111,10 +111,6 @@ export const liveMore: More = {
   sendSupport: async (text) => (await api.post<{ message: Message }>('/support', { text })).message,
   readSupport: async () => { await api.post('/support-read', {}); },
 };
-
-/** The resume's sorted text put into the profile, companies, projects and skills: only what was ticked. */
-export const applyResume = (body: Apply) => api.post<Applied>('/resume-apply', given(body));
-export type { Parsed };
 
 // ---- The same, on made-up data. Everyone and everything below is invented. ----
 
@@ -131,7 +127,9 @@ export function makeSampleMore(): More {
   const id = (p: string) => `${p}${++n}`;
   let folders: Folder[] = FOLDERS.map((name, i) => ({ id: `f${i}`, name }));
   let docs: Doc[] = FILES.map((f, i) => ({ id: `d${i}`, name: f.name, folderId: `f${FOLDERS.indexOf(f.folder)}`, kind: /contract/i.test(f.name) ? 'contract' : /letter/i.test(f.name) && !/offer/i.test(f.name) ? 'letter' : SAMPLE_KIND[f.folder] ?? 'other', note: '', link: `https://files.example.com/${i + 1}`, tags: [], date: dayOf(f.daysAgo), createdAt: timeOf(f.daysAgo * 1440), updatedAt: timeOf(f.daysAgo * 1440) }));
-  const finding = (title: string, score: number, matched: string[], seen: number): Finding => ({ title, url: `https://careers.example.com/jobs/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, score, match: score >= 50, matched, firstSeen: dayOf(seen), lastSeen: dayOf(0) });
+  // what the posting asks for, against the sample log
+  const asks = (title: string) => { const list = OPENINGS.find((o) => o.title === title)?.asks ?? (title === 'Platform Engineer' ? ['Docker', 'PostgreSQL', 'Kubernetes'] : []); return { have: list.filter((a) => LOG_SKILLS[a]), missing: list.filter((a) => !LOG_SKILLS[a]) }; };
+  const finding = (title: string, score: number, matched: string[], seen: number): Finding => ({ title, url: `https://careers.example.com/jobs/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, score, match: score >= 50, matched, ...asks(title), firstSeen: dayOf(seen), lastSeen: dayOf(0) });
   let watches: Watch[] = COMPANIES.map((c, i) => ({
     id: `w${i}`, company: c.name, url: `https://careers.example.com/${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     titles: [i === 2 ? 'Developer Tools Engineer' : i === 1 ? 'Senior Backend Engineer' : 'Staff Engineer, Platform'], keywords: i === 0 ? ['platform', 'remote'] : i === 1 ? ['backend'] : ['tools'],
@@ -174,16 +172,17 @@ export function makeSampleMore(): More {
         const scored = ENTRIES.map((entry) => ({ entry, score: wordsOf(`${entry.text} ${entry.tags.join(' ')}`).filter((w) => want.includes(w)).length / want.length })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
         return { id: `duty:${slug(line).slice(0, 24)}`, kind: 'duty' as const, title: line, question: `Tell me about your experience with this: "${line}"`, evidence: scored };
       }),
-    ].map((t) => ({ ...t, note: notes.get(`${jobId}|${t.id}`) ?? '' }));
+    ].map((t) => ({ ...t, note: notes.get(`${jobId}|${t.id}`) ?? '', ready: ticks.has(`${jobId}|ready|${t.id}`) }));
     const gaps = themes.filter((t) => t.evidence.length === 0).map((t) => t.id);
     const checklist = [['gaps', `Decide what to say about the ${gaps.length} ${gaps.length === 1 ? 'theme' : 'themes'} your log does not show`], ['stories', 'Pick three entries to tell as stories'], ['company', `Read about ${OPENINGS[i].company}`], ['questions', 'Write three questions to ask them'], ['link', 'Read the posting once more'], ['notes', 'Write a note for each question you expect']]
       .map(([cid, text]) => ({ id: cid, text, done: ticks.has(`${jobId}|${cid}`) }));
-    return { job: prepJobs[i], themes, gaps, checklist, note: notes.get(`${jobId}|general`) ?? '' };
+    const date = notes.get(`${jobId}|date`) ?? '', days = daysOf(date, themes, checklist, dayOf(0));
+    return { date, days, job: prepJobs[i], themes, gaps, checklist, note: notes.get(`${jobId}|general`) ?? '' };
   };
 
   let notifications: Notification[] = [
     { id: 'n4', kind: 'talk', title: 'Mira Holt wrote to you from your website', body: 'Hello Asha. We are hiring a staff engineer for our platform team.', screen: 'inbox', ref: 't1', read: false, createdAt: timeOf(95) },
-    { id: 'n3', kind: 'match', title: 'A new opening matches a dream role', body: 'Platform Engineer at Sample SaaS Co matches "Staff Engineer, Platform".', screen: 'jobs', ref: 'w0', read: false, createdAt: timeOf(42) },
+    { id: 'n3', kind: 'match', title: 'A new opening fits you', body: 'Platform Engineer at Sample SaaS Co. See it under Jobs.', screen: 'jobs', ref: 'w0', read: false, createdAt: timeOf(42) },
     { id: 'n2', kind: 'support', title: 'The team answered', body: 'Yes, a private entry stays out of every resume. Open Help to read the reply.', screen: 'support', ref: '', read: false, createdAt: timeOf(60 * 5) },
     { id: 'n1', kind: 'resume', title: 'Your resume was read', body: 'We sorted it into 4 jobs, 1 degree and 24 skills. Tick what to add.', screen: 'resume', ref: '', read: true, createdAt: timeOf(60 * 24 * 3) },
   ];
@@ -233,13 +232,16 @@ export function makeSampleMore(): More {
       return { watch: next, result: 'ok', found: next.findings.length, matches, fresh, message: `${GUEST_LINE} ${next.findings.length} openings listed, ${matches} match what you want, ${fresh.length} of them new.` };
     },
 
+    refreshWatches: async () => ({ read: 0, fresh: 0 }),
     plan: async () => plan(),
     planStep: async (sid, isDone) => { if (isDone) done.set(sid, dayOf(0)); else done.delete(sid); return plan(); },
 
     prepJobs: async () => prepJobs,
     prepare: async (jobId) => prepare(jobId),
     prepareNote: async (b) => {
-      if (b.check) { const k = `${b.jobId}|${b.check}`; if (b.done) ticks.add(k); else ticks.delete(k); }
+      if (b.date !== undefined) notes.set(`${b.jobId}|date`, b.date);
+      else if (b.ready !== undefined) { const k = `${b.jobId}|ready|${b.themeId}`; if (b.ready) ticks.add(k); else ticks.delete(k); }
+      else if (b.check) { const k = `${b.jobId}|${b.check}`; if (b.done) ticks.add(k); else ticks.delete(k); }
       else if (b.themeId) { const k = `${b.jobId}|${b.themeId}`; if (b.note) notes.set(k, b.note); else notes.delete(k); }
       return prepare(b.jobId);
     },
@@ -259,18 +261,3 @@ export function useMore(): More {
   const isLive = useLive();
   return useMemo(() => (isLive ? liveMore : (sample ??= makeSampleMore())), [isLive]);
 }
-
-/** What the import page shows a guest: the made-up person's resume, sorted the way the API sorts one. */
-export const SAMPLE_PARSED: Parsed = {
-  name: PERSON.name, headline: PERSON.role, place: 'Lisbon', links: ['https://pagewatch.example'],
-  summary: 'Senior software engineer who builds backend services and the web apps on top of them, in logistics, health and billing.',
-  experience: [
-    { title: 'Senior Software Engineer', company: 'Quillmate Logistics', place: 'Lisbon', start: '2026-05', end: '', current: true, bullets: ['Led the move to a new Postgres 16 cluster with no downtime', 'Signed webhooks with retries for the Tracking API', 'Fixed an N+1 query behind the shipment list'] },
-    { title: 'Software Engineer', company: 'Fernhollow Health', place: 'Pune', start: '2022-07', end: '2026-04', current: false, bullets: ['Owner of the booking service used by the web and phone apps', 'Started the shared design system'] },
-    { title: 'Software Engineer', company: 'Mossgate Systems', place: 'Pune', start: '2021-08', end: '2022-06', current: false, bullets: ['Rewrote the nightly billing job as a queue'] },
-  ],
-  education: [{ school: 'Westfield Institute of Technology', degree: 'Bachelor of Engineering, Computer Science', start: '2012', end: '2016', lines: [] }],
-  skills: ['TypeScript', 'Node.js', 'Go', 'PostgreSQL', 'React', 'AWS', 'Docker', 'Testing'],
-  projects: [{ name: 'Pagewatch', about: 'An open-source uptime checker in Go, with a status page you can host as plain files.', tech: ['Go'], links: ['https://pagewatch.example'] }],
-  other: [{ heading: 'Training', lines: ['Distributed systems, eight-week evening course', 'Database internals, online course'] }],
-};

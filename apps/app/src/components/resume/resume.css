@@ -52,6 +52,8 @@
 .rz b { font-weight: 700; } .rz i { font-style: italic; }
 .rz a { color: inherit; text-decoration: none; }
 .rz-thumb { overflow: hidden; height: var(--rz-h); pointer-events: none; }
+/* One section on its own, for the pictures of what can be added. Twice the class: it wins over every template. */
+.rz.rz-only.rz-only { display: block; min-height: 0; height: auto; padding: 0; background: none; } .rz.rz-only .rz-body.rz-body { display: block; margin: 0; padding: 0; border: 0; } .rz.rz-only .rz-col.rz-col { margin: 0; padding: 0; border: 0; }
 
 /* Who it is */
 .rz-name { word-spacing: 0.02em; font-family: var(--rz-head); font-size: 2.45em; line-height: 1.08; font-weight: 700; letter-spacing: -0.015em; color: #14161a; }
@@ -114,6 +116,16 @@
 .rz-k-quote .rz-sb { border-left: 2pt solid var(--rz-accent); padding: 0.1em 0 0.1em 1.1em; } .rz-k-quote .rz-p { font-family: var(--rz-head); font-size: 1.12em; line-height: 1.4; color: #14161a; } .rz-by { margin-top: 0.3em; color: var(--rz-soft); }
 .rz-photo { display: block; flex: none; width: 25mm; height: 33.3mm; border-radius: 1.2mm; object-fit: cover; }
 .rz-has-photo .rz-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: 7mm; align-items: end; } .rz-has-photo .rz-photo { grid-area: 1 / 2 / span 2; align-self: start; } .rz-has-photo .rz-id { grid-area: 1 / 1; } .rz-has-photo .rz-contact { grid-area: 2 / 1; align-self: start; }
+.rz-photo-square .rz-photo { width: 28mm; height: 28mm; object-position: 50% 22%; } .rz-photo-round .rz-photo { width: 29mm; height: 29mm; border-radius: 50%; object-position: 50% 22%; }
+.rz-photo-left .rz-header { grid-template-columns: auto minmax(0, 1fr); } .rz-photo-left .rz-photo { grid-area: 1 / 1 / span 2; } .rz-photo-left .rz-id { grid-area: 1 / 2; } .rz-photo-left .rz-contact { grid-area: 2 / 2; }
+
+/* Small pictures beside words: a skill's logo, a company's icon. The words stand beside them as they always do. */
+.rz-logo { display: inline-block; width: 1em; height: 1em; margin-right: 0.36em; object-fit: contain; vertical-align: -0.13em; } .rz-with { display: inline-block; max-width: 100%; }
+.rz-tags.has-logos > li { display: inline-block; }
+.rz-ico.is-mark { border-radius: 0.2em; object-fit: contain; }
+.rz-marked { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75em; align-items: start; margin-bottom: 0.16em; } .rz-marked .rz-ih { margin-bottom: 0; }
+.rz-mark { width: 2.3em; height: 2.3em; margin-top: 0.12em; border-radius: 0.4em; object-fit: contain; } .rz-mark.is-shape { display: flex; align-items: center; justify-content: center; background: var(--rz-tint); color: var(--rz-accent); } .rz-mark.is-shape svg { width: 58%; height: 58%; }
+
 /* The steps of a timeline: a thin line down the side with a mark at each. Nothing here is positioned: a browser
    writes positioned words last into a PDF, and a program would read them after the next section. In a narrow column the date stands over the step. */
 .rz-k-timeline .rz-item { display: flow-root; margin: 0; padding: 0 0 0.75em 1.3em; border-left: 1pt solid var(--rz-hair); } .rz-k-timeline .rz-item:last-child { padding-bottom: 0; } .rz-k-timeline .rz-item + .rz-item { margin-top: 0; }
@@ -165,7 +177,8 @@
 .rz-t-imprimatur .rz-name { font-weight: 600; font-size: 2.7em; letter-spacing: 0; color: var(--rz-accent); } .rz-t-imprimatur .rz-title { font-size: 1.2em; margin-top: 0.2em; }
 .rz-t-imprimatur .rz-body { margin-top: calc(var(--rz-gap) * 1.2); } .rz-t-imprimatur .rz-h { display: flex; align-items: center; justify-content: center; gap: 1.1em; font-weight: 600; font-size: 1.28em; margin-bottom: 0.6em; } .rz-t-imprimatur .rz-h::before, .rz-t-imprimatur .rz-h::after { content: ''; flex: 1; height: 0.5pt; background: #a9b0bd; }
 .rz-t-imprimatur .rz-item + .rz-item { margin-top: 1.05em; } .rz-t-imprimatur .rz-k-skills .rz-tags { text-align: center; }
-.rz-t-imprimatur .rz-side .rz-h { justify-content: flex-start; } .rz-t-imprimatur .rz-side .rz-h::before { display: none; } .rz-t-imprimatur .rz-side .rz-k-skills .rz-tags { text-align: left; }
+/* A side column is too narrow for a name between two lines (on Letter paper least of all): there the line goes under it. */
+.rz-t-imprimatur .rz-side .rz-h { display: block; padding-bottom: 0.32em; border-bottom: 0.5pt solid #a9b0bd; font-size: 1.14em; text-align: left; } .rz-t-imprimatur .rz-side .rz-h:is(::before, ::after) { display: none; } .rz-t-imprimatur .rz-side .rz-k-skills .rz-tags { text-align: left; }
 
 /* ---- First Proof: a warm serif for the name and headings, a sans to read ---- */
 .rz-t-firstproof .rz-header { border-bottom: 1.5pt solid var(--rz-accent); padding-bottom: 0.95em; } .rz-t-firstproof .rz-name { font-weight: 600; font-size: 2.65em; letter-spacing: -0.015em; } .rz-t-firstproof .rz-title { color: var(--rz-accent); font-weight: 600; } .rz-t-firstproof .rz-contact { margin-top: 0.5em; }

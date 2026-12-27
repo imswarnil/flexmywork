@@ -293,3 +293,8 @@ Every word must be found; one wrong letter is forgiven in a word of four or more
 
 ## 14. Usage
 `GET usage`: `functions` now has the app's function too, and `tables` the support and visits tables. A table that is not there yet is left out.
+
+## 15. Projects for the board
+- `GET projects` gives `{ ok, ready, week, ends, rate, projects: [{ id, state, shown, card, next, reason, sentAt, decidedAt, email, name, cents, place }], boosts: [{ id, project, name, cents, at, test, week }] }`. `card` stands on the board, `next` waits. `boosts`: this week and last. `ready` is false while there is no table.
+- `POST project-decide { id, sentAt, do: approve | refuse | hide, reason }` gives `{ ok }`. `sentAt` is the version that was looked at; when the person changed it meanwhile the answer is 422. Refusing and hiding need a reason, which the person reads. Money is given back by hand (`docs/payments.md`, "Boosts").
+- `GET overview`: `needs.projects` is how many wait.

@@ -36,7 +36,7 @@ Never 403 or 404 (CloudFront turns those into a page).
   `"This looks like it holds a key or a password. Take it out and save again."`. That check runs on every free
   text field of every route below.
 - A field the API does not name is ignored, never stored.
-- A request body may be 16 KB; `job` may be 64 KB, `resume` 200 KB and `resume-doc` 256 KB.
+- A request body may be 16 KB; `job` may be 64 KB, `resume` 200 KB, `resume-doc` 256 KB and `upskill` 64 KB.
 - **No model writes anything here.** The only model call is the embedding of an entry for search. The plan,
   the interview preparation, the careers check, the resume reader and `ask` are plain rules over the person's own
   rows: every count, date and line they answer comes from something the person wrote or saved.
@@ -49,18 +49,21 @@ Routes at a glance:
 | --- | --- | --- |
 | Profile | `me`, `export` | `me`, `account-remove` |
 | Goals | `goals` | `goal`, `goal-step`, `goal-remove` |
+| Upskill | `upskill`, `upskill-ideas` | `upskill`, `upskill-remove` |
+| What the log says of each skill, strengths | `skill-evidence`, `strengths` | `skill-ignore`, `strength`, `strength-remove` |
 | Entries | `entries` | `entry`, `entry-remove`, `gifs` |
-| Work | `companies`, `projects`, `project`, `skills` | `company`, `company-remove`, `project`, `project-remove`, `skill`, `skill-remove` |
+| Work | `companies`, `projects`, `project`, `skills` | `company`, `company-icon`, `company-remove`, `project`, `project-remove`, `skill`, `skill-remove` |
 | Jobs | `jobs`, `job` | `job`, `job-remove`, `link` |
 | Resume | `resume` | `resume`, `resume-apply` |
 | Bringing in a resume | `imports` | `import-read`, `import-save`, `import-undo` |
 | Resume documents | `resumes`, `resume-doc` | `resume-doc`, `resume-doc-remove` |
 | Files | `files`, `file` | `file-start`, `file-done`, `file-remove` |
 | Search | | `search`, `reindex`, `ask` |
+| Chats with the log | `chats`, `chat` | `chat-ask`, `chat-rename`, `chat-remove`, `chats-remove` |
 | Documents | `docs` | `doc`, `doc-remove`, `folder`, `folder-remove` |
-| Website | `site`, `site-stats`, `public` (no sign-in) | `site`, `site-publish`, `site-question-remove` |
-| Talks from the website | `talks`, `talk` | `talk-reply`, `talk-state`, `talk-read`, `talk-remove`; no sign-in: `public-ask`, `public-write`, `public-talk`, `public-say`, `public-quiet` |
-| Dream roles | `watches` | `watch`, `watch-remove`, `watch-check` |
+| Website | `site`, `site-handle`, `site-stats`, `public` (no sign-in) | `site`, `site-publish`, `site-question-remove` |
+| Talks from the website | `talks`, `talk` | `talk-reply`, `talk-state`, `talk-read`, `talk-remove`; no sign-in: `public-ask`, `public-write`, `public-talk`, `public-say`, `public-quiet`, `public-seen` |
+| Followed companies | `watches`, `jobs-fit` | `watch`, `watch-remove`, `watch-check`, `watch-refresh` |
 | Roadmap | `plan` | `plan-step` |
 | Interview | `prepare` | `prepare-note` |
 | Notifications | `notifications` | `notifications-read` |
@@ -75,8 +78,8 @@ The numbers are in `src/plan-limits.mjs`, the check in `src/plan-gate.mjs`, the 
 function's setting `PLAN_LIMITS` is `on`; until then the fixed limits below hold alone. `test/cost.test.mjs` fails when a plan could cost more than a quarter of its price.
 
 When adding one more would pass the plan's limit: 422 with `code: "plan"`, `limit` (`resumes`, `imports`, `fileBytes`, `dreamRoles`,
-`pagesRead`, `siteQuestions`, `claudeCalls`), `plan`, `max` and `more` (what the larger plans have), beside the line to show. Only adding is refused: what is there can always be read,
-changed, exported and removed, and the work log has no limit from a plan. `account-remove` answers 422 with `code: "subscription"` while a
+`pagesRead`, `siteQuestions`, `claudeCalls`, `chatMessages`), `plan`, `max` and `more` (what the larger plans have), beside the line to show. Only adding is refused: what is there can always be read,
+changed, exported and removed, and the work log has no limit from a plan. Chats with the log are the one exception: see `POST chat-ask`. `account-remove` answers 422 with `code: "subscription"` while a
 subscription would go on charging. Buying and managing are the billing function's: `/api/billing/shop`, `checkout`, `check`, `change`, `stay`, `portal` (`services/billing/src/handler.mjs`).
 
 ## Limits (all in `src/limits.mjs`)
@@ -87,11 +90,13 @@ subscription would go on charging. Buying and managing are the billing function'
 | GIF searches a day | 20 | 429 |
 | Pages fetched by link a day | 20 | 429 |
 | Searches of the log a day | 200 | 429 |
+| Chats kept / questions in one / days an unused one is kept, while plans do not count | 50 / 100 / 180 | the oldest chat goes / 422 / it deletes itself |
+| A question in a chat / a chat's name | 500 / 80 characters | 422 |
 | Embeddings a day (entries saved, edits, searches, reindex) | 300 | never an error: the entry is saved and filled in later, search falls back to words |
 | Companies / projects / skills / saved jobs | 50 / 200 / 200 / 100 | 422 `"You can keep up to 50 here. Remove one first."` |
 | Folders / documents / watches | 50 / 500 / 20 | 422, the same line |
 | Careers page checks a day | 10 | 429 |
-| Openings kept on one watch | 100 | the best matches are kept |
+| Openings kept on one watch | 60 | only those that fit, best first |
 | Entries chosen for the website | 30 | 422 |
 | Reads of public pages a minute, by one warm function | 120 | 429 |
 | Notifications kept | newest 100, each for 90 days | older ones go by themselves |
@@ -108,6 +113,9 @@ subscription would go on charging. Buying and managing are the billing function'
 | A signed address for a file | works for 5 minutes | ask for a new one |
 | Goals | 30, each with up to 20 steps | 422 |
 | Pictures on one project | 12 | 422 |
+| Company icons read from their sites, a day | 40, each up to 24 KB, about 6 seconds in all | 429 when asked for; past it a save goes through without an icon |
+| Upskill items | 60, each with up to 40 steps, 80 topics, 200 lines of practice and 20 reasons | 422 |
+| Strengths and things to work on | 40 | 422 |
 
 Days are UTC. Counters are rows in the person's own space that delete themselves. A call that is refused is
 not counted, except a GIF search that GIPHY itself failed.
@@ -146,6 +154,7 @@ Everything the person has, as one object. No vectors, no keys.
   "planDone": { "<step id>": "<time>" }, "prepare": [{ "jobId": "", "notes": {}, "checks": {} }],
   "support": [SupportMessage],
   "files": [File], "goals": [Goal], "claude": ClaudeSettings | null, "resumes": [Resume],
+  "chats": [Chat with messages],
   "access": { "connections": [Connection], "keys": [Key], "apps": [App] },
   "next": null }
 ```
@@ -195,7 +204,7 @@ type Entry = {
   id: string; date: string /* yyyy-mm-dd */; text: string; kind: "shipped" | "learned" | "helped";
   tags: string[]; links: string[]; project?: string /* free text */; projectId?: string; skills: string[];
   gif?: string; private: boolean; source: "app" | "claude" | "api" | "resume"; createdAt: string; updatedAt: string;
-  companyId?: string;                      // set on an entry read from a resume, which may have a company and no project
+  companyId?: string;                      // the company, for work under no project (a project says its own company)
   dateFrom?: string; dateTo?: string;      // months ("2019-08" or "2019") an entry read from a resume lies between; dateTo "" is now. When dateFrom is there,
                                            // `date` is only a place to sort by: never show it as a day or count it as one
 };
@@ -215,6 +224,7 @@ No `id`: a new entry. With `id`: change only the fields sent.
 | `links` or `link` | up to 5, each up to 300 |
 | `project` | free text, up to 80; `""` takes it off |
 | `projectId` | the id of one of the person's projects; `""` takes it off. An id that is not theirs: 422 `"That project is no longer here."` |
+| `companyId` | the id of one of the person's companies, for work under no project; `""` takes it off. A `projectId` set in the same call or later clears it: the project says which company it is |
 | `skills` | names, up to 10, each up to 40. **Tied to the skills list:** a name that is already one of the person's skills (whatever the capitals) is saved as the list has it; a name that is not is added to the list (until it holds 200; past that the name stays on the entry only) |
 | `gif` | one GIF: a GIPHY or Tenor file address, or a GIPHY page link (as `gifs` below returns). Anything else: 422. `""` takes it off |
 | `date` | `yyyy-mm-dd`, from 1950 to tomorrow; default today (UTC) |
@@ -242,9 +252,12 @@ after the last key: each call counts.
 ```ts
 type Company = { id: string; name: string; industry: string; role: string;
   start: string /* yyyy-mm or yyyy, or "" */; end: string /* same; "" means still there */;
-  place: string; confidential: boolean; alias: string; createdAt: string; updatedAt: string };
+  place: string; confidential: boolean; alias: string;
+  website: string /* or "" */; icon: string /* a small picture as a data: address, or "" */; createdAt: string; updatedAt: string };
 type Skill = { id: string; name: string; level?: "beginner" | "intermediate" | "advanced" | "expert";
   wantToLearn: boolean; handsOn: boolean; lastUsed: string /* yyyy-mm or yyyy, or "" */; icon?: string;
+  group: "" | "technical" | "code" | "tool" | "managerial" | "interpersonal" | "domain" | "spoken";
+  note: string /* where and how they used it, up to 600 */;
   createdAt: string; updatedAt: string };
 ```
 
@@ -254,7 +267,16 @@ No `id`: new (`name` needed). With `id`: change what was sent. `name` (100), `in
 `start`, `end` (`yyyy-mm` or `yyyy`, since a resume often gives only the year; end not before start when both are sent), `place` (80), `confidential` (yes or no),
 `alias` (120): the words used in place of the name when the company is confidential, for example
 "a global IT services firm". A confidential company with no alias is shown as "a confidential company".
+`website` (300; `https://` is added when left out). When it is new or changed, we read that site's own small icon
+(`src/favicon.mjs`) and keep it in `icon`. The company is saved first: a site with no icon, or one that does not
+answer, never stops the save. No other service is asked. **`icon` is never taken from a caller**; one that is sent is
+ignored. It is a PNG, ICO, WebP, JPEG or GIF of up to 24 KB, known by its first bytes and never SVG, and it is
+checked again each time it is read. It is left out of the export.
 Answer `{ ok, company }`. Unknown `id`: 400 `"That company is no longer here."`.
+
+### `POST company-icon`
+`{ id }` reads the icon again; `{ id, remove: true }` takes it off. Answer `{ ok, company }`. 422 `"Add the company's
+website first."` or `"We could not read an icon from that site."` (the old icon then stays).
 
 ### `POST company-remove`
 `{ id }` → `{ ok: true, projects: <how many projects were kept> }`. **No entry is deleted.** The company's
@@ -271,7 +293,14 @@ Project {
   status,                     // "" | "idea" | "building" | "shipped" | "paused"
   start, end,                 // "2026-03", "2026" or ""
   summary,                    // one line (300)
-  highlights: string[],       // up to 12, each one line (300)
+  kind,                       // "" | "work" | "side" | "open-source" | "study" | "freelance"
+  problem,                    // what was wrong before, several lines (1000)
+  features: string[],         // what it has, up to 12, each one line (200)
+  learned,                    // what the person learned, several lines (1000)
+  icon,                       // the name of one of the app's drawings (a slug), or ""
+  iconImage,                  // a fileId from `images` used as its icon, or ""
+  iconUrl?,                   // a five-minute address for that picture (in `GET projects` and `GET project`)
+  highlights: string[],       // what the person did, up to 12, each one line (300)
   outcome,                    // what came of it, several lines (1000)
   teamSize,                   // a whole number 1 to 10000, or null
   links: string[],            // the addresses, as before
@@ -289,7 +318,8 @@ A project saved before these fields existed reads the same, with the new ones em
 ### `POST project` (make: no `id`; change: `id` and the fields to change)
 `name` (100, needed when new), `companyId` (one of the person's companies; `""` makes it a side project; an id
 that is not theirs: 422 `"That company is no longer here."`), `about` (500), `role`, `status`, `start`, `end`,
-`summary`, `highlights`, `outcome`, `teamSize` (`null` or `""` takes it off), `links`, `tech`, `images`, `cover`, `side`.
+`summary`, `highlights`, `outcome`, `teamSize` (`null` or `""` takes it off), `links`, `tech`, `images`, `cover`, `side`, `kind`, `problem`, `features`,
+`learned`, `icon`, `iconImage`.
 Answer `{ ok, project }`. Unknown `id`: 400 `"That project is no longer here."`.
 - `links` takes a list where each one is an address (as before) or `{ label, url }` (label up to 40). Up to 8.
 - `tech`: up to 20 names. A name already in the skills list is written as the list has it; a new one is added
@@ -297,7 +327,7 @@ Answer `{ ok, project }`. Unknown `id`: 400 `"That project is no longer here."`.
 - `images`: `[{ fileId, caption? }]` (caption up to 200). Every `fileId` must be a ready file of kind
   `project-image`. Sending the list replaces it: send it in the order to show. When `cover` is not in the new
   list it is cleared.
-- `cover`: one of the project's `images`, or `""`.
+- `cover`: one of the project's `images`, or `""`. The same goes for `iconImage`, which is cleared when its picture goes.
 - `side: true` takes the project out of its company (the same as `companyId: ""`). `side: false` changes nothing.
 - 422 when the end is before the start.
 
@@ -320,10 +350,15 @@ The free-text `project` on an entry is never touched.
 
 ### `GET skills` → `{ ok, skills: Skill[] }` (by name)
 ### `POST skill`
-`{ name (40), level?, wantToLearn?, handsOn?, lastUsed?, icon? }`. A skill is known by its name, whatever the capitals: sending a name that
+`{ name (40), level?, wantToLearn?, handsOn?, lastUsed?, icon?, group?, note? }`. A skill is known by its name, whatever the capitals: sending a name that
 exists changes that skill. `level: ""` takes the level off. Answer `{ ok, skill }`.
 `wantToLearn` means they are learning it, and such a skill has no level: switching it on takes the level off, and a level sent for one is
 422 `"A skill you are learning has no level yet. Take it off learning first."`. `handsOn`: used in real work.
+
+The app asks one thing, how well, and writes it with the fields above, so older rows read the same: Learning is `wantToLearn`, "Know the
+basics" is `beginner`, "Use it on my own" is `intermediate` (`advanced` reads as this too, and is kept), "Others ask me" is `expert`. It no
+longer asks for `handsOn` or `lastUsed`: what the log shows is in `GET skill-evidence`. `group: ""` means none was chosen, and the app shows
+its own guess from the name. `note` is for the person only: it is not on a published page and no tool of the connector answers with it.
 
 `icon` is a slug (`^[a-z0-9-]{1,32}$`) the app maps to a picture; `icon: ""` takes the person's choice off. When
 the person chose none, the answer carries the slug from the built-in map when the skill's name is in it
@@ -331,6 +366,26 @@ the person chose none, the answer carries the slug from the built-in map when th
 `iconFor(name)` in `packages/shared/src/model.ts` (the same data as `src/icons.mjs`; a test keeps them equal).
 ### `POST skill-remove`
 `{ id }` → `{ ok: true }`.
+### `GET skill-evidence`
+What the person's own rows say about each skill. Counted by name (the rules of `GET plan`), private entries too: it is their own view.
+```ts
+type Line = { from: "entry" | "project"; id: string; date: string; text: string /* their words, one sentence, up to 300 */; project: string };
+type Seen = { count: number; first: string; last: string; projects: { id: string; name: string }[]; lines: Line[] /* up to 5 */ };
+{ ok, skills: (Seen & { id: string })[],               // every skill in the list, count 0 when nothing shows it
+  found: (Seen & { name: string; icon?: string })[],   // named in the log, not in the list: a suggestion, never added
+  ignored: string[], helped: { count: number; lines: Line[] } }
+```
+### `POST skill-ignore` `{ name, ignore: boolean }` → `{ ok, ignored: string[] }`
+Sets a suggestion aside so it is not made again, or takes it back.
+
+### Strengths
+```
+Strength { id, kind: "strength" | "work", title, text, doing, skills: string[], proof: { entryId, date, text }[], createdAt, updatedAt }
+```
+`GET strengths` → `{ ok, strengths }` (newest first). `POST strength` makes `{ kind, title (120), text?, doing?, skills?, proof? }` or changes
+`{ id, ...fields }`. `POST strength-remove` `{ id }`. `work` is something they work on, and `doing` is what they do about it. A line of
+proof keeps the words of the entry. **Private always:** never on the published page, in a resume or in `GET plan`, and no tool of the
+connector can read the rows (`STRENGTH#` is not one of the parts in `mcp/gate.mjs`). They are in the export.
 
 **Confidential companies and private entries**, as `docs/architecture.md` says: an entry that is private, or
 whose project belongs to a confidential company, is never sent to the embedding model. The name of a
@@ -549,7 +604,7 @@ type Site = {
     certificates: { show: boolean; items: string[] };   // documents of kind "certificate", up to 20: name and year only
     contact: { show: boolean };
     open: { show: boolean; looking: string /* up to 400 */ };   // open to work
-    cases: { show: boolean };          // each project opens in a window over the page, flexmywork.com/<handle>#project-<slug>
+    cases: { show: boolean; story?: boolean /* also the kind, the problem, the features and what was learned; off until chosen */ };          // each project opens in a window over the page, flexmywork.com/<handle>#project-<slug>
     photo: { show: boolean; alt?: string };   // the profile's picture; `alt` says what it shows, up to 200
     cover: { show: boolean; fileId: string; alt?: string };   // a wide picture at the top, a ready file of kind `page-cover`
     pictures: { show: boolean; items: string[]; alts?: { [fileId: string]: string } };   // file ids of project pictures, up to 24
@@ -558,6 +613,7 @@ type Site = {
   chat: { ask: boolean; write: boolean; use: ("about" | "experience" | "projects" | "skills" | "log" | "education")[];
           answers: { q: string /* 160 */; a: string /* 600 */ }[] /* up to 12 */ };   // both off until switched on
   updatedAt: string;
+  changed: boolean;   // the page is public, and what is chosen here is not on it yet
 };
 ```
 A person who never saved a site gets: no handle, not published, theme `paper`, about, links, experience,
@@ -566,6 +622,11 @@ projects and skills shown with `"all"`, log not shown with no entries.
 ### `GET site` → `{ ok, site: Site, preview: PublicPage, can: { pictures, chat, mail }, themes: Theme[] }`
 `can` says what is switched on for everyone; the app offers only that. In `preview` pictures are the person's own, by five-minute private addresses.
 `preview` is the page exactly as it would be published now (see `PublicPage` below), published or not.
+While a draft waits (`site.changed`) there is also `live`: the choices the public page was made from, for "undo the changes".
+
+### `GET site-handle?handle=<handle>` → `{ ok, handle, free, ideas: string[] }`
+Whether an address is free, before it is asked for. One's own counts as free. It never says who has one. `ideas`: up to three free ones made from the
+person's name and headline, when the one asked is not free or empty. 300 a person a day, then 429.
 
 ### `POST site`
 Any of `handle`, `theme`, `font`, `accent`, `design`, `order`, `find`, `sections` (any of its parts; a part sent replaces that part whole) and `chat` (any of its fields).
@@ -573,24 +634,29 @@ Any of `handle`, `theme`, `font`, `accent`, `design`, `order`, `find`, `sections
   Reserved words (`admin`, `api`, `app`, `blog`, `help`, `login`, `support`, `www`, `flexmywork`, `flexa` and
   the like): 422 `"That handle is not available."`. Taken by someone else: 422, the same line. Changing the
   handle gives the old one up at once (anyone may then take it). `""` gives the handle up and unpublishes.
+- `project: { id, on }` alone: puts one project on the page or takes it off, at once, in the public version and in a waiting draft, each worked out
+  on its own. Nothing else of the draft goes public with it. Everything else in the same call is ignored.
 - An id in `items` that is not one of the person's is dropped without an error (a malformed one is 422).
 - `design` replaces the whole design. It is checked by the same code as a site file (`checkDesign`): one name or value we do not know is 422
   and nothing is saved. A section with `show: false` in it is left out of the public copy; a design can never show what `sections` hides.
-Answer `{ ok, site, preview }`. When the site is published, the public page is rewritten in the same call.
+- `draft: true`: a page that is public stays as it is, and what was sent waits until `site-publish`. The app's editor always sends it. Without it,
+  what was sent goes on the public page in the same call ("Add to my website" in Projects), and the rest of a waiting draft does not go with it.
+  A changed handle moves the public page at once either way.
+Answer `{ ok, site, preview, live? }`.
 
 ### `POST site-publish`
 `{ published: true | false }` → `{ ok, site, preview }`. Publishing with no handle: 422
-`"Choose a handle first."`. Unpublishing keeps the handle.
+`"Choose a handle first."`. Unpublishing keeps the handle and the choices. Publishing again puts a waiting draft on the page.
 
 **When the public page changes.** The public page is a copy made when the person saves the site or publishes.
 It is also made again, in the same call, whenever a published person changes their profile, a company, a
 project or a skill, or edits or removes an entry that is on the page; so making an entry private, or a
-company confidential, takes effect on the page at once. If that copy cannot be made, the page is taken down
+company confidential, takes effect on the page at once, with a draft waiting too (which stays a draft). If that copy cannot be made, the page is taken down
 (`published` becomes `false`) rather than left as it was: publish again.
 
 ### `GET public?handle=<handle>` (no sign-in)
 `{ ok: true, page: PublicPage }` with `cache-control: public, max-age=300`. No token is read. On flexmywork.com the answer is kept at the edge for up to a minute
-(`infra/create-public-pages.sh`), so a change shows there within one, and visits inside that minute count once. A handle that is
+(`infra/create-public-pages.sh`), so a change shows there within one. A read counts nothing: the page itself says when it was read (`public-seen`). A handle that is
 unknown, reserved, malformed or not published: 400 `"There is no page here."` (one answer for all of them).
 More than 120 reads a minute on one warm function: 429 `"Too many readers just now. Try again in a minute."`.
 
@@ -635,9 +701,9 @@ published page, and removed when they leave the page, at unpublish and with the 
 
 ### Asking the page (no sign-in, all POST)
 Off until `SITECHAT_KEY` is set (`infra/create-sitechat-table.sh`). One request is up to 12 KB. Limits are in `src/limits.mjs`.
-- `public-ask { handle, q }` → `{ ok, answer: { kind: "prepared" | "quotes" | "none", items: { kind, text, title?, when?, date?, where?, with?, slug? }[], more }, write }`.
+- `public-ask { handle, q, as? }` → `{ ok, answer: { kind: "prepared" | "quotes" | "none", items: { kind, text, title?, when?, date?, where?, with?, slug? }[], more }, write }`.
   Matched by `src/siteask.mjs` over the published copy and nothing else: word for word, never made up. The app's preview and try-it box run the same file.
-- `public-write { handle, name, email, company?, text, website, captcha? }` → `{ ok, sent, secret, talk }`. `website` is a trap: filled in, the answer is
+- `public-write { handle, name, email, company?, as?: "recruiter" | "manager" | "other", text, website, captcha? }` → `{ ok, sent, secret, talk }`. `website` is a trap: filled in, the answer is
   `{ ok, sent }` and nothing is kept. `secret` opens the talk at `https://flexmywork.com/<handle>#talk=<secret>`; it is given once and kept only as a hash.
 - `public-talk { secret }`, `public-say { secret, text }`, `public-quiet { secret, quiet }` → `{ ok, talk: { name, handle, state: "open" | "closed", quiet, full, messages: { at, from: "person" | "visitor", text }[] } }`.
   An unknown secret: 400. A blocked sender sees "closed", like anyone else whose talk is closed.
@@ -648,20 +714,27 @@ Off until `SITECHAT_KEY` is set (`infra/create-sitechat-table.sh`). One request 
 - `POST talk-reply { id, text }` → `{ ok, talk, mailed }`. `mailed`: the other side was told by email (only when `SITECHAT_MAIL` is `on`; up to 10 a talk, 20 a day, one in half an hour).
 - `POST talk-state { id, state }` → `{ ok, talk, told? }`. `blocked` and `reported` refuse that sender's address, and for 30 days their scrambled network address.
   `reported` also writes to the team in the support chat; `told` says whether that worked.
-- `GET site-stats` → `{ ok, on, days: { day, views, asks, talks }[], views, asks, talks, unanswered: { id, q, n, lastAt }[] }`. `POST site-question-remove { id }`.
+- `GET site-stats?days=1|7|30|90` (30 when left out) → `{ ok, on, span, today, start, since, days: { day, visits, visitors, asks, talks }[], now: Totals, before: Totals, unanswered: { id, q, n, lastAt }[] }`. `POST site-question-remove { id }`.
+  `before` is the same number of days before these. Days are UTC. `Totals`: `visits`, `visitors` (different ones each day, added up), `asks`, `unanswered`, `talks`, `steps: { opened, chatted, wrote }`
+  and counts by name: `from`, `device`, `saw`, `open`, `projects` and `askedProjects` (ids), `topics`, `askedSkills`, `askers`, `writers`. The names are in `src/sitestats.mjs`.
+- `public-seen { handle, visit?: true, from?, did?: string[] }` (no sign-in) → `{ ok }`, always the same. The page sends `visit` once, two seconds after it is in view, with the
+  host of the page before it (`from`), and then what was opened: `saw:<part>`, `open:<kind>`, `project:<slug>`, `step:<step>`. A name that is not on the list, or a project that is not on the page, is dropped.
+  Robots are not counted, nor the preview, nor a page opened from the app with `#mine`. One visitor adds up to 20 visits and about 80 names a day to one page.
 
 ---
 
-## Dream roles and career pages
+## Followed companies and their openings
 
-A watch is a company the person wants to work at, the titles they want there, and, when they have it, the
-address of its careers page.
+A watch is a company the person wants to work at, the titles they want there, and, when they have it, its website or
+careers page. Only openings that fit the person are kept (`src/match.mjs`, fixed rules, no model).
 
 ```ts
 type Finding = { title: string; url: string /* "" when the page gave none */; score: number /* 0 to 100 */;
-  match: boolean; matched: string[] /* the wanted words found */; firstSeen: string /* yyyy-mm-dd */; lastSeen: string };
+  match: boolean; matched: string[] /* the wanted words found */; place?: string;
+  have?: string[]; missing?: string[] /* skills its text names, against the person's log; only when the list gave text */; firstSeen: string /* yyyy-mm-dd */; lastSeen: string };
 type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[];
-  findings: Finding[] /* matches first, best first */; lastChecked: string /* time, or "" */;
+  exclude: string[]; place: string; icon: string /* a small data: picture, or "" */; listed: number /* openings the company had in all */;
+  findings: Finding[] /* only those that fit, best first */; lastChecked: string /* time, or "" */;
   lastResult: "" | "ok" | "empty"; createdAt: string; updatedAt: string };
 ```
 
@@ -669,7 +742,8 @@ type Watch = { id: string; company: string; url: string; titles: string[]; keywo
 ### `POST watch`
 No `id`: new (`company` needed, 120). `url` (the careers page: `https://` only, a public address, up to 300;
 `""` for none), `titles` (up to 10, each up to 80: "Staff Engineer"), `keywords` (up to 20, each up to 40:
-"payments", "remote"). Changing titles or keywords scores the kept findings again. Changing `url` empties them.
+"payments", "remote"), `exclude` (up to 10 words a title must not hold), `place` ("Pune, Remote"). With no `titles` the profile's
+`targetRole` is used, then the role held now, then the headline. Changing what is wanted scores the kept findings again. Changing `url` empties them.
 Answer `{ ok, watch }`. Unknown `id`: 400 `"That watch is no longer here."`.
 ### `POST watch-remove`
 `{ id }` → `{ ok: true }`.
@@ -685,8 +759,12 @@ Answer `{ ok, watch }`. Unknown `id`: 400 `"That watch is no longer here."`.
 - Job titles and their links are taken from the page's links and from JSON-LD `JobPosting` blocks. A link is
   kept only when it is `https` and on the page's own site or a well-known applicant system (Greenhouse, Lever,
   Ashby, Workable, Workday, SmartRecruiters and the like). **No other link is followed.**
-- Score: the best share of a wanted title's words found in the job's title, as 0 to 100, plus 10 for each
-  keyword found (100 at most). `match` is `score >= 50`; with no titles and no keywords every opening matches.
+- Score: how near the title is to a wanted one: what the job is (an engineer is not a designer) counts for a quarter, which kind for the
+  rest, and how senior it is for nothing. When its text names three skills or more, the share the log shows moves it by up to 25; each keyword
+  adds 5, up to 15. `match` is 50 or more. A title with an `exclude` word, or an opening that names another place, is out. The text is
+  looked at and not kept. With nothing known about the person every opening is kept, unscored.
+- A company's front page is followed one step, to the careers page it links to on its own site or a known hiring system. That address is kept
+  and read directly the next time.
 - `fresh`: the matches that were not in the findings before this check. An opening is known by its title
   (whatever the capitals), and keeps the day it was first seen. One no longer on the page is dropped. Each
   check with new matches writes one notification (`match`).
@@ -697,8 +775,11 @@ Answer `{ ok, watch }`. Unknown `id`: 400 `"That watch is no longer here."`.
 - No `url` on the watch: 422 `"Add the careers page link first."`. The page's refusals are those of
   `POST link` (not public, no answer, an error, too large), without "Paste the job text instead". 10 checks a
   person a day, then 429; a check that the page failed still counts.
-- **There is no background schedule in this round.** A watch is checked when the person presses Check (or
-  when the app chooses to call this as the page opens). Show `lastChecked`.
+### `POST watch-refresh` → `{ ok, read, fresh }`
+The app calls it once when it is opened. It reads again up to 3 lists that are older than 2 days (with plan limits on: 7 days on Free, 3 on
+Plus and Pro), inside the same limits as a check by hand, and writes the same notifications. It never refuses. Nothing runs while nobody is there.
+### `GET jobs-fit` → `{ ok, fits: { id, have: string[], missing: string[], percent: number | null }[] }`
+Each open saved job against the log. `percent` is null when its text names no skill we know. The notes and the job's text are not in the answer.
 
 ---
 
@@ -758,7 +839,8 @@ type Prepare = {
   job: { id: string; title: string; company: string; status: string; hasText: boolean };
   themes: { id: string; kind: "skill" | "duty"; title: string; question: string;
             evidence: { entry: Entry; score: number /* 0 to 1 */ }[] /* up to 3, best first */;
-            note: string }[];
+            note: string; ready: boolean /* the person can answer it aloud */ }[];
+  date: string /* the interview, or "" */; days: { date: string; items: string[] /* theme and checklist ids */ }[] /* what is left, up to 21 days */;
   gaps: string[];                      // the ids of themes with no evidence
   checklist: { id: string; text: string; done: boolean }[];
   note: string;                        // the person's general note for this job
@@ -785,6 +867,7 @@ type Prepare = {
 - `{ jobId, themeId, note }` keeps the person's own answer for one theme (2000; `""` takes it off).
   `themeId: "general"` is the note for the whole job.
 - `{ jobId, check: "<checklist id>", done: true | false }` ticks a checklist line.
+- `{ jobId, themeId, ready: true | false }` marks an answer as ready. `{ jobId, date: "yyyy-mm-dd" | "" }` sets the day of the interview.
 → `{ ok, prepare }` (this one is not counted as a search). Notes stay with the job and are removed with it
 (`job-remove`). An unknown `themeId` or job: 400.
 
@@ -890,7 +973,8 @@ else works.
 The editor's document (`apps/app/src/data/resume-doc.ts`, type `Doc`) saved to the account. The API keeps the
 document **as it is given**: it does not read its sections or change them. It checks only that it is a JSON
 object, not too large (200 KB as JSON), not too deep (12 levels), and that no text in it holds a real key. One field is read: `header.photo`, when it is there, must be a small whole
-JPEG as `data:image/jpeg;base64,...` (60,000 characters at most), else 422. A picture anywhere else in the document is refused.
+JPEG as `data:image/jpeg;base64,...` (60,000 characters at most), else 422. So are `mark` on a contact detail (`header.contact[]`) and on an entry
+(`sections[].items[]`): the small icon of a site or a company, a whole PNG of up to 128 pixels and 16,000 characters, 30 in one resume. A picture anywhere else in the document is refused.
 
 ```
 ResumeMeta { id, name, rev, bytes, createdAt, updatedAt }   // id is made by the server; updatedAt is ISO text
@@ -1027,6 +1111,30 @@ screen can read it out as an answer made only of quotes with dates.
 
 ---
 
+## Chats with the log
+
+The page `/ask`: questions that are kept, with follow-ups. The same matching as `ask`, still no wording from a model. How it works and how to change it: `docs/ask.md`.
+
+`Chat` = `{ id, title, count, createdAt, updatedAt, goesAt, over }`. `goesAt` is the day it deletes itself unless it is used again; `over` says that it is there because the
+plan keeps fewer. `Message` = `{ id, q, at, filter, text, mode, total, sources }`: `text` is one counted line, `sources` are entry ids. `limits` = `{ chats, messages, days }`.
+
+| Call | Answer |
+| --- | --- |
+| `GET chats` | `{ chats: [Chat], limits, next }`, last used first. `next` is `{ id, title }` of the chat a new one would let go, or null |
+| `GET chat?id=&before=` | `{ chat, messages, entries, next, limits }`: 30 messages, oldest first; `before=<next>` for the ones before. `entries` are the sources as they are in the log now, so a deleted entry is not there |
+| `POST chat-ask` `{ id?, q, kind?, tag?, projectId?, from?, to?, includePrivate? }` | `{ chat, message, entries, followUps, gone, limits }`. Without `id` a new chat starts, named after the question. `gone` lists the chats it let go |
+| `POST chat-rename` `{ id, title }` | `{ chat }` |
+| `POST chat-remove` `{ id }` | `{ done }` |
+| `POST chats-remove` `{ all: true }` | `{ done }`; send it again while `done` is false |
+
+- A short follow-up ("and in March?") takes over the words of the questions before it, and a time in the question ("last month", "in 2025") becomes `from` and `to`. A filter that was sent wins.
+- A full chat answers 422 with `code: "plan"`, `limit: "chatMessages"`. One that is gone answers 400.
+- `chat-ask` counts as one search for the day's limit (200; 429 past it).
+- Nothing runs on a timer: dates are put right when `chats`, `chat-ask` or `billing` is called, and DynamoDB's time to live does the deleting. Only asking counts as use.
+- In `export`, a chat that no longer fits has `messages: null`: read it with `GET chat`. Other tools (the connector, `/api/v1`) cannot reach chats.
+
+---
+
 ## Goals
 
 ```
@@ -1035,7 +1143,8 @@ Goal { id, title, why, target, status, steps: Step[], skills: string[], jobId?, 
   why     several lines (1000)
   target  "2027-06-30", "2027-06" or ""
   status  "open" | "paused" | "done" | "dropped"        (open when not said)
-  Step    { id, text, done, doneAt }                     // id: 12 hex, made by the server. Up to 20; text one line (200)
+  Step    { id, text, done, doneAt, phase?, due?, note?, measure? }   // id: 12 hex, made by the server. Up to 60; text one line (200), note (500)
+  situation, role, hours, phases: string[]                             // on a goal made as a plan, see below
   skills  up to 10 names, tied to the skills list the way an entry's are
   jobId, watchId   a saved job or a watch of the person's, or none
 ```
@@ -1049,6 +1158,14 @@ Up to 30 goals. → `{ ok, goal }`
 ### `POST goal-step` `{ id, stepId, done }` → `{ ok, goal }` (ticks one step; 400 when it is not there)
 ### `POST goal-remove` `{ id }` → `{ ok }`
 
+### Plans (a goal with a `situation`)
+- `POST plan-draft { situation, role?, target?, hours?, learn?: string[] }` → `{ ok, draft, basis }`. `situation` is `first-job`, `service-to-product`, `laid-off`,
+  `grow`, `change-field` or `return`. The steps come from fixed lists (`src/journey-steps.mjs`, which the app uses for a guest too) and the skills from the
+  person's saved jobs and openings, as many as the weekly hours hold (20 hours a skill). Nothing is saved: send the draft to `POST goal`.
+- `GET journeys` → `{ ok, goals: Goal[], missing: { name, where: string[] }[] }`. A step with a `measure` (`{ by, of?, need }`) carries `now`, counted from the log,
+  resumes, jobs, companies, projects and the website since the plan began, and is `done` when it gets there. A tick by hand always counts.
+  `missing` is what saved jobs and openings ask for and the log does not show.
+
 ### In the plan
 `GET plan`'s `goal` is taken, in order, from: the profile's `targetRole`; the first open goal (the nearest
 `target` date, then the oldest); a watch; a saved job. From a goal it reads
@@ -1056,6 +1173,45 @@ Up to 30 goals. → `{ ok, goal }`
 or watch, else `""`).
 
 ---
+
+## Upskill
+
+What the person is learning or getting certified in, and why.
+```
+Item { id, kind, name, icon?, skillId?, reasons, status, target, steps, topics, links, provider, examDate, result, hours, practice, notes, startedAt, doneAt, createdAt, updatedAt }
+  kind      "skill" | "certificate"                     (skill when not said)
+  reasons   up to 20 { kind: "job" | "watch" | "goal" | "self", id?, label (300) }
+            id is the saved job, watch or goal; it is not looked up, and the label stays when that is removed
+  status    "planned" | "doing" | "done"                (planned when not said; startedAt and doneAt follow from it)
+  target    "2027-06-30", "2027-06" or "";  examDate a day or ""
+  steps, topics   { id, text (200), done, doneAt }      replaced as a list, ticks kept by id, as a goal's steps are
+  result    "" | "passed" | "failed";  hours a number or null;  practice { date, text, hours? }[]
+```
+### `GET upskill` → `{ ok, items }` (in progress, planned, done; the nearest date first)
+### `POST upskill`
+Make `{ name, kind?, reasons?, ... }` or change `{ id, ...fields }`. → `{ ok, item, merged }`. Making one whose name is already there (for
+a skill, "Postgres" is "PostgreSQL") does not make a second: the one there gets the reasons it did not have, and what was sent for a field
+it has empty. Its status stays. `merged` is then true. Renaming one into a name that is there: 422.
+### `POST upskill-remove` `{ id }` → `{ ok }`
+### `GET upskill-ideas` → `{ ok, ideas: { name, icon?, learning, reasons }[], basis: { entries, jobs, watches, goals } }`
+Skills that open saved jobs, watches or open goals name and the log does not show, each with the rows that name it, and those marked as
+learning. Left out: a skill with a level, and one already in the list. The most asked for first, up to 20. An idea's `name` and `reasons` can be
+sent to `POST upskill` as they are. No tool of the connector reads the upskill list.
+
+---
+
+## The project board
+Cards on `flexmywork.com/projects` (`src/listings.mjs`, `src/projectboard.mjs`). Off without `PROJECTS_KEY`: reads answer `on: false`, writes 422.
+`Card` = `{ id, name, line, link, icon, tech: string[], handle }`. `icon` is a name from `packages/shared/project-marks.json`. Money is in US cents.
+
+- `GET listings` → `{ ok, on, rules, listings: (Card & { project, showPage, state, shown, reason, sentAt, decidedAt, standing: { place, cents, of, total } | null })[] }`. `state`: `waiting`, `live`, `refused`, `hidden`, `off`, `unsent`. `shown`: a card is on the board now.
+- `GET listing-stats?project=<id>` → `{ ok, days: { day, board, app, click, maker }[], total }`.
+- `POST listing` `{ project, name (60), line (140), link (https), icon, tech (5), showPage }` → `{ ok, listing }`. New or changed, it waits for us. 10 listings, 20 changes a day. A project of a confidential company is refused.
+- `POST listing-off` `{ project }` → `{ ok, listing }`. Off the board at once.
+- `GET promoted` → `{ ok, item: Card & { cents, place, mine } | null, week }`. `POST promoted-seen` `{ what: app | click | maker, ids: [card] }` → `{ ok }`.
+- No sign-in: `GET public-projects` → `{ ok, on, week, ends, rate, total, items: (Card & { since, cents, place })[], past }`, kept a minute. `POST public-project-seen` `{ what: board | click | maker, ids (50) }` → `{ ok }`, always the same answer.
+
+Boosting is the billing function: `GET billing/boosts`, `POST billing/boost` `{ card, amount, currency: USD | INR, agreed: true }` → `{ url }`, `POST billing/boost-check` → `{ payment, boost }` (`docs/payments.md`).
 
 ## Feature usage
 

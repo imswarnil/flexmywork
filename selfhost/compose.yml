@@ -1,0 +1,26 @@
+# From the top folder of the repository:
+#   docker compose -f selfhost/compose.yml up -d --build
+#   docker compose -f selfhost/compose.yml exec app node selfhost/user.mjs add you@example.com
+# Settings go into selfhost/.env (see .env.example). Your data is in the volume "data".
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: selfhost/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8210:8210"   # this computer only. A proxy with https in front is what others should reach
+    environment:
+      FMW_ORIGIN: ${FMW_ORIGIN:-http://localhost:8210}
+      FMW_TRUST_PROXY: ${FMW_TRUST_PROXY:-no}
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  data:

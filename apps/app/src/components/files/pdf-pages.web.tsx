@@ -3,18 +3,12 @@
 // is drawn when it comes near the screen, so a long file opens as fast as a short one.
 import { useEffect, useRef } from 'react';
 
+import { pdfLib } from '@/lib/pdf-lib';
+
 import type { PdfProps } from './pdf-pages';
 
 type Page = { getViewport: (o: { scale: number }) => { width: number; height: number }; render: (o: { canvas: HTMLCanvasElement; viewport: object }) => { promise: Promise<void>; cancel: () => void } };
-type Lib = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (o: object) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<Page> }>; destroy: () => Promise<void> } };
-let lib: Promise<Lib> | null = null;
-function load(): Promise<Lib> {
-  // Written this way so the app's bundler leaves the import alone.
-  const get = new Function('url', 'return import(url)') as (url: string) => Promise<Lib>;
-  lib ??= get('/vendor/pdfjs/pdf.min.js').then((l) => { l.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js'; return l; });
-  lib.catch(() => { lib = null; });
-  return lib;
-}
+type Lib = { getDocument: (o: object) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<Page> }>; destroy: () => Promise<void> } };
 
 export const canShowPdf = true;
 export function PdfPages({ url, name, onReady, onFail }: PdfProps) {
@@ -25,7 +19,7 @@ export function PdfPages({ url, name, onReady, onFail }: PdfProps) {
     const el = box.current!;
     let gone = false, close = () => {}, watch: IntersectionObserver | undefined;
     (async () => {
-      const [pdf, res] = await Promise.all([load(), fetch(url)]);
+      const [pdf, res] = await Promise.all([pdfLib<Lib>(), fetch(url)]);
       if (!res.ok) throw new Error('not there');
       const data = new Uint8Array(await res.arrayBuffer());
       if (gone) return;

@@ -64,13 +64,13 @@ async function index(ctx, row) {
  * The skills named on an entry, tied to the person's skills list: a name already there is written as the
  * list has it, and a new one is added to the list (while there is room; past that it stays on the entry).
  */
-export async function linkSkills({ db, sub }, names) {
+export async function linkSkills({ db, sub }, names, { learning = false } = {}) {
   const have = new Map((await all(db, sub, "SKILL#")).map((s) => [s.id, s.name]));
   const now = new Date().toISOString(), out = [];
   for (const name of names) {
     const id = skillId(name);
     if (!have.has(id) && have.size < LIMITS.skills) {
-      await put(db, sub, `SKILL#${id}`, { id, name, wantToLearn: false, createdAt: now, updatedAt: now });
+      await put(db, sub, `SKILL#${id}`, { id, name, wantToLearn: learning, createdAt: now, updatedAt: now });
       have.set(id, name);
     }
     out.push(have.get(id) || name);
@@ -91,6 +91,8 @@ export async function entryWrite(ctx, body, source = "app") {
   if (!create && (typeof body.id !== "string" || !ID.test(body.id))) throw new Refused(GONE, 400);
   const f = entryFields(body, { create });
   if (f.projectId && !(await work(ctx)).projects.some((p) => p.id === f.projectId)) throw new Refused("That project is no longer here.");
+  if (f.projectId) f.companyId = "";   // the project says which company it is
+  else if (f.companyId && !(await work(ctx)).companies.some((c) => c.id === f.companyId)) throw new Refused("That company is no longer here.");
   let row;
   if (create) {
     // New entries per person per day, counted in a row that deletes itself.
@@ -98,7 +100,7 @@ export async function entryWrite(ctx, body, source = "app") {
     if (f.skills?.length) f.skills = await linkSkills(ctx, f.skills);
     const id = newId(now);
     row = { id, date: f.date || now.slice(0, 10), text: f.text, kind: f.kind || "shipped", tags: f.tags || [], links: f.links || [], project: f.project || undefined,
-      projectId: f.projectId || undefined, skills: f.skills || [], gif: f.gif || undefined, private: f.private === true, source, createdAt: now, updatedAt: now,
+      projectId: f.projectId || undefined, companyId: f.companyId || undefined, skills: f.skills || [], gif: f.gif || undefined, private: f.private === true, source, createdAt: now, updatedAt: now,
       embed: f.private === true ? undefined : "todo" };
     await put(db, sub, `ENTRY#${id}`, row, { fresh: true });
     await entriesChanged(ctx, 1);
@@ -106,7 +108,7 @@ export async function entryWrite(ctx, body, source = "app") {
     if (f.date !== undefined) { f.dateFrom = ""; f.dateTo = ""; }   // the person gave a real day: the rough time of a resume goes
     // what the embedding is made from changed: the old one goes, and a new one is made below
     if (f.skills?.length) f.skills = await linkSkills(ctx, f.skills);
-    const stale = ["text", "tags", "project", "projectId", "private"].some((k) => f[k] !== undefined);
+    const stale = ["text", "tags", "project", "projectId", "companyId", "private"].some((k) => f[k] !== undefined);
     row = await patch(db, sub, `ENTRY#${body.id}`, stale ? { ...f, vec: "", embed: "todo" } : f, { mustExist: true });
     if (!row) throw new Refused(GONE, 400);
   }
@@ -148,7 +150,7 @@ export async function find(ctx, f, { assistant = false, projectName } = {}) {
   if (!f.q) return { mode: "words", results: list.map((r) => ({ entry: wire(r), score: 0 })), w };
 
   // the question as a vector, when there is anything to compare it with and today's allowance is not spent
-  const asked = list.some((r) => r.vec) && (await bump(db, sub, "embeds", LIMITS.embedsPerDay)) ? await ctx.deps.embed(f.q) : null;
+  const asked = list.some((r) => r.vec) && (await bump(db, sub, "embeds", LIMITS.embedsPerDay)) ? await ctx.deps.embed(w.hide(f.q)) : null;
   const results = [];
   for (const r of list) {
     const words = wordScore(f.q, [r.text, (r.tags || []).join(" "), r.project, named.get(r.projectId), (r.skills || []).join(" "), r.kind].filter(Boolean).join("\n"));

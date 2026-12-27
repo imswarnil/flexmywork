@@ -1,75 +1,45 @@
-// What to learn next: the skills your saved jobs and dream roles ask for that your log does not show
-// yet, and the ones it does. Both lists come from the plan, which is worked out from the person's
-// own rows; nothing here is guessed. A guest sees the made-up person's.
-import { useRouter } from 'expo-router';
+// Upskill: what you are learning or getting certified in, why, and what we would look at next. Everything
+// comes from your own list, saved jobs, dream roles, goals and log (`data/upskill`).
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { dateLabel } from '@/components/date-field';
-import { SkillIcon } from '@/components/skill-icon';
-import { Button, Card, Label, Notice, Pill, Progress, Row, Screen, Split, T } from '@/components/ui';
-import { Brand, Spacing } from '@/constants/theme';
-import { useMore } from '@/data/more';
-import { useLoad } from '@/data/use-load';
+import { AddUpskill } from '@/components/upskill/add';
+import { UpskillDetail } from '@/components/upskill/detail';
+import { ItemCard } from '@/components/upskill/item-card';
+import { Overview } from '@/components/upskill/overview';
+import { useUpskillList } from '@/components/upskill/use-list';
+import { Button, Label, Notice, Screen, Segmented, useView, useWide } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import type { UpskillItem, UpskillKind } from '@/data/upskill';
 
-const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const TABS = ['Overview', 'In progress', 'Certificates', 'Done'] as const;
 
-export default function Learn() {
-  const router = useRouter();
-  const more = useMore();
-  const { data: plan, loading, error, reload } = useLoad(() => more.plan());
-  const action = <Row><Button quiet iconAfter="arrow-right" onPress={() => router.navigate('/goals')}>Your goals</Button><Button iconAfter="arrow-right" onPress={() => router.navigate('/roadmap')}>Your plan</Button></Row>;
-  const lede = 'The gap between what your log shows and the jobs you want.';
-  if (loading && !plan) return <Screen title="What to learn next" lede={lede}><Notice loading>Reading your log and your saved jobs.</Notice></Screen>;
-  if (!plan) return <Screen title="What to learn next" lede={lede}><Notice error={error ?? 'We could not work it out.'} onRetry={reload} /></Screen>;
-  const max = Math.max(1, ...plan.have.map((s) => s.count));
-  const why = (m: (typeof plan.missing)[number]) => [m.jobs ? `asked for in ${n(m.jobs, 'saved job')}` : '', m.watches ? `in ${n(m.watches, 'dream role')}` : '', m.wantToLearn ? 'you marked it as one to learn' : ''].filter(Boolean).join(', ');
+export default function Upskill() {
+  const [tab, setTab] = useView(TABS), list = useUpskillList(), wide = useWide(1180), narrow = !useWide(560);
+  const [open, setOpen] = useState<string | null>(null), [adding, setAdding] = useState<UpskillKind | null>(null);
+  const { items } = list, one = items.find((i) => i.id === open);
+  const cards = (some: UpskillItem[]) => <View style={wide ? styles.grid : styles.stack}>{some.map((i) => <View key={i.id} style={wide ? styles.cell : undefined}><ItemCard item={i} list={list} onOpen={() => setOpen(i.id)} /></View>)}</View>;
+  const part = (title: string, some: UpskillItem[]) => some.length > 0 && <View style={styles.part}><Label>{title}</Label>{cards(some)}</View>;
+  const certs = items.filter((i) => i.kind === 'certificate'), of = (s: UpskillItem['status'], from = items) => from.filter((i) => i.status === s);
+  const add = (kind: UpskillKind, text: string) => <Button icon="plus" onPress={() => setAdding(kind)}>{text}</Button>;
   return (
-    <Screen title="What to learn next" lede={lede} action={action}>
-      <Split
-        side={<>
-          <Card>
-            <Label>Where you are heading</Label>
-            <T size="lg" bold>{plan.goal.title || 'No goal yet'}</T>
-            <T size="sm" tone="soft">{plan.goal.title ? 'What you want next. The skills here are measured against the jobs you saved for it.' : 'Set the role you want in your profile, or add a goal, and this page aims at it.'}</T>
-            {!plan.goal.title && <Row><Button quiet icon="target" onPress={() => router.navigate('/goals')}>Add a goal</Button></Row>}
-          </Card>
-          <Card>
-            <Label>Worked out from</Label>
-            <T size="sm" tone="soft">{n(plan.basis.entries, 'entry', 'entries')} in your log, {n(plan.basis.jobs, 'saved job')} and {n(plan.basis.watches, 'dream role')}. Nothing is guessed: a skill counts when an entry names it.</T>
-            <Row><Button quiet icon="link" onPress={() => router.navigate({ pathname: '/jobs', params: { view: 'find-by-link' } })}>Save a job</Button><Button quiet icon="star" onPress={() => router.navigate('/dream')}>Dream roles</Button></Row>
-          </Card>
-        </>}>
-        <Card>
-          <Row style={styles.between}><Label>Not in your log yet</Label><T size="xs" tone="soft">{n(plan.missing.length, 'skill')}</T></Row>
-          {plan.missing.length === 0 && <T size="sm" tone="soft">{plan.basis.jobs + plan.basis.watches === 0 ? 'Save a job or add a dream role, and the skills it asks for that your log does not show are listed here.' : 'Nothing is missing: your log shows every skill your saved jobs and dream roles ask for.'}</T>}
-          {plan.missing.map((m) => (
-            <Row key={m.name} style={styles.row}>
-              <SkillIcon name={m.name} icon={m.icon} size={18} />
-              <View style={styles.flex}><T bold>{m.name}</T><T size="xs" tone="soft">{why(m) ? `${why(m)[0].toUpperCase()}${why(m).slice(1)}.` : 'Not seen in your log.'}</T></View>
-              {m.wantToLearn && <Pill dot={Brand.sun}>To learn</Pill>}
-            </Row>
-          ))}
-          {plan.missing.length > 0 && <Row><Button quiet icon="map" onPress={() => router.navigate('/roadmap')}>See the steps in your plan</Button></Row>}
-        </Card>
-        <Card>
-          <Row style={styles.between}><Label>What your log already shows</Label><T size="xs" tone="soft">{n(plan.have.length, 'skill')}</T></Row>
-          {plan.have.length === 0 && <T size="sm" tone="soft">Nothing yet. Name the skills you used when you write an entry, and they are counted here.</T>}
-          {plan.have.slice(0, 12).map((s) => (
-            <View key={s.name} style={styles.have}>
-              <Row style={styles.between}><Row gap={6}><SkillIcon name={s.name} icon={s.icon} size={14} /><T size="sm">{s.name}</T>{s.asked > 0 && <Pill dot={Brand.teal}>Asked for</Pill>}</Row><T size="xs" tone="soft">{n(s.count, 'entry', 'entries')}{s.lastUsed ? `, last ${dateLabel(s.lastUsed)}` : ''}</T></Row>
-              <Progress value={s.count / max} color={Brand.orange} />
-            </View>
-          ))}
-          {plan.have.length > 12 && <T size="xs" tone="soft">and {plan.have.length - 12} more, in Skills.</T>}
-        </Card>
-      </Split>
+    <Screen title="Upskill" lede="What you are learning, why it matters, and what comes next." action={add(tab === 'Certificates' ? 'certificate' : 'skill', tab === 'Certificates' ? 'Add a certificate' : 'Add')}>
+      <Segmented options={TABS} value={tab} onChange={setTab} icons={narrow ? undefined : { Overview: 'home', 'In progress': 'play', Certificates: 'award', Done: 'check-circle' }} />
+      {list.loading ? <Notice loading>Loading your list.</Notice> : list.failed ? <Notice error={list.failed} onRetry={list.reload} />
+        : tab === 'Overview' ? <Overview list={list} onOpen={setOpen} onAdd={() => setAdding('skill')} go={setTab} />
+        : tab === 'In progress' ? (of('doing').length + of('planned').length === 0
+          ? <Notice flexa="idle" title="Nothing here yet" action={add('skill', 'Add one')}>Add a skill or a certificate, or pick one of the suggestions in Overview.</Notice>
+          : <>{part('In progress', of('doing'))}{part('Planned', of('planned'))}</>)
+        : tab === 'Certificates' ? (certs.length === 0
+          ? <Notice flexa="idle" title="No certificates yet" action={add('certificate', 'Add a certificate')}>Keep the exam date, the topics and your practice in one place. When you pass, it goes to your certificates with one press.</Notice>
+          : <>{part('Preparing', of('doing', certs))}{part('Planned', of('planned', certs))}{part('Passed', of('done', certs))}</>)
+        : of('done').length === 0 ? <Notice flexa="idle" title="Nothing finished yet">What you finish is kept here, with what it led to.</Notice> : cards(of('done'))}
+      {one && <UpskillDetail key={one.id} item={one} list={list} onClose={() => setOpen(null)} />}
+      {adding && <AddUpskill list={list} kind={adding} onClose={() => setAdding(null)} onMade={(i) => { setAdding(null); setOpen(i.id); }} />}
     </Screen>
   );
 }
-
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
-  between: { justifyContent: 'space-between', gap: Spacing.three },
-  row: { flexWrap: 'nowrap', gap: Spacing.two + 2, paddingVertical: 4 },
-  have: { gap: 5 },
+  stack: { gap: Spacing.three }, part: { gap: Spacing.two + 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three }, cell: { flexGrow: 1, flexBasis: 420, maxWidth: '49.3%' },
 });

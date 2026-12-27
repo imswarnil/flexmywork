@@ -5,16 +5,18 @@
 // typed by them, or it is one of their own log entries, word for word, with the day it was logged.
 import { track } from '@/lib/analytics';
 
-import { isPhoto, type ColumnPlan, type HeaderStyle, type HeadingStyle, type Pages } from './resume-layout';
+import { detailHref, detailOf, isDetail, safeUrl, tidyDetail, type DetailKind } from './resume-details';
+import { isMark, isPhoto, type ColumnPlan, type HeaderStyle, type HeadingStyle, type Pages, type PhotoShape, type PhotoSide } from './resume-layout';
 import { arranged, themeId, themeOf, type ThemeId } from './resume-templates';
 import type { Kind } from './sample';
 
+export { contactKind, safeUrl } from './resume-details';
 export { THEMES, arranged, inOrder, themeOf, type Theme, type ThemeId } from './resume-templates';
 
 // ---- What we know about the person (from the profile, companies, projects, skills and the log) ----
 
 /** `name` is what the company is called outside the log: the alias when it is confidential. */
-export type SrcCompany = { id: string; name: string; role: string; start: string; end: string; place: string; industry: string; confidential: boolean };
+export type SrcCompany = { id: string; name: string; role: string; start: string; end: string; place: string; industry: string; confidential: boolean; /** Its own site, and that site's small icon as the API read it. Neither is there for a confidential one. */ website?: string; icon?: string };
 /** `role`, the dates, `summary` and `highlights` are there when the person filled them in on the Projects page. Pictures are never read: a resume prints none. */
 export type SrcProject = { id: string; name: string; companyId?: string; about: string; links: string[]; tech: string[]; role?: string; start?: string; end?: string; summary?: string; highlights?: string[] };
 /** A log entry that may be shown to others. Private entries never get this far. */
@@ -35,17 +37,20 @@ export type Source = {
 /** One line, tag, row or tile. `from` is the log entry a line was taken from, and the day of that entry.
  *  `label` is the second piece some shapes have: the name of a group of skills, how well a language is
  *  spoken, what a number counts, the name of a fact or of a link. `level` is 1 to 4, for skills drawn
- *  as bars. `date` is there once the person gave the line a date. */
-export type Bullet = { id: string; text: string; from?: { id: string; date: string }; label?: string; level?: number; date?: string; hidden?: boolean };
-/** A job, a project, a degree, an award, a talk. `start` and `end` are "2026-05", "2026" or free text; an empty `end` with a `start` means now. */
-export type Item = { id: string; title: string; org: string; place: string; start: string; end: string; bullets: Bullet[]; ref?: { kind: 'company' | 'project'; id: string }; tech?: string; link?: string; hidden?: boolean };
+ *  as bars. `date` is there once the person gave the line a date. `logo` is the logo picked for a skill, by
+ *  its file's name: "" is none, and with nothing picked it is found by the skill's name.
+ *  At the top of the page: `as` is what the detail is, `label` the words shown instead of an address,
+ *  `bare` leaves its icon out, `mark` is the icon of the site it leads to. */
+export type Bullet = { id: string; text: string; from?: { id: string; date: string }; label?: string; level?: number; date?: string; hidden?: boolean; logo?: string; as?: DetailKind; bare?: boolean; mark?: string };
+/** A job, a project, a degree, an award, a talk. `start` and `end` are "2026-05", "2026" or free text; an empty `end` with a `start` means now. `mark` is the company's small icon. */
+export type Item = { id: string; title: string; org: string; place: string; start: string; end: string; bullets: Bullet[]; ref?: { kind: 'company' | 'project'; id: string }; tech?: string; link?: string; hidden?: boolean; mark?: string };
 export const SECTION_KINDS = ['summary', 'experience', 'projects', 'side', 'skills', 'education', 'certificates', 'awards', 'publications', 'talks', 'opensource', 'volunteering', 'languages', 'interests', 'links', 'references', 'achievements', 'custom', 'facts', 'quote', 'timeline', 'divider', 'spacer'] as const;
 export type SectionKind = (typeof SECTION_KINDS)[number];
 export type Column = 'main' | 'side';
 export type TitleStyle = 'theme' | 'caps' | 'plain' | 'rule' | 'band' | 'none';
 export type Spacing = 'tight' | 'normal' | 'loose';
-/** What one section does differently from the rest of the page. Anything left out follows the layout. */
-export type SecStyle = { title?: TitleStyle; space?: Spacing; dates?: boolean; compact?: boolean };
+/** What one section does differently from the rest of the page. Anything left out follows the layout. `logos` puts the logo beside each skill, or the icon beside each company. */
+export type SecStyle = { title?: TitleStyle; space?: Spacing; dates?: boolean; compact?: boolean; logos?: boolean };
 /** `text` is for a summary or custom text, `items` for jobs, projects and degrees, `bullets` for lists.
  *  `variant` picks between the shapes a kind can take (skills as tags, groups or bars). `size` is the
  *  height of a spacer, in points. */
@@ -63,7 +68,7 @@ export type Design = {
   dates: DateFormat; bullets: BulletStyle; icons: boolean; monogram: boolean;
   /** Choices on top of the template (resume-layout.ts). One that is missing is as the template has it.
    *  `split` is the width of the side column in percent, `pages` how many the resume should be: 0 is any. */
-  columns?: ColumnPlan; split?: number; top?: HeaderStyle; heads?: HeadingStyle; photo?: boolean; pages?: Pages;
+  columns?: ColumnPlan; split?: number; top?: HeaderStyle; heads?: HeadingStyle; photo?: boolean; photoShape?: PhotoShape; photoSide?: PhotoSide; pages?: Pages;
 };
 /** The job a version was made for. Its words are kept so the match can be seen again. */
 export type ForJob = { id?: string; title: string; company: string; text: string; asks?: string[] };
@@ -154,7 +159,9 @@ const BASE: Design = { theme: 'wove', paper: 'a4', accent: '#14161a', fonts: 'cl
  *  is the way dates are written once they chose one themselves. Its columns, head and headings are its own again. */
 export function designFor(theme: ThemeId, keep?: Design): Design {
   const own = !!keep && keep.dates !== themeOf(keep.theme).set.dates;
-  return { ...BASE, ...themeOf(theme).set, ...(keep && { paper: keep.paper, icons: keep.icons, monogram: keep.monogram, ...(keep.photo !== undefined && { photo: keep.photo }), ...(keep.pages !== undefined && { pages: keep.pages }) }), ...(own && { dates: keep.dates }), theme };
+  const same = keep && Object.fromEntries((['photo', 'photoShape', 'photoSide', 'pages'] as const).flatMap((k) => (keep[k] === undefined ? [] : [[k, keep[k]]])));
+  // A plain template is for programs that read resumes: small pictures do not come along to it.
+  return { ...BASE, ...themeOf(theme).set, ...(keep && { paper: keep.paper, icons: keep.icons && (!themeOf(theme).plain || themeOf(keep.theme).plain), monogram: keep.monogram, ...same }), ...(own && { dates: keep.dates }), theme };
 }
 /** Puts a resume in a template. The words stay as they are, and so does their order unless it is asked for. */
 export function takeTemplate(doc: Doc, theme: ThemeId, order = false) {
@@ -202,26 +209,10 @@ export function traceDay(date: string): string {
 }
 export const isoDay = (daysAgo: number) => { const d = new Date(Date.now() - daysAgo * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-/** What a contact line is, so the right small picture can sit beside it. */
-export function contactKind(text: string): 'mail' | 'phone' | 'link' | 'place' {
-  if (/@/.test(text)) return 'mail';
-  if (/^[+()\d][\d\s()-]{6,}$/.test(text.trim())) return 'phone';
-  if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text.trim())) return 'link';
-  return 'place';
-}
-
 // ---- Text with a little shape: **bold**, *italic* and [words](link). Nothing else is kept. ----
 
 export type Run = { t: string; b?: boolean; i?: boolean; href?: string };
 const MARK = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*\*([^*\n]+)\*\*\*|\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*)\*/g;
-/** A link a resume may carry: a web address or an email address. Anything else answers "". */
-export function safeUrl(url: string): string {
-  const u = url.trim();
-  if (/^(https?:\/\/|mailto:)\S+$/i.test(u)) return u;
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)) return `mailto:${u}`;
-  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(u)) return `https://${u}`;
-  return '';
-}
 export function runs(text: string, base: Omit<Run, 't'> = {}): Run[] {
   const out: Run[] = [];
   let at = 0;
@@ -392,7 +383,14 @@ export function numbersIn(doc: Doc): { number: string; line: string }[] {
 
 // Under the name goes what they do in a few words: their own line when it is short, else the role they hold now.
 const role = (source: Source) => { const own = source.headline.trim(); return own && own.length <= 60 ? own : source.companies.find((c) => !c.end)?.role || source.companies[0]?.role || own; };
-const header = (source: Source): Header => ({ name: source.name, title: role(source), contact: [source.place, ...source.links].filter((t) => t.trim()).map((t) => bullet(t)) });
+/** One detail for the top of the page: what it is, and its address the short way. */
+export const detail = (text: string, as: DetailKind = detailOf(undefined, text)): Bullet => ({ ...bullet(tidyDetail(as, text)), as });
+const header = (source: Source): Header => ({ name: source.name, title: role(source), contact: [...(source.place.trim() ? [detail(source.place, 'place')] : []), ...source.links.filter((t) => t.trim()).map((t) => detail(t))] });
+/** What stands on the page for a detail, and where it leads. */
+export function detailShown(c: Bullet): { kind: DetailKind; text: string; name: string; href: string } {
+  const text = plain(c.text).trim(), kind = detailOf(c.as, text), href = detailHref(kind, text);
+  return { kind, text, name: href && plain(c.label ?? '').trim(), href };
+}
 
 /** An empty resume with the sections its template starts with, ready to be typed into. Only who the person is comes filled in. */
 export function blankDoc(source: Source, theme: ThemeId = 'wove', name = 'Untitled resume', paper: Paper = 'a4'): Doc {
@@ -569,7 +567,7 @@ export function toText(doc: Doc): string {
   const p = (t: string | undefined) => plain(t ?? '').trim();
   if (p(h.name)) out.push(p(h.name).toUpperCase());
   if (p(h.title)) out.push(p(h.title));
-  const contact = h.contact.filter((c) => !c.hidden).map((c) => p(c.text)).filter(Boolean);
+  const contact = h.contact.filter((c) => !c.hidden).map(detailShown).filter((c) => c.text).map((c) => (c.name ? `${c.name}: ${c.text}` : c.text));
   if (contact.length) out.push(contact.join(' | '));
   for (const s of doc.sections) {
     if (s.hidden || isEmpty(s)) continue;
@@ -664,12 +662,15 @@ export function wholeDoc(d: unknown): Doc | null {
   // The looks were redrawn at new sizes. Whatever the person had not changed moves with its look.
   const first = !x.v && typeof old === 'string' && Object.hasOwn(FIRST_SETS, old) ? FIRST_SETS[old] : null;
   if (first) { const [size, line, margin, gap] = first; if (was.size === size) delete was.size; if (was.line === line) delete was.line; if (was.margin === margin) delete was.margin; if (was.gap === gap) delete was.gap; }
+  // Pictures are only ever small ones of a kind we know. Anything else is dropped, the words beside it stay.
+  const marked = <T extends { mark?: string }>(o: T): T => { if (o.mark === undefined || isMark(o.mark)) return o; const { mark: _, ...rest } = o; return rest as T; };
+  const contact = (Array.isArray(x.header.contact) ? x.header.contact : []).map((c) => { const { as, ...rest } = marked(c); return (as === undefined || isDetail(as) ? { ...rest, ...(as && { as }) } : rest) as Bullet; });
   const job = x.job && typeof x.job === 'object' ? { id: x.job.id, title: x.job.title ?? '', company: x.job.company ?? '', text: x.job.text ?? '', asks: Array.isArray(x.job.asks) ? x.job.asks : undefined } : undefined;
   return {
     v: 3, ...(job && { job }),
     id: typeof x.id === 'string' && x.id ? x.id : newId('r'), name: typeof x.name === 'string' ? x.name : 'Resume', updatedAt: Number(x.updatedAt) || Date.now(),
-    header: { name: x.header.name ?? '', title: x.header.title ?? '', contact: Array.isArray(x.header.contact) ? x.header.contact : [], ...(isPhoto(x.header.photo) && { photo: x.header.photo }) },
-    sections: x.sections.filter((s) => s && kinds.has(s.kind)).map((s) => ({ ...s, title: s.title ?? '', text: s.text ?? '', items: (s.items ?? []).map((i) => ({ ...i, bullets: i.bullets ?? [] })), bullets: s.bullets ?? [], column: s.column === 'side' ? 'side' : 'main' })),
+    header: { name: x.header.name ?? '', title: x.header.title ?? '', contact, ...(isPhoto(x.header.photo) && { photo: x.header.photo }) },
+    sections: x.sections.filter((s) => s && kinds.has(s.kind)).map((s) => ({ ...s, title: s.title ?? '', text: s.text ?? '', items: (s.items ?? []).map((i) => ({ ...marked(i), bullets: i.bullets ?? [] })), bullets: s.bullets ?? [], column: s.column === 'side' ? 'side' : 'main' })),
     design: { ...designFor(theme), ...was, theme },
   };
 }

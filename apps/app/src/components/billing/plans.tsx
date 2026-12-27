@@ -18,7 +18,7 @@ const FOR: Record<PlanId, string> = { free: 'The whole work log, for as long as 
 /** What a change means, in the words the person says yes to. */
 const means = (l: Look, now: PlanId) => (l.now
   ? `You pay ${l.amount === undefined || !l.currency ? 'the difference' : money(l.amount, l.currency)} today, with what is left of ${NAME[now]} taken off, and a new ${l.period === 'yearly' ? 'year' : 'month'} starts now.`
-  : `Nothing is paid today. You keep what you have until ${l.at ? day(l.at) : 'the paid time ends'}, and then ${NAME[l.plan]} starts. What you made stays, also when it is more than ${NAME[l.plan]} holds. You only cannot add to it.`);
+  : `Nothing is paid today. You keep what you have until ${l.at ? day(l.at) : 'the paid time ends'}, and then ${NAME[l.plan]} starts. What you made stays, also when it is more than ${NAME[l.plan]} holds. You only cannot add to it. Chats with your log are the exception: the oldest ones over the limit go 30 days later, and the list shows the day.`);
 
 function One({ id, billing: b, period, can, live, running, onChanged }: { id: PlanId; billing: Billing; period: Period; can: boolean; live: boolean; running: boolean; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);

@@ -26,6 +26,7 @@ const NAMES = {
   message: (b) => [b.status === "done" ? "Moved a message to Done" : "Moved a message back to the inbox", "message"],
   "message-reply": (b) => [b.done === true ? "Answered a message and closed it" : "Answered a message", "message"],
   "wall-remove": () => ["Took a guestbook note down", "guestbook"],
+  "project-decide": (b) => [b.do === "approve" ? "Put a project on the board" : b.do === "hide" ? "Took a project off the board" : "Refused a project for the board", "project"],
   person: (b) => [["name", "plan", "tags", "note_owner"].some((k) => b[k] !== undefined) && b.status === undefined ? "Changed what we know about a user" : b.status === "unsubscribed" ? "Unsubscribed a user" : b.status === "active" ? "Subscribed a user again" : "Changed what a user gets", "user"],
   "person-remove": () => ["Deleted a user", "user"],
   "person-email": (b) => (b.test === true ? ["Sent a test email to yourself", "template"] : ["Wrote to one person", "user"]),
@@ -85,7 +86,7 @@ const NAMES = {
   "lead-note": () => ["Added a note to a lead", "lead"],
   "lead-remove": () => ["Deleted a lead", "lead"],
 };
-export const KINDS = [...new Set(["email", "message", "guestbook", "user", "newsletter", "template", "roadmap", "picture", "post", "site", "support", "account", "case", "journey", "lead"])];
+export const KINDS = [...new Set(["email", "message", "guestbook", "user", "newsletter", "template", "roadmap", "picture", "post", "site", "support", "account", "case", "journey", "lead", "project"])];
 
 const last = new Map();
 export const forget = () => last.clear();   // for tests

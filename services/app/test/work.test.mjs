@@ -181,3 +181,23 @@ test("a skill: last used, hands-on, and no level while it is being learned", asy
   for (const lastUsed of ["2999", "1200", "2024-13", "yesterday", 2024, "2024-03-01", `${new Date().getFullYear() + 1}-06`]) assert.equal((await save({ lastUsed })).status, 422, String(lastUsed));
   assert.equal((await save({ handsOn: "yes" })).status, 422);
 });
+
+test("a project as a case study: kind, problem, features, what was learned and an icon, all optional", async () => {
+  for (const k of [...rows.keys()]) if (/PROJECT#|COMPANY#|SKILL#/.test(k)) rows.delete(k);
+  const save = (b) => call("POST", "/api/project", b);
+  const plain = (await save({ name: "Old one" })).project;
+  assert.deepEqual([plain.kind, plain.problem, plain.features, plain.learned, plain.icon, plain.iconImage], ["", "", [], "", "", ""], "one saved before reads the same");
+  const one = (await save({ id: plain.id, kind: "open-source", problem: "Nobody knew\n\n\n\nit was down.", features: ["Checks", " checks ", "", "Alerts"], learned: "Start small.", icon: "globe" })).project;
+  assert.deepEqual([one.kind, one.problem, one.features, one.learned, one.icon], ["open-source", "Nobody knew\n\nit was down.", ["Checks", "Alerts"], "Start small.", "globe"]);
+  for (const bad of [{ kind: "hobby" }, { icon: "<svg>" }, { icon: "data:image/png;base64,AA" }, { features: "x" }, { features: Array.from({ length: LIMITS.projectFeatures + 1 }, (_, n) => `f${n}`) }, { problem: "x".repeat(LIMITS.projectStory + 1) }, { learned: `key ${AWS_KEY}` }, { iconImage: "20200101T000000000Z-000000000000" }, { iconImage: 5 }]) assert.equal((await save({ id: plain.id, ...bad })).status, 422, JSON.stringify(bad).slice(0, 60));
+  assert.equal((await save({ id: plain.id, kind: "", icon: "" })).project.kind, "");
+});
+
+test("an entry can stand under a company alone, and a project says which company it is", async () => {
+  const co = (await call("POST", "/api/company", { name: "Solo Co" })).company, p = (await call("POST", "/api/project", { name: "Thing" })).project;
+  const e = (await call("POST", "/api/entry", { text: "Helped the team", companyId: co.id })).entry;
+  assert.equal(e.companyId, co.id);
+  assert.equal((await call("POST", "/api/entry", { id: e.id, projectId: p.id })).entry.companyId, undefined);
+  assert.equal((await call("POST", "/api/entry", { id: e.id, companyId: "20200101T000000000Z-000000000000" })).status, 422);
+  assert.equal((await call("POST", "/api/entry", { text: "Mine", companyId: co.id }, bob)).status, 422, "Ada's company is not there for Bob");
+});

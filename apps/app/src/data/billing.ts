@@ -55,8 +55,9 @@ const made = (id: Shown, what: string, used: number, bytes = false): Limit => {
 const SAMPLE: Billing = {
   plan: 'free', by: '', state: 'none', period: '', periodEnd: '', until: '', renews: false, canManage: false, next: null, limitsOn: true, creditsOpen: pricing.creditsOpen,
   limits: [
-    made('resumes', 'Resumes you keep', 1), made('imports', 'Resumes read from a file, a month', 0), made('fileMB', 'Space for files', 6 * MB, true), made('dreamRoles', 'Dream roles you follow', 1),
+    made('resumes', 'Resumes you keep', 1), made('imports', 'Resumes read from a file, a month', 0), made('fileMB', 'Space for files', 6 * MB, true), made('dreamRoles', 'Companies you follow for openings', 1),
     made('pagesRead', 'Job and careers pages we read, a month', 4), made('siteQuestions', 'Questions on your website, a month', 2), made('claudeCalls', 'Requests from Claude and other tools, a day', 3), made('credits', 'Credits, a month', 0),
+    made('chats', 'Chats with your log you keep', 3), made('chatMessages', 'Questions in one chat', 2), made('chatDays', 'Days an unused chat is kept', 0),
   ],
 };
 

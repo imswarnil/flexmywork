@@ -25,6 +25,8 @@ export const SITECHAT_TABLE = process.env.SITECHAT_TABLE || "flexmywork-sitechat
 export const PEOPLE_TABLE = process.env.PEOPLE_TABLE || "flexmywork-newsletter";
 /** Plans (plan-gate.mjs): the app may get a person's own PLAN row there and change nothing (the data role says so). */
 export const BILLING_TABLE = process.env.BILLING_TABLE || "flexmywork-billing";
+/** The project board (projectboard.mjs): reached only with the function's own sign-in, never with a person's. */
+export const PROJECTS_TABLE = process.env.PROJECTS_TABLE || "flexmywork-projects";
 const REGION = process.env.AWS_REGION || "ap-south-1";
 const KEEP_MS = 10 * 60 * 1000;   // the sign-in lasts 15 minutes (the shortest AWS gives); we stop using it at 10
 const MAX_KEPT = 200;             // people remembered by one warm function

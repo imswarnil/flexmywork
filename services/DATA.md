@@ -117,6 +117,12 @@ Encrypted, no backups on purpose: a talk that was removed must not live on in on
 `services/app/src/sitechat.mjs`: `USER#` and `DROP#` (the person's side), `LINK#`, `DESK#` and `SEEN#` (the function's own). A talk is kept
 a year after its last message.
 
+**`DESK#<account>` / `DAY#<yyyy-mm-dd>`** (UTC, kept 13 months): the counts of one page's day. `views` (visits), `people` (different visitors that day), `asks`, `none` (questions without an
+answer), `talks`, and names with a count: `from#`, `device#`, `saw#`, `open#`, `step#`, `topic#`, `asker#`, `writer#` from the lists in `services/app/src/sitestats.mjs`, `project#` and `about#` with ids of that
+person's own published projects, `skill#` with names from their own page. About nobody: no visitor, address, link or word is on it. `says`, `kept` and `marks` are for the limits.
+**`SEEN#<hash>` / `<day>`** (two days): how much one visitor did today, for the limits and for counting them once. The hash holds the day and the page.
+`as` on a talk is who the writer said they are (`recruiter`, `manager`, `other`), if they did.
+
 ## 8. What a person lets in: `flexmywork-app`, in their own rows, `expiresAt` as time to live
 Connected tools, API keys and their own apps (`services/app/src/grants.mjs`, `docs/connector.md`). All under `USER#<account>`, reached only with that person's narrowed
 sign-in. Secrets are kept only as SHA-256 hashes. No tool, and not the console, can read these rows.
@@ -126,3 +132,27 @@ of this refresh token and the last one), `beforeAt`, `until`, `createdAt`, `last
 **`CODE#<id>`**: the one-time code, 90 seconds. The connection made from it has the same id. **`KEY#<id>`**: an API key: `name`, `write`, `h`, `end`, `until`, `lastUsedAt`.
 **`DEVAPP#<id>`**: an app the person made: `clientId`, `name`, `redirectUris`, `h`, `end`.
 A client that registers itself has no row anywhere. The day's counts are on `COUNT#<day>` (`consents`, `keys`, `devApps`, `tokens`, `clientDocs`).
+
+## 9. Chats with the log: `flexmywork-app`, in the person's own rows, `expiresAt` as time to live
+Made in `services/app/src/chats.mjs`. The one thing here that a limit may delete (`docs/payments.md`). A row past its `expiresAt` is treated as gone, though DynamoDB may
+take a few days to remove it.
+
+**`CHAT#<id>`**: `title`, `count` (questions), `over` (more than the plan keeps, so it has a date), `days` (the plan's days when it was last settled), `expiresAt`, `rowsUntil` (the
+date its messages were given), `rev`, `createdAt`, `updatedAt` (the last question: only asking counts as use).
+**`CHATMSG#<chat>#<id>`**: one question and its answer: `q`, `at`, `filter`, `text` (the counted line), `mode`, `total`, `sources` (ids of entries, never a copy of them), `expiresAt`
+a little after the chat's. Without its chat a message cannot be read. No tool and not the console can read either row.
+
+## 10. The project board: `flexmywork-projects`, keys `pk` and `sk`, `expiresAt` as time to live
+Encrypted, with point-in-time recovery and delete protection. Who may write what is in `SECURITY.md`, "The project board".
+
+| Key | What | Written by |
+|---|---|---|
+| `CHECK` / `<card>` | what a person sent in: `owner`, `state` (`waiting`, `live`, `refused`, `hidden`), `next` (the card that waits), `shown`, `reason`, `sentAt`, `decidedAt` | app, admin |
+| `LIVE` / `<card>` | the card as approved: `name`, `line`, `link`, `icon`, `tech`, `handle`, `owner`, `liveAt` | admin (the app may only delete) |
+| `WEEK#<monday>` / `<boost>` | one confirmed boost: `project`, `cents` (US cents that count now), `at`, `env`. 400 days | billing |
+| `COUNT#<card>` / `<yyyy-mm-dd>` | `board`, `app`, `click`, `maker`: numbers about nobody. 13 months | app |
+| `MARK#<hash>` / `<yyyy-mm-dd>` | which cards one visitor was counted for that day. Two days | app |
+
+A person's own copy is `flexmywork-app`, `USER#<account>` / `LISTING#<project>` (card id, the fields, `showPage`, `sentAt`, `off`): it is in the export and goes with the account, and `CHECK`, `LIVE` and
+`COUNT#` go with it. In `flexmywork-billing`: `USER#<account>` / `BOOST#<id>` (what was asked, what was paid, `counted`, `state`, `week`, `refunds`, `disputes`, the receipt's address; 400 days,
+60 when never paid) and `BOOSTING` (the open checkout). A boost never touches the PLAN row.

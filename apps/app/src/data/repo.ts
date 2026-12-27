@@ -11,7 +11,7 @@ export type Education = { school: string; degree: string; start: string; end: st
 /** `avatar` is the id of the person's picture (a file), `avatarUrl` a five-minute address for it. */
 export type Profile = { name: string; headline: string; place?: string; about?: string; targetRole?: string; links?: string[]; education?: Education[]; languages?: string[]; certificates?: string[]; avatar?: string; avatarUrl?: string };
 /** What a person gives to make an entry. The rest (id, day, time) is filled in for them. */
-export type EntryDraft = { text: string; kind: Kind; tags: string[]; link?: string; project?: string; projectId?: string; sensitive?: boolean; skills?: string[]; gif?: string; /** The day it belongs to (2027-01-01). Left out: today. */ date?: string };
+export type EntryDraft = { text: string; kind: Kind; tags: string[]; link?: string; links?: string[]; project?: string; projectId?: string; /** For work under no project. */ companyId?: string; sensitive?: boolean; skills?: string[]; gif?: string; /** The day it belongs to (2027-01-01). Left out: today. */ date?: string };
 
 export type EntryPage = { entries: Entry[]; next?: string };
 
@@ -35,6 +35,16 @@ export function daysAgoOf(date: string) {
   return Math.max(0, Math.round((today.getTime() - day.getTime()) / 86400000));
 }
 
+/** An entry with a change made to it, as it will look once it is saved. */
+export function applied(e: Entry, { date, ...change }: Partial<EntryDraft>): Entry {
+  const next: Entry = { ...e, ...change };
+  if (change.links) next.link = change.links[0];
+  if (change.projectId) next.companyId = undefined;   // the project says which company it is
+  if (date) { next.daysAgo = daysAgoOf(date); next.span = undefined; }
+  for (const k of ['project', 'projectId', 'companyId', 'gif', 'link'] as const) if (!next[k]) delete next[k];   // "" takes it off
+  return next;
+}
+
 function makeSampleRepo(): Repository {
   let profile: Profile = { name: PERSON.name, headline: PROFILE.headline, place: PROFILE.place, about: '', targetRole: PERSON.goal, links: PROFILE.links, education: [{ school: 'Westfield Institute of Technology', degree: 'Bachelor of Engineering, Computer Science', start: '2012', end: '2016' }] };
   let entries = ENTRIES;
@@ -56,7 +66,7 @@ function makeSampleRepo(): Repository {
       return entry;
     },
     updateEntry: async (id, change) => {
-      const next = { ...find(id), ...change };
+      const next = applied(find(id), change);
       entries = entries.map((e) => (e.id === id ? next : e));
       return next;
     },
@@ -73,7 +83,7 @@ type Answer = { entry: WireEntry };
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export function fromWire(w: WireEntry): Entry {
   return {
-    id: w.id, text: w.text, kind: w.kind ?? 'shipped', tags: w.tags ?? [], link: w.links?.[0], project: w.project, sensitive: w.private,
+    id: w.id, text: w.text, kind: w.kind ?? 'shipped', tags: w.tags ?? [], link: w.links?.[0], links: w.links, project: w.project, sensitive: w.private,
     projectId: w.projectId || undefined, skills: w.skills ?? [], gif: w.gif || undefined,
     companyId: w.companyId || undefined, span: w.dateFrom ? { from: w.dateFrom, to: w.dateTo ?? '' } : undefined,
     daysAgo: daysAgoOf(w.date),
@@ -81,7 +91,7 @@ export function fromWire(w: WireEntry): Entry {
   };
 }
 // A field left out is left alone by the API. An empty project takes the project off.
-const toWire = (d: Partial<EntryDraft>) => ({ text: d.text, kind: d.kind, tags: d.tags, links: d.link === undefined ? undefined : [d.link], project: d.project, projectId: d.projectId, skills: d.skills, gif: d.gif, private: d.sensitive });
+const toWire = (d: Partial<EntryDraft>) => ({ text: d.text, kind: d.kind, tags: d.tags, links: d.links ?? (d.link === undefined ? undefined : [d.link]), companyId: d.companyId, project: d.project, projectId: d.projectId, skills: d.skills, gif: d.gif, private: d.sensitive });
 
 const whole = (me: Partial<Profile>): Profile => ({ name: me.name ?? '', headline: me.headline ?? '', place: me.place ?? '', about: me.about ?? '', targetRole: me.targetRole ?? '', links: me.links ?? [], education: me.education ?? [], languages: me.languages ?? [], certificates: me.certificates ?? [], avatar: me.avatar ?? '', avatarUrl: me.avatarUrl ?? '' });
 
@@ -96,7 +106,7 @@ const apiRepo: Repository = {
     return { entries: (page.entries ?? []).map(fromWire), next: page.next ?? undefined };
   },
   addEntry: async (draft) => fromWire((await api.post<Answer>('/entry', { ...toWire(draft), date: draft.date ?? localDay() })).entry),
-  updateEntry: async (id, change) => fromWire((await api.post<Answer>('/entry', { id, ...toWire(change) })).entry),
+  updateEntry: async (id, change) => fromWire((await api.post<Answer>('/entry', { id, ...toWire(change), date: change.date })).entry),
   removeEntry: async (id) => { await api.post('/entry-remove', { id }); },
 };
 

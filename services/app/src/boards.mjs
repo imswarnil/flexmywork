@@ -5,6 +5,7 @@
 // written below and only the company's short name comes from outside, letter by letter: a page can never choose where we go.
 import { decodeEntities } from "./html.mjs";
 import { shown, str } from "./careers.mjs";
+import { LIMITS } from "./limits.mjs";
 
 const NAME = "[a-z0-9][a-z0-9_-]{0,60}";
 const get = (list) => (Array.isArray(list) ? list.filter((j) => j && typeof j === "object").slice(0, 2000) : []);
@@ -12,17 +13,18 @@ const SYSTEMS = {
   greenhouse: {
     links: [`(?:job-boards|boards)(?:\\.eu)?\\.greenhouse\\.io/embed/job_board(?:/js)?\\?(?:[a-z_]+=[^&"']*&(?:amp;)?)*for=(${NAME})`, `(?:job-boards|boards)(?:\\.eu)?\\.greenhouse\\.io/(?!embed\\b)(${NAME})`, `boards-api\\.greenhouse\\.io/v1/boards/(${NAME})`],
     list: (n) => `https://boards-api.greenhouse.io/v1/boards/${n}/jobs`,
-    read: (d, n) => get(d.jobs).map((j) => ({ title: j.title, url: j.absolute_url, own: `https://job-boards.greenhouse.io/${n}/jobs/${Number(j.id) || ""}`, place: j.location?.name })),
+    full: (n) => `https://boards-api.greenhouse.io/v1/boards/${n}/jobs?content=true`,   // with the text of each job: a large company's is too large, then the plain list is read
+    read: (d, n) => get(d.jobs).map((j) => ({ title: j.title, url: j.absolute_url, own: `https://job-boards.greenhouse.io/${n}/jobs/${Number(j.id) || ""}`, place: j.location?.name, text: j.content })),
   },
   lever: {
     links: [`jobs\\.lever\\.co/(${NAME})`, `api\\.lever\\.co/v0/postings/(${NAME})`],
     list: (n) => `https://api.lever.co/v0/postings/${n}?mode=json&limit=200`,
-    read: (d) => get(d).map((j) => ({ title: j.text, url: j.hostedUrl, place: j.categories?.location })),
+    read: (d) => get(d).map((j) => ({ title: j.text, url: j.hostedUrl, place: j.categories?.location, text: `${j.descriptionPlain || ""}\n${get(j.lists).map((l) => l.content).join("\n")}` })),
   },
   ashby: {
     links: [`jobs\\.ashbyhq\\.com/(${NAME})`, `api\\.ashbyhq\\.com/posting-api/job-board/(${NAME})`],
     list: (n) => `https://api.ashbyhq.com/posting-api/job-board/${n}`,
-    read: (d) => get(d.jobs).filter((j) => j?.isListed !== false).map((j) => ({ title: j.title, url: j.jobUrl, place: j.location })),
+    read: (d) => get(d.jobs).filter((j) => j?.isListed !== false).map((j) => ({ title: j.title, url: j.jobUrl, place: j.location, text: j.descriptionPlain })),
   },
   smartrecruiters: {
     links: [`(?:careers|jobs)\\.smartrecruiters\\.com/(?!oneclick-ui\\b|sr-jobs\\b)(${NAME})`, `api\\.smartrecruiters\\.com/v1/companies/(${NAME})`],
@@ -41,11 +43,12 @@ const SYSTEMS = {
   },
 };
 
+const where = (system, name) => ({ system, name, list: SYSTEMS[system].list(name), ...(SYSTEMS[system].full ? { full: SYSTEMS[system].full(name) } : {}) });
 /** Where the list is, for a link to a hiring system: { system, name, list }, or null. */
 export function boardOf(url) {
   for (const [system, s] of Object.entries(SYSTEMS)) for (const link of s.links) {
     const name = new RegExp(`^${system === "recruitee" ? "https:" : "https://"}${link}(?=[/?#&]|$)`, "i").exec(url)?.[1];
-    if (name) return { system, name, list: s.list(name) };
+    if (name) return where(system, name);
   }
   return null;
 }
@@ -58,10 +61,11 @@ export function boardIn(html) {
   const [best] = [...seen].sort((a, b) => b[1] - a[1]);
   if (!best) return null;
   const [system, name] = best[0].split(" ");
-  return { system, name, list: SYSTEMS[system].list(name) };
+  return where(system, name);
 }
 
-/** The openings in such a list: [{ title, url, place }], each title once. A link is shown under the same rule as any other. */
+const plain = (v) => (typeof v === "string" ? decodeEntities(v.slice(0, 40000)).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, LIMITS.openingText) : "");
+/** The openings in such a list: [{ title, url, place, text }], each title once. A link is shown under the same rule as any other. `text` is only looked at, never kept. */
 export function boardOpenings(board, text, pageUrl) {
   let data;
   try { data = JSON.parse(text); } catch { return []; }
@@ -70,7 +74,7 @@ export function boardOpenings(board, text, pageUrl) {
     const title = str(j.title).slice(0, 160);
     if (title.length < 3) continue;
     const place = str(j.place).slice(0, 80), url = (typeof j.url === "string" && shown(j.url, page)) || (j.own ? shown(j.own, page) : ""), have = out.get(title.toLowerCase());
-    if (!have) out.set(title.toLowerCase(), { title, url, place });
+    if (!have) out.set(title.toLowerCase(), { title, url, place, ...(j.text ? { text: plain(j.text) } : {}) });
     else if (place && have.place && !have.place.split(" · ").includes(place) && have.place.length < 60) have.place = `${have.place} · ${place}`.slice(0, 80);
     if (out.size >= 1500) break;
   }

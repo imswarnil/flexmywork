@@ -10,7 +10,7 @@ import { emptySite, picked, type PublicPage, type PublicProject, type Site } fro
 export const sampleSite = (): Site => {
   const base = emptySite();
   return {
-    ...base, handle: HANDLE,
+    ...base, handle: HANDLE, published: true, publishedAt: new Date(Date.now() - 41 * 86400000).toISOString(),
     sections: {
       ...base.sections, log: { show: true, items: WEBSITE_LOG }, education: { show: true }, open: { show: true, looking: 'A staff engineer role on a platform team, remote in Europe or in Lisbon.' },
       projects: { show: true, items: ['p-tracking-api', 'p-postgres-16-migration', 'p-dispatch-console', 'p-booking-service', 'p-design-system', 'p-billing-rewrite', 'p-pagewatch', 'p-queue-notes'] },
@@ -44,7 +44,8 @@ export function buildSample(site: Site, parts: Parts, media: ReadonlyMap<string,
     const images = p.images.flatMap((i) => { const at = src(i.fileId); return at ? [{ src: at, caption: noMail(i.caption), alt: noMail(s.pictures.alts?.[i.fileId]) || undefined }] : []; });
     return {
       ...base, slug: slugOf(p.name), role: noMail(p.role), summary: noMail(p.summary), highlights: p.highlights.map((h) => noMail(h)), outcome: noMail(p.outcome), start: p.start, end: p.end, status: p.status || undefined,
-      teamSize: p.teamSize ?? undefined, linkNames: links.some((l) => l.label) ? links.map((l) => l.label) : undefined, cover: src(p.cover) ?? images[0]?.src, images: images.length > 1 ? images : undefined,
+      teamSize: p.teamSize ?? undefined,
+      ...(s.cases.story ? { problem: noMail(p.problem), features: p.features.map((f) => noMail(f)), learned: noMail(p.learned) } : {}), linkNames: links.some((l) => l.label) ? links.map((l) => l.label) : undefined, cover: src(p.cover) ?? images[0]?.src, images: images.length > 1 ? images : undefined,
     };
   };
   const named = (id?: string) => { const p = parts.projects.find((x) => x.id === id); return p ? project(p).name : undefined; };

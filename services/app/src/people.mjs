@@ -14,10 +14,14 @@ import { talksAll, talksForget } from "./sitechat.mjs";
 import { fileWire, readyFile, urlOf, dropFile, filesForget } from "./files.mjs";
 import { resumesAll } from "./rdocs.mjs";
 import { goalWire } from "./goals.mjs";
+import { chatsAll } from "./chats.mjs";
+import { upskillWire } from "./upskill.mjs";
+import { strengthWire, ignoredOf } from "./skills.mjs";
 import { settingsExport } from "./mcp/settings.mjs";
 import { letIn, shutAll } from "./grants.mjs";
 import { room, usedThisMonth, countMonth, nothingCharging } from "./plan-gate.mjs";
 import { personForget, profileChanged } from "./person.mjs";
+import { listingsAll, listingsForget } from "./listings.mjs";
 
 export { profileWire, companyWire, projectWire, skillWire, jobWire, skillId };
 
@@ -127,20 +131,24 @@ export async function exportAll(ctx, { before } = {}) {
     const [profile, companies, projects, skills, jobs, resume, folders, docs, site, watches, plan, prep, files, goals, claude] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"),
       all(db, sub, "SKILL#"), all(db, sub, "JOB#"), get(db, sub, "RESUME"), all(db, sub, "FOLDER#"), all(db, sub, "DOC#"), get(db, sub, "SITE"), all(db, sub, "WATCH#"), get(db, sub, "PLAN"), all(db, sub, "PREP#"),
       all(db, sub, "FILE#"), all(db, sub, "GOAL#"), get(db, sub, "CLAUDE")]);
+    const [learning, strengths, ignored] = await Promise.all([all(db, sub, "LEARN#"), all(db, sub, "STRENGTH#"), get(db, sub, "SKILLIGNORE")]);
     // the support chat is in its own table, which may not be there yet: the copy is still given without it
     const support = await supportAll({ db, sub }).catch((err) => { console.error("export error", err?.name || "error"); return []; });
     const talks = await talksAll(ctx).catch((err) => { console.error("export error", err?.name || "error"); return []; });
-    rest = { exportedAt: new Date().toISOString(), profile: profileWire(profile), companies: companies.map(companyWire), projects: projects.map(projectWire), skills: skills.map(skillWire),
+    rest = { exportedAt: new Date().toISOString(), profile: profileWire(profile), companies: companies.map((c) => ({ ...companyWire(c), icon: undefined })), projects: projects.map(projectWire), skills: skills.map(skillWire),   // a company's icon is a picture of its site, not something they wrote
       jobs: jobs.map((j) => jobWire(j, true)), resume: resume ? { name: resume.name || "", text: resume.text, savedAt: resume.savedAt } : null,
       folders: folders.map(folderWire), docs: docs.map(docWire), site: siteWire(site), watches: watches.map(watchWire), planDone: plan?.done || {},
       prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support, talks,
       files: files.map(fileWire),   // what each file is, never its bytes
-      goals: goals.map(goalWire), claude: settingsExport(claude),
+      listings: await listingsAll(ctx), goals: goals.map(goalWire), upskill: learning.map(upskillWire), strengths: strengths.map(strengthWire), skillsIgnored: ignoredOf(ignored), claude: settingsExport(claude),
       access: await letIn({ db, sub }) };   // connected tools, API keys and own apps: what they are, never a secret or its hash
     room -= bytes(rest);
     // resume documents, whole while they fit in half of one answer; one that does not fit has `doc: null` and is read on its own
     rest.resumes = await resumesAll(ctx, Math.min(room, LIMITS.exportChars / 2));
     room -= bytes(rest.resumes);
+    // chats with the log, the same way: one there is no room for has `messages: null`
+    rest.chats = await chatsAll({ db, sub }, Math.min(room, LIMITS.exportChars / 4));
+    room -= bytes(rest.chats);
   }
   // entries a page at a time, until the answer is as large as one answer may be
   const entries = [];
@@ -174,6 +182,8 @@ export async function accountRemove(ctx, body) {
     console.error("remove error", err?.name || "error");
     if (!["ResourceNotFoundException", "AccessDeniedException"].includes(err?.name)) return { done: false, next: "again" };
   }
+  // Their cards on the project board, while the rows that name them are still here.
+  if (!(await listingsForget(ctx, until))) return { done: false, next: "again" };
   // The support chat too. If its table cannot be reached, the rest is still removed and the call is to be made again.
   let cleared = true;
   try { cleared = await supportForget({ db, sub }, until); }

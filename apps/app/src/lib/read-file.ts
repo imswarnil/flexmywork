@@ -12,6 +12,7 @@
 import { Platform } from 'react-native';
 
 import { pagesText, type Piece } from './pdf-lines';
+import { pdfLib } from './pdf-lib';
 
 export const canReadFiles = Platform.OS === 'web';
 export const FILE_TYPES = '.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain';
@@ -35,20 +36,11 @@ export function pickFile(): Promise<File | null> {
 const tidy = (text: string) => text.replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
 type PdfLib = {
-  GlobalWorkerOptions: { workerSrc: string };
   getDocument: (src: { data: Uint8Array }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: Piece[] }> }> }>; destroy?: () => Promise<void> };
 };
-let pdfLib: Promise<PdfLib> | null = null;
-function loadPdfLib(): Promise<PdfLib> {
-  // A plain browser import of a file we serve ourselves. Written this way so the app's bundler leaves it alone.
-  const load = new Function('url', 'return import(url)') as (url: string) => Promise<PdfLib>;
-  pdfLib ??= load('/vendor/pdfjs/pdf.min.js').then((lib) => { lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js'; return lib; });
-  pdfLib.catch(() => { pdfLib = null; });
-  return pdfLib;
-}
 
 async function pdfText(data: Uint8Array) {
-  const lib = await loadPdfLib();
+  const lib = await pdfLib<PdfLib>();
   const task = lib.getDocument({ data });
   const doc = await task.promise;
   const pages: Piece[][] = [];

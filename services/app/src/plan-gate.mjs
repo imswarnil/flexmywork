@@ -12,6 +12,8 @@ import { CREDITS_OPEN, NAME, ORDER, PLANS, WORDS, limitsOn, planOf } from "./pla
 import { get, all, count, today } from "./store.mjs";
 import { asksThisMonth, chatOn } from "./sitechat.mjs";
 import { publicRow, refresh } from "./site.mjs";
+import { chatsUsed } from "./chats.mjs";
+import { LIMITS } from "./limits.mjs";
 
 const KEEP_MS = 60 * 1000, MAX_KEPT = 1000;
 const kept = new Map();   // sub -> { row, at }
@@ -43,13 +45,14 @@ export const forgetPlans = () => kept.clear();
 const SOME = { resumes: "You can still open, change and export every resume you have.", fileBytes: "Everything you have stored stays, and you can open and download it.",
   dreamRoles: "The ones you follow stay, and you can still check them.", imports: "The one you imported stays. You can also type or paste into a resume, or try again next month.",
   claudeCalls: "It starts again tomorrow, and nothing in your log changes.", siteQuestions: "Your page stays up.",
-  pagesRead: "It starts again next month. You can still paste the text of a job yourself." };
+  pagesRead: "It starts again next month. You can still paste the text of a job yourself.", chatMessages: "Start a new chat to go on. This one stays, and you can still read it." };
 const MONTHLY = ["imports", "pagesRead", "siteQuestions", "claudeCalls"];   // these come back by themselves
+const NOTHING_TO_REMOVE = [...MONTHLY, "chatMessages"];
 /** The answer when a limit is met: 422, `code: "plan"`, the limit, and what the larger plans give. */
 export function needsMore(what, plan) {
   const w = WORDS[what], max = PLANS[plan][what], more = ORDER.slice(ORDER.indexOf(plan) + 1).filter((p) => PLANS[p][what] > max);
   const has = (p) => `${NAME[p]} has ${w.has(PLANS[p][what])}`, code = { code: "plan", limit: what, plan, max, more: Object.fromEntries(more.map((p) => [p, PLANS[p][what]])) };
-  if (!more.length) return new Refused(`You have reached what ${NAME[plan]} holds: ${w.has(max)}. ${MONTHLY.includes(what) ? "" : "Remove something first. "}${SOME[what]}`, 422, code);
+  if (!more.length) return new Refused(`You have reached what ${NAME[plan]} holds: ${w.has(max)}. ${NOTHING_TO_REMOVE.includes(what) ? "" : "Remove something first. "}${SOME[what]}`, 422, code);
   return new Refused(`${plan === "free" ? `The free plan has ${w.has(max)}` : has(plan)}. ${more.map(has).join(", and ")}. ${SOME[what]}`, 422, code);
 }
 
@@ -72,6 +75,22 @@ export const mayRead = async (ctx) => room(ctx, "pagesRead", limitsOn() ? await 
 export const didRead = (ctx) => countMonth(ctx, "pagesRead");
 /** A person's own limit for one thing, or `otherwise` while limits are off. */
 export const limitFor = async (ctx, what, otherwise) => (limitsOn() ? PLANS[(await planFor(ctx)).plan][what] : otherwise);
+
+/**
+ * What saved chats may hold today (chats.mjs), asked anew each time. `sure` is false when the plan could not be read:
+ * then nothing may be given a date or let go, because somebody who pays could look like somebody who does not.
+ */
+export async function chatLimits(ctx) {
+  if (!limitsOn()) return { plan: "", sure: true, chats: LIMITS.chats, messages: LIMITS.chatMessages, days: LIMITS.chatDays };
+  let plan, sure = true;
+  try { ({ plan } = planOf(await rowOf(ctx, { fresh: true, must: true }))); }
+  catch (err) {
+    sure = err?.name === "ResourceNotFoundException";   // payments were never set up, so everybody is on the free plan
+    ({ plan } = await planFor(ctx));
+  }
+  const p = PLANS[plan];
+  return { plan, sure, chats: p.chats, messages: p.chatMessages, days: p.chatDays };
+}
 
 // ---- Things counted by the month, in a row that deletes itself ----
 const monthKey = () => `COUNT#${today().slice(0, 7)}`;
@@ -97,8 +116,8 @@ async function onTheirPage(ctx, plan) {
 /** `GET billing`: the plan, whether limits are on, and what is used of each. The counts are the person's own rows. */
 export async function billingRead(ctx) {
   const { db, sub } = ctx;
-  const [plan, resumes, files, dreamRoles, month, day] = await Promise.all([planFor(ctx, { fresh: true }), count(db, sub, "RDOC#"), all(db, sub, "FILE#"), count(db, sub, "WATCH#"), get(db, sub, monthKey()), get(db, sub, `COUNT#${today()}`)]);
-  const used = { resumes, imports: month?.imports || 0, pagesRead: month?.pagesRead || 0, credits: month?.credits || 0, fileBytes: files.reduce((n, f) => n + (f.size || 0), 0), dreamRoles, siteQuestions: await onTheirPage(ctx, plan.plan), claudeCalls: day?.claude || 0 };
+  const [chats, plan, resumes, files, dreamRoles, month, day] = await Promise.all([chatsUsed(ctx), planFor(ctx, { fresh: true }), count(db, sub, "RDOC#"), all(db, sub, "FILE#"), count(db, sub, "WATCH#"), get(db, sub, monthKey()), get(db, sub, `COUNT#${today()}`)]);
+  const used = { resumes, imports: month?.imports || 0, pagesRead: month?.pagesRead || 0, credits: month?.credits || 0, fileBytes: files.reduce((n, f) => n + (f.size || 0), 0), dreamRoles, siteQuestions: await onTheirPage(ctx, plan.plan), claudeCalls: day?.claude || 0, ...chats, chatDays: 0 };   // chatDays is a length, not something used up
   const { charging: _charging, ...shown } = plan;
   return { ...shown, limitsOn: limitsOn(), creditsOpen: CREDITS_OPEN,
     limits: Object.keys(PLANS.free).map((id) => ({ id, what: WORDS[id].what, bytes: id === "fileBytes", used: used[id], max: PLANS[plan.plan][id], free: PLANS.free[id], plus: PLANS.plus[id], pro: PLANS.pro[id] })) };

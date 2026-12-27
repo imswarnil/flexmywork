@@ -8,7 +8,7 @@ import { ago } from '@/components/shell';
 import { Button, Card, Done, Field, Label, Outside, Pill, Row, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { lineOf } from '@/data/use-load';
-import { useWebsiteChat, type Talk, type TalkState } from '@/data/website-chat';
+import { useWebsiteChat, WHO_NAME, type Talk, type TalkState } from '@/data/website-chat';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
@@ -55,6 +55,7 @@ export function TalkView({ talk, onTalk, onGone, onBack, mail, live }: { talk: T
         <View style={styles.flex}>
           <T size="lg" bold accessibilityRole="header">{talk.name}</T>
           <T size="sm" tone="soft" selectable>{[talk.company, talk.email].filter(Boolean).join(' · ')}</T>
+          {!!talk.as && <T size="sm" tone="soft">Says they are: {WHO_NAME[talk.as].toLowerCase()}</T>}
         </View>
         {talk.state !== 'open' && <Pill>{STATE_NAME[talk.state]}</Pill>}
       </Row>

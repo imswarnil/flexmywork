@@ -1,6 +1,7 @@
 // A small stand-in for the tables, the mailbox, the pictures and the sign-in service. The expressions are really
 // evaluated, and it is strict where DynamoDB is: reserved words, unused names, empty sets and empty keys throw.
 import { mock } from "node:test";
+import { readFileSync } from "node:fs";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
@@ -10,8 +11,8 @@ import { CloudWatchClient } from "@aws-sdk/client-cloudwatch";
 import { CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider";
 import { ISSUER, APP_CLIENT, ADMIN_CLIENT } from "../../api/src/token.mjs";
 
-export const LIST = "flexmywork-newsletter", CONTACT = "flexmywork-contact", SUPPORT = "flexmywork-support", SIGNALS = "flexmywork-signals", BILLING = "flexmywork-billing";
-const KEYS = { [LIST]: ["email"], [CONTACT]: ["id"], [SUPPORT]: ["pk", "sk"], [SIGNALS]: ["pk", "sk"], [BILLING]: ["pk", "sk"] };
+export const LIST = "flexmywork-newsletter", CONTACT = "flexmywork-contact", SUPPORT = "flexmywork-support", SIGNALS = "flexmywork-signals", BILLING = "flexmywork-billing", PROJECTS = "flexmywork-projects";
+const KEYS = { [LIST]: ["email"], [CONTACT]: ["id"], [SUPPORT]: ["pk", "sk"], [SIGNALS]: ["pk", "sk"], [BILLING]: ["pk", "sk"], [PROJECTS]: ["pk", "sk"] };
 // the words from DynamoDB's list of reserved ones that our field names could meet
 const RESERVED = new Set(`action add all and any array as asc between by case class column comment condition connection copy count counter create current cursor data database date day days default delete desc describe domain drop
   duration each else end error exists explain false file files filter first flag float for format from function general get global go grant group grouping hash having hidden host hour hours id_ identity if in include index inner
@@ -23,7 +24,7 @@ const RESERVED = new Set(`action add all and any array as asc between by case cl
 const invalid = (m) => Object.assign(new Error(m), { name: "ValidationException" });
 const failed = () => Object.assign(new Error("condition"), { name: "ConditionalCheckFailedException" });
 
-export const tables = { [LIST]: new Map(), [CONTACT]: new Map(), [SUPPORT]: new Map(), [SIGNALS]: new Map(), [BILLING]: new Map() };
+export const tables = { [LIST]: new Map(), [CONTACT]: new Map(), [SUPPORT]: new Map(), [SIGNALS]: new Map(), [BILLING]: new Map(), [PROJECTS]: new Map() };
 export const calls = [], mails = [], files = new Map(), pool = new Map();
 export const quota = { Max24HourSend: 50000, SentLast24Hours: 0, MaxSendRate: 14 };
 export const hooks = { before: null, mail: null, accounts: null };   // a test can step in: just before a write, on a send, on the sign-in service
@@ -33,6 +34,13 @@ export const get = (table, ...key) => tables[table].get(key.join("|"));
 export const list = (key) => get(LIST, key);
 export function reset() { for (const t of Object.values(tables)) t.clear(); calls.length = 0; mails.length = 0; files.clear(); pool.clear(); Object.assign(hooks, { before: null, mail: null, accounts: null, missing: null }); Object.assign(quota, { Max24HourSend: 50000, SentLast24Hours: 0 }); }
 
+/** The project board keeps to the real policy file: a call AWS would refuse is refused here. */
+const boardRules = JSON.parse(readFileSync(new URL("../../../infra/admin-api-role-policy.json", import.meta.url), "utf8")).Statement.filter((s) => String(s.Resource).endsWith(`table/${PROJECTS}`));
+function mayBoard(name, i) {
+  const pk = i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues[":pk"], word = `dynamodb:${name === "Query" ? name : `${name}Item`}`;
+  const like = (p) => (p.endsWith("*") ? pk.startsWith(p.slice(0, -1)) : pk === p);
+  if (!boardRules.some((s) => [s.Action].flat().includes(word) && s.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"].some(like))) throw Object.assign(new Error(`${word} ${pk}`), { name: "AccessDeniedException" });
+}
 function reader(input) {
   const names = input.ExpressionAttributeNames || {}, values = input.ExpressionAttributeValues || {}, used = new Set();
   const lex = (s) => s.match(/<>|<=|>=|[()=<>,+]|[#:]?[A-Za-z_][A-Za-z0-9_.]*|\S/g) || [];
@@ -96,6 +104,7 @@ mock.method(DynamoDBDocumentClient.prototype, "send", async (cmd) => {
     for (const [table, asks] of Object.entries(i.RequestItems)) { if (!asks.length || asks.length > 25) throw invalid("batch size"); for (const a of asks) tables[table].delete(idOf(table, a.DeleteRequest.Key)); }
     return {};
   }
+  if (i.TableName === PROJECTS) mayBoard(name, i);
   const rows = tables[i.TableName];
   if (hooks.missing?.includes(i.TableName)) throw Object.assign(new Error("no table"), { name: "ResourceNotFoundException" });
   if (!rows) throw Object.assign(new Error("no table " + i.TableName), { name: "AccessDeniedException" });

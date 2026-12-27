@@ -17,8 +17,9 @@
   <a href="./LICENSE">MIT license</a>
 </p>
 
-> **Status:** not open yet. The site is a waitlist; first launch is 1 January 2027. The app and the
-> admin panel in this repository are designed screens on sample data, with no sign-in yet.
+> **Status:** first launch is 1 January 2027. The web app works: you sign in, and what you write is
+> saved. On our own address accounts open one by one, from the waitlist. You can
+> [run your own copy](#run-your-own-copy) today. The admin panel in `apps/admin` is a design on sample data.
 
 ## The problem
 
@@ -50,7 +51,7 @@ Three rules the product is built on:
 
 ## What we are building
 
-Low-fidelity sketches of the main screens. The real designs live in `apps/app`.
+Low-fidelity sketches of the main screens. The real ones live in `apps/app`.
 
 **Work log**: the one thing you do every day.
 
@@ -113,15 +114,15 @@ Low-fidelity sketches of the main screens. The real designs live in `apps/app`.
 | Stage | What | State |
 | --- | --- | --- |
 | 1 | Public site, waitlist, newsletter, blog | Live |
-| 2 | App and admin screens on sample data | Designed, in this repository |
-| 3 | Sign-in and the real work log | Next |
-| 4 | Ask your log, resumes tailored to a job | After the log |
-| 5 | Documents, career roadmap, GitHub entries | Later |
-| 6 | Connector for Claude, so you can log and ask from there | Later |
+| 2 | Sign-in and the real work log | Live, by invitation |
+| 3 | Ask your log, resumes, jobs, documents, goals | Live, by invitation |
+| 4 | Connector for Claude, so you can log and ask from there | Live, by invitation |
+| 5 | Run your own copy | In this repository |
+| 6 | Entries from GitHub | Later |
 | 7 | iOS and Android apps from the same code | Later |
 
-How accounts, private storage, encryption and limits are meant to work is written down before it
-is built: [`docs/architecture.md`](./docs/architecture.md).
+The thinking behind accounts, private storage, encryption and limits is in
+[`docs/architecture.md`](./docs/architecture.md).
 
 ## How it is built
 
@@ -134,15 +135,24 @@ flowchart TB
     CF -->|/api/*| L[Lambda: newsletter API]
     L --> DB[(DynamoDB)]
     L --> SES[SES: email]
+    P[Signed-in person] --> CA[CloudFront: the app]
+    CA --> SA[S3: the app's pages]
+    CA -->|/api/*| A[Lambda: app API]
+    A -->|as that one person| DA[(DynamoDB)]
+    A -->|signed addresses| F[S3: private files]
 ```
 
 ```
 flexmywork/
 ├─ apps/web/        the public site: Astro (static) + Tailwind + GSAP
 ├─ apps/app/        the product app: Expo, one codebase for web, iOS and Android
-├─ apps/admin/      the team's admin panel, sample numbers, not deployed
+├─ apps/admin/      the design of the team's admin panel, sample numbers, not deployed
 ├─ packages/shared  the shapes of the data, shared by app, admin and API
 ├─ services/api/    the newsletter API: signup, preferences, wall notes, contact (one Lambda)
+├─ services/app/    the app API: the work log and everything built from it, each person apart
+├─ services/admin/  the admin API, for the team
+├─ services/billing/ payments, in test mode
+├─ selfhost/        your own copy of the app on one computer, without AWS
 ├─ infra/           environments, CloudFront function, GitHub deploy role template
 ├─ scripts/         deploys, the pre-deploy site check, newsletter and wall tools
 └─ docs/            deploying, product, architecture, brand
@@ -157,7 +167,19 @@ pnpm --filter @flexmywork/api test     # the API tests
 ```
 
 The app: `cd apps/app && pnpm exec expo start --web`. The admin panel: `cd apps/admin && pnpm dev`.
-Both show sample data and need no account or keys.
+Both show sample data this way and need no account or keys.
+
+## Run your own copy
+
+The app runs on your own computer or a small server, with no AWS account. Your log stays in one folder there.
+
+```bash
+pnpm install && node selfhost/build.mjs
+node selfhost/user.mjs add you@example.com
+node selfhost/server.mjs                 # http://localhost:8210
+```
+
+Docker, https, backups, updating and what is not included: [`docs/self-hosting.md`](./docs/self-hosting.md).
 
 ## Branches and deploys
 
@@ -173,4 +195,5 @@ keys, tokens or personal details belong in this repository; to report a security
 
 ## License
 
-[MIT](./LICENSE).
+[MIT](./LICENSE). The name Flexmywork and the logo are not part of the licence: a service or a changed version you
+publish needs a name and a logo of its own.

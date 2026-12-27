@@ -21,6 +21,9 @@ export const config = {
   /** "Continue with Google" on the sign-in screen. Off until Google is set up as a sign-in provider
    *  on the user pool: set EXPO_PUBLIC_GOOGLE_SIGNIN=1 to show the button. */
   googleSignIn: process.env.EXPO_PUBLIC_GOOGLE_SIGNIN === '1',
+  /** EXPO_PUBLIC_EDITION=self: a copy somebody runs themselves (docs/self-hosting.md). What only the hosted version has
+   *  is not shown: plans, the public website and its inbox, the Claude connector and API, our support chat, analytics. */
+  self: process.env.EXPO_PUBLIC_EDITION === 'self',
   /** The public site: privacy, terms and help live there. */
   site: 'https://flexmywork.com',
 } as const;

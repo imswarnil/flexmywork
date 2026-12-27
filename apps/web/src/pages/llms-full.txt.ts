@@ -77,6 +77,7 @@ ${await postLinks()}
 - Pricing: ${SITE}/pricing
 - Roadmap: ${SITE}/roadmap
 - Changelog: ${SITE}/changelog
+- Projects: ${SITE}/projects
 - Leaderboard: ${SITE}/leaderboard
 - Contact: ${SITE}/contact
 - Privacy: ${SITE}/privacy

@@ -3,7 +3,8 @@
 // A project, a job and a certificate open as windows over it (window.js), each with an address of its own after
 // the #, so it can be shared and Back closes it. Every text is set as text, never as markup. Nothing is kept in
 // the browser, and nobody else is told who was looked at. The chat is a file of its own (chat.js), loaded when it
-// is first opened. In the app, the Website tab shows preview.html, which runs this same file and is handed its page.
+// is first opened. It says that it was read and what was opened, as names from a short list ("That it was read"
+// below): counts, about nobody. In the app, the Website tab shows preview.html, which runs this same file and is handed its page.
 (function (root) {
   'use strict';
   if (typeof document === 'undefined') return;
@@ -17,6 +18,7 @@
     a.href = link.href;
     a.rel = 'nofollow ugc noopener noreferrer';
     if (here.preview) a.target = '_blank';
+    a.addEventListener('click', function () { did('open:link'); did('step:opened'); });
     return a;
   }
   /** One picture. Its place is kept by the style sheet (every kind has a shape of its own), so nothing jumps when it arrives. */
@@ -50,6 +52,7 @@
     var a = el('a', 'ws-btn', 'Resume (PDF)');
     a.href = model.resume;
     a.setAttribute('download', '');
+    a.addEventListener('click', function () { did('open:resume'); did('step:opened'); });
     return a;
   }
   function linkList(model) {
@@ -187,7 +190,12 @@
     made.rel = report.rel = 'noopener noreferrer';
     credit.appendChild(made);
     credit.appendChild(doc.createTextNode('.'));
-    return el('footer', 'ws-wrap ws-foot', '', el('span', 'ws-foot-me', 'flexmywork.com/' + here.handle), credit, report);
+    var counted = el('span', '', 'We count visits here, never who came. '), more = el('a', '', 'Privacy');
+    more.href = P.HOME + '/privacy';
+    if (here.preview) more.target = '_blank';
+    more.rel = 'noopener noreferrer';
+    counted.appendChild(more);
+    return el('footer', 'ws-wrap ws-foot', '', el('span', 'ws-foot-me', 'flexmywork.com/' + here.handle), credit, counted, report);
   }
 
   function tag(attr, name, words) {
@@ -269,7 +277,7 @@
   }
 
   // ---- The menu marks where the reader is ----
-  var marked = '', due = false;
+  var marked = '', due = false, resting = 0;
   function mark() {
     due = false;
     var links = doc.querySelectorAll('.ws-nav ul a'), id = '', line = window.innerHeight * 0.35;
@@ -284,9 +292,42 @@
       if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
       if (on && id !== marked) { var ul = a.closest('ul'); ul.scrollTo({ left: a.offsetLeft - ul.offsetLeft - 24 }); }
     });
+    if (id !== marked) { clearTimeout(resting); if (id) resting = setTimeout(function () { did('saw:' + (id === 'certificates' ? 'education' : id)); }, 1000); }
     marked = id;
   }
   function moved() { if (!due) { due = true; requestAnimationFrame(mark); } }
+
+  // ---- That it was read ----
+  // Two seconds after the page is in view it says so once, and later what was opened, as names from the list in
+  // services/app/src/sitestats.mjs. With it goes the name of the site the reader came from ("www.linkedin.com"), never the
+  // whole address. No id is made and nothing is kept in the browser. The person's own look from the app (`#mine`) is not counted.
+  var read = { on: false, visit: false, had: {}, wait: [], timer: 0 };
+  function did(name) {
+    if (!read.on || read.had[name]) return;
+    read.had[name] = true;
+    read.wait.push(name);
+    if (!read.timer) read.timer = setTimeout(tell, read.visit ? 6000 : 2000);
+  }
+  function tell() {
+    clearTimeout(read.timer);
+    read.timer = 0;
+    var first = !read.visit, names = read.wait.splice(0, 40);
+    if (first && doc.visibilityState !== 'visible') { read.wait = names.concat(read.wait); return; }   // opened in a tab nobody has looked at yet
+    if (!first && !names.length) return;
+    read.visit = true;
+    var body = { handle: here.handle, did: names };
+    if (first) { body.visit = true; body.from = cameFrom(); }
+    send('public-seen', body, true);
+  }
+  function cameFrom() { try { return new URL(doc.referrer).hostname; } catch (e) { return ''; } }
+  function startCounting(mine) {
+    if (mine || root.navigator.webdriver || cameFrom() === 'app.flexmywork.com') return;
+    read.on = true;
+    read.timer = setTimeout(tell, 2000);
+    doc.addEventListener('visibilitychange', function () {
+      if (doc.visibilityState === 'hidden') { if (read.visit) tell(); } else if (!read.visit && !read.timer) read.timer = setTimeout(tell, 2000);
+    });
+  }
 
   // ---- What is open, and what the address says ----
   // Opening adds a step to the browser's history, so Back closes. `n` in that step says it was made here, and
@@ -308,6 +349,11 @@
   function show(key, again) {
     var was = here.key, found = P.find(here.model, key), chatty = (key === 'ask' || key === 'write') && here.chat && here.chat[key] === true;
     here.key = found || chatty ? key : '';
+    if (here.key && here.key !== was) {
+      did('open:' + (found ? found.kind : key));
+      if (found && found.kind === 'project') did('project:' + key.slice(8));
+      did('step:opened');
+    }
     doc.title = found ? (found.item.name || found.item.title) + ' · ' + here.model.name : here.model.title;
     if (found) {
       win = win || W.make({ anchor: anchor, opener: opener, shut: shut, go: instead, thumbs: function () { return here.model.design.rows; }, who: function () { return firstName(here.model.name); }, name: function () { return here.model.name; },
@@ -355,7 +401,7 @@
     doc.head.appendChild(js);
   }
   function chatWith() {
-    return { handle: here.handle, name: here.model ? here.model.name : '', settings: here.chat || {}, preview: here.preview, send: here.preview ? fromApp : send, safeLink: P.safeLink, day: P.day,
+    return { handle: here.handle, name: here.model ? here.model.name : '', settings: here.chat || {}, preview: here.preview, send: here.preview ? fromApp : fromChat, safeLink: P.safeLink, day: P.day,
       home: location.hostname === 'app.flexmywork.com' ? P.HOME : location.origin,
       dialog: W.dialog, shut: function () { if (here.key) shut(); else if (chat) chat.hide(); },
       photo: here.model ? here.model.photo : '',
@@ -366,13 +412,21 @@
       },
       project: function (slug) { return here.model && P.find(here.model, 'project-' + slug) ? function () { open('project-' + slug, null); } : null; } };
   }
-  /** One call to the app API. CloudFront needs the SHA-256 of the body beside it. */
-  function send(route, body) {
+  /** What the chat sends. That something was asked, or a message went, is counted; the words are not. */
+  function fromChat(route, body) {
+    if (route === 'public-ask') did('step:chatted');
+    return send(route, body).then(function (out) {
+      if (route === 'public-write' && out.ok && out.talk) { did('step:chatted'); did('step:wrote'); }
+      return out;
+    });
+  }
+  /** One call to the app API. CloudFront needs the SHA-256 of the body beside it. `last`: it may be sent while the page is being left. */
+  function send(route, body, last) {
     var raw = JSON.stringify(body), odd = { ok: false, error: 'We could not reach the server. Try again in a minute.' };
     if (!root.crypto || !root.crypto.subtle) return Promise.resolve(odd);
     return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)).then(function (sum) {
       var hex = Array.prototype.map.call(new Uint8Array(sum), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-      return fetch('/api/' + route, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-amz-content-sha256': hex }, body: raw });
+      return fetch('/api/' + route, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-amz-content-sha256': hex }, body: raw, keepalive: last === true });
     }).then(function (res) { return res.json(); }).then(function (out) { return out && typeof out === 'object' ? out : odd; }).catch(function () { return odd; });
   }
 
@@ -412,7 +466,8 @@
     robots(false);
     // a private link is taken off the address at once, so the page can be shared without it
     var secret = P.talkFrom(location.hash);
-    if (secret) history.replaceState(null, '', path());
+    var mine = location.hash === '#mine';
+    if (secret || mine) history.replaceState(null, '', path());
     here.handle = P.handleFrom(location.pathname, location.search);
     var openTalk = function () { if (secret) withChat(function (c) { c.talk(secret); }); };
     if (!here.handle) { say(P.sayFor(400)); return; }
@@ -425,6 +480,7 @@
         here.chat = body.chat && typeof body.chat === 'object' ? body.chat : null;
         dress(here.model.design, here.model.theme, function () {
           draw();
+          startCounting(mine);
           window.addEventListener('popstate', function () { leaving = false; show(P.keyFrom(location.hash)); });
           show(P.keyFrom(location.hash));
           openTalk();

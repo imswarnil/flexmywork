@@ -76,6 +76,18 @@ test("a document must be an object of a sane size and depth, with no key in it",
   assert.ok(!rowsOf(ADA, "R").some((r) => JSON.stringify(r).includes(AWS_KEY)));
 });
 
+test("the small icons of a resume are whole PNGs in the two places they belong, and are kept as sent", async () => {
+  const png = (size = 900, w = 64) => { const b = Buffer.alloc(size, 0x5a); b.write("\x89PNG\r\n\x1a\n", 0, "latin1"); b.writeUInt32BE(13, 8); b.write("IHDR", 12, "latin1"); b.writeUInt32BE(w, 16); b.writeUInt32BE(w, 20); b.write("IEND", size - 8, "latin1"); return b; };
+  const data = (b, type = "image/png") => `data:${type};base64,${b.toString("base64")}`, mark = data(png());
+  const make = (m, n = 1) => ({ ...DOC, header: { ...DOC.header, contact: [{ id: "c1", text: "acme.example", as: "website", label: "My site", bare: true, mark: m }] }, sections: [{ id: "s", kind: "experience", title: "Experience", column: "main", text: "", bullets: [], style: { logos: true }, items: Array.from({ length: n }, (_, i) => ({ id: `i${i}`, title: "Engineer", org: "Acme", place: "", start: "", end: "", bullets: [], mark: m })) }] });
+  const made = await call("POST", "/api/resume-doc", { doc: make(mark) });
+  assert.equal(made.status, 200);
+  assert.deepEqual((await get("/api/resume-doc", { id: made.resume.id })).resume.doc, make(mark));
+  for (const m of ["", 7, null, "https://example.com/a.png", data(png(), "image/svg+xml"), data(png(), "image/jpeg"), data(png(900, 4000)), data(png(LIMITS.resumeMark)), data(png().subarray(0, 500)), `${mark}" onerror="x`]) assert.equal((await call("POST", "/api/resume-doc", { doc: make(m) })).status, 422, String(m).slice(0, 40));
+  assert.equal((await call("POST", "/api/resume-doc", { doc: make(mark, LIMITS.resumeMarks) })).status, 422, "too many");
+  assert.equal((await call("POST", "/api/resume-doc-remove", { id: made.resume.id })).status, 200);
+});
+
 test("the photo of a resume is a small whole JPEG or nothing, and the layout choices come back as they were sent", async () => {
   // Long runs of mixed letters, as every photo has: they must not be taken for a key, and only in this one place.
   const jpeg = (n, end = [0xff, 0xd9]) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(Array.from({ length: n }, (_, i) => (i * 73 + (i >> 3) * 31) % 256)), Buffer.from(end)]);

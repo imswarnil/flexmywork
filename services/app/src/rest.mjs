@@ -27,7 +27,7 @@ const ROUTES = [
   { method: "GET", path: "projects/{id}", tool: "get_project", says: "One project in full." },
   { method: "GET", path: "skills", tool: "get_learning", takes: [], pick: only("skills", "learning"), says: "Skills, and skills to learn." },
   { method: "GET", path: "goals", tool: "get_learning", pick: only("goals", "page", "pages", "total"), says: "Goals with their steps." },
-  { method: "GET", path: "jobs", tool: "list_jobs", says: "Saved jobs and dream roles." },
+  { method: "GET", path: "jobs", tool: "list_jobs", says: "Saved jobs and followed companies." },
   { method: "GET", path: "jobs/{id}", tool: "get_job", says: "One saved job in full." },
   { method: "GET", path: "resumes", tool: "list_resumes", says: "Resumes." },
   { method: "GET", path: "resumes/{id}", tool: "get_resume", says: "One resume as plain text." },

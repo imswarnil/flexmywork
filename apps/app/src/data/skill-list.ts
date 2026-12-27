@@ -18,6 +18,11 @@ export function logoOf(name: string, icon?: string): string | undefined {
   return byName.get(k) ?? byName.get(plain) ?? (icon && slugs.has(icon) ? icon : undefined);
 }
 
+/** Whether we have a logo's file by this name. */
+export const hasLogo = (slug: string) => slugs.has(slug);
+/** Every product with a logo: its file's name, and its own name. For picking one by hand. */
+export const logos = () => rows.map(([slug, name]) => ({ slug, name }));
+
 export const OTHER = [
   'Public speaking', 'Presentation', 'Writing', 'Technical writing', 'Copywriting', 'Editing', 'Translation', 'Communication', 'Negotiation', 'Leadership', 'People management', 'Mentoring', 'Coaching', 'Hiring', 'Interviewing',
   'Project management', 'Product management', 'Program management', 'Stakeholder management', 'Agile', 'Kanban', 'Risk management', 'Change management', 'Budgeting', 'Forecasting', 'Financial modelling', 'Accounting', 'Bookkeeping', 'Taxation', 'GST', 'Audit', 'Payroll',

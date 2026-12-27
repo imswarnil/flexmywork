@@ -1,0 +1,18 @@
+# Only what the image needs is sent to the build. Everything else, and anything private, stays out.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/app
+!packages
+!services/api
+!services/app
+!selfhost
+**/node_modules
+**/dist
+**/.expo
+**/.env
+**/.env.*
+**/test
+selfhost/data
+selfhost/web

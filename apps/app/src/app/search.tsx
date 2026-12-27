@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
 import { Choice, formStyles } from '@/components/forms';
+import { CompanyMark, ProjectMark } from '@/components/marks';
 import { Card, Field, Label, Meta, Notice, Pill, Row, Screen, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { TYPES, useFind, type Type } from '@/data/find';
@@ -65,8 +66,10 @@ export default function Search() {
             <Row style={styles.between}><Label>{t}</Label><T size="xs" tone="soft">{others[t].length}</T></Row>
             {others[t].map((h) => (
               <Pressable key={h.key} onPress={() => router.navigate(h.href)} accessibilityRole="link" style={[styles.hit, { borderColor: theme.line }]}>
-                <T bold>{h.title}</T>
-                {h.note !== '' && <T size="sm" tone="soft">{h.note}</T>}
+                <Row style={styles.marked}>
+                  {h.company && <CompanyMark name={h.company.name} icon={h.company.icon} size={32} />}{h.project && <ProjectMark project={h.project} size={32} />}
+                  <View style={styles.words}><T bold>{h.title}</T>{h.note !== '' && <T size="sm" tone="soft">{h.note}</T>}</View>
+                </Row>
               </Pressable>
             ))}
           </Card>
@@ -78,6 +81,8 @@ export default function Search() {
 }
 
 const styles = StyleSheet.create({
+  marked: { flexWrap: 'nowrap', gap: 12 },
+  words: { flex: 1, minWidth: 0 },
   between: { justifyContent: 'space-between', gap: Spacing.two },
   dot: { width: 8, height: 8, borderRadius: 4 },
   hit: { gap: 4, paddingVertical: Spacing.two, borderTopWidth: 1 },

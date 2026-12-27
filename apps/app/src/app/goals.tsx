@@ -1,5 +1,5 @@
 // Goals: what the person is working towards. Each has a line that names it, why it matters, a target
-// date, steps to tick, the skills it needs, and the saved job or dream role it is for. The plan
+// date, steps to tick, the skills it needs, and the saved job or company it is for. The plan
 // (Your plan) aims at the nearest open goal when the profile names no role. A signed-in person's
 // goals are saved through the API; a guest changes the made-up ones, in memory.
 import { useRouter } from 'expo-router';
@@ -78,7 +78,7 @@ function GoalForm({ goal, jobs, watches, onSave, onCancel }: { goal?: Goal; jobs
       <View style={styles.steps}>
         <T size="sm" bold>What it is for, if you like</T>
         <Select label="A saved job" icon="briefcase" none="No saved job" value={f.jobId ?? ''} options={jobs} onChange={(jobId) => set({ jobId })} />
-        <Select label="A dream role" icon="star" none="No dream role" value={f.watchId ?? ''} options={watches} onChange={(watchId) => set({ watchId })} />
+        <Select label="A company you follow" icon="briefcase" none="No company" value={f.watchId ?? ''} options={watches} onChange={(watchId) => set({ watchId })} />
       </View>
       <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={goal ? 'Save' : 'Add goal'} note={!live ? <T size="xs" tone="soft">Guest mode: kept until the page is reloaded.</T> : undefined} />
     </Card>
@@ -90,7 +90,7 @@ export default function Goals() {
   const router = useRouter();
   const next = useNext();
   const more = useMore();
-  const { data, setData, loading, error, reload } = useLoad(() => next.goals());
+  const { data, setData, loading, error, reload } = useLoad(async () => (await next.goals()).filter((g) => !g.situation));   // plans have a page of their own
   const links = useLoad(async () => {
     const [jobs, w] = await Promise.all([more.prepJobs().catch(() => []), more.watches().catch(() => ({ watches: [] }))]);
     return { jobs: jobs.map((j) => ({ id: j.id, label: [j.title, j.company].filter(Boolean).join(', ') })), watches: w.watches.map((x) => ({ id: x.id, label: [x.titles[0], x.company].filter(Boolean).join(', ') })) };
@@ -134,7 +134,7 @@ export default function Goals() {
   const begin = <Button icon="plus" onPress={() => setForm('new')}>New goal</Button>;
 
   return (
-    <Screen title="Goals" lede="What you are working towards: a date, the steps, and what it is for. Your plan aims at the nearest one." action={form ? undefined : begin}>
+    <Screen title="Your own goals" lede="Goals you wrote by hand: a date, the steps, and what it is for." action={form ? undefined : begin}>
       {loading && !data ? <Notice loading>Loading your goals.</Notice> : error && !data ? <Notice error={error} onRetry={reload} /> : form === 'new' ? (
         <GoalForm jobs={jobs} watches={watches} onSave={save} onCancel={() => setForm(null)} />
       ) : goals.length === 0 ? (
@@ -174,7 +174,7 @@ export default function Goals() {
               <Row gap={Spacing.three}>
                 <Row gap={6}><Icon name="calendar" size={14} tone="soft" /><T size="sm">{one.target ? dateLabel(one.target) : 'No target date'}</T>{one.target !== '' && one.status === 'open' && <T size="sm" tone="soft">{left(one.target)}</T>}</Row>
                 {one.jobId && <Pill icon="briefcase" onPress={() => router.navigate('/jobs')}>{jobs.find((j) => j.id === one.jobId)?.label ?? 'A saved job'}</Pill>}
-                {one.watchId && <Pill icon="star" onPress={() => router.navigate('/dream')}>{watches.find((w) => w.id === one.watchId)?.label ?? 'A dream role'}</Pill>}
+                {one.watchId && <Pill icon="star" onPress={() => router.navigate({ pathname: '/jobs', params: { view: 'companies' } })}>{watches.find((w) => w.id === one.watchId)?.label ?? 'A company you follow'}</Pill>}
               </Row>
             </Card>
             <Card>

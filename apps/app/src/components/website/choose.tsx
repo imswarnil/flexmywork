@@ -1,4 +1,4 @@
-// Step one of the Website page: what is on it. The top of the page first (picture, open to work, links,
+// Content, on the Website page: what is on it. The top of the page first (picture, open to work, links,
 // resume), then its sections: each can be shown or hidden, dragged to another place, and opened to pick
 // what goes in it.
 import { Image } from 'expo-image';
@@ -105,7 +105,8 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
     ),
     projects: () => (
       <>
-        <Toggle on={sec.cases.show} onChange={(show) => set('cases', { show })}>Let each project open in full: role, what you did, outcome</Toggle>
+        <Toggle on={sec.cases.show} onChange={(show) => set('cases', { ...sec.cases, show })}>Let each project open in full: role, what you did, outcome</Toggle>
+        {sec.cases.show && <Toggle on={!!sec.cases.story} onChange={(story) => set('cases', { show: true, story })}>Also show the problem, the features and what you learned</Toggle>}
         <PickList group="site-projects" pick={sec.projects} onChange={(p) => set('projects', p)} empty="You have no projects yet."
           all={parts.projects.map((p) => { const c = company(p.companyId); return { id: p.id, label: c?.confidential ? `a project at ${nameHere(c)}` : p.name, note: c ? (c.confidential ? 'Its name, pictures and links are not shown.' : c.name) : 'Side project' }; })} />
         <Label>Project pictures</Label>
@@ -156,7 +157,7 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
         {can.pictures ? <Toggle on={sec.photo.show} onChange={(show) => set('photo', { ...sec.photo, show })}>Your picture</Toggle> : <T size="xs" tone="soft">Your picture and a resume to download can be added once files on public pages are switched on.</T>}
         {can.pictures && sec.photo.show && !profile.avatar && !profile.avatarUrl && <T size="xs" tone="soft">You have no picture yet. Add one on the You page.</T>}
         {can.pictures && sec.photo.show && (!!profile.avatar || !!profile.avatarUrl) && <AltField what="your picture" value={sec.photo.alt} onChange={(alt) => set('photo', { show: true, alt })} />}
-        {can.pictures && <CoverChoice cover={sec.cover} onChange={(cover) => set('cover', cover)} />}
+        {can.pictures && <CoverChoice cover={sec.cover} onChange={(cover) => set('cover', cover)} onLeave={desk.leave} />}
         <Toggle on={sec.open.show} onChange={(show) => set('open', { ...sec.open, show })}>Open to work</Toggle>
         {sec.open.show && <Field label="What you look for" tall value={sec.open.looking} maxLength={400} placeholder="A backend role on a small team, remote or in Lisbon." onChangeText={(looking) => set('open', { show: true, looking })} />}
         <Toggle on={sec.links.show} onChange={(show) => set('links', { show })}>Your links</Toggle>

@@ -47,11 +47,11 @@ test("the list is used when it is there, and the page's own links when it is not
   const page = '<a href="/jobs/1">Data Analyst</a><script src="https://boards.greenhouse.io/embed/job_board/js?for=acme"></script>', asked = [];
   const deps = (list) => ({ fetchPage: async (url) => { asked.push(url); return { url, html: page }; }, fetchBoard: async (url) => { asked.push(url); return { url, text: await list() }; } });
   const jobs = () => JSON.stringify({ jobs: [{ id: 1, title: "Data Analyst" }, { id: 2, title: "Office Manager" }] });
-  assert.equal((await readOpenings(deps(jobs), "https://acme.example/careers")).length, 2);
-  assert.deepEqual((await readOpenings(deps(() => { throw new Error("down"); }), "https://acme.example/careers")).map((o) => o.title), ["Data Analyst"]);
+  assert.equal((await readOpenings(deps(jobs), "https://acme.example/careers")).found.length, 2);
+  assert.deepEqual((await readOpenings(deps(() => { throw new Error("down"); }), "https://acme.example/careers")).found.map((o) => o.title), ["Data Analyst"]);
   asked.length = 0;
   await readOpenings(deps(jobs), "https://boards.greenhouse.io/acme");
-  assert.deepEqual(asked, ["https://boards-api.greenhouse.io/v1/boards/acme/jobs"], "the page itself is not read when the link is the system's own");
+  assert.deepEqual(asked, ["https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true"], "the page itself is not read when the link is the system's own");
 });
 
 test("the list is fetched under the same rules: public addresses, JSON only, no redirect", async () => {

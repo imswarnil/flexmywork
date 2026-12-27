@@ -92,12 +92,19 @@
         if (p.images.length) body.appendChild(gallery(p.images, p.name, it.thumbs()));
         var story = el('div', 'win-story'), side = el('div', 'win-side');
         if (p.about) story.appendChild(part('What it is', el('p', 'win-text', p.about)));
+        if (p.problem) story.appendChild(part('The problem', el('p', 'win-text', p.problem)));
+        if (p.features.length) {
+          var does = el('ul', 'win-did');
+          p.features.forEach(function (f) { does.appendChild(el('li', '', f)); });
+          story.appendChild(part('What it does', does));
+        }
         if (p.highlights.length) {
           var did = el('ul', 'win-did');
           p.highlights.forEach(function (h) { did.appendChild(el('li', '', h)); });
           story.appendChild(part('What ' + it.who() + ' did', did));
         }
         if (p.outcome) story.appendChild(part('What came of it', el('p', 'win-text', p.outcome)));
+        if (p.learned) story.appendChild(part('What ' + it.who() + ' learned', el('p', 'win-text', p.learned)));
         var where = null;
         if (p.links.length) {
           where = el('ul');

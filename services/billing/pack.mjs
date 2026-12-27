@@ -1,4 +1,4 @@
-// Puts the function together in a folder that is then zipped (scripts/deploy-billing.sh): our code, the two
+// Puts the function together in a folder that is then zipped (scripts/deploy-billing.sh): our code, the
 // shared files it uses, and the official SDK with what it needs, exactly as the lockfile pins them. Nothing is
 // built and no install script runs, so the same commit always gives the same files.
 //   node services/billing/pack.mjs <empty folder>
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url)), SERVICES = dirname(HERE), out = process.argv[2];
 if (!out || !existsSync(out)) { console.error("Usage: node services/billing/pack.mjs <empty folder>"); process.exit(1); }
 
-for (const f of ["billing/index.mjs", "billing/package.json", "billing/src", "api/src/token.mjs", "app/src/plan-limits.mjs"]) { mkdirSync(dirname(join(out, f)), { recursive: true }); cpSync(join(SERVICES, f), join(out, f), { recursive: true }); }
+for (const f of ["billing/index.mjs", "billing/package.json", "billing/src", "api/src/token.mjs", "app/src/plan-limits.mjs", "app/src/boost-rules.mjs"]) { mkdirSync(dirname(join(out, f)), { recursive: true }); cpSync(join(SERVICES, f), join(out, f), { recursive: true }); }
 
 const lock = readFileSync(join(SERVICES, "..", "pnpm-lock.yaml"), "utf8"), done = new Set();
 /** Copies one package and what it depends on, after checking that the installed version is the pinned one. */

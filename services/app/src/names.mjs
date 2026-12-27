@@ -16,7 +16,7 @@ export const SITE = words(`
   docs documentation download downloads enterprise events examples explore extension faq features feed feedback film founder founders game games
   gallery go guestbook guide guides handbook help home imprint index info install integrations invite jobs join launch learn legal library
   llms log login logout manifesto marketplace mission mobile new news newsletter offline open-source opensource partners play plan plans podcast press
-  preferences preview product products profile profiles pro public recruiters refer referral referrals register releases resources resume resumes robots rss
+  preferences preview product products profile profiles pro project projects public recruiters refer referral referrals register releases resources resume resumes robots rss
   sales score scores search security self-host selfhost services settings shop signin sign-in signout sign-out signup sign-up site sitemap sponsor sponsors
   start static status store stories story students subscribe support talks team teams templates thanks themes tools topics tour trust tutorials
   update updates upgrade vendor verify videos volunteer vote votes waitlist wall website websites welcome well-known wiki`);

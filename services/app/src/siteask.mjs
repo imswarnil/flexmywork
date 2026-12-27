@@ -176,6 +176,22 @@ export function answer(page, chat, question) {
   return pick(plain(p, q.toLowerCase()));
 }
 
+/**
+ * What a question was about, for the count of topics: a name from a fixed list (TOPICS in sitestats.mjs), the project
+ * the answer came from first, and the skills on this page it names. Never the question itself.
+ */
+export function subjectOf(page, chat, question, said = answer(page, chat, question)) {
+  const q = text(question).normalize("NFKC"), have = terms(q), p = usable(page, chat?.use), first = said.items[0];
+  const kinds = { entry: "recent", project: "projects", job: "experience", about: "about", skill: "skills", education: "education", looking: "looking", place: "about", link: "links", resume: "links" };
+  const skills = p.skills.map((k) => text(k.name)).filter((n) => {
+    if (n.length <= 2) return new RegExp(`(^|[^\\p{L}])${n.replace(/[^\p{L}\p{N}]/gu, "\\$&")}(?![\\p{L}\\p{N}+#])`, "u").test(q);
+    const words = [...terms(n)];
+    return words.length > 0 && words.every((w) => have.has(w));
+  }).slice(0, 3);
+  const subject = [...have].filter((t) => !STOP.has(t));
+  return { topic: topicOf(have, subject) || (skills.length ? "skills" : kinds[first?.kind] || "other"), slug: first?.kind === "project" ? first.slug || "" : "", skills };
+}
+
 /** A few questions this page can answer, made from what is on it. The person's own prepared ones come first. */
 export function suggest(page, chat, max = 6) {
   const p = usable(page, chat?.use), who = firstName(p.name), out = [];

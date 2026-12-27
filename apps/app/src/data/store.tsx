@@ -3,20 +3,23 @@
 // sample data by default and for a guest, the API in the live build once the person is signed in.
 // The provider is made again when a person enters or leaves guest mode (`key` in app/_layout.tsx),
 // so nothing of one is ever shown to the other.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
 import { useLive, useSession } from '@/lib/session';
 
-import { apiRepo, makeSampleRepo, type EntryDraft, type Profile } from './repo';
+import { makeQueue } from './optimistic';
+import { apiRepo, applied, makeSampleRepo, type EntryDraft, type Profile } from './repo';
 import type { Entry, Kind } from './sample';
 
 type Store = {
   entries: Entry[];
   /** Each of these answers true when it was saved, false when it failed (`error` then says why). */
-  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean, more?: Pick<EntryDraft, 'skills' | 'gif' | 'projectId' | 'date'>) => Promise<boolean>;
+  add: (text: string, kind: Kind, tags: string[], project?: string, sensitive?: boolean, more?: Pick<EntryDraft, 'skills' | 'gif' | 'projectId' | 'companyId' | 'date'>) => Promise<boolean>;
   update: (id: string, change: Partial<EntryDraft>) => Promise<boolean>;
+  /** The same, on screen at once and saved behind it. Null when it was saved; else a plain line, and the entry is as it was. */
+  change: (id: string, change: Partial<EntryDraft>) => Promise<string | null>;
   remove: (id: string) => Promise<boolean>;
   /** True when there are older entries not loaded yet. `loadMore` brings the next page. */
   more: boolean; loadMore: () => void;
@@ -48,6 +51,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [next, setNext] = useState<string | undefined>();
   const [query, setQuery] = useState('');
   const [compose, setCompose] = useState(0);
+  const [queue] = useState(() => makeQueue<Entry, Partial<EntryDraft>>(applied, (id, change) => repo.updateEntry(id, change)));
+  const onScreen = useRef(entries);
+  useEffect(() => { onScreen.current = entries; });
 
   // Live mode: load once the person is signed in, and forget everything when they sign out.
   const userId = session.status === 'in' ? session.user?.id : undefined;
@@ -79,17 +85,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       add: (text, kind, tags, project, sensitive, more) =>
         repo.addEntry({ text, kind, tags, project, sensitive, ...more }).then((entry) => {
           setEntries((all) => [entry, ...all]);
-          track('entry_added', { kind, with_gif: !!more?.gif, with_project: !!project, is_private: !!sensitive });
+          track('entry_added', { kind, with_gif: !!more?.gif, with_project: !!(project || more?.projectId), is_private: !!sensitive });
           return ok();
         }, fail),
       update: (id, change) =>
         repo.updateEntry(id, change).then((entry) => { setEntries((all) => all.map((e) => (e.id === id ? entry : e))); track('entry_edited'); return ok(); }, fail),
+      change: async (id, change) => {
+        const entry = onScreen.current.find((e) => e.id === id);
+        if (!entry) return 'That entry is no longer here.';
+        const failed = await queue(entry, change, (shown) => setEntries((all) => all.map((e) => (e.id === id ? shown : e))));
+        if (failed) return messageOf(failed.why);
+        track('entry_edited');
+        return null;
+      },
       remove: (id) =>
         repo.removeEntry(id).then(() => { setEntries((all) => all.filter((e) => e.id !== id)); track('entry_removed'); return ok(); }, fail),
       putProfile: (p) => setProfile((old) => ({ ...old, ...p })),
       saveProfile: (change) => repo.saveProfile(change).then((p) => { setProfile(p); return ok(); }, fail),
     };
-  }, [repo, entries, profile, loading, error, query, compose, next, failed]);
+  }, [repo, queue, entries, profile, loading, error, query, compose, next, failed]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -63,6 +63,8 @@ You will get an answer within a few days.
   fetches that one page (`services/app/src/fetch.mjs`): https on port 443 only, every address the
   name resolves to must be public, the connection goes to the address that was checked, redirects
   are followed by hand with the same checks, and time and size are capped. Nothing fetched is logged.
+  The small icon of a company's own site is read the same way (`favicon.mjs`), up to 24 KB. Its first
+  bytes must be those of a PNG, ICO, WebP, JPEG or GIF; SVG is never taken. No icon service is asked.
 - **Embeddings.** The function's role may call one Bedrock embedding model and nothing else in
   Bedrock. Private entries and entries of a confidential company are never sent.
 - **Sign-in accounts from the console.** The admin API may list, invite, disable and remove users
@@ -138,5 +140,23 @@ Strangers can ask and write on a published page. The table `flexmywork-sitechat`
   blocked gives no reason away.
 - **Email** goes out only when the person answers, to the address that wrote, with no word of the talk in it, and is capped. The right to send is a policy of
   its own, from one address. The person's own address is shown nowhere. Anyone can type an address that is not theirs; it then gets at most these notes, and only if the person answers.
+- **Counts of a page** (`services/app/src/sitestats.mjs`) are numbers under fixed names, on one row a day under `DESK#`. The page sends names and the host it was reached from; the host becomes
+  one of twelve words and is not kept, nor are the network address and the browser's name. A visitor is told apart for one day and one page only, by a hash made with the server's key, on a `SEEN#` row that goes after two days.
+  Per visitor and per page there is an end to what a day can take. The numbers come from strangers' browsers, so they can still be raised by somebody who tries: nothing depends on them.
 - **What strangers write** is drawn as text. In the Inbox a link can be pressed only after the person has answered.
 - Talks remove themselves after a year with nothing new, and with the account. They are in the export. The table has no backups, so removed means removed.
+
+## The project board
+`flexmywork.com/projects` shows cards that people wrote, and money decides who stands first. Table `flexmywork-projects`, code in `services/app/src/{listings,projectboard}.mjs`,
+`services/billing/src/boost.mjs` and `services/admin/src/projects.mjs`.
+- **Three functions, three sets of rights.** Only the console can put a card on the board (`LIVE`), only the billing function can write a boost (`WEEK#`), and the app's function can do
+  neither: it can ask (`CHECK`), take down and count. So a hole in one of them cannot both approve and pay. The rights are in `infra/*-role-policy.json`, and the tests run against those files.
+- **Nothing shows before we said yes**, a change included. A yes is for the exact version that was looked at (`sentAt`): changed in the meantime, it does not count.
+- **A card holds** a name, a line, up to five words, a drawing from our own set and one link. No uploads. The secret check of entries runs over it. The link must be https with a public
+  name, without a port or a sign-in in it, and we never open it. We look at where it leads once; it can change later, which is what Report is for.
+- **Text is only set as text.** The link is plain, with `rel="nofollow ugc sponsored noopener"`. Whose card it is never leaves the server.
+- **Money** follows the rules of plans (`docs/payments.md`, "Boosts"): our own session, a verified webhook or our own question, never the return address or an amount from the browser.
+- **Counts** are numbers per card and day. A visitor counts once a day by a hash of the network address, the day and a key that only the function has (`PROJECTS_KEY`); the hash goes after two
+  days. Known robots and more than a person looks at in a day are left out. The numbers come from strangers' browsers and can still be raised by somebody who tries: no rank depends on them.
+- **The promoted project** in the app is the first of the board, the same for everyone. Nothing about the viewer is used to choose it.
+- A project that is removed, or moved under a confidential company, comes off the board at once. Removing the account removes cards and counts; payment records stay (`services/DATA.md`, section 6).

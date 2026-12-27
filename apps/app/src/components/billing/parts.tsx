@@ -72,7 +72,7 @@ export function Used({ billing: b }: { billing: Billing }) {
     <Card>
       <Label>What you use</Label>
       {!b.limitsOn && <T size="sm" tone="soft">These limits do not count yet. We will tell you before they do.</T>}
-      {b.limits.filter((l) => l.id !== 'credits' || b.creditsOpen).map((l) => {
+      {b.limits.filter((l) => (l.id !== 'credits' || b.creditsOpen) && l.id !== 'chatDays').map((l) => {
         const over = l.used >= l.max;
         return (
           <View key={l.id} style={styles.use}>
@@ -85,7 +85,7 @@ export function Used({ billing: b }: { billing: Billing }) {
         );
       })}
       <Divider />
-      <T size="sm" tone="soft">At a limit you cannot add one more, and that is all. What you have stays, and you can always open, change, export and remove it.</T>
+      <T size="sm" tone="soft">At a limit you cannot add one more, and that is all. What you have stays, and you can always open, change, export and remove it. Only chats with your log are different: a new one over the limit deletes the oldest, and an unused one goes after a while.</T>
     </Card>
   );
 }

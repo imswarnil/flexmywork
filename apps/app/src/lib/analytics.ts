@@ -26,7 +26,7 @@ const KEY = 'fmw-consent', OLD_KEY = 'fmw-analytics';      // 'yes' | 'no'
 const WHO = 'fmw-analytics-id';   // kept only after a yes
 
 /** The pages of the app. A page view carries one of these, never the address itself. */
-export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/integrations', '/plan-billing', '/dream', '/prepare', '/website', '/inbox'] as const;
+export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/integrations', '/plan-billing', '/boost', '/dream', '/prepare', '/website', '/inbox'] as const;
 export type RouteName = (typeof ROUTES)[number] | 'other';
 type Mode = 'guest' | 'account' | 'sample';
 
@@ -38,6 +38,7 @@ export type Events = {
   page_viewed: { route: RouteName; mode: Mode };
   entry_added: { kind: 'shipped' | 'learned' | 'helped'; with_gif: boolean; with_project: boolean; is_private: boolean };
   entry_edited: undefined;
+  entry_undone: undefined;
   entry_removed: undefined;
   voice_used: undefined;
   analytics_choice: { allowed: boolean };
@@ -48,6 +49,12 @@ export type Events = {
   project_removed: undefined;
   skill_saved: { is_new: boolean };
   skill_removed: undefined;
+  skill_suggestion: { added: boolean };
+  strength_saved: { kind: 'strength' | 'work'; is_new: boolean };
+  strength_removed: undefined;
+  // Upskill: what was done, never what is being learned.
+  upskill_saved: { kind: 'skill' | 'certificate'; status: 'planned' | 'doing' | 'done'; is_new: boolean };
+  upskill_removed: undefined;
   gif_searched: undefined;
   gif_picked: undefined;
   job_link_read: { ok: boolean };
@@ -77,6 +84,7 @@ export type Events = {
   resume_printed: undefined;
   website_handle_saved: undefined;
   website_published: { published: boolean };
+  website_visitors_opened: { days: 1 | 7 | 30 | 90 };
   // The chat on the public page: that it was set up or used, never a question, an answer or who wrote.
   website_chat_changed: { ask: boolean; write: boolean };
   website_answer_saved: { is_new: boolean };
@@ -104,6 +112,7 @@ export type Events = {
   file_removed: undefined;
   // Projects and companies in full.
   project_opened: undefined;
+  project_picture_opened: undefined;
   project_pictures_changed: { pictures: number; with_cover: boolean };
   project_added_to_website: { on: boolean };
   company_opened: undefined;
@@ -111,7 +120,10 @@ export type Events = {
   // Ask your log: that a question was asked and how much came back, never the question.
   ask_sent: { results: number; mode: 'meaning' | 'words'; with_filter: boolean };
   ask_follow_up_used: undefined;
-  ask_group_changed: { by: 'best' | 'month' | 'project' | 'company' };
+  ask_source_opened: undefined;
+  ask_copied: undefined;
+  chat_renamed: undefined;
+  chat_removed: { all: boolean };
   // Goals.
   goal_saved: { is_new: boolean; steps: number; with_date: boolean; linked: 'job' | 'watch' | 'none' };
   goal_step_changed: { done: boolean };
@@ -132,7 +144,7 @@ declare global { interface Window { dataLayer?: unknown[]; gtag?: (...a: unknown
 
 /** True only in the production web build, opened at the app's own address. */
 export const analyticsOn = () =>
-  Platform.OS === 'web' && process.env.NODE_ENV === 'production' && typeof location !== 'undefined' && location.hostname === config.analyticsHost;
+  !config.self && Platform.OS === 'web' && process.env.NODE_ENV === 'production' && typeof location !== 'undefined' && location.hostname === config.analyticsHost;
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 export const choice = (): 'yes' | 'no' | null => {

@@ -10,7 +10,7 @@ import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
 import { useLive } from '@/lib/session';
 
-import { live, publicName, type Job } from './live';
+import { live, publicName, type Company, type Job, type Project } from './live';
 import { useWorkData } from './next';
 import { JOBS, OPENINGS, PROFILE, type Entry, type Kind } from './sample';
 import { useStore } from './store';
@@ -20,7 +20,7 @@ export const TYPES = ['Entries', 'Jobs', 'Companies', 'Projects', 'Skills'] as c
 export type Type = (typeof TYPES)[number];
 export type Filter = { type?: Type | ''; kind?: Kind | ''; from?: string; to?: string };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-export type Hit = { key: string; title: string; note: string; href: Href };
+export type Hit = { key: string; title: string; note: string; href: Href; /** For its small picture (components/marks). */ company?: Company; project?: Project };
 
 /** True when every word of the search is somewhere in the text. */
 const has = (words: string[], ...text: (string | undefined)[]) => { const all = text.join(' ').toLowerCase(); return words.every((w) => all.includes(w)); };
@@ -77,8 +77,8 @@ export function useFind(query: string, filter: Filter = {}) {
     if (!words.length) return out;
     if (isLive) {
       out.Jobs = (jobs ?? []).filter((j) => has(words, j.title, j.company, j.place, j.notes, j.requirements.join(' '))).map((j) => ({ key: j.id, title: j.title, note: [j.company, j.place, j.status].filter(Boolean).join(' · '), href: '/jobs' }));
-      out.Companies = work.companies.filter((c) => has(words, c.name, c.role, c.industry, c.place, c.alias)).map((c) => ({ key: c.id, title: c.name, note: [c.role, c.industry, c.confidential ? `shown as "${publicName(c)}"` : ''].filter(Boolean).join(' · '), href: { pathname: '/companies', params: { company: c.id } } as Href }));
-      out.Projects = work.projects.filter((p) => has(words, p.name, p.about, p.tech.join(' '))).map((p) => ({ key: p.id, title: p.name, note: [work.companies.find((c) => c.id === p.companyId)?.name ?? 'Side project', p.tech.slice(0, 4).join(', ')].filter(Boolean).join(' · '), href: { pathname: '/projects', params: { project: p.id } } as Href }));
+      out.Companies = work.companies.filter((c) => has(words, c.name, c.role, c.industry, c.place, c.alias)).map((c) => ({ key: c.id, title: c.name, note: [c.role, c.industry, c.confidential ? `shown as "${publicName(c)}"` : ''].filter(Boolean).join(' · '), href: { pathname: '/companies', params: { company: c.id } } as Href, company: c }));
+      out.Projects = work.projects.filter((p) => has(words, p.name, p.about, p.tech.join(' '))).map((p) => ({ key: p.id, title: p.name, note: [work.companies.find((c) => c.id === p.companyId)?.name ?? 'Side project', p.tech.slice(0, 4).join(', ')].filter(Boolean).join(' · '), href: { pathname: '/projects', params: { project: p.id } } as Href, project: p }));
       out.Skills = work.skills.filter((s) => has(words, s.name, s.level)).map((s) => ({ key: s.id, title: s.name, note: [s.level, s.wantToLearn ? 'want to learn' : ''].filter(Boolean).join(' · '), href: '/skills' }));
       return out;
     }
@@ -87,8 +87,8 @@ export function useFind(query: string, filter: Filter = {}) {
       ...board.filter((j) => has(words, j.title, j.company, j.note)).map((j) => ({ key: `b-${j.title}`, title: j.title, note: `${j.company} · ${j.stage}`, href: '/jobs' as Href })),
       ...OPENINGS.filter((j) => !board.some((b) => b.title === j.title) && has(words, j.title, j.company, j.place, j.asks.join(' '))).map((j) => ({ key: `o-${j.title}`, title: j.title, note: `${j.company} · ${j.place} · open job`, href: { pathname: '/jobs', params: { view: 'for-you' } } as Href })),
     ];
-    out.Companies = made.companies.filter((c) => has(words, c.name, c.role, c.industry, c.place)).map((c) => ({ key: c.id, title: c.name, note: `${c.role} · ${c.industry}`, href: { pathname: '/companies', params: { company: c.id } } as Href }));
-    out.Projects = made.projects.filter((p) => has(words, p.name, p.about, p.tech.join(' '), p.highlights.join(' '))).map((p) => ({ key: p.id, title: p.name, note: [made.companies.find((c) => c.id === p.companyId)?.name ?? 'Side project', p.tech.slice(0, 4).join(', ')].join(' · '), href: { pathname: '/projects', params: { project: p.id } } as Href }));
+    out.Companies = made.companies.filter((c) => has(words, c.name, c.role, c.industry, c.place)).map((c) => ({ key: c.id, title: c.name, note: `${c.role} · ${c.industry}`, href: { pathname: '/companies', params: { company: c.id } } as Href, company: c }));
+    out.Projects = made.projects.filter((p) => has(words, p.name, p.about, p.tech.join(' '), p.highlights.join(' '))).map((p) => ({ key: p.id, title: p.name, note: [made.companies.find((c) => c.id === p.companyId)?.name ?? 'Side project', p.tech.slice(0, 4).join(', ')].join(' · '), href: { pathname: '/projects', params: { project: p.id } } as Href, project: p }));
     out.Skills = PROFILE.skills.filter((s) => has(words, s)).map((s) => ({ key: s, title: s, note: 'on your profile', href: '/skills' }));
     return out;
   }, [isLive, words, jobs, work.companies, work.projects, work.skills, made]);

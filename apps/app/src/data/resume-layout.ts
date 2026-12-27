@@ -40,9 +40,11 @@ export function layoutOf(d: Pick<Design, 'theme' | 'columns' | 'split'>): Layout
 }
 /** Takes another plan. When everything stood in one column, the short facts go beside the work, so the second column is not empty. */
 export function takeColumns(doc: { sections: Sec[]; design: Design }, plan: ColumnPlan, sideKinds: (s: Sec) => boolean) {
-  const { split, ...rest } = doc.design, own = planOf(themeOf(rest.theme)) === plan;
+  const was = logosFit(doc.design), { split, ...rest } = doc.design, own = planOf(themeOf(rest.theme)) === plan;
   doc.design = { ...rest, ...(split !== undefined && { split }), columns: plan };
   if (own) delete doc.design.columns;
+  // Back to one plain column: the small pictures go, as when a plain template is taken.
+  if (was && !logosFit(doc.design) && doc.design.icons) doc.design.icons = false;
   const seen = doc.sections.filter((s) => !s.hidden);
   if (plan !== 'one' && seen.length > 1 && !seen.some((s) => s.column === 'side')) for (const s of doc.sections) if (sideKinds(s)) s.column = 'side';
 }
@@ -77,6 +79,31 @@ export const pagesFor = (d: Pick<Design, 'theme' | 'pages'>): Pages => (d.pages 
 /** The longest a photo may be, as text. The server holds it to the same (services/app/src/limits.mjs). */
 export const PHOTO_MAX = 60000;
 export const isPhoto = (v: unknown): v is string => typeof v === 'string' && v.length <= PHOTO_MAX && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(v);
+
+export const PHOTO_SHAPES = [{ id: 'tall', label: 'Upright' }, { id: 'square', label: 'Square' }, { id: 'round', label: 'Round' }] as const;
+export type PhotoShape = (typeof PHOTO_SHAPES)[number]['id'];
+export const PHOTO_SIDES = [{ id: 'left', label: 'On the left' }, { id: 'right', label: 'On the right' }] as const;
+export type PhotoSide = (typeof PHOTO_SIDES)[number]['id'];
+export const photoOf = (d: Pick<Design, 'photoShape' | 'photoSide'>): { shape: PhotoShape; side: PhotoSide } => ({ shape: PHOTO_SHAPES.find((s) => s.id === d.photoShape)?.id ?? 'tall', side: d.photoSide === 'left' ? 'left' : 'right' });
+
+// ---- Small icons: of a company or a site, kept inside the resume as a PNG of 64 pixels ----
+
+/** The longest one may be, as text, and how many a resume may hold. The server holds it to the same. */
+export const MARK_MAX = 16000, MARKS_MOST = 30;
+export const isMark = (v: unknown): v is string => typeof v === 'string' && v.length <= MARK_MAX && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(v);
+/** One plain column is kept free of logos: it is what applicant systems are given. */
+export const logosFit = (d: Pick<Design, 'theme' | 'columns' | 'split'>) => !layoutOf(d).plain;
+
+// ---- The width of a column ----
+
+/** How wide a section stands on paper, in millimetres, so a picture of it alone breaks its lines in the same places. */
+export function columnWidth(d: Pick<Design, 'theme' | 'columns' | 'split' | 'margin'>, column: Column, paper: number): number {
+  const l = layoutOf(d), text = paper - d.margin * 2;
+  if (!l.two) return text;
+  if (l.plan === 'equal') return (text - 9) / 2;
+  const side = l.beside ? (paper * l.split) / 100 - d.margin - 6 : (text * l.split) / 100;
+  return column === 'side' ? side : l.beside ? paper - (paper * l.split) / 100 - 9 - d.margin : text - side - 8;
+}
 
 // ---- The colour ----
 

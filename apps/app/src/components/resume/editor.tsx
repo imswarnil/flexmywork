@@ -1,50 +1,59 @@
-// The resume editor for a wide window. The page is the whole point: large, in the middle, written on where
-// it stands. One slim bar on top, one panel at a time at the side, closed until asked for. Everything
-// that can be done to a part of the page floats beside that part (overlay.tsx).
+// The resume editor for a wide window. A rail and one panel at the left, the page large in the rest, written on
+// where it stands. The app's own sidebar and top bar step aside while it is open. Everything that can be done
+// to a part of the page floats beside that part (overlay.tsx), and is in the Sections panel too.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import { SeePro } from '@/components/billing/see-pro';
 import { Icon } from '@/components/icon';
 import { MenuItem, MenuLabel } from '@/components/popover';
-import { useRoom } from '@/components/frame/use-side';
+import { useRoom, useRoomSide } from '@/components/frame/use-side';
 import { adviseAll, strength } from '@/data/resume-advice';
 import { PAPERS, isBlock, type Doc, type Sel } from '@/data/resume-doc';
 import { pagesFor } from '@/data/resume-layout';
 import { addAfter, addAt, makeWidget, type Widget } from '@/data/resume-widgets';
 
-import { ContentPanel, LogPanel } from './content-panel';
+import { AddPanel } from './add-panel';
+import { CheckPanel } from './check-panel';
 import { DesignPanel } from './design-panel';
+import { DetailsPanel } from './details-panel';
 import { pagesWord, useFit } from './fit';
+import { Gone, useGone } from './gone';
+import { LayoutPanel } from './layout-panel';
+import { LogPanel } from './log-panel';
 import { Overlay, firstPlace } from './overlay';
 import { Btn, IconBtn, Menu, useVars, useWidth } from './parts';
 import { PrintLayer, printNow, saveText, saveWord } from './print';
+import { PANELS, Rail, type PanelId } from './rail';
 import { freshFor } from './related';
 import { savedLine } from './saved';
+import { SectionsPanel } from './sections-panel';
 import { Sheet, flushEdits, type Focus, type Measure, type SheetEdit } from './sheet';
 import { TailorPanel } from './tailor-panel';
 import type { Resumes } from './use-resumes';
-import { WidgetMenu, WidgetPanel } from './widgets';
+import { WidgetMenu } from './widgets';
 
 const MM = 96 / 25.4, ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
-type Panel = 'content' | 'add' | 'design' | 'tailor';
-const PANELS: { id: Panel; label: string; icon: 'list' | 'plus-square' | 'droplet' | 'crosshair'; title?: string }[] = [{ id: 'content', label: 'Content', icon: 'list' }, { id: 'add', label: 'Add', title: 'Add to the page', icon: 'plus-square' }, { id: 'design', label: 'Design', icon: 'droplet' }, { id: 'tailor', label: 'Tailor', icon: 'crosshair' }];
+/** What the panel shows in place of its own list: the gallery of sections, or the lines of the log for one job. */
+type Inner = { show: 'add' } | { show: 'log'; sec: string; item: string };
 
 export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; open: (id: string) => void }) {
   const { store, state, source, live } = r, doc = r.doc as Doc;
   const vars = useVars(), [canvasBox, width] = useWidth<HTMLDivElement>(), canvas = canvasBox, paperBox = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<Panel | null>(null), [log, setLog] = useState<{ sec: string; item: string } | null>(null), [zoom, setZoom] = useState<number | null>(null);
+  const [panel, setPanel] = useState<PanelId | null>(() => (window.innerWidth >= 1000 ? 'sections' : null)), [inner, setInner] = useState<Inner | null>(null), { what: gone, say } = useGone(r), [zoom, setZoom] = useState<number | null>(null);
   const [sel, select] = useState<Sel | null>(null), [printed, setPrinted] = useState<Measure>({ pages: 1, over: 0 }), [shown, setShown] = useState(1);
   const want = useRef<Focus | null>(null), change = store.change;
 
-  // The page needs the room: the app's own sidebar is small while a resume is open.
-  useRoom();
+  // The page needs the room: the app's own sidebar and top bar are away while a resume is open.
+  useRoom('all');
+  const side = useRoomSide();
+  const removed = useCallback((what: string) => { select(null); say(what); }, [say]);
   const wantFocus = useCallback((id: string, at: number | 'end' = 'end') => { want.current = { id, at }; }, []);
   const takeFocus = useCallback(() => { const f = want.current; want.current = null; return f; }, []);
   const edit = useMemo<SheetEdit>(() => ({ change, sel, select, wantFocus, takeFocus }), [change, sel, wantFocus, takeFocus]);
   const most = pagesFor(doc.design), long = most > 0 && printed.pages > most, fit = useFit(doc, printed.pages, change);
   const advice = useMemo(() => adviseAll(doc), [doc]), strong = useMemo(() => strength(doc, printed.pages, most), [doc, printed.pages, most]);
 
-  const paper = PAPERS[doc.design.paper], wide = Math.max(0.4, Math.min(1.18, (width - 176) / (paper.w * MM))), scale = zoom ?? (width ? wide : 1);
+  const paper = PAPERS[doc.design.paper], wide = Math.max(0.4, Math.min(1.18, (width - (width < 760 ? 116 : 176)) / (paper.w * MM))), scale = zoom ?? (width ? wide : 1);
   const step = (by: -1 | 1) => setZoom((by > 0 ? ZOOMS.find((z) => z > scale + 0.01) : [...ZOOMS].reverse().find((z) => z < scale - 0.01)) ?? scale);
   const saved = savedLine(live, state);
 
@@ -77,19 +86,20 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
     select({ sec: s.id });
     setTimeout(() => paperBox.current?.querySelector(`[data-sec="${s.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
   };
-  const toggle = (p: Panel) => { setPanel(panel === p && !log ? null : p); setLog(null); };
+  const pick = (p: PanelId) => { setPanel(panel === p && !inner ? null : p); setInner(null); };
+  const undo = () => { flushEdits(); store.undo(); };
+  const todo = strong.checks.filter((c) => !c.ok).length, info = PANELS.find((p) => p.id === panel), title = inner ? (inner.show === 'add' ? 'Add a section' : 'From your log') : info?.label;
   const boxStyle = { '--ed-paper-w': `${paper.w * MM * scale}px`, '--ed-paper-h': `${shown * paper.h * MM * scale}px`, '--ed-zoom': scale, '--ed-w': `${paper.w}mm` } as CSSProperties;
   return (
     <div className="ed" style={vars}>
       <div className="ed-bar">
+        <IconBtn icon="sidebar" label={side.open ? 'Close the menu' : 'Open the menu'} on={side.open} onPress={side.flip} />
         <IconBtn icon="arrow-left" label="All resumes" onPress={() => { flushEdits(); home(); }} />
         <NameMenu r={r} doc={doc} open={open} />
         <span className="ed-saved" title={saved.text}><Icon name={saved.icon} size={12} tone="soft" /><span>{saved.text}</span>{saved.retry && <button type="button" className="ed-link" onClick={store.retry}>Try now</button>}<SeePro when={saved.text} /></span>
         <i className="ed-push" />
-        <IconBtn icon="rotate-ccw" label="Undo" disabled={!state.canUndo} onPress={() => { flushEdits(); store.undo(); }} />
+        <IconBtn icon="rotate-ccw" label="Undo" disabled={!state.canUndo} onPress={undo} />
         <IconBtn icon="rotate-cw" label="Redo" disabled={!state.canRedo} onPress={store.redo} />
-        <i className="ed-rule" />
-        {PANELS.map((p) => <Btn key={p.id} icon={p.icon} on={panel === p.id} onPress={() => toggle(p.id)}>{p.label}</Btn>)}
         <i className="ed-rule" />
         <Menu label="Download" className="ed-btn is-main" width={270} button={<><Icon name="download" size={15} color="var(--ed-bg)" /><span>Download</span></>}>
           {(close) => <>
@@ -101,29 +111,38 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
       </div>
       {state.conflict && <div className="ed-conflict" role="alert"><span>This resume was changed somewhere else since you opened it.</span><Btn small onPress={() => store.resolve('theirs')}>Take the other one</Btn><Btn small main onPress={() => store.resolve('mine')}>Keep this one</Btn></div>}
       <div className="ed-main">
+        <Rail now={panel} pick={pick} todo={todo} />
+        {panel && (
+          <aside className="ed-panel" aria-label={title}>
+            <div className="ed-panel-head">{inner && <IconBtn icon="arrow-left" label={`Back to ${info?.label}`} onPress={() => setInner(null)} />}<h2>{title}</h2><IconBtn icon="chevrons-left" label="Close this panel" onPress={() => { setPanel(null); setInner(null); }} /></div>
+            <div className="ed-panel-in" key={inner?.show ?? panel} data-sort-scroll="">
+              {inner?.show === 'log' ? <LogPanel key={inner.item} doc={doc} source={source} target={inner} edit={edit} />
+                : inner ? <AddPanel doc={doc} source={source} add={add} />
+                  : panel === 'sections' ? <SectionsPanel doc={doc} source={source} act={{ change, goTo, gone: removed }} sel={sel} toDetails={() => setPanel('details')} toAdd={() => setInner({ show: 'add' })} />
+                    : panel === 'layout' ? <LayoutPanel doc={doc} change={change} pages={printed.pages} fit={{ note: fit.note, start: makeFit }} />
+                      : panel === 'design' ? <DesignPanel doc={doc} change={change} />
+                        : panel === 'details' ? <DetailsPanel doc={doc} source={source} change={change} gone={removed} />
+                          : panel === 'tailor' ? <TailorPanel key={doc.id} doc={doc} source={source} isLive={live} change={change} add={(d) => { store.add(d); open(d.id); }} />
+                            : <CheckPanel strong={strong} goTo={goTo} />}
+            </div>
+          </aside>
+        )}
+        <div className="ed-stage">
         <div className="ed-canvas" ref={canvas} data-sort-scroll="" onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>
           <div className="ed-paper" ref={paperBox} style={boxStyle}>
             <div className="ed-paper-in"><Sheet key={doc.id} doc={doc} edit={edit} onMeasure={(m) => setShown(m.pages)} /></div>
             {Array.from({ length: shown - 1 }, (_, i) => <div className="ed-break" key={i} style={{ top: (i + 1) * paper.h * MM * scale }}><span>Page {i + 2}</span></div>)}
-            <Overlay paper={paperBox} canvas={canvas} doc={doc} source={source} edit={edit} advice={advice} openLog={(sec, item) => { setLog({ sec, item }); setPanel('content'); }} logCount={(id) => { const it = doc.sections.flatMap((s) => s.items).find((i) => i.id === id); return it ? freshFor(doc, it, source).length : 0; }} />
+            <Overlay paper={paperBox} canvas={canvas} doc={doc} source={source} edit={edit} advice={advice} gone={removed} openLog={(sec, item) => { setInner({ show: 'log', sec, item }); setPanel('sections'); }} logCount={(id) => { const it = doc.sections.flatMap((s) => s.items).find((i) => i.id === id); return it ? freshFor(doc, it, source).length : 0; }} />
           </div>
           <div className="ed-under"><Menu label="Add a section" className="ed-add" width={270} button={<><Icon name="plus" size={14} tone="soft" /><span>Add a section</span></>}>{(close) => <WidgetMenu pick={(w) => { add(w, undefined, true); close(); }} />}</Menu></div>
         </div>
-        {panel && (
-          <aside className="ed-panel" aria-label={PANELS.find((p) => p.id === panel)?.label}>
-            <div className="ed-panel-head"><h2>{PANELS.find((p) => p.id === panel)?.title ?? PANELS.find((p) => p.id === panel)?.label}</h2><IconBtn icon="x" label="Close this panel" onPress={() => { setPanel(null); setLog(null); }} /></div>
-            {panel === 'content' && (log ? <LogPanel key={log.item} doc={doc} source={source} target={log} edit={edit} back={() => setLog(null)} /> : <ContentPanel doc={doc} source={source} edit={edit} strong={strong} goTo={goTo} toWidgets={() => setPanel('add')} />)}
-            {panel === 'add' && <WidgetPanel add={add} />}
-            {panel === 'design' && <DesignPanel doc={doc} change={change} pages={printed.pages} fit={makeFit} fitNote={fit.note} />}
-            {panel === 'tailor' && <TailorPanel key={doc.id} doc={doc} source={source} isLive={live} change={change} add={(d) => { store.add(d); open(d.id); }} />}
-          </aside>
-        )}
-      </div>
-      <div className="ed-foot">
-        <button type="button" className="ed-strong" onClick={() => { setPanel('content'); setLog(null); }} title="How strong it is, and what to put right"><i style={{ '--ed-pct': `${strong.score}%` } as CSSProperties} />{strong.label}</button>
-        <span className={long ? 'ed-over' : undefined}>{printed.pages} {printed.pages === 1 ? 'page' : 'pages'}{long && `, over the ${pagesWord(most)} you want`}</span>
-        {fit.note ? <span className="ed-note" role="status">{fit.note}</span> : printed.pages > 1 && most > 0 && <button type="button" className="ed-link" onClick={() => makeFit(long ? most : 1)}>{long ? `Make it fit ${pagesWord(most)}` : 'Make it one page'}</button>}<i className="ed-push" />
-        <IconBtn size={14} icon="minus" label="Smaller" onPress={() => step(-1)} /><button type="button" className="ed-zoom" title="Fit to the window" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button><IconBtn size={14} icon="plus" label="Larger" onPress={() => step(1)} />
+        <Gone what={gone} undo={undo} />
+        <div className="ed-pill">
+          <button type="button" className={`ed-pages${long ? ' is-over' : ''}`} title="Length and paper" onClick={() => { setPanel('layout'); setInner(null); }}>{pagesWord(printed.pages)}{long && `, over ${most}`}</button>
+          <i className="ed-rule" />
+          <IconBtn size={15} icon="minus" label="Smaller" onPress={() => step(-1)} /><button type="button" className="ed-zoom" title="Fit to the window" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button><IconBtn size={15} icon="plus" label="Larger" onPress={() => step(1)} />
+        </div>
+        </div>
       </div>
       <PrintLayer doc={doc} onMeasure={setPrinted} />
     </div>

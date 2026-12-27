@@ -1,0 +1,7 @@
+{
+  "_about": "The numbers of the project board, as the site and the app show them. What is enforced is services/app/src/boost-rules.mjs, and a test fails when the two differ. Change both. inrPerUsd is one fixed rate, set by hand: rupees are turned into dollars with it, only to rank. `open` only changes words: whether the site says that boosting is open. Set it to true once it is (docs/payments.md).",
+  "open": false,
+  "usd": { "min": 2, "max": 500, "steps": [5, 10, 25] },
+  "inr": { "min": 99, "max": 45000, "steps": [199, 499, 999] },
+  "inrPerUsd": 90
+}

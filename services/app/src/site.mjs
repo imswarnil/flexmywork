@@ -13,6 +13,9 @@
 //   - The copy is made again whenever a published person changes what it was made from (`refresh`), so
 //     making an entry private or a company confidential takes it off the page in the same call. If the
 //     copy cannot be made again, the page is taken down rather than left as it was.
+//   - Once it is public, the app's editor saves a DRAFT (`draft: true`): the row's own fields are then what the
+//     person is working on, and `live` holds the choices the public page was made from, until they publish again.
+//     `refresh` always works from what is public, so the rule above holds with a draft waiting too.
 //   - Beside the page the same row holds what the chat on it may say (`chat`): the prepared answers and which
 //     sections may be quoted. sitechat.mjs answers strangers from this one row and nothing else.
 //   - Pictures and the resume are copies too, in their own public bucket (sitemedia.mjs), only the ones picked.
@@ -28,7 +31,7 @@ import { checkDesign, STYLES } from "./sitefile.mjs";
 import { wanted, settle, clear } from "./sitemedia.mjs";
 import { readyFile, urlOf } from "./files.mjs";
 import { projectWire } from "./wires.mjs";
-import { get, patch, all } from "./store.mjs";
+import { get, patch, all, bump } from "./store.mjs";
 import { work, mayLeave, dayOrSpan } from "./log.mjs";
 import { iconFor } from "./icons.mjs";
 
@@ -49,7 +52,15 @@ function designOf(r) {
 }
 export const siteWire = (r = {}) => ({ handle: r.handle || "", published: r.published === true && !!r.handle, publishedAt: r.publishedAt || "", theme: one(r.theme, THEMES), font: one(r.font, SITE_FONTS), accent: one(r.accent, SITE_ACCENTS), design: designOf(r),
   order: [...new Set([...(r.order || []).filter((x) => SITE_ORDER.includes(x)), ...SITE_ORDER])], find: r.find === true,
-  sections: { ...FRESH(r), ...(r.sections || {}) }, chat: chatWire(r.chat), updatedAt: r.updatedAt || "" });
+  sections: { ...FRESH(r), ...(r.sections || {}) }, chat: chatWire(r.chat), updatedAt: r.updatedAt || "", changed: r.published === true && !!r.live });
+/** Everything a person chooses about their page, apart from its address. */
+const CHOICES = ["theme", "font", "accent", "design", "order", "find", "sections", "chat"];
+const choicesOf = (row) => { const w = siteWire(row); return Object.fromEntries(CHOICES.map((k) => [k, w[k]])); };
+/** The site as the public sees it: what was chosen when it was last published, while a draft waits beside it. */
+const publicSite = (row) => siteWire({ ...row, ...(row.live || {}), live: undefined });
+// the table gives a map back in any order, so two of them are compared with their names sorted
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+const alike = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
 // ---- The one row outside the person's space ----
 /** Takes the handle, or writes over the row when this person already holds it. Throws when someone else does. */
@@ -101,12 +112,13 @@ async function gather(ctx, site) {
 }
 
 /** The public page for these choices. `media` says where each picked picture is: file id -> address. */
-export async function build(ctx, site, { media = new Map(), have } = {}) {
+export async function build(ctx, site, { media = new Map(), have, opens } = {}) {
   const s = shownParts(site), { profile, w, skills, picked, papers, companies: shownCompanies, projects: shownProjects, company, cases } = have || await gather(ctx, site);
   const { clean, web } = cleaner(w);
   const alias = (c) => c.alias || "a confidential company";
   const slugs = new Map(), used = new Set();
   for (const p of cases) { const base = slugOf(clean(p.name)); let slug = base; for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`; used.add(slug); slugs.set(p.id, slug); }
+  if (opens) for (const [id, slug] of slugs) opens[slug] = id;
   const project = (row) => {
     const c = company.get(row.companyId), hidden = c?.confidential === true, p = projectWire(row);
     const base = { name: hidden ? `a project at ${alias(c)}` : clean(p.name), about: clean(p.about), tech: p.tech.map(clean).filter(Boolean), links: hidden ? [] : web(p.links) };
@@ -114,6 +126,7 @@ export async function build(ctx, site, { media = new Map(), have } = {}) {
     const images = p.images.filter((i) => media.has(i.fileId)).map((i) => ({ src: media.get(i.fileId), caption: clean(i.caption), ...given({ alt: clean(s.pictures.alts?.[i.fileId]) }) }));
     const names = base.links.map((url) => clean(p.linkList.find((l) => clean(l.url) === url)?.label));
     return { ...base, slug: slugs.get(p.id), ...given({ role: clean(p.role), summary: clean(p.summary), highlights: p.highlights.map(clean).filter(Boolean), outcome: clean(p.outcome), start: p.start, end: p.end, status: p.status,
+      ...(s.cases.story === true ? { kind: p.kind, problem: clean(p.problem), features: p.features.map(clean).filter(Boolean), learned: clean(p.learned) } : {}),   // only once its person says so
       teamSize: p.teamSize ?? undefined, linkNames: names.some(Boolean) ? names : undefined, cover: media.get(p.cover) || images[0]?.src, images }) };
   };
   const under = new Set(shownCompanies.map((c) => c.id));
@@ -149,7 +162,7 @@ function cleaner(w) {
 /** A row has a largest size. When a page would pass it, the longest texts of its last projects go first. */
 function fit(page) {
   const list = [...page.experience.flatMap((j) => j.projects), ...page.projects], size = () => Buffer.byteLength(JSON.stringify(page));
-  for (let i = list.length - 1; i >= 0 && size() > LIMITS.siteBytes; i--) for (const k of ["outcome", "highlights", "images", "summary"]) delete list[i][k];
+  for (let i = list.length - 1; i >= 0 && size() > LIMITS.siteBytes; i--) for (const k of ["learned", "problem", "features", "outcome", "highlights", "images", "summary"]) delete list[i][k];
   if (size() > LIMITS.siteBytes) throw new Refused("That is more than one page can hold. Take some projects off it.");
   return page;
 }
@@ -164,8 +177,9 @@ async function talkative(ctx, site) {
 async function copy(ctx, site) {
   const have = await gather(ctx, site);
   const media = await settle(ctx, await get(ctx.db, ctx.sub, "SITE"), wanted(site, have.profile, have.cases));
-  const page = await build(ctx, site, { media, have });
-  await hold(ctx.db, ctx.sub, site.handle, { published: true, page, chat: await talkative(ctx, site), publishedAt: page.publishedAt });
+  const opens = {}, page = await build(ctx, site, { media, have, opens });
+  // `opens` says which project an address on the page is, so that visits are counted by project. It is never handed out
+  await hold(ctx.db, ctx.sub, site.handle, { published: true, page, opens, chat: await talkative(ctx, site), publishedAt: page.publishedAt });
   return page;
 }
 const takeDown = (ctx, handle) => hold(ctx.db, ctx.sub, handle, { published: false });
@@ -178,7 +192,7 @@ async function preview(ctx, site) {
 }
 /** `can` says what is switched on for everyone: the app offers only that. */
 const can = () => ({ pictures: !!mediaBucket(), chat: !!process.env.SITECHAT_KEY, mail: process.env.SITECHAT_MAIL === "on" });
-const answer = async (ctx, row, page) => { const site = siteWire(row); return { site, preview: page || await preview(ctx, site), can: can() }; };
+const answer = async (ctx, row, page) => { const site = siteWire(row); return { site, preview: page || await preview(ctx, site), can: can(), ...(site.changed ? { live: choicesOf(publicSite(row)) } : {}) }; };
 
 export async function siteRead(ctx) {
   return { ...(await answer(ctx, await get(ctx.db, ctx.sub, "SITE"))), themes: THEMES };
@@ -208,37 +222,79 @@ async function own(ctx, sections) {
   return out;
 }
 
+/** The fields to write for what was sent, over the choices in `row`. */
+function chosenFields(row, f, sections) {
+  const next = { theme: f.theme, font: f.font, accent: f.accent, order: f.order, design: f.design, find: f.find, chat: f.chat && { ...chatWire(row.chat), ...f.chat } };
+  if (sections) { const now = siteWire(row).sections; next.sections = { ...now, ...(typeof sections === "function" ? sections(now) : sections) }; }
+  return Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined));
+}
+/** One project put on the page or taken off it, worked out for each version on its own, so that nothing else ticked in a draft goes public with it. */
+async function oneProject(ctx, { id, on }) {
+  const ids = (await work(ctx)).projects.map((p) => p.id);
+  if (!ids.includes(id)) throw new Refused("That project is no longer here.", 400);
+  return ({ projects: p }) => { const rest = (!p.show ? [] : p.items === "all" ? ids : p.items).filter((x) => x !== id); return { projects: { ...p, show: true, items: on ? [...rest, id] : rest } }; };
+}
+/**
+ * Saves choices. With `draft: true` a page that is public stays as it is until it is published again. Without it,
+ * what was sent goes on the public page at once, and nothing else of a waiting draft goes with it.
+ */
 export async function siteWrite(ctx, body) {
-  const { db, sub } = ctx, f = siteFields(body);
-  const old = (await get(db, sub, "SITE")) || {}, was = old.handle || "";
-  const next = { theme: f.theme, font: f.font, accent: f.accent, order: f.order, design: f.design, find: f.find, chat: f.chat && { ...chatWire(old.chat), ...f.chat } };
-  if (f.sections) next.sections = { ...siteWire(old).sections, ...(await own(ctx, f.sections)) };
+  const { db, sub } = ctx, f = siteFields(body), draft = body.draft === true;
+  const old = (await get(db, sub, "SITE")) || {}, was = old.handle || "", up = old.published === true && !!was;
+  const sections = f.project ? await oneProject(ctx, f.project) : f.sections && await own(ctx, f.sections), next = chosenFields(old, f, sections);
+  if (up && (draft || old.live)) {
+    const seen = draft ? choicesOf(publicSite(old)) : { ...choicesOf(publicSite(old)), ...chosenFields({ ...old, ...old.live }, f, sections) };
+    next.live = alike(seen, choicesOf({ ...old, ...next, live: undefined })) ? "" : seen;   // changed back: nothing waits any more
+  }
   const moved = f.handle !== undefined && f.handle !== was;
   if (moved) {
     // the new handle is taken first: if someone holds it, nothing has changed yet
     if (f.handle) { try { await takeDown(ctx, f.handle); } catch (err) { if (taken(err)) throw new Refused(NOT_FREE); throw err; } }
-    else { next.published = false; next.publishedAt = ""; }
+    else { next.published = false; next.publishedAt = ""; next.live = ""; }
     next.handle = f.handle;
   }
-  const row = (await patch(db, sub, "SITE", Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)))) || {};
+  const row = (await patch(db, sub, "SITE", next)) || {};
   if (moved && was) await free(db, sub, was);   // the old one is given up at once
-  return answer(ctx, row, row.published === true && row.handle ? await copy(ctx, siteWire(row)) : null);
+  const again = row.published === true && !!row.handle && (!draft || moved);
+  const page = again ? await copy(ctx, publicSite(row)) : null;
+  return answer(ctx, row, row.live ? null : page);
 }
 
 export async function sitePublish(ctx, body) {
   const { db, sub } = ctx;
   if (typeof body.published !== "boolean") throw new Refused("Published is yes or no.");
-  const old = (await get(db, sub, "SITE")) || {};
+  const old = (await get(db, sub, "SITE")) || {}, site = siteWire(old);
   if (!old.handle) {
     if (body.published) throw new Refused("Choose a handle first.");
     return answer(ctx, old);
   }
   // the public row first: a page comes down before we say it is down, and goes up before we say it is up
-  const page = body.published ? await copy(ctx, siteWire({ ...old, published: true })) : (await takeDown(ctx, old.handle), null);
+  const page = body.published ? await copy(ctx, { ...site, published: true }) : (await takeDown(ctx, old.handle), null);
   // what is shown is written down whole, so a later version of the app cannot add to a page by itself
-  const row = await patch(db, sub, "SITE", { published: body.published, publishedAt: body.published ? page.publishedAt : "", sections: siteWire(old).sections });
+  const row = await patch(db, sub, "SITE", { published: body.published, publishedAt: body.published ? page.publishedAt : "", sections: site.sections, live: "" });
   if (!body.published) await clear(ctx, row);
   return answer(ctx, row, page);
+}
+
+/** Addresses made from a person's name and work, for somebody who has none yet. */
+function ideasFor(profile) {
+  const plain = (v) => String(v || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+  const name = plain(profile?.name), first = name[0] || "", last = name.length > 1 ? name.at(-1) : "", trade = plain(profile?.headline).filter((w) => w.length > 3).slice(0, 3);
+  return [...new Set([[first, last], [first + last], [last && first[0], last], [first, last, "work"], ...trade.map((w) => [first, w]), [first, "works"]].map((w) => w.filter(Boolean).join("-")))].filter((h) => HANDLE.test(h) && !RESERVED.has(h));
+}
+/**
+ * Whether an address is free, before it is asked for. It says no more than trying to save it does: free or not, and never
+ * who has it. The function looks at that one row by its exact key. `ideas`: up to three free ones, when there is no handle or it is taken.
+ */
+export async function handleRead(ctx, query) {
+  if (!(await bump(ctx.db, ctx.sub, "handles", LIMITS.handleChecks))) throw new Refused("That is a lot of tries for one day. You can still save an address.", 429);
+  const handle = typeof query?.handle === "string" ? query.handle.trim().toLowerCase().slice(0, 60) : "";
+  const isFree = async (h) => { const row = (await ctx.own().send(new GetCommand({ TableName: TABLE, Key: handleKey(h) }))).Item; return !row || row.sub === ctx.sub; };
+  const good = HANDLE.test(handle) && !RESERVED.has(handle), yes = good && await isFree(handle);
+  if (yes) return { handle, free: true, ideas: [] };
+  const some = ideasFor(await get(ctx.db, ctx.sub, "PROFILE")).filter((h) => h !== handle).slice(0, 6);
+  const open = await Promise.all(some.map(isFree));
+  return { handle, free: false, ideas: some.filter((_, i) => open[i]).slice(0, 3) };
 }
 
 /** Routes that change what a page is made from. An entry matters only when it is on the page. */
@@ -253,14 +309,14 @@ export async function refresh(ctx, route, body) {
   try {
     const row = await get(ctx.db, ctx.sub, "SITE");
     if (row?.published !== true || !row.handle) return;
-    site = siteWire(row);
+    site = publicSite(row);
     if ((route === "entry" || route === "entry-remove") && !(typeof body?.id === "string" && site.sections.log.items.includes(body.id))) return;
     ctx.work = undefined;   // companies and projects are read again: they may be what changed
     await copy(ctx, site);
   } catch (err) {
     console.error("site refresh error", err?.name || "error");
     if (!site) return;
-    try { await takeDown(ctx, site.handle); await clear(ctx, await patch(ctx.db, ctx.sub, "SITE", { published: false, publishedAt: "" })); }
+    try { await takeDown(ctx, site.handle); await clear(ctx, await patch(ctx.db, ctx.sub, "SITE", { published: false, publishedAt: "", live: "" })); }
     catch (again) { console.error("site refresh error", again?.name || "error"); }
   }
 }
@@ -276,12 +332,13 @@ export async function siteForget(ctx) {
 const NONE = "There is no page here.";
 let minute = 0, reads = 0;
 /** The one row a handle names, when its page is published. `table` is the function's own client (scope.publicTable). */
-export async function publicRow(table, value) {
+export async function publicRow(table, value, counts = true) {
   const handle = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (!HANDLE.test(handle) || RESERVED.has(handle)) throw new Refused(NONE, 400);
   const now = Math.floor(Date.now() / 60000);
   if (now !== minute) { minute = now; reads = 0; }
-  if (++reads > LIMITS.publicPerMinute) throw new Refused("Too many readers just now. Try again in a minute.", 429);
+  // a read of the page counts here. A page saying it was read does not: it must not take a reader's place
+  if (counts && ++reads > LIMITS.publicPerMinute) throw new Refused("Too many readers just now. Try again in a minute.", 429);
   const row = (await table.send(new GetCommand({ TableName: TABLE, Key: handleKey(handle) }))).Item;
   if (row?.published !== true || !row.page || typeof row.page !== "object") throw new Refused(NONE, 400);
   return row;
@@ -293,10 +350,9 @@ function chatFor(row) {
   const site = process.env.TURNSTILE_SECRET ? process.env.TURNSTILE_SITE_KEY : "";
   return { ask: c.ask === true, write: c.write === true, suggest: c.ask ? suggest(row.page, c) : [], ...(site ? { captcha: site } : {}) };
 }
-/** `viewed(sub)` counts the visit; it is given the row's holder and nothing else. */
-export async function publicRead(table, query, viewed = async () => {}) {
+/** A read is not a visit: robots read, and the edge keeps a page for a minute. The page itself says when somebody read it (`public-seen`). */
+export async function publicRead(table, query) {
   const row = await publicRow(table, query?.handle);
-  await viewed(row.sub);
   const chat = chatFor(row);
   return { page: row.page, ...(chat ? { chat } : {}) };
 }

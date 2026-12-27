@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { pageAt } from '@/constants/tabs';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { config } from '@/lib/config';
 
 import { Icon } from '../icon';
 import { IconButton } from '../popover';
@@ -31,7 +32,7 @@ export function TopBar({ wide, onSide, onFind, onNew }: { wide: boolean; onSide:
       <NotificationsButton />
       {wide && <ThemeButton />}
       {/* On a narrow window its button is in the account menu; the conversation itself still opens from here. */}
-      <HelpButton hidden={!wide} />
+      {!config.self && <HelpButton hidden={!wide} />}
     </View>
   );
 }

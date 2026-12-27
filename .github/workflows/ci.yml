@@ -1,4 +1,4 @@
-# Every pull request and every push: test the API, type-check the app, build the admin panel and the site both ways and check what search
+# Every pull request and every push: test the APIs and the self-hosted server, type-check the app, build the admin panel and the site both ways and check what search
 # engines will see. This workflow has no secrets and no cloud access, so it is safe to run on pull
 # requests from forks. Actions are pinned to exact commits.
 name: CI
@@ -39,6 +39,10 @@ jobs:
         run: pnpm --filter @flexmywork/app-api test
       - name: Billing tests
         run: pnpm --filter @flexmywork/billing-api test
+      - name: Self-hosted server tests
+        run: node --test "selfhost/test/*.test.mjs"
+      - name: App API tests on the self-hosted tables
+        run: node --import ./selfhost/test/app-api.mjs --test "services/app/test/*.test.mjs"
       - name: App type check
         run: pnpm --filter @flexmywork/app typecheck
       - name: App tests

@@ -4,7 +4,10 @@
 // The rules, whatever the numbers:
 //   - The work log is never behind payment. Writing, reading, search, export and removing are the same for everyone.
 //   - Nothing a person already has is hidden or deleted when they are over a limit. They can read, change,
-//     export and remove all of it. They only cannot add one more.
+//     export and remove all of it. They only cannot add one more. The ONE exception is saved chats with the log
+//     (chats.mjs): a new chat past the number lets the oldest go, one that is not used goes after `chatDays`, and on
+//     a smaller plan the oldest ones too many go 30 days later, with the day shown beside each. The entries they
+//     quoted, and everything else a person made, are never touched.
 //   - What a plan may use, all of it, every day, must leave three quarters of its price (test/cost.test.mjs).
 //     Credits count there at their full cost already, though nothing uses them yet (CREDITS_OPEN).
 //   - Nothing is enforced unless the function's setting PLAN_LIMITS is `on`.
@@ -15,10 +18,13 @@ const MB = 1024 * 1024;
 export const PLANS = {
   // pagesRead: job links and careers pages we open for them, a month. siteQuestions: asked by visitors of their
   // website, a month. claudeCalls: requests from Claude and other tools, a day. credits: a month, for later.
-  free: { resumes: 1, imports: 1, fileBytes: 10 * MB, dreamRoles: 1, pagesRead: 10, siteQuestions: 5, claudeCalls: 5, credits: 0 },
-  plus: { resumes: 3, imports: 2, fileBytes: 100 * MB, dreamRoles: 3, pagesRead: 40, siteQuestions: 50, claudeCalls: 25, credits: 20 },
-  pro: { resumes: 10, imports: 5, fileBytes: 500 * MB, dreamRoles: 10, pagesRead: 150, siteQuestions: 150, claudeCalls: 100, credits: 60 },
+  // chats: with the log, kept at once. chatMessages: questions in one of them. chatDays: how long an unused one is kept.
+  free: { resumes: 1, imports: 1, fileBytes: 10 * MB, dreamRoles: 1, pagesRead: 10, siteQuestions: 5, claudeCalls: 5, chats: 5, chatMessages: 20, chatDays: 30, credits: 0 },
+  plus: { resumes: 3, imports: 2, fileBytes: 100 * MB, dreamRoles: 3, pagesRead: 40, siteQuestions: 50, claudeCalls: 25, chats: 30, chatMessages: 60, chatDays: 180, credits: 20 },
+  pro: { resumes: 10, imports: 5, fileBytes: 500 * MB, dreamRoles: 10, pagesRead: 150, siteQuestions: 150, claudeCalls: 100, chats: 200, chatMessages: 200, chatDays: 365, credits: 60 },
 };
+/** How many days old a followed company's list may be before opening the app reads it again. Each reading is one of the plan's pages. */
+export const OPENINGS_EVERY = { free: 7, plus: 3, pro: 3 };
 /** From small to large. A step to the right is an upgrade. */
 export const ORDER = ["free", "plus", "pro"];
 export const NAME = { free: "Free", plus: "Plus", pro: "Pro" };
@@ -39,12 +45,18 @@ export const WORDS = {
   resumes: { what: "Resumes you keep", has: (n) => many(n, "saved resume") },
   imports: { what: "Resumes read from a file, a month", has: (n) => `${many(n, "resume")} read from a file a month` },
   fileBytes: { what: "Space for files", has: (n) => `${size(n)} for files` },
-  dreamRoles: { what: "Dream roles you follow", has: (n) => many(n, "dream role") },
+  dreamRoles: { what: "Companies you follow for openings", has: (n) => many(n, "followed company", "followed companies") },
   pagesRead: { what: "Job and careers pages we read, a month", has: (n) => `${many(n, "job or careers page")} read for you a month` },
   siteQuestions: { what: "Questions on your website, a month", has: (n) => `${many(n, "question")} a month on your website` },
   claudeCalls: { what: "Requests from Claude and other tools, a day", has: (n) => `${many(n, "request")} a day from Claude and other tools` },
+  chats: { what: "Chats with your log you keep", has: (n) => many(n, "saved chat") },
+  chatMessages: { what: "Questions in one chat", has: (n) => `${many(n, "question")} in one chat` },
+  chatDays: { what: "Days an unused chat is kept", has: (n) => `${many(n, "day")} for an unused chat` },
   credits: { what: "Credits, a month", has: (n) => `${many(n, "credit")} a month` },
 };
+
+/** Days the questions of a chat may outlive it, so that using a chat does not write all of them again each time (chats.mjs). */
+export const chatSpare = (days) => Math.max(7, Math.round(days / 12));
 
 export const limitsOn = () => process.env.PLAN_LIMITS === "on";
 const time = (v) => Date.parse(v ?? "") || 0;
