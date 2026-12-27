@@ -41,7 +41,7 @@ is built later must take one credit for each started US$0.005 that a language mo
 `CREDITS_OPEN` there and `creditsOpen` in `pricing.json`. `SHOW=1 node --test test/cost.test.mjs` prints the figures.
 
 ## Boosts: a place on the project board
-A person lists a project from the app, we look at it in the console (Projects), and it shows on `flexmywork.com/projects`. Listing is free. A **boost** is a
+A person lists a project from the app, we look at it in the console (Projects), and it shows on `flexmywork.com/leaderboard`. Listing is free. A **boost** is a
 one-time payment, of an amount the person picks, that places it higher for one week. It has nothing to do with plans.
 
 | What | Where |
@@ -72,16 +72,17 @@ In this order: `infra/create-app-api.sh` and `infra/create-billing.sh` (rights),
 Before real money: the marked part of `terms.astro` read by a lawyer, and `"open": true` in `boost.json`.
 
 ## Setting up test mode
-In the Dodo dashboard with **Test Mode** on, the owner:
-1. Creates four subscription products, with prices that match `packages/shared/pricing.json`, tax not included:
-   **Flexmywork Plus monthly** US$5, **Flexmywork Plus yearly** US$48, **Flexmywork Pro monthly** US$10, **Flexmywork Pro yearly** US$96. No trial.
-2. For India, adds localized prices to them, in the same order: ₹299, ₹2,899, ₹599 and ₹5,799. Subscriptions by UPI also need Adaptive Currency switched on.
-3. Creates an API key (it starts with `dodo_test_`). It needs write access: checkouts are made with it.
-4. After `infra/create-billing.sh`, adds a webhook endpoint `https://app.flexmywork.com/api/billing/webhook` and ticks:
-   every `subscription.*` event, `payment.succeeded`, `payment.failed`, `refund.succeeded` and every `dispute.*` event.
-   Then copies its signing secret (it starts with `whsec_`).
+1. In the Dodo dashboard switch **Test Mode** on, then Developer, API Keys: make a key with write access and copy it.
+2. Run `scripts/setup-dodo.sh paste` (it takes the key from the clipboard), or `scripts/setup-dodo.sh` in a terminal, which asks for it.
 
-Then, in this order: `infra/create-billing.sh`, `infra/create-app-api.sh`, `scripts/set-dodo-keys.sh`, `scripts/deploy-app-api.sh`, the app and
+That one command finds or makes the four plans with the prices of `packages/shared/pricing.json`, their rupee prices, the boost, and the webhook
+`https://app.flexmywork.com/api/billing/webhook` with its events. It fetches the signing secret and saves everything in the settings of `flexmywork-billing`.
+Nothing is shown, a live key is refused, and products and webhooks that are not ours are not touched. After a price changed, run it again.
+3. For UPI and for boosts in rupees, switch on **Adaptive Currency** in Dodo's settings. This is a switch in the dashboard, not part of the command.
+
+`scripts/set-dodo-keys.sh` still sets single values by hand (testers, for example), and `scripts/set-dodo-keys.sh off` takes the keys off.
+
+Then, in this order: `infra/create-billing.sh`, `infra/create-app-api.sh`, `scripts/setup-dodo.sh`, `scripts/deploy-app-api.sh`, the app and
 the site. `PLAN_LIMITS` stays off until people can buy a larger plan: `scripts/set-app-key.sh PLAN_LIMITS`.
 
 Test cards: Dodo's page "Testing Process". 4242 4242 4242 4242 works; 4000 0000 0000 0002 is declined; 4000 0000 0000 0341 pays once and

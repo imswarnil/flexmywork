@@ -31,14 +31,27 @@ export async function finishSignIn() {
     if (res.ok && t.id_token) sessionStorage.setItem('id', t.id_token);
   } catch { /* stays signed out */ }
 }
-export function door(note) { $('shell').hidden = true; $('door').hidden = false; if (note) $('door-note').textContent = note; }
+export function door(note) { kept.clear(); $('shell').hidden = true; $('door').hidden = false; if (note) $('door-note').textContent = note; }
 
 // Three calls at a time, the rest wait their turn: a page of this console asks for many things at once, and AWS lets the whole
 // account run only so many calls at one moment. What we do here must never push a visitor out.
 let going = 0; const line = [];
 const turn = async (run) => { if (going >= 3) await new Promise((ok) => line.push(ok)); else going++; try { return await run(); } finally { const next = line.shift(); if (next) next(); else going--; } };
 
+// What was read is kept for a minute, in memory only, so going back to a page asks for nothing. Every change made here, and the
+// button "Read this page again", forgets all of it. Talks with people are always read fresh.
+const kept = new Map(), KEEP = 60000, FRESH = /^(support|case)/;
+export const forget = () => kept.clear();
 export async function api(path, body) {
+  if (body) { forget(); try { return await call(path, body); } finally { forget(); } }
+  if (FRESH.test(path)) return call(path);
+  const had = kept.get(path);
+  if (had && Date.now() - had.at < KEEP) return JSON.parse(await had.text);
+  const one = { at: Date.now(), text: call(path).then((d) => JSON.stringify(d)) };
+  kept.set(path, one);
+  try { return JSON.parse(await one.text); } catch (e) { if (kept.get(path) === one) kept.delete(path); throw e; }
+}
+async function call(path, body) {
   const headers = { 'x-fmw-token': sessionStorage.getItem('id') || '' };
   let opt = { headers };
   if (body) {
@@ -56,6 +69,7 @@ export async function api(path, body) {
 
 // The same call for something big, such as a picture: progress(share) is told how much has gone up, from 0 to 1.
 export async function apiSend(path, body, progress = () => {}) {
+  forget();
   const text = JSON.stringify(body);
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
   const res = await new Promise((ok, no) => {
@@ -71,6 +85,6 @@ export async function apiSend(path, body, progress = () => {}) {
   try { data = JSON.parse(res.responseText); } catch { /* not ours */ }
   if (!data) throw new Error('The admin API did not answer.');
   if (!data.ok) throw new Error(data.error || 'That did not work.');
-  progress(1);
+  forget(); progress(1);
   return data;
 }

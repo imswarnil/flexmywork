@@ -1,4 +1,4 @@
-// The rules of the project board in words. The numbers come from packages/shared/boost.json, which a test keeps equal
+// The rules of the leaderboard in words. The numbers come from packages/shared/boost.json, which a test keeps equal
 // to what the server enforces (services/app/src/boost-rules.mjs).
 import data from '../../../../packages/shared/boost.json';
 
@@ -12,6 +12,6 @@ export const RULES: { q: string; a: string }[] = [
   { q: 'Everybody sees the amount', a: 'The sum a project was boosted with stands next to it, for anyone to read. Who paid it does not.' },
   { q: 'What you can pay', a: `A whole amount from ${RANGE.usd[0]} to ${RANGE.usd[1]}, or from ${RANGE.inr[0]} to ${RANGE.inr[1]}, as often as you like. To compare the two we count ${inr(data.inrPerUsd)} as US$1. We set that rate by hand, and it is the same for everyone. Tax comes on top and does not count.` },
   { q: 'What a boost buys', a: 'A place on this board, and nothing else. Not visitors, users, buyers or a job. It changes nothing about your plan in Flexmywork either.' },
-  { q: 'The first one is also shown in the app', a: 'One project at a time, on the home page of the app, marked Promoted. Everyone sees the same one. Nothing about the person looking is used to choose it.' },
+  { q: 'Number 1 is promoted', a: 'One project at a time: on our homepage, in the blog and in the app. If its place was paid for, it says Promoted and the amount. If nobody paid this week, the first on the leaderboard is shown and it says so. Everyone sees the same one. Nothing about the person looking is used to choose it.' },
   { q: 'Money back', a: 'A boost that was shown is not paid back. If we take your project down, we pay back what you paid for it in that week. The law may give you more rights than this, and we do not take those away. Money that is given back stops counting here.' },
 ];

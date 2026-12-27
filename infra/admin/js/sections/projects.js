@@ -1,4 +1,4 @@
-// Projects: what people want on flexmywork.com/projects. Every card and every change waits here for a yes. Below it,
+// Projects: what people want on flexmywork.com/leaderboard. Every card and every change waits here for a yes. Below it,
 // what was paid to stand higher this week and last. The words on a card were written by strangers: text only.
 import { h, icon, num, fill, when, ago, stat, stats, card, chips, seg, input, pill, button, link, empty, ask, say, dataTable, section, spot } from '../ui.js';
 import { api } from '../api.js';
@@ -12,7 +12,7 @@ const FIELDS = [['name', 'Name'], ['line', 'Line'], ['link', 'Link'], ['icon', '
 
 async function load({ item } = {}) {
   const d = await api('projects');
-  actions(link('Open the board', 'https://flexmywork.com/projects', 'quiet'));
+  actions(link('Open the leaderboard', 'https://flexmywork.com/leaderboard', 'quiet'));
   if (!d.ready) return [empty('The project board is not switched on yet.', 'infra/create-projects.sh makes its table. Until then nobody can send a project in.', null, 'trophy')];
   let list = d.projects, kind = list.some((p) => p.state === 'waiting') ? 'waiting' : '', q = '';
   const top = h('div'), box = h('div', { class: 'pj' }), left = h('span', { class: 'muted' }), picks = h('span');

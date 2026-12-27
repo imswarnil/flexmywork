@@ -169,9 +169,10 @@ test("counting: once per visitor, card and day, only cards on the board, no robo
   assert.equal(s.status, 200);
 });
 
-test("promoted: the first while it is boosted, the same for everyone, and a maker's own look is not counted", async () => {
-  const c = (await list(await project())).listing.id; approve(c);
-  assert.equal((await call("GET", "/api/promoted")).item, null, "nothing is shown when nobody boosted");
+test("promoted: the first, marked with what was paid or with nothing, the same for everyone, and a maker's own look is not counted", async () => {
+  assert.equal((await call("GET", "/api/promoted")).item, null, "an empty board promotes nobody");
+  const c = (await list(await project())).listing.id; approve(c); forgetBoard();
+  assert.deepEqual([(await call("GET", "/api/promoted")).item.id, (await call("GET", "/api/promoted")).item.cents], [c, 0], "nobody boosted: the first all the same, and not as paid");
   boost(c, 200);
   const [mine, theirs] = [(await call("GET", "/api/promoted")).item, (await call("GET", "/api/promoted", null, bob)).item];
   assert.deepEqual([mine.mine, theirs.mine, theirs.cents], [true, false, 200]);

@@ -15,7 +15,7 @@
 //   leaving(() => true|false) asked before the page is left: false means something is not saved, and the owner is asked first
 import { h, icon, kbd, fill, button, iconButton, menu, avatar, oops, empty, skeleton, flexa, modal, sure, theme, say, unfloat, tip } from './ui.js';
 import { palette, paletteKeys, remember } from './palette.js';
-import { signOut } from './api.js';
+import { forget, signOut } from './api.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const SECTIONS = {};
@@ -91,7 +91,7 @@ function drawTop() {
   const side = iconButton('Sidebar: full, icons, none', 'side', nextSide); side.dataset.tip = 'Sidebar ( [ )'; side.id = 'menu'; side.setAttribute('aria-controls', 'side');
   const width = iconButton(wide ? 'Centre the page' : 'Use the full width', wide ? 'narrow' : 'wide', flipWidth, 'quiet wide-only'); width.dataset.tip += ' ( ] )'; width.setAttribute('aria-pressed', String(wide));
   const shade = iconButton(dark ? 'Switch to light mode' : 'Switch to dark mode', dark ? 'sun' : 'moon', flip); shade.dataset.tip = dark ? 'Light mode (t)' : 'Dark mode (t)';
-  const again = iconButton('Read this page again', 'refresh', () => { open(current, item); }); again.dataset.tip += ' (r)';
+  const again = iconButton('Read this page again', 'refresh', () => { forget(); open(current, item); }); again.dataset.tip += ' (r)';
   fill(top, side, trail, h('div', { class: 'tools' }, tip(iconButton('Search everything', 'search', find, 'quiet small-only'), 'Search (/)'), again, width, shade));
 }
 const looks = () => [{ title: 'Sidebar' }, ...SIDES.map(([v, t, ic]) => ({ label: t, icon: ic, on: root.dataset.side === v, run: () => keep('side', v) })), { title: 'Page' }, { label: 'Centred', icon: 'narrow', on: root.dataset.width !== 'wide', run: () => keep('width', 'narrow') }, { label: 'Full width', icon: 'wide', on: root.dataset.width === 'wide', run: () => keep('width', 'wide') }, '-',
@@ -127,7 +127,7 @@ function shortcuts() {
       return;
     }
     if (e.key === 'g') { g = Date.now(); return; }
-    const act = { '?': keysHelp, r: () => open(current, item), t: flip, '[': nextSide, ']': flipWidth, n: () => document.querySelector('.head .own .btn.pri')?.click() }[e.key];
+    const act = { '?': keysHelp, r: () => { forget(); open(current, item); }, t: flip, '[': nextSide, ']': flipWidth, n: () => document.querySelector('.head .own .btn.pri')?.click() }[e.key];
     if (act) { e.preventDefault(); act(); }
   });
 }

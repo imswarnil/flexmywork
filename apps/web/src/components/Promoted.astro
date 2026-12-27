@@ -1,0 +1,9 @@
+---
+// The number 1 of the leaderboard, promoted on this page. Empty until scripts/promoted.ts fills it, and it stays empty when the
+// board is. `slim` is for the side of a post.
+import '../styles/promoted.css';
+interface Props { slim?: boolean; class?: string }
+const { slim = false, class: cls = '' } = Astro.props;
+---
+<div data-promoted class:list={['promo-place', slim && 'is-slim', cls]}></div>
+<script>import '../scripts/promoted';</script>

@@ -38,8 +38,7 @@ The first item is what opens at launch. The rest are planned on the same log and
 - A comparison of a target role with what your log shows, to see what to learn next. (Planned)
 - A place for documents such as offer letters, payslips, certificates and appraisals, so they can be found
   in seconds. (Planned)
-- A page that shows your projects and the real work behind them, and a leaderboard where makers bid for a
-  place for their side project. (Planned, after launch)
+- A leaderboard where people list projects for free. A paid boost places one higher for a week, with the amount shown.
 - A GitHub connection so pushes become entries, and a Claude connector so you can log work and ask your
   log questions from Claude. (Planned)
 
@@ -77,7 +76,6 @@ ${await postLinks()}
 - Pricing: ${SITE}/pricing
 - Roadmap: ${SITE}/roadmap
 - Changelog: ${SITE}/changelog
-- Projects: ${SITE}/projects
 - Leaderboard: ${SITE}/leaderboard
 - Contact: ${SITE}/contact
 - Privacy: ${SITE}/privacy

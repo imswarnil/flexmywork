@@ -1,0 +1,17 @@
+/* The number 1 of the leaderboard, on other pages. */
+.promo-place { min-height: 1px; } .promo-place:not(:empty) { margin-block: 2.5rem; } .promo-place.is-slim:not(:empty) { margin-block: 0; }
+.promo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.9rem 1.1rem; padding: 1.2rem 1.4rem; border: 1px solid var(--ink); border-radius: 1.5rem; background: var(--card); animation: promo-in 0.35s ease-out both; }
+@keyframes promo-in { from { opacity: 0; translate: 0 6px; } }
+.promo-top, .promo-end { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; font-size: 0.88rem; color: var(--soft); }
+.promo-top b { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 99px; background: var(--accent); color: var(--ink); font-family: var(--font-display); font-weight: 800; }
+.promo-top span { font-weight: 700; color: var(--ink); } .promo-top em { font-style: normal; }
+.promo .pb-mark { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 1rem; background: #ffe9d6; color: #d9450f; }
+.promo .pb-mark svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.promo-name { font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; } .promo-name:hover { color: #d9450f; }
+.promo-line { margin-top: 0.2rem; color: var(--soft); overflow-wrap: anywhere; }
+.promo-go { padding: 0.65rem 1.15rem; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; white-space: nowrap; transition: background 0.15s, color 0.15s; } .promo-go:hover { background: var(--accent); color: var(--ink); }
+.promo-end { gap: 0.3rem 1.1rem; } .promo-end a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); } .promo-end a:hover { color: var(--ink); text-decoration-color: var(--accent); }
+.promo a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.is-slim .promo { grid-template-columns: auto minmax(0, 1fr); padding: 1.1rem 1.2rem; border-radius: 1.25rem; } .is-slim .promo-go { grid-column: 1 / -1; text-align: center; } .is-slim .promo-name { font-size: 1.15rem; }
+@media (max-width: 560px) { .promo { grid-template-columns: auto minmax(0, 1fr); } .promo-go { grid-column: 1 / -1; text-align: center; } }
+@media (prefers-reduced-motion: reduce) { .promo { animation: none; } }

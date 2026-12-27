@@ -147,7 +147,7 @@ Strangers can ask and write on a published page. The table `flexmywork-sitechat`
 - Talks remove themselves after a year with nothing new, and with the account. They are in the export. The table has no backups, so removed means removed.
 
 ## The project board
-`flexmywork.com/projects` shows cards that people wrote, and money decides who stands first. Table `flexmywork-projects`, code in `services/app/src/{listings,projectboard}.mjs`,
+`flexmywork.com/leaderboard` shows cards that people wrote, and money decides who stands first. Table `flexmywork-projects`, code in `services/app/src/{listings,projectboard}.mjs`,
 `services/billing/src/boost.mjs` and `services/admin/src/projects.mjs`.
 - **Three functions, three sets of rights.** Only the console can put a card on the board (`LIVE`), only the billing function can write a boost (`WEEK#`), and the app's function can do
   neither: it can ask (`CHECK`), take down and count. So a hole in one of them cannot both approve and pay. The rights are in `infra/*-role-policy.json`, and the tests run against those files.
@@ -158,5 +158,5 @@ Strangers can ask and write on a published page. The table `flexmywork-sitechat`
 - **Money** follows the rules of plans (`docs/payments.md`, "Boosts"): our own session, a verified webhook or our own question, never the return address or an amount from the browser.
 - **Counts** are numbers per card and day. A visitor counts once a day by a hash of the network address, the day and a key that only the function has (`PROJECTS_KEY`); the hash goes after two
   days. Known robots and more than a person looks at in a day are left out. The numbers come from strangers' browsers and can still be raised by somebody who tries: no rank depends on them.
-- **The promoted project** in the app is the first of the board, the same for everyone. Nothing about the viewer is used to choose it.
+- **The promoted project**, on the site and in the app, is the first of the board (marked Promoted only when it was paid for), the same for everyone. Nothing about the viewer is used to choose it.
 - A project that is removed, or moved under a confidential company, comes off the board at once. Removing the account removes cards and counts; payment records stay (`services/DATA.md`, section 6).

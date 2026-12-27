@@ -4,6 +4,7 @@ import Page from '../../layouts/Page.astro';
 import Cover from '../../components/Cover.astro';
 import BlogEnd from '../../components/BlogEnd.astro';
 import Logo from '../../components/Logo.astro';
+import Promoted from '../../components/Promoted.astro';
 import AppAd from '../../components/AppAd.astro';
 import PageIcon, { forTag } from '../../components/PageIcon.astro';
 import { posts, day, minutes } from '../../lib/blog';
@@ -72,6 +73,7 @@ const share = [['LinkedIn', 'share_linkedin', `https://www.linkedin.com/sharing/
         <h2>Share this note</h2>
         <div class="flex flex-wrap gap-2">{share.map(([name, signal, href]) => <a class="chip" data-signal={signal} rel="noopener" href={href}>{name}</a>)}</div>
       </div>
+      <Promoted slim />
       <AppAd />
       {others.length > 0 && (
         <div class="widget">

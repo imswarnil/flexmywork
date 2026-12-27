@@ -1,6 +1,7 @@
 ---
 import Page from '../../layouts/Page.astro';
 import Cover from '../../components/Cover.astro';
+import Promoted from '../../components/Promoted.astro';
 import BlogEnd from '../../components/BlogEnd.astro';
 import PageIcon, { forTag } from '../../components/PageIcon.astro';
 import { posts, day, minutes } from '../../lib/blog';
@@ -45,6 +46,7 @@ const ld = [
       ))}
     </div>
   )}
+  <Promoted />
   <BlogEnd slot="after" />
 </Page>
 
