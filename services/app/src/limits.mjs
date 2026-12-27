@@ -46,6 +46,7 @@ export const LIMITS = {
   writesPerDay: 60, heavyWritesPerDay: 10,   // help with writing: jobs a day, and of those the heavy ones. What a month may cost is the plan's credits
   writerDay: 3000,          // credits a day for everybody together: US$3. The setting WRITER_DAY says another number
   writerMisses: 3,          // answers a month we could not use and paid for ourselves
+  writerLog: 300,           // entries a review or a letter is chosen from
   writerRecent: 40, writerLines: 20, writerEntries: 10,   // entries read for how a person writes, lines and entries weighed for a job
   searchesPerDay: 60,       // each can read the whole log; test/cost.test.mjs says what that costs
   searchQuery: 200,

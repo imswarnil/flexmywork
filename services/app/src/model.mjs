@@ -7,7 +7,7 @@
 // Which job goes to which is said in writer-tasks.mjs. When the heavy one is not there, the light one answers in its
 // place; never the other way round, so nothing can cost more than was set aside for it. Prices are US$ for a million
 // tokens from AWS's price list for Mumbai (26 December 2026). Change an id and its price together: credits are
-// counted from them. Nothing is logged but the name of an error.
+// counted from them. Nothing is logged but the name of an error and why, in a word.
 export const MODELS = {
   light: { id: "in.anthropic.claude-haiku-5-5", in: 0.11, out: 0.55 },
   heavy: { id: "in.anthropic.claude-sonnet-5-6", in: 2.2, out: 11 },
@@ -19,6 +19,14 @@ export const writerOn = () => process.env.WRITER === "on";
 /** How many tokens a text is at the most, near enough to set a price aside: other scripts take more than Latin letters. */
 export const tokensOf = (text) => { let n = 0; for (const c of text) n += c.charCodeAt(0) < 128 ? 0.34 : 1.2; return Math.ceil(n); };
 export const priceOf = (size, tokensIn, tokensOut) => (tokensIn * MODELS[size].in + tokensOut * MODELS[size].out) / 1e6;
+
+/** Why AWS said no, as one of a few fixed words: its own sentence holds account numbers, so it is never logged. */
+export function whyNot(err) {
+  const said = String(err?.message || "");
+  for (const [word, sign] of [["marketplace-permission", /marketplace actions|aws-marketplace:/i], ["subscription-pending", /still being processed|agreement/i], ["payment", /payment/i], ["use-case-form", /use case/i], ["region", /unsupported countr|geo|location|region/i],
+    ["retention", /retention/i], ["organization-rule", /service control policy|explicit deny/i], ["role-policy", /not authorized to perform/i], ["not-available", /not available|access is denied|legacy|end of its life/i]]) if (sign.test(said)) return word;
+  return "unknown";
+}
 
 let client;
 async function invoke(modelId, body, signal) {
@@ -51,7 +59,7 @@ export const makeModel = (send = invoke) => async (ask) => {
       const text = (out.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
       if (out.stop_reason === "end_turn" && text) return { text, usd, size };
       console.error("model stop", size, /^[a-z_]{1,40}$/.test(out.stop_reason || "") ? out.stop_reason : "other");
-    } catch (err) { console.error("model error", size, err?.name || "error"); }
+    } catch (err) { console.error("model error", size, err?.name || "error", whyNot(err)); }
   }
   return { text: null, usd, size: ask.size };
 };

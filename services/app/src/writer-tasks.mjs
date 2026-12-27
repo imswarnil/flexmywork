@@ -218,7 +218,64 @@ async function answer(ctx, body, tools) {
   };
 }
 
-const FIELD = { problem: "the problem a project solved", outcome: "what changed because of a project", about: "what a project is", learned: "what they learned in a project", did: "one thing they did in a project" };
+/** Rows as `E1 (day): words`, as many as fit, and what each was. */
+function shownOf(tools, rows, most) {
+  let left = most;
+  const list = [];
+  for (const r of rows) {
+    const masked = tools.hide(r.text.replace(/\s+/g, " ")).slice(0, 400), n = tokensOf(masked) + 12;
+    if (holdsMark(masked) || looksSecret(r.text)) continue;
+    if (n > left) break;
+    left -= n;
+    list.push({ id: r.id, date: r.date, text: r.text, masked, as: `E${list.length + 1}` });
+  }
+  return { list, text: list.map((e) => `${e.as} (${e.date}): ${e.masked}`).join("\n") };
+}
+/** Sentences that each name the entries they stand on. One that names none, or says more than they do, is dropped. */
+const standing = (tools, out, list, voice, most, foreign) => listIn(out).slice(0, most).flatMap((x) => {
+  const from = list.filter((e) => Array.isArray(x.from) && x.from.includes(e.as)), source = from.map((e) => `${e.date} ${e.text}`).join("\n");
+  const text = typeof x.text === "string" ? tools.show(plainer(x.text.replace(/\s+/g, " ").trim(), `${source}\n${voice}`)).slice(0, 500) : "";
+  return from.length && text && !holdsMark(text) && !madeUp(text, source, foreign) ? [{ text, from: from.map((e) => e.id) }] : [];
+});
+
+/** What a person did in a time, for an appraisal or a review: a few lines, each from entries. Those with a figure are read first. */
+const PERIODS = { month: 31, quarter: 92, half: 183, year: 366 };
+async function review(ctx, body, tools) {
+  if (!Object.hasOwn(PERIODS, body.period ?? "")) throw new Refused("Pick how far back to look.", 400);
+  const since = new Date(Date.now() - PERIODS[body.period] * 86400e3).toISOString().slice(0, 10), rows = (await tools.log()).filter((r) => r.date >= since), figure = (r) => (/\d/.test(r.text) ? 1 : 0);
+  if (rows.length < 3) throw new Refused("There are fewer than three entries in that time that we may read. Log a little more, or look further back.");
+  const { list, text } = shownOf(tools, [...rows].sort((a, b) => figure(b) - figure(a) || (a.date < b.date ? 1 : -1)), 2700), voice = await tools.voice();
+  return {
+    user: join(part("how this person writes, for the sound only and not for facts", voice), part("entries of their work log", text),
+      `Sum up this person's work for a talk with their manager. Write 4 to 8 lines, the ones that matter most first. Put entries about the same thing into one line and say what came of it if an entry says so. Each line begins with a verb in the past tense, has at most 30 words and keeps the figures. Judge nothing and praise nothing. Name the entries each line stands on. Answer with JSON alone: {"lines":[{"text":"","from":["E1","E2"]}]}`),
+    read(said) { const lines = standing(tools, jsonIn(said)?.lines, list, voice, 8); return lines.length ? { lines, read: list.length, of: rows.length } : null; },
+  };
+}
+
+/** A short letter for one job. What it says they did comes from entries; what the job asks for is never claimed. */
+async function letter(ctx, body, tools) {
+  const job = jobPart(tools, body.job, 1200), want = new Set((body.job?.text || body.job?.title || "").toLowerCase().match(/[\p{L}][\p{L}\d+#.]{3,}/gu) || []);
+  const near = (r) => new Set((r.text.toLowerCase().match(/[\p{L}][\p{L}\d+#.]{3,}/gu) || []).filter((w) => want.has(w))).size + (/\d/.test(r.text) ? 0.5 : 0);
+  const rows = (await tools.log()).map((r) => ({ ...r, near: near(r) })).sort((a, b) => b.near - a.near);
+  if (rows.length < 3) throw new Refused("A letter needs at least three entries of your log that we may read. Log a little more first.");
+  const { list, text } = shownOf(tools, rows.slice(0, 24), 1400), voice = await tools.voice(), known = `${line(body.job?.title, LIMITS.jobTitle)} ${line(body.job?.company, LIMITS.jobCompany)}`;
+  return {
+    user: join(part("how this person writes, for the sound only and not for facts", voice), part("the job", job), part("entries of their work log", text),
+      `Write a short letter for this job, as the person, saying "I".
+opening: one sentence that names the job and the company and says plainly that they apply. No praise of the company.
+proof: 3 to 5 sentences on work from the entries that matters for this job, the closest first, figures kept. Name the entries each stands on. Never say they have a skill, tool or duty that their entries do not show, and do not name the company here.
+close: one sentence that offers to talk. No thanks in advance.
+Answer with JSON alone: {"opening":"","proof":[{"text":"","from":["E1"]}],"close":""}`),
+    read(said) {
+      const out = jsonIn(said), proof = standing(tools, out?.proof, list, voice, 5, body.job?.text || "");
+      if (proof.length < 2) return null;
+      const frame = (v) => { const t = typeof v === "string" ? tools.show(plainer(v.replace(/\s+/g, " ").trim(), voice)).slice(0, 300) : ""; return t && !holdsMark(t) && !madeUp(t, known) ? t : ""; };
+      return { text: [frame(out.opening), proof.map((p) => p.text).join(" "), frame(out.close)].filter(Boolean).join("\n\n"), from: [...new Set(proof.flatMap((p) => p.from))] };
+    },
+  };
+}
+
+const FIELD = { problem: "the problem a project solved", outcome: "what changed because of a project", about: "what a project is", learned: "what they learned in a project", did: "one thing they did in a project", me: "who they are and what they do, on their own profile" };
 export const TASKS = {
   entry: { size: "light", sent: 2400, most: 900, ms: 9000, prepare: oneText({ ask: "This is an entry of their work log.", max: LIMITS.entryText }) },
   line: { size: "light", sent: 1700, most: 300, ms: 9000, prepare: oneText({ ask: "This is one line on their resume. Begin with a verb in the past tense and keep it to one sentence.", max: 600 }) },
@@ -227,6 +284,8 @@ export const TASKS = {
   answer: { size: "light", sent: 2700, most: 500, ms: 9000, prepare: answer },
   summary: { size: "heavy", sent: 2600, most: 900, ms: 20000, prepare: summary },
   tailor: { size: "heavy", sent: 5300, most: 2000, ms: 23000, prepare: tailor },
+  review: { size: "heavy", sent: 4300, most: 1700, ms: 23000, prepare: review },
+  letter: { size: "heavy", sent: 4300, most: 1500, ms: 23000, prepare: letter },
   roadmap: { size: "heavy", sent: 4200, most: 2000, ms: 23000, prepare: roadmap },
 };
 export { RULES };

@@ -11,6 +11,7 @@ import { CompletionCard } from '@/components/completion';
 import { FileButton, canPickFiles } from '@/components/file-button';
 import { formStyles } from '@/components/forms';
 import { Button, Card, Check, Divider, Field, Label, Notice, Outside, Pill, Row, Screen, Segmented, Split, T, Toggle, Warn, liveOr, useView } from '@/components/ui';
+import { Improve } from '@/components/writer/improve';
 import { Brand, Fonts, Spacing } from '@/constants/theme';
 import { UploadRows, useUploads } from '@/components/upload';
 import { live as api } from '@/data/live';
@@ -128,6 +129,7 @@ function ProfileCard() {
         <Field id="field-targetRole" label="The role you want next" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer, platform" box={formStyles.whole} hint="Your plan aims at it, and it is never shown to anyone else." />
         <IndustriesField value={f.industries} onChange={(industries) => set({ industries })} />
         <Field id="field-about" label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} hint={config.self ? 'The summary on a resume starts from this.' : 'The summary on a resume starts from this, and it is the About on your website.'} />
+        <Improve back task="project" text={f.about} body={{ field: 'me' }} onUse={(about) => set({ about: about.slice(0, 1000) })} />
         <Field id="field-links" label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://" box={formStyles.whole} hint="A site, a profile or a project. Put on a resume and your website, where you choose to show them." />
       </View>
       <View style={styles.edu}>

@@ -10,6 +10,7 @@ import { Icon } from '@/components/icon';
 import { PageText } from '@/components/page-text';
 import { Drop, MenuItem, Sheet } from '@/components/popover';
 import { Button, Card, Field, Label, Notice, Outside, Pill, Row, T, Warn, useWide } from '@/components/ui';
+import { Letter } from '@/components/writer/long';
 import { Brand, Spacing } from '@/constants/theme';
 import { useJobs, type JobFit } from '@/data/jobs';
 import { JOB_STATUS, type Job, type JobStatus } from '@/data/live';
@@ -38,6 +39,7 @@ export function JobPanel({ job, fit, icon, onApply, onChange, onRemoved, onClose
         {!!job.appliedAt && <T size="sm" tone="soft">You applied on {new Date(job.appliedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.</T>}
         <Row>{job.status === 'saved' && <Button icon="send" onPress={() => go(onApply)}>Apply</Button>}<Button quiet={job.status === 'saved'} icon="mic" onPress={() => go(() => router.navigate({ pathname: '/prepare', params: { job: job.id } }))}>Prepare for it</Button><Button quiet icon="file-text" onPress={() => go(() => router.navigate({ pathname: '/resume', params: { job: job.id } }))}>Resume for it</Button>{job.status === 'offer' && <Button quiet icon="credit-card" onPress={() => go(() => router.navigate({ pathname: '/pay', params: { view: 'next-package' } }))}>Compare the offer</Button>}</Row>
         {fit && <JobSkills have={fit.have} missing={fit.missing} most={12} reason={{ kind: 'job', id: job.id, label: [job.title, job.company].filter(Boolean).join(', ') }} />}
+        <Letter job={{ title: job.title, company: job.company, text: full.data?.text ?? '' }} />
         <Field label="Your notes" tall value={notes} onChangeText={setNotes} maxLength={2000} placeholder="Who you spoke to, what to ask, when to follow up" />
         {notes.trim() !== job.notes && <Row><Button quiet icon="check" onPress={() => save({ notes: notes.trim() })}>Save notes</Button></Row>}
         {problem && <Warn>{problem}</Warn>}

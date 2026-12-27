@@ -21,6 +21,8 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 | `steps` | Suggest steps, on a goal | light | 1 |
 | `answer` | In a few words, under an answer of Ask | light | 1 |
 | `summary` | Write it from my resume | heavy (Claude Sonnet 5.6) | 16 |
+| `review` | Sum up my work, on the Work log | heavy | 29 |
+| `letter` | Write a letter, on a saved job | heavy | 26 |
 | `roadmap` | Fit it to me, on a new career plan | heavy | 32 |
 | `tailor` | Suggest changes, for one job | heavy | 34 |
 
@@ -64,7 +66,8 @@ staging and read the answers next to the originals. The tests use a made-up mode
 ## Switching it on
 1. An administrator writes the role again, which adds the two models: `infra/create-app-api.sh`.
 2. The first use of a Claude model signs the account up through AWS Marketplace. An administrator does it once, by asking each model
-   something in the Bedrock console.
+   something in the Bedrock console, and filling in Anthropic's form if it asks. Until then AWS answers `AccessDeniedException`, and the function's
+   log says why in one word (`whyNot` in `model.mjs`). The function's own role may not sign up for anything, on purpose.
 3. `scripts/deploy-app-api.sh`, then `scripts/set-app-key.sh WRITER` and type `on`. This also gives the function 29 seconds, which the heavy jobs need.
 4. Try each button on your own account. Then set `creditsOpen` to `true` in `packages/shared/pricing.json` and publish the site and the app.
 
