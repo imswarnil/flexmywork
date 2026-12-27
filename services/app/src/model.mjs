@@ -1,17 +1,19 @@
-// The language models we ask, and the one call that asks them. Two of them, both on Amazon Bedrock through its
-// "Geo India" addresses, so a request is answered in Mumbai or Hyderabad and nowhere else:
+// The language models we ask, and the one call that asks them, on Amazon Bedrock through its "Geo India" addresses, so a
+// request is answered in Mumbai or Hyderabad and nowhere else. There are two sizes:
 //
-//   light   small jobs: tidying an entry or a line. A small fraction of a cent.
-//   heavy   jobs that weigh many things: fitting a resume to a job, a plan. About twenty times the price.
+//   light   small jobs: tidying an entry or a line
+//   heavy   jobs that weigh many things: fitting a resume to a job, a plan
 //
-// Which job goes to which is said in writer-tasks.mjs. When the heavy one is not there, the light one answers in its
-// place; never the other way round, so nothing can cost more than was set aside for it. Prices are US$ for a million
-// tokens from AWS's price list for Mumbai (26 December 2026). Change an id and its price together: credits are
-// counted from them. Nothing is logged but the name of an error and why, in a word.
-export const MODELS = {
-  light: { id: "in.anthropic.claude-haiku-5-5", in: 0.11, out: 0.55 },
-  heavy: { id: "in.anthropic.claude-sonnet-5-6", in: 2.2, out: 11 },
-};
+// Which job goes to which is said in writer-tasks.mjs. Both are Claude Haiku 4.5 for now: AWS does not offer this account
+// the newer ones ("not available for this account", 28 December 2026). When it does, the rows to put here are
+//   light   in.anthropic.claude-haiku-5-5    0.11 and 0.55   more: { output_config: { effort: "low" }, thinking: { type: "disabled" } }
+//   heavy   in.anthropic.claude-sonnet-5-6   2.2 and 11      more: { output_config: { effort: "low" } }
+// and the same ids go into infra/app-api-role-policy.json. When the heavy one is another model and is not there, the light
+// one answers in its place; never the other way round, so nothing can cost more than was set aside for it. Prices are US$
+// for a million tokens from AWS's price list for Mumbai. Change an id and its price together: credits are counted from
+// them. `more` is what a request to that model needs besides the text. Nothing is logged but the name of an error and why, in a word.
+const HAIKU = { id: "in.anthropic.claude-haiku-4-5-20251001-v1:0", in: 1.1, out: 5.5, more: {} };
+export const MODELS = { light: HAIKU, heavy: HAIKU };
 const REGION = "ap-south-1";
 /** Off unless the function's setting WRITER is `on`. A copy somebody runs themselves has no such setting. */
 export const writerOn = () => process.env.WRITER === "on";
@@ -36,10 +38,8 @@ async function invoke(modelId, body, signal) {
   return Buffer.from(out.body).toString("utf8");
 }
 
-/** One request. The light model answers without thinking first; the heavy one always thinks, and is asked to be brief about it. */
-const bodyOf = (size, { system, user, most }) => JSON.stringify({
-  anthropic_version: "bedrock-2023-05-31", max_tokens: most, system, messages: [{ role: "user", content: user }],
-  output_config: { effort: "low" }, ...(size === "light" ? { thinking: { type: "disabled" } } : {}),
+const bodyOf = (model, { system, user, most }) => JSON.stringify({
+  anthropic_version: "bedrock-2023-05-31", max_tokens: most, system, messages: [{ role: "user", content: user }], ...model.more,
 });
 
 /**
@@ -47,14 +47,14 @@ const bodyOf = (size, { system, user, most }) => JSON.stringify({
  * Answers { text, usd, size }: `text` is null when there is nothing to use (no answer in time, refused, cut off),
  * and `usd` is what we pay for it either way, as far as we were told. Never throws.
  */
-export const makeModel = (send = invoke) => async (ask) => {
+export const makeModel = (send = invoke, models = MODELS) => async (ask) => {
   const until = Date.now() + ask.ms;
   let usd = 0;
-  for (const size of ask.size === "heavy" ? ["heavy", "light"] : ["light"]) {
+  for (const size of ask.size === "heavy" && models.heavy.id !== models.light.id ? ["heavy", "light"] : [ask.size]) {
     const left = until - Date.now();
     if (left < 2500 && size !== ask.size) break;   // too late for the second one
     try {
-      const out = JSON.parse(await send(MODELS[size].id, bodyOf(size, ask), AbortSignal.timeout(Math.max(1, left))));
+      const out = JSON.parse(await send(models[size].id, bodyOf(models[size], ask), AbortSignal.timeout(Math.max(1, left))));
       usd += priceOf(size, out.usage?.input_tokens || 0, out.usage?.output_tokens || 0);
       const text = (out.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
       if (out.stop_reason === "end_turn" && text) return { text, usd, size };

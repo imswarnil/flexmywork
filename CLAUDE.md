@@ -93,7 +93,7 @@ self-host, paid hosted version.
   A new expression in a DynamoDB call must work there too: CI runs the app API's tests on it.
 - Ask your log (`/ask`, `services/app/src/{chats,recall,ask-words}.mjs`, read `docs/ask.md`): saved chats, and practice interviews with them, are the one thing a plan's limit may delete. The seam for retrieval
   and a model is `recall.mjs`; whatever leaves us goes through its `outbound`.
-- Help with writing (`services/app/src/{writer,writer-tasks,writer-words,model}.mjs`, app: `data/writer.ts`, `components/writer/`; read `docs/writing.md`): suggestions from two Claude models on
+- Help with writing (`services/app/src/{writer,writer-tasks,writer-words,model}.mjs`, app: `data/writer.ts`, `components/writer/`; read `docs/writing.md`): suggestions from Claude Haiku 4.5 on
   Bedrock, off without `WRITER`. Every job is a row in `writer-tasks.mjs` with its own prompt, model size and caps. Only by a press, never saved by itself, never private or confidential things, pay,
   strengths or interviews. Credits always count. Keep the checks for made-up figures and names.
 - Prepare (`apps/app/src/app/prepare.tsx`, `components/prepare/`): opens on the next interview with one thing to do (`data/prepare-next.ts`). Practice interview (`/interview`,
@@ -138,6 +138,7 @@ self-host, paid hosted version.
   sample data). Those files are public, so everyone in `src/data/sample.ts` is made up; keep it that way.
 - The app's look follows the console: colours, sizes and corners in `src/constants/theme.ts`, pieces in `src/components/ui.tsx`, the frame
   (sidebar, top bar, search window on `/`, account menu) in `src/components/frame/`. Every page is listed once in `src/constants/tabs.ts`.
+  Anything that opens over a page is a window in the middle (`Sheet` in `components/popover.tsx`; from the bottom on a phone) with the page blurred behind it; its movement is in `components/window-motion.tsx`. No side panels.
   Text is 16px, small text 14.5px, never under 12.5px. Screens before the app (sign-in, "may this tool connect?" at `/authorize`) share
   `src/components/door/`: type and shapes only, no pictures, no character. AWS's own password and code pages get the same look from
   `infra/style-signin.py`. Connected tools, API keys and developer apps are on `/integrations` (`src/data/integrations.ts`).

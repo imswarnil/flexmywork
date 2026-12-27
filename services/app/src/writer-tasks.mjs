@@ -5,8 +5,8 @@
 //   sent      the most tokens we send, instructions included. `most` is the most it may write back, thinking included.
 //             Together they are the most a job can cost, and that much is set aside before it is asked.
 //   ms        how long it may take.
-//   prepare   (ctx, body, tools) => { user, read(answer) }. `user` is the material; `read` turns the answer into
-//             what the app gets, or null when nothing of it can be used.
+//   prepare   (ctx, body, tools) => { user, read(answer), most? }. `user` is the material; `read` turns the answer into
+//             what the app gets, or null when nothing of it can be used; `most` asks for less than the row allows.
 //
 // Whatever goes into `user` goes through tools.hide, and entries only through tools.entries: private ones and those of
 // a confidential company never come out of it.
@@ -76,6 +76,7 @@ function oneText({ ask, max, roomier = 1.15 }) {
     const most = Math.max(12, Math.ceil(count * (how === "short" ? 0.65 : roomier)));
     const voice = how === "fix" ? "" : await tools.voice();
     return {
+      most: Math.ceil(tokensOf(text) * 1.6) + 80,   // room for what one text can become, so a short one sets little aside
       user: join(part("how this person writes, for the sound only and not for facts", voice), part("text", masked), `${ask} ${HOW[how]} Write at most ${most} words. If it is already good, give it back unchanged. Answer with the text alone: no title, no quotation marks, no comment.`),
       read(answer) {
         const out = tools.show(plainer(answer.replace(/^["'\s]+|["'\s]+$/g, ""), `${text}\n${voice}`)).slice(0, max);

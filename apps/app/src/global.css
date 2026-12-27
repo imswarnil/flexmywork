@@ -145,3 +145,30 @@ html:not([data-theme]) { background: #f7f6f3; }
 @keyframes fmw-run { from { transform: translateX(-48px); } to { transform: translateX(120px); } }
 @media (prefers-color-scheme: dark) { [data-ink] { background: #f4f3ef; } }
 @media (prefers-reduced-motion: reduce) { [data-run] { animation: none; } }
+
+/* Windows (components/window-motion): the page behind goes out of focus, the window rises into place and what is in it follows
+   a moment later. `foot` comes from the bottom edge of a phone, `side` is the menu of pages. [data-leaving] is the way out. */
+[data-shade] { -webkit-backdrop-filter: blur(10px) saturate(1.15); backdrop-filter: blur(10px) saturate(1.15); animation: fmw-shade 0.26s ease-out both; cursor: default; }
+[data-dialog] { animation: fmw-dialog 0.42s cubic-bezier(0.2, 1.12, 0.32, 1) both; }
+[data-dialog='foot'] { animation: fmw-dialog-foot 0.4s cubic-bezier(0.22, 1, 0.3, 1) both; }
+[data-dialog='side'] { animation: fmw-dialog-side 0.3s cubic-bezier(0.22, 1, 0.3, 1) both; }
+[data-dialogbody] { overflow-y: auto; overscroll-behavior: contain; animation: fmw-dialog-body 0.36s 0.07s ease-out both; }
+[data-leaving] { position: fixed !important; z-index: 9999; pointer-events: none; }
+[data-leaving] [data-shade] { animation: fmw-shade-out 0.18s ease-in both; }
+[data-leaving] [data-dialog] { animation: fmw-dialog-out 0.17s ease-in both; }
+[data-leaving] [data-dialog='foot'] { animation: fmw-dialog-foot-out 0.18s ease-in both; }
+[data-leaving] [data-dialogbody] { animation: none; }
+@keyframes fmw-shade { from { opacity: 0; } }
+@keyframes fmw-shade-out { to { opacity: 0; } }
+@keyframes fmw-dialog { from { opacity: 0; transform: translateY(26px) scale(0.94); } }
+@keyframes fmw-dialog-out { to { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes fmw-dialog-foot { from { transform: translateY(100%); } }
+@keyframes fmw-dialog-foot-out { to { transform: translateY(100%); } }
+@keyframes fmw-dialog-side { from { transform: translateX(-100%); } }
+@keyframes fmw-dialog-body { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-dialog], [data-dialog='foot'], [data-dialog='side'] { animation: fmw-shade 0.12s ease-out both; }
+  [data-leaving] [data-dialog], [data-leaving] [data-dialog='foot'] { animation: fmw-shade-out 0.12s ease-in both; }
+  [data-dialogbody] { animation: none; }
+}
+@media print { [data-leaving] { display: none; } }

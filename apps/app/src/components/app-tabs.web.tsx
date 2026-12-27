@@ -17,6 +17,7 @@ import { useKeys } from './frame/use-keys';
 import { useSide } from './frame/use-side';
 import { Icon } from './icon';
 import { T } from './ui';
+import { Shade } from './window-motion';
 
 export default function AppTabs() {
   const wide = useWindowDimensions().width >= 900;
@@ -41,8 +42,8 @@ export default function AppTabs() {
       </View>
       {drawer && !wide && (
         <Modal transparent visible animationType="none" onRequestClose={() => setDrawer(false)}>
-          <Pressable style={[StyleSheet.absoluteFill, styles.shade]} onPress={() => setDrawer(false)} accessibilityLabel="Close the menu" {...({ tabIndex: -1 } as object)} />
-          <View accessibilityViewIsModal aria-label="All pages" style={styles.drawer}><Sidebar onFind={find} onGo={() => setDrawer(false)} /></View>
+          <Shade onPress={() => setDrawer(false)} label="Close the menu" />
+          <View accessibilityViewIsModal aria-label="All pages" {...({ dataSet: { dialog: 'side' } } as object)} style={styles.drawer}><Sidebar onFind={find} onGo={() => setDrawer(false)} /></View>
         </Modal>
       )}
       {finding && <Finder onClose={shut} onNew={write} />}
@@ -74,7 +75,6 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   main: { flex: 1, minWidth: 0, minHeight: 0 },
   slot: { flex: 1 },
-  shade: { backgroundColor: 'rgba(10,11,14,0.45)' },
   drawer: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   bottom: { flexDirection: 'row', borderTopWidth: 1, paddingVertical: 5 },
   bottomItem: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 5 },

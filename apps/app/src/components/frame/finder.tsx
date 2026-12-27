@@ -15,6 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { Icon, type IconName } from '../icon';
 import { CompanyMark, ProjectMark } from '../marks';
 import { T, Tile } from '../ui';
+import { Shade, Stage } from '../window-motion';
 import { Key } from './sidebar';
 
 type Line = { key: string; group: string; icon: IconName; title: string; note?: string; run: () => void; hit?: Hit };
@@ -64,8 +65,9 @@ export function Finder({ onClose, onNew }: { onClose: () => void; onNew: () => v
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
-      <Pressable style={[StyleSheet.absoluteFill, styles.shade]} onPress={onClose} accessibilityLabel="Close the search" {...({ tabIndex: -1 } as object)} />
-      <View accessibilityViewIsModal aria-label="Search" style={[styles.window, narrow ? styles.windowNarrow : { top: win.height * 0.09, maxHeight: Math.min(608, win.height * 0.8) }, { backgroundColor: theme.raised, boxShadow: theme.float }]}>
+      <Stage>
+      <Shade onPress={onClose} label="Close the search" />
+      <View accessibilityViewIsModal aria-label="Search" {...({ dataSet: { dialog: '' } } as object)} style={[styles.window, narrow ? styles.windowNarrow : { top: win.height * 0.09, maxHeight: Math.min(608, win.height * 0.8) }, { backgroundColor: theme.raised, boxShadow: theme.float }]}>
         <View style={[styles.box, { borderColor: theme.line }]}>
           <Icon name="search" size={18} tone="soft" />
           <TextInput autoFocus value={words} onChangeText={(t) => { setWords(t); setAt(0); }} onKeyPress={key} placeholder="Search your log, jobs, projects, pages" placeholderTextColor={theme.textSecondary} accessibilityLabel="Search everything" autoCorrect={false} spellCheck={false} style={[styles.input, { color: theme.text }]} />
@@ -87,15 +89,15 @@ export function Finder({ onClose, onNew }: { onClose: () => void; onNew: () => v
         </ScrollView>
         {!narrow && <View style={[styles.foot, { borderColor: theme.line }]}><Key>↑</Key><Key>↓</Key><T size="xs" tone="soft">move</T><Key>enter</Key><T size="xs" tone="soft">open</T><View style={styles.flex} /><Key>N</Key><T size="xs" tone="soft">new entry, from any page</T></View>}
       </View>
+      </Stage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  shade: { backgroundColor: 'rgba(10,11,14,0.45)' },
   window: { position: 'absolute', alignSelf: 'center', width: 720, maxWidth: '94%', borderRadius: Radius.window, overflow: 'hidden' },
-  windowNarrow: { top: 0, bottom: 0, left: 0, right: 0, width: '100%', maxWidth: '100%', borderRadius: 0 },
+  windowNarrow: { top: 0, left: 0, width: '100%', height: '100%', maxWidth: '100%', borderRadius: 0 },
   box: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, paddingVertical: 10, paddingHorizontal: 18 },
   input: { flex: 1, minWidth: 0, height: 36, fontSize: 17, ...({ outlineStyle: 'none' } as object) },
   list: { flexShrink: 1 },

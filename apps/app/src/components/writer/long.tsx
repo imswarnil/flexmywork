@@ -25,7 +25,7 @@ function Asking({ task, word, wait, busy, done, problem, ask, children }: { task
   return (
     <>
       <Row>{children}<Button quiet icon={done ? 'refresh-cw' : 'feather'} disabled={busy} onPress={() => (saidYes() ? ask() : setFirst(true))}>{busy ? 'One moment' : done ? 'Write it again' : word}</Button></Row>
-      <T size="xs" tone="soft">{busy ? wait : done ? 'Read it before you use it. It is not saved here.' : `Uses up to ${costs[task] ?? 30} credits.`}</T>
+      <T size="xs" tone="soft">{busy ? wait : done ? 'Read it before you use it. It is not saved here.' : `Uses up to ${costs[task] ?? 16} credits.`}</T>
       {problem && <Warn>{problem}</Warn>}
       <SeePro when={problem} />
     </>

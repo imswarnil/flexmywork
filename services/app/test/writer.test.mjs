@@ -28,14 +28,15 @@ test("off unless it is switched on: nothing is asked and nothing is counted", as
   assert.deepEqual([sent.length, month()], [0, 0]);
 });
 
-test("an entry goes to the light model in India, with a cap on what comes back, and costs one credit", async () => {
+const ENTRY = creditsFor(priceOf("light", 900, 60));   // what the made-up answer costs
+test("an entry goes to the light model in India, with a cap on what comes back, and costs what it took", async () => {
   const r = await write({ task: "entry", text: TEXT });
-  assert.deepEqual([r.status, r.text, r.same, r.credits, r.left], [200, says, false, 1, PLANS.free.credits - 1]);
+  assert.deepEqual([r.status, r.text, r.same, r.credits, r.left], [200, says, false, ENTRY, PLANS.free.credits - ENTRY]);
   const [b] = sent;
   assert.equal(b.id, MODELS.light.id); assert.ok(b.id.startsWith("in."));
-  assert.deepEqual([b.max_tokens, b.thinking.type, b.temperature], [TASKS.entry.most, "disabled", undefined]);
+  assert.deepEqual([b.max_tokens < TASKS.entry.most, b.thinking, b.temperature], [true, undefined, undefined]);
   assert.equal(b.messages.length, 1);
-  assert.equal(month(), 1);
+  assert.equal(month(), ENTRY);
 });
 
 test("a figure or a name that was not there is thrown away, and costs nothing; after three a month it does", async () => {
@@ -46,7 +47,7 @@ test("a figure or a name that was not there is thrown away, and costs nothing; a
   }
   assert.equal(month(), 0);
   const r = await write({ task: "entry", text: TEXT });
-  assert.match(r.error, /It used 1 credit\./); assert.equal(month(), 1);
+  assert.match(r.error, /It used 2 credits\./); assert.equal(month(), ENTRY);
 });
 
 test("plain words: dashes and machine words go, a person's own stay", () => {
@@ -146,8 +147,10 @@ test("an answer keeps only the sentences that name their entries; steps skip the
 test("credits hold while the plan limits are off, in one step, and come back when nothing came of it", async () => {
   assert.equal((await write({ task: "tailor", job: { title: "x", text: "y" }, lines: [{ id: "a", text: "Made the build faster today" }] })).status, 422);   // the answer was no JSON
   assert.equal(month(), 0);
-  rows.set(`USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 7)}`, { pk: `USER#${ADA}`, sk: `COUNT#${new Date().toISOString().slice(0, 7)}`, credits: PLANS.free.credits - 2 });
-  const all = await Promise.all([1, 2, 3, 4].map(() => write({ task: "entry", text: TEXT })));
+  rows.set(`USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 7)}`, { pk: `USER#${ADA}`, sk: `COUNT#${new Date().toISOString().slice(0, 7)}`, credits: PLANS.free.credits - 2 * ENTRY });
+  const all = (await Promise.all([1, 2, 3, 4].map(() => write({ task: "entry", text: TEXT }))));   // pressed at once: none goes past the month
+  assert.ok(all.some((r) => r.status === 422)); assert.ok(month() <= PLANS.free.credits);
+  while (all.at(-1).status === 200 || all.length < 6) all.push(await write({ task: "entry", text: TEXT }));
   assert.equal(all.filter((r) => r.status === 200).length, 2); assert.equal(month(), PLANS.free.credits);
   const no = await write({ task: "entry", text: TEXT });
   assert.deepEqual([no.status, no.code, no.limit], [422, "plan", "credits"]);
@@ -156,18 +159,22 @@ test("credits hold while the plan limits are off, in one step, and come back whe
   assert.equal(month(), PLANS.free.credits); assert.equal(lines.join().includes("secret words"), false);
 });
 
-test("when the heavy model is away the light one answers; a cut or refused answer is not used", async () => {
-  give("plus"); fails = { name: "ServiceUnavailableException", once: true }; says = "Tester who made the build faster.";
-  const text = "Tester. Made the build faster for the whole team.";
-  await logged(async () => { assert.equal((await write({ task: "summary", text })).status, 200); });
-  assert.deepEqual(sent.map((s) => s.id), [MODELS.heavy.id, MODELS.light.id]);
+test("when the heavy model is another one and is away the light one answers, once; a cut or refused answer is not used", async () => {
+  const two = { light: { ...MODELS.light, id: "in.small" }, heavy: { ...MODELS.heavy, id: "in.large" } }, ask = { size: "heavy", system: "s", user: "u", most: 100, ms: 9000 };
+  fails = { name: "ServiceUnavailableException", once: true }; says = "Fine.";
+  await logged(async () => { assert.equal((await makeModel(send, two)(ask)).text, "Fine."); });
+  assert.deepEqual(sent.map((s) => s.id), ["in.large", "in.small"]);
+  sent = []; fails = { name: "ServiceUnavailableException" };
+  await logged(async () => { assert.equal((await makeModel(send)(ask)).text, null); });
+  assert.equal(sent.length, MODELS.heavy.id === MODELS.light.id ? 1 : 2);   // the same model is not asked twice
+  fails = null;
   for (stop of ["max_tokens", "refusal"]) await logged(async () => { assert.equal((await write({ task: "entry", text: TEXT })).status, 422); });
 });
 
 test("a day has an end for one person and for everybody", async () => {
-  process.env.WRITER_DAY = "2";
+  process.env.WRITER_DAY = "4";
   const out = []; for (let i = 0; i < 4; i++) out.push((await write({ task: "entry", text: TEXT }, i % 2 ? bob : undefined)).status);
-  assert.equal(out.at(-1), 429); assert.equal(month() + month(BOB), out.filter((s) => s === 200).length);
+  assert.equal(out.at(-1), 429); assert.equal(month() + month(BOB), ENTRY * out.filter((s) => s === 200).length);
   delete process.env.WRITER_DAY; give("pro");
   rows.set(`USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 10)}`, { pk: `USER#${ADA}`, sk: `COUNT#${new Date().toISOString().slice(0, 10)}`, writes: LIMITS.writesPerDay });
   assert.equal((await write({ task: "entry", text: TEXT })).status, 429);

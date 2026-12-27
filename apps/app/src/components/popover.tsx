@@ -1,11 +1,13 @@
-// Drop-down menus and side panels. `Drop` is a button that opens a small panel right under itself; the
+// Drop-down menus and windows. `Drop` is a button that opens a small panel right under itself; the
 // panel is drawn above everything else (in a Modal), so it is never cut off by the page it sits on.
 // Every one of them opens on a click and closes on a second click, a click anywhere outside, or Escape.
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
+import { data } from '@/components/editable';
 import { Icon, type IconName } from '@/components/icon';
 import { T } from '@/components/ui';
+import { Shade, Stage } from '@/components/window-motion';
 import { Brand, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -86,27 +88,31 @@ export function MenuLabel({ children }: { children: ReactNode }) {
   return <T size="xs" tone="soft" mono style={styles.label}>{children}</T>;
 }
 
-/** A panel that slides over the page from the right (the whole window on a phone): help, and anything
- *  else too long for a menu. Closes on its X, a click outside, or Escape. */
-export function Sheet({ open, onClose, title, icon, width = 420, children, foot }: { open: boolean; onClose: () => void; title: string; icon?: IconName; width?: number; children: ReactNode; foot?: ReactNode }) {
+/** A window in the middle of the page, with the page out of focus behind it. On a phone it comes up from the bottom edge. It is
+ *  as tall as what is in it, up to the height of the screen, and then what is in it scrolls. `foot` always stays in sight.
+ *  Closes on its X, a press outside, or Escape. */
+export function Sheet({ open, ...rest }: { open: boolean; onClose: () => void; title: string; icon?: IconName; width?: number; children: ReactNode; foot?: ReactNode }) {
+  useEscape(open, rest.onClose);
+  return open ? <Modal transparent visible animationType="none" onRequestClose={rest.onClose}><Panel {...rest} /></Modal> : null;
+}
+function Panel({ onClose, title, icon, width = 420, children, foot }: Omit<Parameters<typeof Sheet>[0], 'open'>) {
   const theme = useTheme();
   const win = useWindowDimensions();
-  useEscape(open, onClose);
-  if (!open) return null;
-  const full = win.width < 560;
+  const phone = win.width < 560;
   return (
-    <Modal transparent visible animationType="none" onRequestClose={onClose}>
-      <Pressable style={[StyleSheet.absoluteFill, styles.shade]} onPress={onClose} accessibilityLabel="Close panel" {...({ tabIndex: -1 } as object)} />
-      <View accessibilityViewIsModal aria-label={title} style={[styles.sheet, full ? styles.sheetFull : { width }, { backgroundColor: theme.background, borderColor: theme.line }]}>
+    <Stage foot={phone}>
+      <Shade onPress={onClose} />
+      <View accessibilityViewIsModal aria-label={title} {...data({ dialog: phone ? 'foot' : '' })}
+        style={[styles.sheet, phone ? [styles.sheetPhone, { maxHeight: win.height * 0.92 }] : { width: Math.min(width, win.width - 48), maxHeight: Math.min(win.height - 48, 860) }, { backgroundColor: theme.background, boxShadow: theme.float }]}>
         <View style={[styles.sheetHead, { borderColor: theme.line }]}>
           {icon && <Icon name={icon} size={18} />}
           <T size="lg" bold accessibilityRole="header" style={styles.flex}>{title}</T>
           <IconButton icon="x" label="Close" onPress={onClose} />
         </View>
-        <View style={styles.sheetBody}>{children}</View>
+        {Platform.OS === 'web' ? <View {...data({ dialogbody: '' })} style={styles.sheetBody}>{children}</View> : <ScrollView style={styles.sheetBody} keyboardShouldPersistTaps="handled">{children}</ScrollView>}
         {foot && <View style={[styles.sheetFoot, { borderColor: theme.line, backgroundColor: theme.backgroundElement }]}>{foot}</View>}
       </View>
-    </Modal>
+    </Stage>
   );
 }
 
@@ -133,11 +139,10 @@ const styles = StyleSheet.create({
   tool: { maxWidth: '100%', minWidth: 0, flexShrink: 1, minHeight: 36, borderWidth: 1, borderRadius: Radius.control, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 9 },
   label: { fontWeight: 600, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 2 },
-  shade: { backgroundColor: 'rgba(10,11,14,0.45)' },
-  sheet: { position: 'absolute', top: 0, right: 0, bottom: 0, borderLeftWidth: 1, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 30, shadowOffset: { width: -8, height: 0 } },
-  sheetFull: { left: 0, borderLeftWidth: 0 },
+  sheet: { borderRadius: Radius.window, overflow: 'hidden' },
+  sheetPhone: { alignSelf: 'stretch', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two + 2, paddingLeft: Spacing.three, paddingRight: Spacing.two, borderBottomWidth: 1 },
-  sheetBody: { flex: 1, minHeight: 0 },
+  sheetBody: { flexShrink: 1, minHeight: 0 },
   sheetFoot: { borderTopWidth: 1, padding: Spacing.three, gap: Spacing.two },
   round: { alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 1, right: 0, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, backgroundColor: Brand.orange, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
