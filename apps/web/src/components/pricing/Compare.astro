@@ -1,14 +1,14 @@
 ---
 // What each plan has, line by line. A real table, so it reads well aloud too.
-import { TABLE } from '../../data/pricing';
+import { PLANS, TABLE } from '../../data/pricing';
 ---
 <section class="compare" aria-labelledby="compare-title">
   <h2 id="compare-title">What is in each</h2>
   <table>
-    <thead><tr><th scope="col"><span class="sr-only">What</span></th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+    <thead><tr><th scope="col"><span class="sr-only">What</span></th>{PLANS.map((p) => <th scope="col">{p.name}</th>)}</tr></thead>
     {TABLE.map((group) => (
       <tbody>
-        <tr class="group"><th scope="rowgroup" colspan="3">{group.title}</th></tr>
+        <tr class="group"><th scope="rowgroup" colspan="4">{group.title}</th></tr>
         {group.rows.map(([what, ...cells]) => (
           <tr>
             <th scope="row">{what}</th>

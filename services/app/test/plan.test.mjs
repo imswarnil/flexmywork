@@ -1,9 +1,9 @@
-// Plans and limits: what the free plan may add, what Pro lifts, and that nothing a person has is ever taken away.
+// Plans and limits: what the free plan may add, what Plus and Pro lift, and that nothing a person has is ever taken away.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeHandler } from "../src/handler.mjs";
-import { PLANS, planOf } from "../src/plan-limits.mjs";
+import { ORDER, PLANS, planOf } from "../src/plan-limits.mjs";
 import { forgetPlans } from "../src/plan-gate.mjs";
 import { ADA, BOB, ada, bob, caller, fakeFiles, fakePublic, fakeTable, jwks, logged, plans, rows, sitechat, asked } from "./fake.mjs";
 
@@ -14,13 +14,13 @@ const later = (days) => new Date(Date.now() + days * 86400000).toISOString();
 const give = (row, sub = ADA) => { plans.set(`USER#${sub}|PLAN`, { pk: `USER#${sub}`, sk: "PLAN", ...row }); forgetPlans(); };
 const paid = { plan: "premium", by: "dodo", env: "test_mode", state: "active", until: later(20), periodEnd: later(15), live: true, renews: true, customerId: "cus_secret", subscriptionId: "sub_secret", email: "ada@example.com" };
 const free = () => { plans.clear(); forgetPlans(); };
-const full = (r, limit) => { assert.equal(r.status, 422, r.text); assert.deepEqual([r.code, r.limit, r.plan, r.max], ["plan", limit, "free", PLANS.free[limit]]); assert.equal(r.pro, PLANS.pro[limit]); assert.match(r.error, /The free plan has .* Pro has /); assert.ok(!/\u2014|\bAI\b/.test(r.error)); };
+const full = (r, limit) => { assert.equal(r.status, 422, r.text); assert.deepEqual([r.code, r.limit, r.plan, r.max], ["plan", limit, "free", PLANS.free[limit]]); assert.deepEqual(r.more, { plus: PLANS.plus[limit], pro: PLANS.pro[limit] }); assert.match(r.error, /The free plan has .* Plus has .* Pro has /); assert.ok(!/\u2014|\bAI\b/.test(r.error)); };
 const doc = (n) => ({ doc: { name: `Resume ${n}`, blocks: [] }, name: `Resume ${n}` });
 beforeEach(() => { rows.clear(); sitechat.clear(); free(); broken = false; process.env.PLAN_LIMITS = "on"; });
 
 test("the prices file shows the limits that are enforced", () => {
   const shown = JSON.parse(readFileSync(new URL("../../../packages/shared/pricing.json", import.meta.url), "utf8")).limits;
-  for (const p of ["free", "pro"]) { const { fileMB, ...rest } = shown[p]; assert.deepEqual({ ...rest, fileBytes: fileMB * 1024 * 1024 }, PLANS[p]); }
+  for (const p of ORDER) { const { fileMB, ...rest } = shown[p]; assert.deepEqual({ ...rest, fileBytes: fileMB * 1024 * 1024 }, PLANS[p]); }
 });
 
 test("with the switch off nothing is limited by a plan", async () => {
@@ -52,7 +52,7 @@ test("somebody who paid a moment ago is not told no by a plan read earlier", asy
   assert.equal((await call("POST", "/api/resume-doc", doc(2))).status, 200);
 });
 
-test("dream roles: three on free; those over it can still be read and changed", async () => {
+test("dream roles: one on free; those over it can still be read and changed", async () => {
   give(paid);
   const made = [];
   for (let i = 0; i < 5; i += 1) made.push((await call("POST", "/api/watch", { company: `Company ${i}`, titles: ["Engineer"], keywords: [], url: "" })).watch);
@@ -62,14 +62,14 @@ test("dream roles: three on free; those over it can still be read and changed", 
   assert.equal((await call("POST", "/api/watch", { id: made[0].id, company: "Changed", titles: ["Engineer"], keywords: [], url: "" })).status, 200);
 });
 
-test("space for files: 25 MB on free, 500 MB on Pro", async () => {
+test("space for files: little on free, more on Pro", async () => {
   process.env.FILES_BUCKET = "files-test";
   const MB = 1024 * 1024;
-  for (let i = 0; i < 6; i += 1) rows.set(`USER#${ADA}|FILE#f${i}`, { pk: `USER#${ADA}`, sk: `FILE#f${i}`, id: `f${i}`, kind: "document", name: "a.pdf", size: 4 * MB, status: "ready", createdAt: new Date().toISOString() });
-  const more = { kind: "document", name: "b.pdf", type: "application/pdf", size: 2 * MB };
+  for (let i = 0; i < 2; i += 1) rows.set(`USER#${ADA}|FILE#f${i}`, { pk: `USER#${ADA}`, sk: `FILE#f${i}`, id: `f${i}`, kind: "document", name: "a.pdf", size: 4 * MB, status: "ready", createdAt: new Date().toISOString() });
+  const more = { kind: "document", name: "b.pdf", type: "application/pdf", size: 3 * MB };
   full(await call("POST", "/api/file-start", more), "fileBytes");
   const list = await call("GET", "/api/files", null, ada, { kind: "document" });
-  assert.deepEqual([list.files.length, list.max.bytes], [6, PLANS.free.fileBytes], "all still listed");
+  assert.deepEqual([list.files.length, list.max.bytes], [2, PLANS.free.fileBytes], "all still listed");
   give(paid);
   assert.equal((await call("POST", "/api/file-start", more)).status, 200);
   assert.equal((await call("GET", "/api/files", null, ada, { kind: "document" })).max.bytes, PLANS.pro.fileBytes);
@@ -153,7 +153,7 @@ test("what a plan row means: given, given until a day, late, ended, and a test c
   assert.equal(planOf({ plan: "premium" }).plan, "free", "a row nobody signed for gives nothing");
 });
 
-test("requests from Claude: twenty a day on free, more on Pro", async () => {
+test("requests from Claude: a few a day on free, more on Pro", async () => {
   const { used } = await import("../src/mcp/settings.mjs"), ctx = { db: fakeTable(ADA), sub: ADA };
   for (let i = 0; i < PLANS.free.claudeCalls; i += 1) await used(ctx, null);
   await assert.rejects(used(ctx, null), (e) => e.status === 422 && e.more?.code === "plan" && e.more.limit === "claudeCalls");
@@ -168,4 +168,45 @@ test("a confirmed import counts as the month's one, and trying the same one agai
   assert.equal(first.status, 200, first.text);
   assert.equal((await save(id("a"))).status, 200);
   full(await save(id("b")), "imports");
+});
+
+const plus = { ...paid, plan: "plus" };
+test("Plus: its own limits, a refusal that names only Pro, and at the top nothing larger is named", async () => {
+  give(plus);
+  for (let i = 0; i < PLANS.plus.resumes; i += 1) assert.equal((await call("POST", "/api/resume-doc", doc(i))).status, 200);
+  const no = await call("POST", "/api/resume-doc", doc(9));
+  assert.deepEqual([no.status, no.plan, no.max, no.more], [422, "plus", PLANS.plus.resumes, { pro: PLANS.pro.resumes }]);
+  assert.match(no.error, /^Plus has 3 saved resumes\. Pro has 10 saved resumes\./);
+  give(paid);
+  for (let i = PLANS.plus.resumes; i < PLANS.pro.resumes; i += 1) assert.equal((await call("POST", "/api/resume-doc", doc(i))).status, 200);
+  const top = await call("POST", "/api/resume-doc", doc(99));
+  assert.deepEqual([top.plan, top.more], ["pro", {}]); assert.match(top.error, /what Pro holds.*Remove something first/);
+  give(plus);   // moved down: ten are there and three are allowed
+  assert.equal((await call("GET", "/api/resumes")).resumes.length, PLANS.pro.resumes, "all still theirs");
+  const r = await call("GET", "/api/billing");
+  assert.deepEqual([r.plan, r.limits.find((l) => l.id === "resumes").used, r.limits.find((l) => l.id === "resumes").max], ["plus", 10, 3]);
+});
+
+test("job links and careers pages share one number a month, and a page that could not be read is not counted", async () => {
+  let works = true;
+  const page = "<html><title>Engineer</title><body><h1>Engineer</h1><p>Build things that work with us.</p></body></html>";
+  const go = caller(makeHandler({ jwks, embed: async () => null, tableFor, publicTable: fakePublic, filesFor: fakeFiles,
+    fetchPage: async (url) => { if (!works) throw Object.assign(new Error("x"), { name: "Down" }); return { url, html: page }; }, fetchBoard: async () => ({ text: "" }) }));
+  const read = () => go("POST", "/api/link", { url: "https://example.com/job" }), used = async () => (await go("GET", "/api/billing")).limits.find((l) => l.id === "pagesRead").used;
+  works = false; await logged(read); assert.equal(await used(), 0);
+  works = true;
+  const { watch } = await go("POST", "/api/watch", { company: "Northwind", titles: ["Engineer"], keywords: [], url: "https://example.com/careers" });
+  assert.equal((await go("POST", "/api/watch-check", { id: watch.id })).status, 200);
+  for (let i = 1; i < PLANS.free.pagesRead; i += 1) assert.equal((await read()).status, 200);
+  assert.equal(await used(), PLANS.free.pagesRead);
+  full(await read(), "pagesRead"); full(await go("POST", "/api/watch-check", { id: watch.id }), "pagesRead");
+  give(plus); assert.equal((await read()).status, 200);
+});
+
+test("credits are shown as not open yet, and what a row says about the next plan", async () => {
+  give({ ...paid, next: { plan: "plus", period: "monthly", at: later(15) } });
+  const r = await call("GET", "/api/billing");
+  assert.deepEqual([r.creditsOpen, r.limits.find((l) => l.id === "credits").used, r.next.plan, r.next.period], [false, 0, "plus", "monthly"]);
+  assert.equal(planOf({ ...paid, renews: false, next: { plan: "plus" } }).next, null, "a cancelled one has no next plan");
+  assert.deepEqual([planOf({ ...plus }).plan, planOf({ plan: "gold", by: "owner" }).plan, planOf({ plan: "toString", by: "owner" }).plan], ["plus", "free", "free"]);
 });

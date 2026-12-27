@@ -1,6 +1,7 @@
 // Companies, projects, skills and saved jobs: where the work in the log was done, and where it may go next.
 import { LIMITS } from "./limits.mjs";
 import { Refused, companyFields, projectFields, skillFields, jobFields } from "./check.mjs";
+import { mayRead, didRead } from "./plan-gate.mjs";
 import { ID, newId, skillId, get, put, patch, del, all, count, bump } from "./store.mjs";
 import { companyWire, projectWire, skillWire, jobWire } from "./wires.mjs";
 import { checkUrl } from "./fetch.mjs";
@@ -127,12 +128,15 @@ export const jobWrite = async (ctx, body) => ({ job: await jobs.write(ctx, body)
 export const jobRemove = async (ctx, body) => { await jobs.remove(ctx, body); await del(ctx.db, ctx.sub, `PREP#${body.id}`); return {}; };
 
 /** Reads the page behind a link and answers the parts that matter. Nothing is saved, and nothing of the page is logged. */
-export async function link({ db, sub, deps }, body) {
+export async function link(ctx, body) {
+  const { db, sub, deps } = ctx;
   checkUrl(body.url);   // a bad address is refused before it is counted
+  await mayRead(ctx);
   if (!(await bump(db, sub, "links", LIMITS.linksPerDay))) throw new Refused(`That is ${LIMITS.linksPerDay} links today, which is the limit. Paste the text instead, or add the link tomorrow.`, 429);
   const address = checkUrl(body.url).href, job = jobAt(address);   // some hiring systems draw the job with scripts, and give the same words openly
   const open = job ? job.page((await deps.fetchBoard(job.at).catch(() => ({ text: "" }))).text) : "";
-  if (open) return { page: readPage(open, address) };
+  if (open) { await didRead(ctx); return { page: readPage(open, address) }; }
   const { url, html } = await deps.fetchPage(body.url);
+  await didRead(ctx);
   return { page: readPage(html, url) };
 }

@@ -3,6 +3,7 @@
 // same functions the pages use and gives back a short line each. What was read is kept for half a minute, so
 // typing does not read the tables once per letter. A case is not found by its address, and shows none.
 import { bad, line, ok, soft } from "./kit.mjs";
+import { PLANS } from "./plan.mjs";
 
 const PER_KIND = 8, MAX = 40, KEEP_MS = 30000;
 const cut = (v, n = 140) => { const s = line(v, 4000); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
@@ -17,7 +18,7 @@ const HELP = [
 ];
 // kind: [where from, section, the words it goes by, other words, how it reads]
 const KINDS = {
-  user: ["users", "users", (p) => [p.name, p.email], (p) => [...p.tags, ...p.segments, p.country], (p) => ({ title: p.name || p.email, detail: [p.name && p.email, p.plan === "premium" && "Premium", p.stageName].filter(Boolean).join(" · "), id: p.email })],
+  user: ["users", "users", (p) => [p.name, p.email], (p) => [...p.tags, ...p.segments, p.country], (p) => ({ title: p.name || p.email, detail: [p.name && p.email, p.plan !== "free" && PLANS[p.plan], p.stageName].filter(Boolean).join(" · "), id: p.email })],
   case: ["cases", "cases", (c) => [c.ref, c.name], (c) => [c.message, c.category], (c) => ({ title: `${c.ref} ${cut(c.name, 80) || "No name"}`, detail: cut(`${c.status === "new" ? "Open" : "Closed"} · ${c.message}`), id: c.id })],
   chat: ["chats", "support", (t) => [t.email], () => [], (t) => ({ title: t.email || "A person in the app", detail: `Chat in the app · ${t.status}`, id: t.id })],
   post: ["posts", "blog", (p) => [p.title], (p) => [p.description, p.tag], (p) => ({ title: cut(p.title), detail: p.status === "published" ? "Published post" : "Draft post", id: p.slug })],
@@ -34,7 +35,7 @@ const KINDS = {
 // filter: value => { kind: test }. A kind that is not named cannot match it.
 const STAGE_WORDS = ["active", "quiet", "away", "never", "invited", "newsletter", "left"];
 const FILTERS = {
-  is: (v) => (["premium", "free"].includes(v) ? { user: (p) => p.plan === v } : v === "power" ? { user: (p) => p.power } : STAGE_WORDS.includes(v) ? { user: (p) => p.stage === v }
+  is: (v) => (v === "paid" ? { user: (p) => p.plan !== "free" } : ["premium", "pro", "plus", "free"].includes(v) ? { user: (p) => p.plan === (v === "pro" ? "premium" : v) } : v === "power" ? { user: (p) => p.power } : STAGE_WORDS.includes(v) ? { user: (p) => p.stage === v }
     : v === "draft" ? { post: (p) => p.status === "draft", newsletter: (c) => !c.state || c.state === "draft", changelog: (s) => s.status === "draft" } : v === "published" ? { post: (p) => p.status === "published", changelog: (s) => s.status === "published" }
     : ["on", "off"].includes(v) ? { journey: (j) => j.on === (v === "on") } : null),
   country: (v) => (/^[a-z]{2}$/.test(v) ? { user: (p) => p.country.toLowerCase() === v } : null),

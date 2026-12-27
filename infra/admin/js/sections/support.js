@@ -66,7 +66,7 @@ async function load({ item } = {}) {
     drawSide(t, mine);
   }
   async function drawSide(t, mine) {
-    const sum = (p) => fill(side, h('section', { class: 'cs-person' }, face(p, 46), h('b', null, nameOf(p)), h('span', { class: 'cs-mail' }, p.email), h('div', { class: 'chips' }, stagePill(p.stage), p.plan === 'premium' && planPill('premium')), button('Open the user', '', () => goUser(p.email), 'person')),
+    const sum = (p) => fill(side, h('section', { class: 'cs-person' }, face(p, 46), h('b', null, nameOf(p)), h('span', { class: 'cs-mail' }, p.email), h('div', { class: 'chips' }, stagePill(p.stage), p.plan !== 'free' && planPill(p.plan)), button('Open the user', '', () => goUser(p.email), 'person')),
       facts([['Does', p.headline], ['Country', p.country && place(p)], ['Last seen', time(p.lastSeenAt)], ['Days in the app', num(p.opens)], ['Entries saved', num(p.entries)], ['Cases', p.cases ? `${num(p.cases)}, ${num(p.openCases)} open` : 'None'], ['First wrote', time(t.createdAt)]]),
       p.note_owner && h('section', null, h('h3', null, 'My note'), h('p', { class: 'quote' }, p.note_owner)), h('p', { class: 'muted pp-note' }, 'Their work log is never read here.'));
     if (people.has(t.email)) return sum(people.get(t.email));

@@ -1,13 +1,14 @@
 {
-  "about": "The one place where our prices are written. The site and the app read them here. They are only shown: what a person pays is the price of the product in the Dodo dashboard, so change both. The limits are enforced by services/app/src/plan-limits.mjs, and a test there fails when the two differ. When Pro can be bought, set open to true.",
+  "about": "The one place where our prices are written. The site and the app read them here. They are only shown: what a person pays is the price of the product in the Dodo dashboard, so change both. The limits are enforced by services/app/src/plan-limits.mjs, and a test there fails when the two differ. Credits are for the help we write for you, which is not built yet (creditsOpen): their cost is already in the prices. When the paid plans can be bought, set open to true.",
   "open": false,
-  "plan": "Pro",
+  "creditsOpen": false,
   "prices": {
-    "monthly": { "usd": 10, "inr": 499 },
-    "yearly": { "usd": 96, "inr": 4799 }
+    "plus": { "monthly": { "usd": 5, "inr": 299 }, "yearly": { "usd": 48, "inr": 2899 } },
+    "pro": { "monthly": { "usd": 10, "inr": 599 }, "yearly": { "usd": 96, "inr": 5799 } }
   },
   "limits": {
-    "free": { "resumes": 1, "imports": 1, "fileMB": 25, "dreamRoles": 1, "siteQuestions": 10, "claudeCalls": 10 },
-    "pro": { "resumes": 10, "imports": 5, "fileMB": 500, "dreamRoles": 10, "siteQuestions": 200, "claudeCalls": 200 }
+    "free": { "resumes": 1, "imports": 1, "fileMB": 10, "dreamRoles": 1, "pagesRead": 10, "siteQuestions": 5, "claudeCalls": 5, "credits": 0 },
+    "plus": { "resumes": 3, "imports": 2, "fileMB": 100, "dreamRoles": 3, "pagesRead": 40, "siteQuestions": 50, "claudeCalls": 25, "credits": 20 },
+    "pro": { "resumes": 10, "imports": 5, "fileMB": 500, "dreamRoles": 10, "pagesRead": 150, "siteQuestions": 150, "claudeCalls": 100, "credits": 60 }
   }
 }

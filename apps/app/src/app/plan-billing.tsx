@@ -1,11 +1,12 @@
-// Plan and billing: the plan you are on, what you have used of it, what Pro has, and the way to pay or cancel.
+// Plan and billing: the plan you are on, what you have used of it, the three plans, and the way to pay, change or cancel.
 // Not to be mixed up with "Your plan", which is the learning plan at /roadmap. The payment page sends
 // people back here with ?back=checkout or ?back=cancelled; that opens the wait below, and proves nothing.
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { AlwaysYours, Back, GetPro, PlanNow, Used } from '@/components/billing/parts';
+import { AlwaysYours, Back, PlanNow, Used } from '@/components/billing/parts';
+import { Plans } from '@/components/billing/plans';
 import { Button, Notice, Screen, Split } from '@/components/ui';
 import { useBilling, useConfirm } from '@/data/billing';
 import { useSession } from '@/lib/session';
@@ -37,15 +38,17 @@ export default function PlanBilling() {
   const confirm = useConfirm(live && back === 'checkout', reload);
   // While a payment is being looked for, there is no second button to pay with.
   const checking = live && back === 'checkout' && (confirm.state === 'waiting' || confirm.state === 'slow');
-  const pro = data?.billing.plan === 'pro';
   return (
-    <Screen title="Plan and billing" lede="What you have, what you use, and what Pro adds.">
+    <Screen title="Plan and billing" lede="What you have, what you use, and what the other plans add.">
       {live && back && <Back from={back} confirm={confirm} />}
       {!data ? <Notice loading={!error} error={error} onRetry={reload}>Loading your plan.</Notice> : (
-        <Split side={<>{!pro && !checking && <GetPro billing={data.billing} shop={data.shop} live={live} action={guest ? <Button onPress={leaveGuest}>Sign in</Button> : undefined} />}<AlwaysYours /></>}>
-          <PlanNow billing={data.billing} shop={data.shop} checking={checking} />
-          <Used billing={data.billing} />
-        </Split>
+        <>
+          <Split side={<AlwaysYours />}>
+            <PlanNow billing={data.billing} shop={data.shop} checking={checking} onChanged={reload} />
+            <Used billing={data.billing} />
+          </Split>
+          {!checking && <Plans billing={data.billing} shop={data.shop} live={live} onChanged={reload} action={guest ? <Button onPress={leaveGuest}>Sign in</Button> : undefined} />}
+        </>
       )}
     </Screen>
   );

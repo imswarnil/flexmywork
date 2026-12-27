@@ -3,7 +3,7 @@
 // With nothing typed it shows what was opened lately, then the actions, then the pages. What is kept as "lately" is the
 // name of a page, post, newsletter, template, journey, card or entry. Never a person, a case or a chat.
 // Pages and actions are matched here at once. After a short wait the same words go to the admin API (POST find), which
-// looks across everything and understands filters such as is:premium or country:IN. Tab puts a filter in; the box on the
+// looks across everything and understands filters such as is:paid or country:IN. Tab puts a filter in; the box on the
 // right shows the picked result in full.
 import { h, icon, kbd, modal, fill, button } from './ui.js';
 import { api } from './api.js';
@@ -11,7 +11,7 @@ import { api } from './api.js';
 const KINDS = { user: ['Users', 'user'], account: ['Accounts', 'user'], case: ['Cases', 'cases'], message: ['Cases', 'cases'], chat: ['Chat', 'chat'], note: ['Guestbook', 'guestbook'], newsletter: ['Newsletters', 'newsletter'], template: ['Templates', 'templates'], journey: ['Journeys', 'journeys'], post: ['Blog posts', 'blog'], roadmap: ['Roadmap', 'roadmap'], changelog: ['Changelog', 'changelog'], lead: ['Outreach', 'outreach'], media: ['Library', 'library'], help: ['Help', 'help'] };
 const WAIT = 140, MIN = 2, RECENT = 'fmw-admin-recent', MAX_RECENT = 6;
 const KEEPS = ['post', 'newsletter', 'template', 'journey', 'roadmap', 'changelog'];   // the kinds of result whose title may be kept on this computer
-const FILTERS = [['is:premium', 'People on premium'], ['is:active', 'Active in the last week'], ['is:away', 'Away for a month'], ['is:never', 'Have an account, never opened the app'], ['case:open', 'Cases waiting for you'], ['case:high', 'High priority cases'], ['is:draft', 'Drafts'], ['is:published', 'Published posts'], ['country:IN', 'People in India'], ['in:post', 'Only blog posts'], ['in:media', 'Only the library'], ['lead:replied', 'Leads who replied']];
+const FILTERS = [['is:paid', 'People on Plus or Pro'], ['is:pro', 'People on Pro'], ['is:active', 'Active in the last week'], ['is:away', 'Away for a month'], ['is:never', 'Have an account, never opened the app'], ['case:open', 'Cases waiting for you'], ['case:high', 'High priority cases'], ['is:draft', 'Drafts'], ['is:published', 'Published posts'], ['country:IN', 'People in India'], ['in:post', 'Only blog posts'], ['in:media', 'Only the library'], ['lead:replied', 'Leads who replied']];
 let up = false;
 
 const recent = () => { try { const l = JSON.parse(localStorage.getItem(RECENT) || '[]'); return Array.isArray(l) ? l.filter((x) => x && typeof x.section === 'string').slice(0, MAX_RECENT) : []; } catch { return []; } };
@@ -69,7 +69,7 @@ export function palette(sections, go, extra = [], old = {}) {
       rows.push({ ...x, el }); list.append(el);
     }
     busy.hidden = state !== 'wait';
-    const words2 = state === 'bad' ? 'The search did not answer. Pages and actions still work.' : !rows.length && state !== 'wait' ? (q.length < MIN ? 'Type one more letter to search everything.' : 'Nothing matches. Try another word, part of an address, or a filter such as is:premium.') : '';
+    const words2 = state === 'bad' ? 'The search did not answer. Pages and actions still work.' : !rows.length && state !== 'wait' ? (q.length < MIN ? 'Type one more letter to search everything.' : 'Nothing matches. Try another word, part of an address, or a filter such as is:paid.') : '';
     if (words2) list.append(h('div', { class: 'pal-note', role: 'status' }, icon(state === 'bad' ? 'warn' : 'search', 22), h('span', null, words2)));
     pickAt(Math.min(at, Math.max(0, rows.length - 1)));
   };

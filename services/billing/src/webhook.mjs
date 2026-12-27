@@ -11,7 +11,7 @@
 import { heard, knownStatus, paidWith, planRow, stopped } from "./state.mjs";
 import { ACCOUNT } from "./store.mjs";
 import { products } from "./settings.mjs";
-import { planOf } from "../../app/src/plan-limits.mjs";
+import { STORED, planOf } from "../../app/src/plan-limits.mjs";
 
 const MAX_BODY = 512 * 1024;
 
@@ -19,15 +19,15 @@ const MAX_BODY = 512 * 1024;
 export async function settle({ store, env }, account) {
   const from = await store.get(account, "ASKED");   // the address the person was signed in with when they paid
   const row = await store.change(account, "PLAN", async (old) => { const next = planRow(old, await store.subs(account), env, Date.now()); return next && { ...next, email: from?.email || old?.email }; });
-  if (row) { const now = planOf(row, Date.now(), env); await store.tellPeople(row.email, now.plan === "pro" ? "premium" : "free", now.by || row.by || "dodo"); }
+  if (row) { const now = planOf(row, Date.now(), env); await store.tellPeople(row.email, STORED[now.plan], now.by || row.by || "dodo"); }
   return row;
 }
 
 /** Takes in what a subscription looks like. `at` is when that was true. False when it is not one of ours. */
 export async function takeIn(ctx, account, sub, at) {
-  const { store, env } = ctx, period = products().get(sub?.product_id);
-  if (!period || !knownStatus(sub.status) || typeof sub.subscription_id !== "string") return false;
-  await store.change(account, `SUB#${sub.subscription_id}`, (old) => heard(old, sub, at, period, env));
+  const { store, env } = ctx, sold = products().get(sub?.product_id);
+  if (!sold || !knownStatus(sub.status) || typeof sub.subscription_id !== "string") return false;
+  await store.change(account, `SUB#${sub.subscription_id}`, (old) => heard(old, sub, at, sold, env, products().get(sub.scheduled_change?.product_id)));
   await settle(ctx, account);
   return true;
 }

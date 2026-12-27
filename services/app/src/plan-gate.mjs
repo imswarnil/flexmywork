@@ -8,7 +8,7 @@
 import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { Refused } from "./check.mjs";
 import { TABLE, BILLING_TABLE, keyOf } from "./scope.mjs";
-import { PLANS, WORDS, limitsOn, planOf } from "./plan-limits.mjs";
+import { CREDITS_OPEN, NAME, ORDER, PLANS, WORDS, limitsOn, planOf } from "./plan-limits.mjs";
 import { get, all, count, today } from "./store.mjs";
 import { asksThisMonth, chatOn } from "./sitechat.mjs";
 import { publicRow, refresh } from "./site.mjs";
@@ -42,25 +42,34 @@ export const forgetPlans = () => kept.clear();
 
 const SOME = { resumes: "You can still open, change and export every resume you have.", fileBytes: "Everything you have stored stays, and you can open and download it.",
   dreamRoles: "The ones you follow stay, and you can still check them.", imports: "The one you imported stays. You can also type or paste into a resume, or try again next month.",
-  claudeCalls: "It starts again tomorrow, and nothing in your log changes.", siteQuestions: "Your page stays up." };
-/** The answer when a limit is met: 422, `code: "plan"`, the limit, and what Pro gives. */
-export function needsPro(what, plan) {
-  const free = PLANS.free[what], pro = PLANS.pro[what], w = WORDS[what];
-  if (plan === "pro") return new Refused(`You have reached what Pro holds: ${w.has(pro)}. Remove something first. ${SOME[what]}`, 422, { code: "plan", limit: what, plan, max: pro });
-  return new Refused(`The free plan has ${w.has(free)}. Pro has ${w.has(pro)}. ${SOME[what]}`, 422, { code: "plan", limit: what, plan: "free", max: free, pro });
+  claudeCalls: "It starts again tomorrow, and nothing in your log changes.", siteQuestions: "Your page stays up.",
+  pagesRead: "It starts again next month. You can still paste the text of a job yourself." };
+const MONTHLY = ["imports", "pagesRead", "siteQuestions", "claudeCalls"];   // these come back by themselves
+/** The answer when a limit is met: 422, `code: "plan"`, the limit, and what the larger plans give. */
+export function needsMore(what, plan) {
+  const w = WORDS[what], max = PLANS[plan][what], more = ORDER.slice(ORDER.indexOf(plan) + 1).filter((p) => PLANS[p][what] > max);
+  const has = (p) => `${NAME[p]} has ${w.has(PLANS[p][what])}`, code = { code: "plan", limit: what, plan, max, more: Object.fromEntries(more.map((p) => [p, PLANS[p][what]])) };
+  if (!more.length) return new Refused(`You have reached what ${NAME[plan]} holds: ${w.has(max)}. ${MONTHLY.includes(what) ? "" : "Remove something first. "}${SOME[what]}`, 422, code);
+  return new Refused(`${plan === "free" ? `The free plan has ${w.has(max)}` : has(plan)}. ${more.map(has).join(", and ")}. ${SOME[what]}`, 422, code);
 }
 
 /**
- * Throws needsPro when `have` things are there and `more` would go past the plan's limit. While limits
+ * Throws needsMore when `have` things are there and `more` would go past the plan's limit. While limits
  * are off it does nothing, and the fixed limits of limits.mjs hold as before.
  */
 export async function room(ctx, what, have, more = 1) {
   if (!limitsOn()) return;
   let { plan } = await planFor(ctx);
   if (have + more <= PLANS[plan][what]) return;
-  if (plan === "free") ({ plan } = await planFor(ctx, { fresh: true }));   // they may have paid a moment ago
-  if (have + more > PLANS[plan][what]) throw needsPro(what, plan);
+  if (plan !== "pro") ({ plan } = await planFor(ctx, { fresh: true }));   // they may have paid a moment ago
+  if (have + more > PLANS[plan][what]) throw needsMore(what, plan);
 }
+/**
+ * Before and after opening a job link or a careers page for them. It is counted only when the page could be read;
+ * the fixed limits a day (limits.mjs) hold every try.
+ */
+export const mayRead = async (ctx) => room(ctx, "pagesRead", limitsOn() ? await usedThisMonth(ctx, "pagesRead") : 0);
+export const didRead = (ctx) => countMonth(ctx, "pagesRead");
 /** A person's own limit for one thing, or `otherwise` while limits are off. */
 export const limitFor = async (ctx, what, otherwise) => (limitsOn() ? PLANS[(await planFor(ctx)).plan][what] : otherwise);
 
@@ -89,10 +98,10 @@ async function onTheirPage(ctx, plan) {
 export async function billingRead(ctx) {
   const { db, sub } = ctx;
   const [plan, resumes, files, dreamRoles, month, day] = await Promise.all([planFor(ctx, { fresh: true }), count(db, sub, "RDOC#"), all(db, sub, "FILE#"), count(db, sub, "WATCH#"), get(db, sub, monthKey()), get(db, sub, `COUNT#${today()}`)]);
-  const used = { resumes, imports: month?.imports || 0, fileBytes: files.reduce((n, f) => n + (f.size || 0), 0), dreamRoles, siteQuestions: await onTheirPage(ctx, plan.plan), claudeCalls: day?.claude || 0 };
+  const used = { resumes, imports: month?.imports || 0, pagesRead: month?.pagesRead || 0, credits: month?.credits || 0, fileBytes: files.reduce((n, f) => n + (f.size || 0), 0), dreamRoles, siteQuestions: await onTheirPage(ctx, plan.plan), claudeCalls: day?.claude || 0 };
   const { charging: _charging, ...shown } = plan;
-  return { ...shown, limitsOn: limitsOn(),
-    limits: Object.keys(PLANS.free).map((id) => ({ id, what: WORDS[id].what, bytes: id === "fileBytes", used: used[id], max: PLANS[plan.plan][id], free: PLANS.free[id], pro: PLANS.pro[id] })) };
+  return { ...shown, limitsOn: limitsOn(), creditsOpen: CREDITS_OPEN,
+    limits: Object.keys(PLANS.free).map((id) => ({ id, what: WORDS[id].what, bytes: id === "fileBytes", used: used[id], max: PLANS[plan.plan][id], free: PLANS.free[id], plus: PLANS.plus[id], pro: PLANS.pro[id] })) };
 }
 
 /**
@@ -108,5 +117,5 @@ export async function nothingCharging(ctx) {
     console.error("plan error", err?.name || "error");
     throw new Refused("We could not check for a running subscription just now. Try again in a minute.");
   }
-  if (planOf(row).charging) throw new Refused("You have a Pro subscription that would go on charging you. Cancel it first under Plan and billing, then delete your account.", 422, { code: "subscription" });
+  if (planOf(row).charging) throw new Refused("You have a subscription that would go on charging you. Cancel it first under Plan and billing, then delete your account.", 422, { code: "subscription" });
 }

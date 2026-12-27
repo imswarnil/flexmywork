@@ -1,13 +1,15 @@
 // Flexmywork billing. One Lambda, the only one that holds the payment key.
 //
-//   GET  /api/billing/shop       what can be bought and whether this person may: { mode, open, periods, plan }
-//   POST /api/billing/checkout   { period: "monthly" | "yearly" } -> { url }: the payment page at Dodo
+//   GET  /api/billing/shop       what can be bought and whether this person may: { mode, open, sold: [{ plan, period }], plan }
+//   POST /api/billing/checkout   { plan: "plus" | "pro", period: "monthly" | "yearly" } -> { url }: the payment page at Dodo
+//   POST /api/billing/change     { plan, period, sure } moves a running subscription (see `change`) -> { look } or { plan }
+//   POST /api/billing/stay       takes back a change that has not started yet -> { plan }
 //   POST /api/billing/check      back from the payment page: we ask Dodo how it went -> { plan, payment }
 //   POST /api/billing/portal     { url }: Dodo's own page to cancel, change the card and get invoices
 //   POST /api/billing/webhook    Dodo tells us what happened (webhook.mjs)
 // (`GET /api/billing`, the plan and what is used of it, is the app API's: it alone can count a person's things.)
 //
-// Two ways in. The first four come through CloudFront's signed origin and carry the app's sign-in token. Dodo cannot
+// Two ways in. All but the last come through CloudFront's signed origin and carry the app's sign-in token. Dodo cannot
 // send what a signed origin needs, so the webhook has an address of its own (the alias `webhook`, not signed), which
 // answers only requests with a header that CloudFront adds and nobody else knows, and serves that one route.
 //
@@ -18,16 +20,16 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { checkToken, APP_CLIENT } from "../../api/src/token.mjs";
-import { planOf } from "../../app/src/plan-limits.mjs";
+import { NAME, ORDER, planOf } from "../../app/src/plan-limits.mjs";
 import { ACCOUNT, makeStore } from "./store.mjs";
-import { NotReady, environment, makeDodo, mayBuy, products } from "./settings.mjs";
+import { NotReady, environment, makeDodo, mayBuy, productOf, products } from "./settings.mjs";
 import { takeIn, webhook } from "./webhook.mjs";
 
 const DODO_PAGES = /^https:\/\/([a-z0-9-]+\.)*dodopayments\.com\//;   // a person is only ever sent to a page there
 const BACK = "https://app.flexmywork.com/plan-billing";   // fixed here, never taken from a request
 const SAME_SESSION_MS = 10 * 60 * 1000, SESSION_MINUTES = 60;
-const PER_DAY = { checkout: 20, portal: 20, check: 200 };
-const SOON = "Pro opens soon. Payments are being tested, so nobody can buy it yet.";
+const PER_DAY = { checkout: 20, portal: 20, check: 200, look: 60, change: 10 };
+const SOON = "Plus and Pro open soon. Payments are being tested, so nobody can buy them yet.";
 
 const answer = (statusCode, body) => ({ statusCode, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }, body: JSON.stringify(body) });
 class Refused extends Error { constructor(message, status = 422, more) { super(message); this.status = status; this.more = more; } }
@@ -35,20 +37,28 @@ const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), 
 const emailOf = (who) => { const e = String(who.email || "").trim().toLowerCase(); return (who.email_verified === true || who.email_verified === "true") && /^[^\s@#]{1,100}@[^\s@]+\.[^\s@]+$/.test(e) ? e : ""; };
 const shown = (row, env) => { const { charging: _charging, ...plan } = planOf(row, Date.now(), env); return plan; };
 
+/** The product somebody asks for. What it costs is written at Dodo and nowhere in a request. */
+function wanted(body) {
+  if (!["plus", "pro"].includes(body.plan)) throw new Refused("Pick Plus or Pro.");
+  if (!["monthly", "yearly"].includes(body.period)) throw new Refused("Pick monthly or yearly.");
+  const product = productOf(body.plan, body.period);
+  if (!product) throw new Refused("That way to pay is not open yet.");
+  return product;
+}
+
 async function shop({ store, env, who, sub }) {
   const row = await store.get(sub, "PLAN");
-  return { mode: env === "live_mode" ? "live" : "test", open: mayBuy(who) && products().size > 0, periods: [...products().values()], plan: shown(row, env), ...(mayBuy(who) ? {} : { message: SOON }) };
+  return { mode: env === "live_mode" ? "live" : "test", open: mayBuy(who) && products().size > 0, sold: [...products().values()], plan: shown(row, env), ...(mayBuy(who) ? {} : { message: SOON }) };
 }
 
 async function checkout({ store, dodo, env, who, sub, pages }, body) {
   if (!mayBuy(who)) throw new Refused(SOON);
-  const product = [...products()].find(([, period]) => period === body.period)?.[0];
-  if (!product) throw new Refused(body.period === "monthly" || body.period === "yearly" ? "That way to pay is not open yet." : "Pick monthly or yearly.");
+  const product = wanted(body);
   const email = emailOf(who);
   if (!email) throw new Refused("Your sign-in has no confirmed email address, and the receipt needs one.");
   const row = await store.get(sub, "PLAN"), plan = planOf(row, Date.now(), env);
-  if (plan.plan === "pro" && plan.by === "owner") throw new Refused("You already have Pro. We gave it to you, so there is nothing to pay.");
-  if (row?.live && row.env === env) throw new Refused("You already have a subscription. Use Manage to change the card, keep it or cancel it.");
+  if (plan.by === "owner" && ORDER.indexOf(plan.plan) >= ORDER.indexOf(body.plan)) throw new Refused(`You already have ${NAME[plan.plan]}. We gave it to you, so there is nothing to pay.`);
+  if (row?.live && row.env === env) throw new Refused("You already have a subscription. Change its plan here, or use Manage to change the card, keep it or cancel it.");
 
   // One open checkout at a time. A second press within a few minutes gets the same one: the key below makes Dodo
   // answer with the first session, even when both presses arrive together.
@@ -59,7 +69,7 @@ async function checkout({ store, dodo, env, who, sub, pages }, body) {
   if (reuse && before.sessionId) reuse = !(await dodo.checkoutSessions.retrieve(before.sessionId)).payment_id;
   if (!(await store.bump(sub, "checkout", PER_DAY.checkout))) throw new Refused("That is a lot of tries for one day. Come back tomorrow, or write to us.", 429);
   const row2 = await store.change(sub, "ASKED", (r) => (open(r) && (reuse || r.key !== before?.key) ? null
-    : { env, email, period: body.period, product, key: randomUUID(), keyAt: Date.now(), expiresAt: Math.floor(Date.now() / 1000) + 60 * 86400 }));
+    : { env, email, plan: body.plan, period: body.period, product, key: randomUUID(), keyAt: Date.now(), expiresAt: Math.floor(Date.now() / 1000) + 60 * 86400 }));
   if (before?.sessionId && before.key !== row2.key && before.env === env) await dodo.post(`/checkouts/${encodeURIComponent(before.sessionId)}/expire`).catch(() => {});   // so the old page cannot be paid as well; one that was paid says no
   const session = await dodo.checkoutSessions.create({
     product_cart: [{ product_id: product, quantity: 1 }], customer: { email }, metadata: { account: sub },
@@ -80,7 +90,7 @@ async function check(ctx) {
   if (!(await store.bump(sub, "check", PER_DAY.check))) throw new Refused("That is a lot of checks for one day. Come back tomorrow.", 429);
   let row = await store.get(sub, "PLAN"), payment = "";
   const asked = await store.get(sub, "ASKED");
-  if (planOf(row, Date.now(), env).plan !== "pro" && asked?.env === env && asked.sessionId) {
+  if (planOf(row, Date.now(), env).by !== "dodo" && asked?.env === env && asked.sessionId) {
     const at = Date.now() - 2000, session = await dodo.checkoutSessions.retrieve(asked.sessionId);
     payment = session.payment_status || "none";
     if (session.payment_id) {
@@ -93,6 +103,51 @@ async function check(ctx) {
   return { plan: shown(row, env), payment: word };
 }
 
+/**
+ * Asks Dodo how a subscription stands after we changed it. The answer is newer than anything we had heard, and it
+ * is dated a little back (their clock and ours may differ), so that news on its way now is never taken for older.
+ */
+async function readAgain(ctx, id) {
+  const known = await ctx.store.get(ctx.sub, `SUB#${id}`), at = Math.max((known?.eventAt || 0) + 1, Date.now() - 2000);
+  await takeIn(ctx, ctx.sub, await ctx.dodo.subscriptions.retrieve(id), at);
+}
+/**
+ * Another plan, or the other way to pay, for a subscription that runs. More starts now: a new paid time begins today,
+ * and what was not used of the old one is taken off the price. Less starts when the paid time ends, and until then
+ * everything stays. Nothing a person made is touched by either.
+ * Without `sure: true` it only looks, and answers what would be paid and when: the person says yes to those words.
+ */
+async function change(ctx, body) {
+  const { store, dodo, env, who, sub } = ctx, product = wanted(body);
+  if (!mayBuy(who)) throw new Refused(SOON);
+  const row = await store.get(sub, "PLAN"), plan = planOf(row, Date.now(), env);
+  if (plan.by !== "dodo" || !row.live) throw new Refused("You have no subscription to change. Pick a plan first.");
+  if (plan.state === "late") throw new Refused("Your last payment did not go through. Use Manage to put the card right first.");
+  if (!plan.renews || plan.state !== "active") throw new Refused("Your subscription is set to end. Use Manage to keep it, then change the plan.");
+  if (plan.plan === body.plan && plan.period === body.period) throw new Refused("That is the plan you are on.");
+  const step = ORDER.indexOf(body.plan) - ORDER.indexOf(plan.plan), now = step > 0 || (step === 0 && body.period === "yearly");
+  const ask = { product_id: product, quantity: 1, effective_at: now ? "immediately" : "next_billing_date", proration_billing_mode: now ? "prorated_immediately" : "full_immediately", on_payment_failure: "prevent_change", cancel_scheduled_change_plan: true };
+  if (!(await store.bump(sub, body.sure === true ? "change" : "look", body.sure === true ? PER_DAY.change : PER_DAY.look))) throw new Refused("That is a lot of tries for one day. Come back tomorrow, or write to us.", 429);
+  if (body.sure !== true) {
+    if (!now) return { look: { plan: body.plan, period: body.period, now, at: plan.periodEnd } };
+    const { summary } = (await dodo.subscriptions.previewChangePlan(row.subscriptionId, ask)).immediate_charge;
+    return { look: { plan: body.plan, period: body.period, now, amount: summary.total_amount, currency: summary.currency } };
+  }
+  try { await dodo.subscriptions.changePlan(row.subscriptionId, ask); }
+  catch (err) { if (err?.status >= 400 && err.status < 500) throw new Refused("The payment service did not take that change. Your plan is as it was. Try again later, or check your card under Manage."); throw err; }
+  // What it is now is Dodo's word: a payment that is still on its way changes nothing yet, and the webhook tells the rest.
+  await readAgain(ctx, row.subscriptionId);
+  return { plan: shown(await store.get(sub, "PLAN"), env), asked: { plan: body.plan, period: body.period, now } };
+}
+async function stay(ctx) {
+  const { store, dodo, env, sub } = ctx, row = await store.get(sub, "PLAN"), plan = planOf(row, Date.now(), env);
+  if (!plan.next) throw new Refused("There is no change waiting.");
+  if (!(await store.bump(sub, "change", PER_DAY.change))) throw new Refused("That is a lot of tries for one day. Come back tomorrow, or write to us.", 429);
+  await dodo.subscriptions.cancelChangePlan(row.subscriptionId);
+  await readAgain(ctx, row.subscriptionId);
+  return { plan: shown(await store.get(sub, "PLAN"), env) };
+}
+
 async function portal({ store, dodo, env, sub, pages }) {
   const row = await store.get(sub, "PLAN");
   if (!row?.customerId || row.env !== env) throw new Refused("There is nothing to manage yet: you have not paid for anything.");
@@ -102,7 +157,7 @@ async function portal({ store, dodo, env, sub, pages }) {
   return { url: made.link };
 }
 
-const ROUTES = { "GET shop": shop, "POST checkout": checkout, "POST check": check, "POST portal": portal };
+const ROUTES = { "GET shop": shop, "POST checkout": checkout, "POST check": check, "POST portal": portal, "POST change": change, "POST stay": stay };
 
 let db;
 /** Tests, and the local walk, pass their own `dodo`, `db`, `jwks` and `pages`. */

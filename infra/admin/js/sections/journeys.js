@@ -9,7 +9,7 @@ import { mailThumb } from '../mail.js';
 
 const STEP = { wait: ['Wait', 'wait', 'Let some time pass'], send: ['Send an email', 'mail', 'One of your templates'], label: ['Add or remove a label', 'tag', 'So you can find them later'], stopif: ['Stop if', 'branch', 'Leave the journey here when something is true'] };
 const TRIG = { joined: 'mail', account: 'user', never: 'eyeoff', away: 'moon', caseClosed: 'ok', notePinned: 'guestbook', label: 'tag' }, WHY = { marketing: 'News and tips', service: 'About their account' };
-const CHOICE = { active: 'active', unsubscribed: 'unsubscribed', none: 'never joined', yes: 'yes', no: 'no', free: 'free', premium: 'premium' };
+const CHOICE = { active: 'active', unsubscribed: 'unsubscribed', none: 'never joined', yes: 'yes', no: 'no', free: 'Free', plus: 'Plus', premium: 'Pro' };
 const span = (s) => [s.days ? plural(s.days, 'day') : '', s.hours ? plural(s.hours, 'hour') : ''].filter(Boolean).join(' and ') || 'No time yet';
 const fieldOf = (d, id) => d.fields.find((f) => f.id === id) || { name: id, kind: 'text' };
 const says = (d, c) => { const f = fieldOf(d, c.field); return `${f.name} ${{ is: 'is', not: 'is not', over: 'over', under: 'under' }[c.op] || c.op} ${c.value === '' || c.value == null ? '...' : CHOICE[c.value] || c.value}`; };

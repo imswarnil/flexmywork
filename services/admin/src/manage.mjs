@@ -145,7 +145,7 @@ const savedOne = (v) => ({ id: /^[a-z0-9]{4,12}$/.test(v?.id || "") ? v.id : ran
 const STAGE_IDS = ["newsletter", "invited", "never", "active", "quiet", "away", "left", "known"];
 function savedMore(v) {
   const stage = (Array.isArray(v?.stage) ? v.stage : [v?.stage]).filter((x) => STAGE_IDS.includes(x)), tag = clean(v?.tag, 24), region = clean(v?.region, 60);
-  return { ...(stage.length ? { stage: Array.isArray(v.stage) ? stage : stage[0] } : {}), ...(["free", "premium"].includes(v?.plan) ? { plan: v.plan } : {}), ...(["any", "none", "invited", "confirmed", "disabled"].includes(v?.account) ? { account: v.account } : {}),
+  return { ...(stage.length ? { stage: Array.isArray(v.stage) ? stage : stage[0] } : {}), ...(["free", "plus", "premium", "paid"].includes(v?.plan) ? { plan: v.plan } : {}), ...(["any", "none", "invited", "confirmed", "disabled"].includes(v?.account) ? { account: v.account } : {}),
     ...(/^[A-Z]{2}$/.test(v?.country || "") ? { country: v.country } : {}), ...(region && !region.includes("@") ? { region } : {}), ...(["phone", "tablet", "computer"].includes(v?.device) ? { device: v.device } : {}), ...(tag && !tag.includes("@") ? { tag } : {}), ...(v?.power === true ? { power: true } : {}) };
 }
 export const savedOf = (r) => { try { return (JSON.parse(r?.people || "[]") || []).map(savedOne).filter((v) => v.name).slice(0, MAX_SAVED); } catch { return []; } };

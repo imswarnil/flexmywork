@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PLANS } from "../src/plan-limits.mjs";
+import { CREDIT_USD, PLANS } from "../src/plan-limits.mjs";
 import { LIMITS } from "../src/limits.mjs";
 
 const { prices } = JSON.parse(readFileSync(new URL("../../../packages/shared/pricing.json", import.meta.url), "utf8"));
@@ -27,6 +27,7 @@ export function most(plan) {
     + 1000 * DAYS * call()                                                                  // a thousand calls a day from the app itself
     + p.claudeCalls * DAYS * call({ seconds: 0.6, reads: (LIMITS.searchScan * 1024) / 8192, writes: 2 })   // each one searches the whole log
     + p.siteQuestions * call({ reads: 40 }) + p.siteQuestions * AWS.email
+    + p.pagesRead * call({ seconds: 6, writes: 4 }) + p.credits * CREDIT_USD                // a slow page each time; credits as if a model had been asked
     + (p.fileBytes / GB) * (AWS.file + 2 * AWS.out)                                         // kept, and all of it downloaded twice
     + 0.05 * AWS.row                                                                        // 50 MB of rows: years of writing
     + LIMITS.embedsPerDay * DAYS * 100 * AWS.embed + LIMITS.mailsPerDay * DAYS * AWS.email;
@@ -34,17 +35,24 @@ export function most(plan) {
 // 4% + 0.5% for a subscription + 1.5% for a card from abroad, and a fixed part for each payment
 const fee = (price, fixed) => price * 0.06 + fixed;
 const RUPEES = 92;   // to a dollar, on the careful side
-const kept = (price, fixed, months) => (price - fee(price, fixed) - months * most("pro")) / price;
+const kept = (plan, price, fixed, months) => (price - fee(price, fixed) - months * most(plan)) / price;
 
-test("Pro used to the last drop still leaves three quarters of its price", () => {
+for (const plan of ["plus", "pro"]) test(`${plan} used to the last drop, credits too, still leaves three quarters of its price`, () => {
+  const { monthly, yearly } = prices[plan];
   const all = {
-    "US$ a month": kept(prices.monthly.usd, 0.4, 1), "US$ a year": kept(prices.yearly.usd, 0.4, 12),
-    "₹ a month": kept(prices.monthly.inr / RUPEES, 0.15, 1), "₹ a year": kept(prices.yearly.inr / RUPEES, 0.15, 12),
+    "US$ a month": kept(plan, monthly.usd, 0.4, 1), "US$ a year": kept(plan, yearly.usd, 0.4, 12),
+    "₹ a month": kept(plan, monthly.inr / RUPEES, 0.15, 1), "₹ a year": kept(plan, yearly.inr / RUPEES, 0.15, 12),
   };
-  if (process.env.SHOW) console.log({ mostPro: most("pro"), mostFree: most("free"), ...all });
+  if (process.env.SHOW) console.log({ plan, most: most(plan), free: most("free"), ...all });
   for (const [what, share] of Object.entries(all)) assert.ok(share >= 0.75, `${what}: ${(share * 100).toFixed(1)}% is left`);
 });
 
-test("one Pro payment covers at least ten free people who use everything", () => {
-  assert.ok(prices.monthly.usd - fee(prices.monthly.usd, 0.4) - most("pro") >= 10 * most("free"), `a free person can cost ${most("free").toFixed(3)}`);
+test("one payment covers free people who use everything: ten by Plus, twenty by Pro", () => {
+  for (const [plan, n] of [["plus", 10], ["pro", 20]]) { const p = prices[plan].monthly.usd; assert.ok(p - fee(p, 0.4) - most(plan) >= n * most("free"), `${plan}: a free person can cost ${most("free").toFixed(3)}`); }
+});
+
+test("a larger plan is never smaller in anything, and costs more", () => {
+  for (const what of Object.keys(PLANS.free)) assert.ok(PLANS.free[what] <= PLANS.plus[what] && PLANS.plus[what] < PLANS.pro[what], what);
+  for (const period of ["monthly", "yearly"]) for (const c of ["usd", "inr"]) assert.ok(prices.plus[period][c] < prices.pro[period][c]);
+  for (const p of ["plus", "pro"]) for (const c of ["usd", "inr"]) assert.ok(prices[p].yearly[c] < 12 * prices[p].monthly[c]);
 });

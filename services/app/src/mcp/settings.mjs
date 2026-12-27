@@ -9,7 +9,7 @@
 //   names    the letters given to confidential companies and projects, so they never change
 import { Refused, looksSecret, oneLine } from "../check.mjs";
 import { get, patch, page, all, bump, today } from "../store.mjs";
-import { limitFor, needsPro, planFor } from "../plan-gate.mjs";
+import { limitFor, needsMore, planFor } from "../plan-gate.mjs";
 import { redactor, freeName, HIDE_KINDS } from "../redact.mjs";
 
 export const AREAS = ["log", "projects", "learning", "jobs", "resumes"];
@@ -39,7 +39,7 @@ export async function readNames({ db, sub }) {
 /** One more call today, and when the last one was (to about five minutes). Nothing about what was asked. */
 export async function used(ctx, row) {
   const { db, sub } = ctx, max = Math.min(MAX.callsPerDay, await limitFor(ctx, "claudeCalls", MAX.callsPerDay));
-  if (max < MAX.callsPerDay) { if (!(await bump(db, sub, "claude", max))) throw needsPro("claudeCalls", (await planFor(ctx)).plan); }
+  if (max < MAX.callsPerDay) { if (!(await bump(db, sub, "claude", max))) throw needsMore("claudeCalls", (await planFor(ctx)).plan); }
   else if (!(await bump(db, sub, "claude", MAX.callsPerDay))) throw new Refused(`That is ${MAX.callsPerDay} requests from Claude and other connected apps today, which is the limit. Try again tomorrow.`, 429);
   if (!row?.usedAt || Date.now() - Date.parse(row.usedAt) > 5 * 60 * 1000) await patch(db, sub, ROW, { usedAt: new Date().toISOString() }, { touch: false });
 }

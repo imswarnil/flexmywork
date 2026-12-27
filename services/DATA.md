@@ -13,7 +13,7 @@ Rows whose key starts with `#` are not people. Every field below is optional exc
 | `topics`, `segments`, `token`, `source`, `consentAt`, `createdAt`, `updatedAt`, `welcomeSentAt`, `lastSentAt`, `lastEmail`, `sentCount`, `unsubscribedAt`, note and score fields | public, admin | as before |
 | `name` | public (contact form), app (profile), admin | the app's value wins over the form's; what the owner typed wins over both (`nameBy`: `form`, `app`, `owner`) |
 | `accountId` | app | the sign-in id. Present means the person has an account and has signed in |
-| `plan`, `planBy` | admin, billing | `free` (default) or `premium`, and who said so: `owner` (given) or `dodo` (paid). A copy for the console: the truth is section 6 |
+| `plan`, `planBy` | admin, billing | `free` (default), `plus` or `premium` (Pro), and who said so: `owner` (given) or `dodo` (paid). A copy for the console: the truth is section 6 |
 | `accountAt`, `lastSeenAt` | app | first and latest time the app was opened signed in |
 | `seenDays` | app | set of `yyyy-mm-dd`, the last 60 kept |
 | `opens`, `entries` | app | numbers only: days opened, entries saved. Never what was written |
@@ -87,12 +87,13 @@ place that says what a row means today; use it, do not read the fields by hand.
 
 | Field | Written by | Meaning |
 |---|---|---|
-| `plan` | billing, admin | `premium` or `free` |
+| `plan` | billing, admin | `plus`, `premium` (this is Pro: it was the only paid plan at first) or `free` |
 | `by` | billing, admin | `dodo` (paid for) or `owner` (given in the console) |
 | `state` | billing, admin | from billing: `active`, `cancelling` (runs to `periodEnd`, will not renew), `late` (a renewal failed, a few days of grace), `cancelled`, `expired`, `paused`, `failed`, `refunded`, `disputed`, `none`. From admin: `active` or `ended`. `paused`, `failed`, `refunded`, `disputed` and `none` always come with `plan: "free"` |
 | `periodEnd` | billing | ISO time: renews on, or ends on. A given plan has none, or the day it ends |
 | `until` | billing | ISO time the plan counts until if we hear nothing more: `periodEnd` and the grace. Only read when `by` is `dodo` |
 | `period` | billing | `monthly` or `yearly` |
+| `next` | billing | `{ plan, period, at }`: a smaller plan, or the other way to pay, that starts when the paid time ends |
 | `live`, `renews` | billing | there is a subscription at Dodo that has not ended; it will charge again |
 | `env` | billing | `test_mode` or `live_mode`. A row paid with a test card never counts once we are live |
 | `customerId`, `subscriptionId`, `email` | billing | ids at Dodo, and the row to copy the plan to in `flexmywork-newsletter`. Never logged or shown |

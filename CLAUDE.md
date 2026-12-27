@@ -81,8 +81,8 @@ self-host, paid hosted version.
   in a bucket of their own (`infra/create-site-media.sh`), never the private one.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
 - Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind
-  `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Prices and the shown limits: `packages/shared/pricing.json`.
-  Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Pro used in full would leave less than 75% of its price.
+  `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Three plans: Free, Plus, Pro (kept as `free`, `plus`, `premium`). Prices and the shown limits: `packages/shared/pricing.json`.
+  Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Plus or Pro used in full, future credits included, would leave less than 75% of its price.
   Never put reading, editing, exporting or deleting a
   person's own things behind a plan, and never give Pro from a return address. Tests: `pnpm --filter @flexmywork/billing-api test`.
 - Skills: `apps/app/src/data/skill-list.{ts,json}` and the logos in `apps/app/public/skills` are made by `scripts/skill-icons.mjs` (Devicon, Simple Icons); do not edit the
@@ -128,7 +128,9 @@ self-host, paid hosted version.
   `infra/create-site.sh`). Sign-in is a Cognito user pool (`infra/create-signin.sh`): sign-up closed, password plus
   emailed code. The app and admin panel are not deployed there yet; the admin API must check the group itself.
 - Two environments, `staging` (branch `staging`, not indexed) and production (branch `main`). The site
-  deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`.
+  deploys from GitHub Actions on push to either branch; the full flow is in `docs/deploying.md`. The app's staging is
+  `staging-app.flexmywork.com`, published by a push to `staging` too (`scripts/deploy-app.sh staging`); the live app is by hand. Staging's own API and empty
+  tables (`flexmywork-staging-*`): `infra/create-staging-api.sh`, code with `scripts/deploy-staging-api.sh`. Never copy live data there.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or
   `services/api/`. Film sources live in `video/`, which is not tracked.
 - How accounts, per-person private storage, encryption, retrieval over the log and the Claude connector

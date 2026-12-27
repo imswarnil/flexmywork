@@ -14,7 +14,7 @@ test("a plan you give is on their row and told to the app", async () => {
 test("a plan they pay for cannot be taken away, and nothing else in that call is saved", async () => {
   for (const o of [{}, { state: "cancelled" }, { state: "on_hold", periodEnd: ago(3) }, { periodEnd: undefined }, { state: "cancelled", periodEnd: Math.floor(Date.now() / 1000) + 86400 }]) {
     row(o); const d = await set("free", { name: "New name" });
-    assert.equal(d.status, 422); assert.match(d.error, /pay for premium/); assert.deepEqual([app().by, app().plan, list("asha@example.com").name], ["dodo", "premium", "Asha"]);
+    assert.equal(d.status, 422); assert.match(d.error, /pay for Pro/); assert.deepEqual([app().by, app().plan, list("asha@example.com").name], ["dodo", "premium", "Asha"]);
   }
   const d = await set("premium"); assert.deepEqual([d.status, d.appTold, app().by, list("asha@example.com").planBy], [200, true, "dodo", "dodo"], "and giving what they pay for does not take it over");
 });

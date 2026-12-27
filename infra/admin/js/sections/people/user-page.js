@@ -34,7 +34,7 @@ export async function userPage(email, order = []) {
     h('div', { class: 'up-nav' }, button('All users', 'quiet sm', () => open('users'), 'back'), h('span', { class: 'grow' }), order.length > 1 && i >= 0 && h('span', { class: 'muted' }, `${num(i + 1)} of ${num(order.length)}`),
       i > 0 && iconButton('The user before', 'left', () => to(i - 1), 'quiet sm'), i >= 0 && i < order.length - 1 && iconButton('The next user', 'right', () => to(i + 1), 'quiet sm')),
     h('div', { class: 'up-who' }, face(p, 60), h('div', { class: 'up-name' }, h('h1', null, name), h('p', null, h('span', { class: 'cut' }, p.email), iconButton('Copy the address', 'copy', () => copy(p.email, 'Address'), 'quiet sm')),
-      h('div', { class: 'chips' }, stagePill(p.stage), p.plan === 'premium' && planPill('premium'), p.group && pill('plain', titleCase(p.group)), p.you && pill('plain', 'You'), p.power && pill('info', 'Most active'), openCases > 0 && pill('high', plural(openCases, 'open case')), p.account === 'disabled' && pill('off', 'Account disabled'))),
+      h('div', { class: 'chips' }, stagePill(p.stage), p.plan !== 'free' && planPill(p.plan), p.group && pill('plain', titleCase(p.group)), p.you && pill('plain', 'You'), p.power && pill('info', 'Most active'), openCases > 0 && pill('high', plural(openCases, 'open case')), p.account === 'disabled' && pill('off', 'Account disabled'))),
     h('div', { class: 'up-acts' }, button('Write an email', 'pri', () => go('emails'), 'mail'), !p.account ? button('Invite', '', async () => { if (await invited(p.email)) again(); }, 'send') : p.account === 'invited' && button('Invite again', '', () => invited(p.email, true), 'send'),
       menuButton('More actions', () => actionsFor(p, { go, again: () => again(), gone }).filter((x) => x === '-' || !['Open', 'Write an email', 'Invite to the app', 'Send the invitation again'].includes(x.label)), { icon: 'more', only: true, kind: '', side: 'end' }))));
 
@@ -110,7 +110,7 @@ export async function userPage(email, order = []) {
     const box2 = h('div', { class: 'stack-y' });
     fill(box2, h('p', { class: 'muted' }, 'Reading the choices'));
     readLists().then((l) => {
-      const nm = input({ value: p.name || '', maxlength: 80, placeholder: 'Their name' }), plan = seg([['free', 'Free'], ['premium', 'Premium', 'premium']], p.plan, (v) => { planV = v; mark(); }, 'Plan'); let planV = p.plan, statusV = p.status;
+      const nm = input({ value: p.name || '', maxlength: 80, placeholder: 'Their name' }), plan = seg([['free', 'Free'], ['plus', 'Plus', 'premium'], ['premium', 'Pro', 'premium']], p.plan, (v) => { planV = v; mark(); }, 'Plan'); let planV = p.plan, statusV = p.status;
       const topics = multi(l.topics.map((t) => [t, titleCase(t)]), p.topics || [], { label: 'Topics', placeholder: 'Nothing chosen', onPick: () => mark() }), segments = multi(l.segments.map((t) => [t, titleCase(t)]), p.segments || [], { label: 'Labels', placeholder: 'No labels', onPick: () => mark() });
       const tags = tagInput(p.tags || [], { suggest: l.tags, onChange: () => mark() }), note = grows(area({ rows: 4, maxlength: 2000, placeholder: 'Only you see this.' }, p.note_owner || ''));
       const listRow = p.status === 'none' ? h('p', { class: 'note-box' }, icon('info', 17), 'They never joined the list, so we may not put them on it. They can join on the site.')

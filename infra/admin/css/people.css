@@ -7,6 +7,7 @@
 .pp-ic, .pp-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; } .pp-ic .ic { color: var(--faint); }
 .sub-line { display: block; color: var(--soft); font-size: var(--t2); }
 .pp-who { display: inline-flex; min-width: 0; max-width: 100%; border: 0; border-radius: 10px; background: none; padding: 0; text-align: left; } .pp-who:hover b { text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
+.pill.pp-plus { background: var(--info-tint); color: var(--info); }
 .pill.pp-premium { background: var(--warm-tint); color: var(--warm); }
 .pp-letter { min-width: 0; } .pp-subject { display: flex; gap: var(--s3); align-items: baseline; border-bottom: 1px solid var(--line2); padding-bottom: var(--s3); }
 .pp-mail { width: 100%; height: min(60vh, 38rem); border: 1px solid var(--line); border-radius: var(--r2); background: #fff; }

@@ -1,5 +1,5 @@
 ---
-// What Flexmywork costs. Numbers and words come from data/pricing.ts. While Pro cannot be bought, the page
+// What Flexmywork costs. Numbers and words come from data/pricing.ts. While the paid plans cannot be bought, the page
 // says so, and the structured data holds the questions only: no offer, since there is nothing to buy yet.
 import Page from '../layouts/Page.astro';
 import Plans from '../components/pricing/Plans.astro';
@@ -12,9 +12,9 @@ const ld = [{
   mainEntity: QUESTIONS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
 }];
 ---
-<Page icon="pricing" title="Pricing: a free work log, and Pro when you need more" path="/pricing" crumbs={[['Home', '/'], ['Pricing', '/pricing']]} ld={ld} wide
-  description={`The work log is free, with no limit and with export. Pro adds more resumes, space and dream roles for ${PRICE.monthly} a month${OPEN ? '' : ', and opens after launch'}.`}
-  heading="Your work log is free. All of it." lede={`Pro is for when you need more around it: more resumes, more space, more roles to follow.${OPEN ? '' : ' It opens after launch, so nobody can buy it yet.'}`}>
+<Page icon="pricing" title="Pricing: a free work log, and more when you need it" path="/pricing" crumbs={[['Home', '/'], ['Pricing', '/pricing']]} ld={ld} wide
+  description={`The work log is free, with no limit and with export. Plus is ${PRICE.plus.monthly} a month and Pro ${PRICE.pro.monthly}${OPEN ? '' : ', both after launch'}. Move up or down when you like.`}
+  heading="Your work log is free. All of it." lede={`Plus and Pro are for when you need more around it: more resumes, more space, more roles to follow.${OPEN ? '' : ' They open after launch, so nobody can buy them yet.'}`}>
   <Plans />
   <Compare />
   <Questions />

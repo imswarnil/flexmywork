@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Gives the billing function its Dodo Payments settings, TEST MODE only. Run it yourself: it asks for each value (the
 # secret ones without showing them), and they are kept only in the function's settings, never in this repository.
-#   scripts/set-dodo-keys.sh          asks for all five. An empty answer keeps what is there, a single - takes it off
-#   scripts/set-dodo-keys.sh off      takes the keys off: nobody can pay any more. Who has Pro keeps it
+#   scripts/set-dodo-keys.sh          asks for all seven. An empty answer keeps what is there, a single - takes it off
+#   scripts/set-dodo-keys.sh off      takes the keys off: nobody can pay any more. Who has a paid plan keeps it
 # Where they come from, in the Dodo dashboard with "Test Mode" on: docs/payments.md.
 # A live key is refused here, and by the function itself.
 set -euo pipefail
@@ -29,6 +29,8 @@ case "${1:-}" in
     ask DODO_PAYMENTS_WEBHOOK_KEY secret "Signing secret of the webhook endpoint (starts with whsec_)" '^whsec_[A-Za-z0-9+/=_-]{16,200}$' "That does not look like a signing secret: it starts with whsec_."
     ask DODO_PAYMENTS_PRODUCT_ID plain "Product id, Pro monthly" '^[A-Za-z0-9_-]{6,80}$' "That does not look like a product id."
     ask DODO_PAYMENTS_PRODUCT_ID_YEARLY plain "Product id, Pro yearly (optional)" '^[A-Za-z0-9_-]{6,80}$' "That does not look like a product id."
+    ask DODO_PAYMENTS_PRODUCT_ID_PLUS plain "Product id, Plus monthly" '^[A-Za-z0-9_-]{6,80}$' "That does not look like a product id."
+    ask DODO_PAYMENTS_PRODUCT_ID_PLUS_YEARLY plain "Product id, Plus yearly (optional)" '^[A-Za-z0-9_-]{6,80}$' "That does not look like a product id."
     ask BILLING_TESTERS plain "Account ids that may pay with a test card, with commas between (the team always may)" '^[A-Za-z0-9-]+( *, *[A-Za-z0-9-]+)*$' "Those do not look like account ids."
     ;;
   *) echo "usage: scripts/set-dodo-keys.sh [off]" >&2; exit 2 ;;
@@ -37,7 +39,7 @@ aws lambda get-function-configuration --function-name "$FN" --query "Environment
 python3 - "$TMP" <<'PY'
 import json, os, sys
 t = sys.argv[1]; v = json.load(open(f"{t}/own")) or {}
-for n in ("DODO_PAYMENTS_API_KEY", "DODO_PAYMENTS_WEBHOOK_KEY", "DODO_PAYMENTS_PRODUCT_ID", "DODO_PAYMENTS_PRODUCT_ID_YEARLY", "BILLING_TESTERS"):
+for n in ("DODO_PAYMENTS_API_KEY", "DODO_PAYMENTS_WEBHOOK_KEY", "DODO_PAYMENTS_PRODUCT_ID", "DODO_PAYMENTS_PRODUCT_ID_YEARLY", "DODO_PAYMENTS_PRODUCT_ID_PLUS", "DODO_PAYMENTS_PRODUCT_ID_PLUS_YEARLY", "BILLING_TESTERS"):
     p = f"{t}/{n}"
     if not os.path.exists(p): continue
     x = open(p).read().strip()

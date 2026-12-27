@@ -7,7 +7,7 @@
 #   scripts/set-app-key.sh TURNSTILE_SECRET   the captcha on messages from public pages: this one, and
 #   scripts/set-app-key.sh TURNSTILE_SITE_KEY   the public half. It works only when both are set, and needs
 #                                             app.flexmywork.com among the widget's host names at Cloudflare
-#   scripts/set-app-key.sh PLAN_LIMITS        on: the limits of the free plan and of Pro count. Leave it off until Pro can be bought
+#   scripts/set-app-key.sh PLAN_LIMITS        on: the limits of the three plans count. Leave it off until Plus and Pro can be bought
 #   scripts/set-app-key.sh BILLING_ENVIRONMENT   live_mode once payments are live: a plan paid with a test card then never counts
 # An empty value takes the setting off. No deploy is needed after: the function picks it up within a minute.
 set -euo pipefail
