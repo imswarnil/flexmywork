@@ -7,6 +7,7 @@ import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
 import { FromResume } from '@/components/log-resume';
 import { Calendar, Timeline } from '@/components/log-views';
 import { Button, Card, Label, Notice, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
+import { SumUp } from '@/components/writer/long';
 import { Spacing } from '@/constants/theme';
 import { KIND, WORK, dayLabel, shortDay, type Kind } from '@/data/sample';
 import { dated } from '@/data/span';
@@ -50,6 +51,7 @@ export default function Log() {
       <Split
         side={<>
           <Card><Label>Last 12 weeks</Label><Heat /></Card>
+          <SumUp />
           <Card>
             <Label>Tags</Label>
             {tags.length === 0 && <T size="sm" tone="soft">Add #tags when you write and they gather here.</T>}

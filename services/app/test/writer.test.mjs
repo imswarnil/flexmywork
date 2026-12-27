@@ -97,6 +97,33 @@ test("a resume for a job: the heavy model, lines by id, nothing the job asks for
   assert.equal(r.credits, creditsFor(priceOf("heavy", 3000, 900))); assert.equal(month(), r.credits);
 });
 
+test("a review of a time: lines that stand on their entries, private ones never read", async () => {
+  give("plus");
+  const a = (await post("entry", { text: "Moved the checkout to a queue, errors fell from 40 to 3 a day" })).entry, b = (await post("entry", { text: "Answered tickets for the support team" })).entry;
+  assert.match((await write({ task: "review", period: "month" })).error, /fewer than three/);
+  await post("entry", { text: "Wrote the guide for new people" }); await post("entry", { text: "Told the board about the lawsuit", private: true });
+  assert.equal(sent.length, 0);
+  // the one with a figure is E1, whatever the order they were written in
+  says = { lines: [{ text: "Moved the checkout to a queue, which took errors from 40 to 3 a day.", from: ["E1"] }, { text: "Saved 20 hours a week.", from: ["E1"] }, { text: "Answered tickets.", from: [] }] };
+  const r = await write({ task: "review", period: "month" });
+  assert.equal(r.status, 200, r.error);
+  assert.deepEqual([r.lines, r.read, r.of], [[{ text: says.lines[0].text, from: [a.id] }], 3, 3]); assert.notEqual(b.id, a.id);
+  assert.equal(JSON.stringify(sent).includes("lawsuit"), false);
+  assert.equal((await write({ task: "review", period: "toString" })).status, 400);
+});
+
+test("a letter claims only what entries show, and nothing the job asks for", async () => {
+  give("plus");
+  for (const text of ["Moved the billing job to a queue, 40 minutes to 6", "Fixed the retry bug in the mailer", "Wrote the guide for new people"]) await post("entry", { text });
+  const job = { title: "Backend Engineer", company: "Pen Co", text: "You know Kubernetes, billing and queues." };
+  says = { opening: "I am applying for the Backend Engineer job at Pen Co.", proof: [{ text: "I moved the billing job to a queue, from 40 minutes to 6.", from: ["E1"] }, { text: "I run Kubernetes every day.", from: ["E1"] }, { text: "I fixed the retry bug in the mailer.", from: ["E2"] }, { text: "I fixed the retry bug in the mailer.", from: ["E3"] }], close: "I would be glad to talk about it." };
+  const r = await write({ task: "letter", job });
+  assert.equal(r.status, 200, r.error);
+  assert.equal(r.text.includes("Kubernetes"), false); assert.ok(r.text.startsWith(says.opening) && r.text.endsWith(says.close));
+  says = { ...says, proof: says.proof.slice(1, 2) };
+  assert.equal((await write({ task: "letter", job })).status, 422);
+});
+
 test("a plan: notes and steps of its own are put into ours, measured steps keep their words, nothing is saved", async () => {
   give("plus");
   says = { notes: [{ n: 1, note: "Your entries already show release work, so start from there." }, { n: 99, note: "x" }], add: [{ part: 2, text: "Write down how one release went wrong", note: "Product teams ask about it." }, { part: 2, text: "Take the course Rust in Motion" }] };
@@ -152,7 +179,7 @@ test("no job can cost more than was set aside for it, even with everything as lo
   for (let i = 0; i < 12; i++) await post("entry", { text: `${long(240)} ${i}` });
   const ids = [...rows.values()].filter((r) => r.sk.startsWith("ENTRY#")).map((r) => r.id);
   const full = { entry: { text: long(1990) }, line: { text: long(590) }, project: { field: "problem", text: long(990) }, steps: { title: long(115), why: long(990), steps: Array(20).fill(long(190)) }, answer: { q: long(490), entries: ids },
-    summary: { text: long(5900), role: long(110) }, tailor: { job: { title: "x", text: long(12000) }, lines: Array.from({ length: 20 }, (_, i) => ({ id: `l${i}`, text: long(390) })), entries: ids, summary: long(790) }, roadmap: { situation: "service-to-product", role: long(110), hours: 6, learn: [] } };
+    summary: { text: long(5900), role: long(110) }, tailor: { job: { title: "x", text: long(12000) }, lines: Array.from({ length: 20 }, (_, i) => ({ id: `l${i}`, text: long(390) })), entries: ids, summary: long(790) }, roadmap: { situation: "service-to-product", role: long(110), hours: 6, learn: [] }, review: { period: "year" }, letter: { job: { title: long(110), company: long(70), text: long(12000) } } };
   assert.deepEqual(Object.keys(full).sort(), Object.keys(TASKS).sort());
   for (const [task, body] of Object.entries(full)) {
     sent = []; rows.delete(`USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 10)}`);
@@ -170,4 +197,14 @@ test("how a person writes is three short entries of theirs and what can be count
   assert.equal(voiceOf(["short one"]), "");
   const v = voiceOf(["fixed the login page for all users", "moved the job to another queue", "helped Ravi with his first release", "wrote notes for the next release"]);
   assert.match(v, /leaves out I, often no full stop/); assert.equal(v.split("\n").length, 4);
+});
+
+test("why AWS refused is logged as one fixed word, never its sentence", async () => {
+  const { whyNot } = await import("../src/model.mjs");
+  const says = (message) => whyNot(new Error(message));
+  assert.equal(says("Model access is denied due to IAM user or service role is not authorized to perform the required AWS Marketplace actions (aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe)"), "marketplace-permission");
+  assert.equal(says("Your AWS Marketplace subscription for this model is still being processed."), "subscription-pending");
+  assert.equal(says("User: arn:aws:sts::1:assumed-role/x is not authorized to perform: bedrock:InvokeModel on resource: y"), "role-policy");
+  assert.equal(says("Model use case details have not been submitted for this account."), "use-case-form");
+  assert.equal(says("something new"), "unknown");
 });

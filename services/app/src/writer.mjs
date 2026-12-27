@@ -46,6 +46,11 @@ export function toolsFor(ctx) {
       const { w } = await known(), list = [...new Set(ids.filter(isId))].slice(0, LIMITS.writerLines + LIMITS.writerEntries);
       return (await Promise.all(list.map((id) => get(db, sub, `ENTRY#${id}`)))).filter((r) => r && mayLeave(r, w)).map((r) => ({ id: r.id, date: r.date, text: r.text || "" }));
     },
+    /** The newest rows that may leave and have a day, for jobs that choose among them. */
+    async log() {
+      const [{ items }, { w }] = await Promise.all([page(db, sub, "ENTRY#", { limit: LIMITS.writerLog }), known()]);
+      return items.filter((r) => r.date && r.text && mayLeave(r, w)).map((r) => ({ id: r.id, date: r.date, text: r.text }));
+    },
     /** Refuses a text that belongs to something private or confidential, whatever the app thought. */
     async mayLeave({ id, private: hidden, companyId, projectId }) {
       const { w } = await known(), row = isId(id) ? await get(db, sub, `ENTRY#${id}`) : null;

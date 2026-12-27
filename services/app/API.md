@@ -1160,10 +1160,12 @@ How it works, what is sent and what it costs: `docs/writing.md`. Off without the
 | --- | --- | --- |
 | `entry` | `text`, `how` (`clear`, `short` or `fix`), and `id`, `companyId`, `projectId`, `private` when known | `text`, `same` (true: already good) |
 | `line` | the same, up to 600 characters. `id` is the entry behind the line | `text`, `same` |
-| `project` | the same, and `field`: `problem`, `outcome`, `about`, `learned` or `did` | `text`, `same` |
+| `project` | the same, and `field`: `problem`, `outcome`, `about`, `learned`, `did`, or `me` for the About of a profile | `text`, `same` |
 | `summary` | `text` (the resume as words), `role` | `text` |
 | `tailor` | `job: { title, company, text }`, `summary`, `lines: [{ id, text, from }]` (20), `entries: [id]` (10) | `summary`, `lines: [{ id, text }]`, `add: [{ id, text }]` (`id` is the entry) |
 | `roadmap` | what `plan-draft` takes | what `plan-draft` answers, with reasons and steps of their own |
+| `review` | `period`: `month`, `quarter`, `half` or `year` | `lines: [{ text, from: [id] }]`, `read`, `of` (entries read, entries in that time) |
+| `letter` | `job: { title, company, text }` | `text`, `from: [id]` |
 | `steps` | `title`, `why`, `steps: [text]` | `steps: [text]` |
 | `answer` | `q`, `entries: [id]` (6) | `lines: [{ text, from: [id] }]` (none: they do not answer it), `leftOut` |
 
