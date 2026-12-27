@@ -64,10 +64,10 @@ export function SkillsField({ value, onChange, max = 20 }: { value: string[]; on
   const flip = (name: string) => onChange(value.includes(name) ? value.filter((x) => x !== name) : value.length < max ? [...value, name] : value);
   return (
     <View style={styles.field}>
-      <T size="sm" style={styles.label}>Skills and technology</T>
+      <T size="sm" style={styles.label}>Tools, technology and skills</T>
       <Row gap={6}>
         {value.map((k) => <Pill key={k} lead={<SkillIcon name={k} icon={options.find((o) => o.id === k)?.icon} size={13} />} onRemove={() => flip(k)}>{k}</Pill>)}
-        <Picker icon="award" hint="Skills used on this project" label={value.length ? 'Add or remove' : 'Pick your skills'} value={value} options={options} onPick={flip} onAdd={(name) => { const known = options.find((o) => o.label.toLowerCase() === name.toLowerCase()); flip(known?.id ?? name.slice(0, 40)); }} many skills empty="No skills yet. Type one to add it." />
+        <Picker icon="award" hint="Skills used on this project" label={value.length ? 'Add or remove' : 'Pick what you used'} value={value} options={options} onPick={flip} onAdd={(name) => { const known = options.find((o) => o.label.toLowerCase() === name.toLowerCase()); flip(known?.id ?? name.slice(0, 40)); }} many skills empty="No skills yet. Type one to add it." />
       </Row>
       <T size="xs" tone="soft">A new one is added to your skills too.</T>
     </View>

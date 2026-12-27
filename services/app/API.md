@@ -1166,6 +1166,8 @@ How it works, what is sent and what it costs: `docs/writing.md`. Off without the
 | `roadmap` | what `plan-draft` takes | what `plan-draft` answers, with reasons and steps of their own |
 | `review` | `period`: `month`, `quarter`, `half` or `year` | `lines: [{ text, from: [id] }]`, `read`, `of` (entries read, entries in that time) |
 | `letter` | `job: { title, company, text }` | `text`, `from: [id]` |
+| `story` | `id` of a project with two or more entries that may leave | `problem`, `outcome`, `learned` (each `{ text, from: [id] }` or null), `did` and `features` (lists of the same), `ask: [question]`, `read`, `of`. `from` is empty for what stands on the project's own words |
+| `cards` | `id` of a project, `goal`, `cards: [title]` already on the plan | `cards: [{ title, why, done, size }]` |
 | `steps` | `title`, `why`, `steps: [text]` | `steps: [text]` |
 | `answer` | `q`, `entries: [id]` (6) | `lines: [{ text, from: [id] }]` (none: they do not answer it), `leftOut` |
 

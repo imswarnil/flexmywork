@@ -49,7 +49,14 @@ export function toolsFor(ctx) {
     /** The newest rows that may leave and have a day, for jobs that choose among them. */
     async log() {
       const [{ items }, { w }] = await Promise.all([page(db, sub, "ENTRY#", { limit: LIMITS.writerLog }), known()]);
-      return items.filter((r) => r.date && r.text && mayLeave(r, w)).map((r) => ({ id: r.id, date: r.date, text: r.text }));
+      return items.filter((r) => r.date && r.text && mayLeave(r, w)).map((r) => ({ id: r.id, date: r.date, text: r.text, projectId: r.projectId || "", project: r.project || "" }));
+    },
+    /** One project as it is kept, and refused like any text of it when it belongs to a confidential company. */
+    async project(id) {
+      const row = isId(id) ? await get(db, sub, `PROJECT#${id}`) : null;
+      if (!row) throw new Refused("That project is no longer here.", 400);
+      if (!mayLeave({ companyId: row.companyId, projectId: id }, (await known()).w)) throw new Refused("This project belongs to a confidential company, so it is never sent. You can still write it yourself.");
+      return row;
     },
     /** Refuses a text that belongs to something private or confidential, whatever the app thought. */
     async mayLeave({ id, private: hidden, companyId, projectId }) {

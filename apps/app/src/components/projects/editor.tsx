@@ -1,15 +1,17 @@
-// The form for everything about one project, in four short parts. Only the name is needed; the rest can
-// wait, and Save is there on every part.
-import { useState } from 'react';
+// The form for everything about one project, in a window over the page: a place for each part of its story. Only the name is
+// needed; the rest can wait, and Save is there on every part. Closing it with something unsaved asks first.
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
-import { Choice, FormBar, formStyles } from '@/components/forms';
+import { Choice, formStyles } from '@/components/forms';
+import type { IconName } from '@/components/icon';
 import { GalleryEditor, type Picture } from '@/components/gallery';
 import { companyOptions } from '@/components/marks';
 import { IndustrySelect } from '@/components/industry';
 import { Select } from '@/components/picker';
-import { Button, Card, Field, Label, Row, Segmented, T } from '@/components/ui';
+import { Sheet } from '@/components/popover';
+import { Button, Field, Pill, Row, T, Warn } from '@/components/ui';
 import { Improve } from '@/components/writer/improve';
 import { Spacing } from '@/constants/theme';
 import { PROJECT_KIND, PROJECT_STATUS, STATUS_NAME, publicName, type Feature, type ProjectKind, type ProjectLink, type ProjectResult, type ProjectStatus } from '@/data/live';
@@ -22,10 +24,11 @@ import { track } from '@/lib/analytics';
 import { FeaturesField } from './features';
 import { IconField, LinesField, SkillsField } from './fields';
 import { LinkEditor, MAX_LINKS } from './links';
-import { MAX_RESULTS, ProblemFields, ResultsEditor, blankResult, readyResults } from './results';
+import { MAX_RESULTS, ResultsEditor, blankResult, readyResults } from './results';
 
-export const PARTS = ['Basics', 'Problem and result', 'Story', 'What it has', 'Pictures and icon'] as const;
+export const PARTS = ['Basics', 'Problem', 'Process', 'Features', 'Outcome', 'Links and tools', 'Pictures'] as const;
 export type Part = (typeof PARTS)[number];
+const ICON: Record<Part, IconName> = { Basics: 'info', Problem: 'alert-circle', Process: 'list', Features: 'star', Outcome: 'trending-up', 'Links and tools': 'link', Pictures: 'image' };
 
 type Draft = {
   name: string; summary: string; kind: ProjectKind | ''; companyId: string; status: ProjectStatus | ''; start: string; end: string; role: string; teamSize: string;
@@ -45,6 +48,7 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
   const work = useWorkData(), mine = useWork(), { entries } = useStore();
   const [f, setF] = useState(() => draftOf(full?.project, companyId, proof));
   const [part, setPart] = useState<Part>(first);
+  const [start] = useState(() => JSON.stringify(f)), [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const set = (patch: Partial<Draft>) => setF((now) => ({ ...now, ...patch }));
@@ -59,11 +63,11 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
     const end = f.status === 'building' ? '' : f.end;
     if (f.start && end && end < f.start) return no('Basics', 'The end is before the start.');
     const links = f.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })).filter((l) => l.url);
-    if (links.some((l) => /\s/.test(l.url))) return no('What it has', 'A link cannot have a space in it.');
+    if (links.some((l) => /\s/.test(l.url))) return no('Links and tools', 'A link cannot have a space in it.');
     const did = tidy(f.did), features = f.features.map((x) => ({ ...x, text: x.text.replace(/\s+/g, ' ').trim() })).filter((x) => x.text), results = readyResults(f.results);
-    if (typeof results === 'string') return no('Problem and result', results);
-    if (did.some((l) => l.length > 300)) return no('Story', 'One line of what you did is too long. Keep each under 300 characters.');
-    if (features.some((l) => l.text.length > 200)) return no('What it has', 'One feature is too long. Keep each under 200 characters.');
+    if (typeof results === 'string') return no('Outcome', results);
+    if (did.some((l) => l.length > 300)) return no('Process', 'One line of what you did is too long. Keep each under 300 characters.');
+    if (features.some((l) => l.text.length > 200)) return no('Features', 'One feature is too long. Keep each under 200 characters.');
     setSaving(true); setProblem(null);
     const out = await work.saveProject({
       id: full?.project.id, name: f.name.trim(), summary: f.summary.trim(), kind: f.kind, companyId: f.companyId, status: f.status, start: f.start, end, role: f.role.trim(), teamSize: team,
@@ -78,14 +82,31 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
     onDone(out.id);
   };
   const next = PARTS[PARTS.indexOf(part) + 1];
+  const leave = () => (JSON.stringify(f) === start || saving ? onCancel() : setAsking(true));
+  const there: Record<Part, boolean> = { Basics: !!f.name.trim(), Problem: !!f.problem.trim(), Process: tidy(f.did).length > 0, Features: f.features.some((x) => x.text.trim()), Outcome: !!f.outcome.trim() || f.results.length > 0, 'Links and tools': f.tech.length > 0 || f.links.some((l) => l.url.trim()), Pictures: f.pictures.length > 0 };
+  /** One longer text with its question and "Improve" under it. */
+  const words = (key: 'about' | 'problem' | 'outcome' | 'learned', label: string, placeholder: string, max: number, hint?: string): ReactNode => (
+    <View style={styles.words}>
+      <Field label={label} tall value={f[key]} onChangeText={(v) => set({ [key]: v })} maxLength={max} placeholder={placeholder} hint={hint} />
+      <Improve back task="project" text={f[key]} body={{ ...place, field: key }} onUse={(v) => set({ [key]: v.slice(0, max) })} />
+    </View>
+  );
+  const foot = (
+    <View style={styles.foot}>
+      {problem && <Warn>{problem}</Warn>}
+      {asking ? <Row><T bold>Close without saving?</T><Button danger onPress={onCancel}>Close it</Button><Button quiet onPress={() => setAsking(false)}>Keep writing</Button></Row>
+        : <Row><Button onPress={save} disabled={saving}>{saving ? 'Saving.' : full ? 'Save' : 'Add project'}</Button><Button quiet disabled={saving} onPress={leave}>Cancel</Button>{next && <Button quiet iconAfter="arrow-right" onPress={() => setPart(next)}>{next}</Button>}{!work.live && <T size="xs" tone="soft">Guest mode: kept until the page is reloaded.</T>}</Row>}
+    </View>
+  );
   return (
-    <Card style={styles.card}>
-      <Row style={styles.head}><Label>{full ? 'Change this project' : 'Add a project'}</Label><T size="xs" tone="soft">Only the name is needed</T></Row>
-      <Segmented options={PARTS} value={part} onChange={setPart} />
+    <Sheet open onClose={leave} title={full ? full.project.name : 'Add a project'} icon="layers" width={760} foot={foot}>
+      <View style={styles.stack}>
+      <View accessibilityRole="tablist" style={styles.tabs}>{PARTS.map((p) => <Pill key={p} icon={there[p] ? 'check' : ICON[p]} selected={p === part} onPress={() => setPart(p)}>{p}</Pill>)}</View>
       {part === 'Basics' && (
         <View style={formStyles.grid}>
           <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="Like: Faster reports" box={formStyles.whole} autoFocus={!full} />
           <Field label="In one line" value={f.summary} onChangeText={(summary) => set({ summary })} maxLength={300} placeholder="What it is, in a sentence" box={formStyles.whole} />
+          <View style={formStyles.whole}>{words('about', 'What it is', 'A few plain sentences', 500)}</View>
           <View style={formStyles.whole}><Choice label="Kind" options={PROJECT_KIND} names={(k) => KIND_NAME[k]} value={f.kind || (f.companyId ? 'work' : '')} onChange={(kind) => set({ kind })} /></View>
           <View style={formStyles.half}><Select label="Company" icon="briefcase" none="No company, your own" value={f.companyId} options={companyOptions(work.companies)} onChange={(companyId) => set({ companyId })} /></View>
           <Field label="Your role on it" value={f.role} onChangeText={(role) => set({ role })} maxLength={100} placeholder="Like: Led the backend" box={formStyles.half} />
@@ -94,47 +115,34 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
           <DateField mode="month" label="Started" value={f.start} onChange={(start) => set({ start })} box={formStyles.third} />
           {f.status !== 'building' && <DateField mode="month" label="Ended" value={f.end} onChange={(end) => set({ end })} box={formStyles.third} placeholder={f.status === 'shipped' ? 'Pick a month' : 'Still going'} emptyLabel={f.status === 'shipped' ? 'Clear' : 'Still going'} />}
           <Field label="Team size" value={f.teamSize} onChangeText={(teamSize) => set({ teamSize: teamSize.replace(/[^0-9]/g, '') })} keyboardType="number-pad" maxLength={5} placeholder="You included" box={formStyles.third} />
-          {!full && <ProblemFields place={place} problem={f.problem} outcome={f.outcome} onChange={set} />}
           {long !== '' && <T size="sm" tone="soft" style={formStyles.whole}>That is {long}{f.end ? '' : ' so far'}.</T>}
         </View>
       )}
-      {part === 'Problem and result' && (
-        <View style={styles.stack}>
-          <View style={formStyles.grid}><ProblemFields place={place} problem={f.problem} outcome={f.outcome} onChange={set} /></View>
-          <ResultsEditor results={f.results} entries={entries} onChange={(results) => set({ results })} />
-        </View>
-      )}
-      {part === 'Story' && (
-        <View style={styles.stack}>
-          <Field label="What it is" tall value={f.about} onChangeText={(about) => set({ about })} maxLength={500} placeholder="A few plain sentences" />
-          <Improve back task="project" text={f.about} body={{ ...place, field: 'about' }} onUse={(about) => set({ about: about.slice(0, 500) })} />
-          <LinesField label="What you did" lines={f.did} onChange={(did) => set({ did })} max={12} maxLength={300} placeholder="Like: Wrote the plan and moved the first table" hint="Enter starts a new line. A resume uses these." />
-          <Field label="What you learned" tall value={f.learned} onChangeText={(learned) => set({ learned })} maxLength={1000} placeholder="What you would tell someone starting the same thing" />
-          <Improve back task="project" text={f.learned} body={{ ...place, field: 'learned' }} onUse={(learned) => set({ learned })} />
-        </View>
-      )}
-      {part === 'What it has' && (
-        <View style={styles.stack}>
-          <FeaturesField features={f.features} pictures={f.pictures} onChange={(features) => set({ features })} onPictures={() => setPart('Pictures and icon')} />
-          <SkillsField value={f.tech} onChange={(tech) => set({ tech })} />
-          <LinkEditor links={f.links} onChange={(links) => set({ links })} />
-        </View>
-      )}
-      {part === 'Pictures and icon' && (
-        <View style={styles.stack}>
-          <GalleryEditor pictures={f.pictures} cover={f.cover} canUpload={canUpload} onChange={(pictures, cover) => set({ pictures, cover })} />
-          <IconField project={{ name: f.name, summary: f.summary, tech: f.tech, kind: f.kind, companyId: f.companyId || undefined, icon: f.icon, iconImage: f.iconImage, iconUrl: f.pictures.find((p) => p.fileId === f.iconImage)?.url }} pictures={f.pictures} onChange={set} />
-        </View>
-      )}
+      {part === 'Problem' && words('problem', 'What was wrong, and for whom?', 'Whose problem it was, and what it cost them', 1000, 'Write it as it was before you started.')}
+      {part === 'Process' && <LinesField label="What you did, step by step" lines={f.did} onChange={(did) => set({ did })} max={12} maxLength={300} placeholder="Like: Wrote the plan and moved the first table" hint="Enter starts a new step. A resume uses these lines." />}
+      {part === 'Features' && <FeaturesField features={f.features} pictures={f.pictures} onChange={(features) => set({ features })} onPictures={() => setPart('Pictures')} />}
+      {part === 'Outcome' && <>
+        {words('outcome', 'What is better now?', 'What changed for the people who had the problem', 1000)}
+        <ResultsEditor results={f.results} entries={entries} onChange={(results) => set({ results })} />
+        {words('learned', 'What you learned', 'What you would tell someone starting the same thing', 1000)}
+      </>}
+      {part === 'Links and tools' && <>
+        <LinkEditor links={f.links} onChange={(links) => set({ links })} />
+        <SkillsField value={f.tech} onChange={(tech) => set({ tech })} />
+      </>}
+      {part === 'Pictures' && <>
+        <GalleryEditor pictures={f.pictures} cover={f.cover} canUpload={canUpload} onChange={(pictures, cover) => set({ pictures, cover })} />
+        <IconField project={{ name: f.name, summary: f.summary, tech: f.tech, kind: f.kind, companyId: f.companyId || undefined, icon: f.icon, iconImage: f.iconImage, iconUrl: f.pictures.find((p) => p.fileId === f.iconImage)?.url }} pictures={f.pictures} onChange={set} />
+      </>}
       {company?.confidential && <T size="sm" tone="soft">{company.name} is confidential. Outside your log this project is written as &quot;a project at {publicName(company)}&quot;, and its pictures and links are never shown.</T>}
-      <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={full ? 'Save' : 'Add project'}
-        note={<>{next && <Button quiet iconAfter="arrow-right" onPress={() => setPart(next)}>{next}</Button>}{!work.live && <T size="xs" tone="soft">Guest mode: kept until the page is reloaded.</T>}</>} />
-    </Card>
+      </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.three },
-  head: { justifyContent: 'space-between' },
-  stack: { gap: Spacing.three },
+  stack: { gap: Spacing.three + 4, padding: Spacing.three + 4 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  words: { gap: Spacing.two },
+  foot: { gap: Spacing.two },
 });

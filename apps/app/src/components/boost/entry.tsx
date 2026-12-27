@@ -11,6 +11,14 @@ import { StatePill } from './state';
 export function BoostEntry({ project, hidden }: { project: { id: string }; /** It belongs to a confidential company, so it cannot be listed. */ hidden?: boolean }) {
   return config.self || hidden ? null : <Entry id={project.id} />;
 }
+/** The short way in, beside Edit at the top of a project. */
+export function BoostButton({ project, hidden }: { project: { id: string }; hidden?: boolean }) {
+  return config.self || hidden ? null : <Short id={project.id} />;
+}
+function Short({ id }: { id: string }) {
+  const router = useRouter(), { on, listings } = useListings(), mine = listings.some((l) => l.project === id && l.state !== 'off');
+  return on ? <Button quiet icon="zap" onPress={() => router.navigate({ pathname: '/boost', params: { project: id } })}>{mine ? 'Boost' : 'List and boost'}</Button> : null;
+}
 function Entry({ id }: { id: string }) {
   const router = useRouter();
   const { on, listings } = useListings(), mine = listings.find((l) => l.project === id && l.state !== 'off');

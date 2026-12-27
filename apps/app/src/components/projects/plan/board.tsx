@@ -20,6 +20,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
 import { MAX_FEATURES } from '../features';
+import { SuggestCards } from './suggest';
 import { TaskSheet } from './task';
 
 const TONE: Record<Column, string> = { idea: Brand.sun, planned: '#8b8f98', building: Brand.orange, done: Brand.teal };
@@ -159,6 +160,7 @@ export function PlanBoard({ full, canUpload, onChanged }: { full: ProjectFull; c
         <T size="sm" tone="soft" style={styles.about}>Only you see this plan. A finished card can go on the case study when you say so.</T>
         {data.length > 0 && <View style={styles.progress}><T size="sm">{done} of {data.length} done</T><Progress value={done / data.length} /></View>}
       </Row>
+      {!full.company?.confidential && <Row><SuggestCards projectId={p.id} titles={data.map((t) => t.title)} onAdd={(card) => save({ ...card, projectId: p.id })} /></Row>}
       {problem && <Warn>{problem}</Warn>}
       {finished && <Finished key={finished.id} task={finished} featured={isFeature(finished)} onLog={(text) => log(finished, text)} onFeature={() => feature(finished)} onClose={() => setDoneId('')} />}
       {wide ? (

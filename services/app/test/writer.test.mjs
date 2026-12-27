@@ -125,6 +125,36 @@ test("a letter claims only what entries show, and nothing the job asks for", asy
   assert.equal((await write({ task: "letter", job })).status, 422);
 });
 
+test("the story of a project: only its own entries, each part stands on something, a guess is dropped, questions stay", async () => {
+  give("plus");
+  const p = (await post("project", { name: "Checkout", problem: "Orders were lost at night" })).project;
+  const a = (await post("entry", { text: "Moved the checkout to a queue, errors fell from 40 to 3 a day", projectId: p.id })).entry;
+  assert.match((await write({ task: "story", id: p.id })).error, /at least two entries/); assert.equal(sent.length, 0);
+  await post("entry", { text: "Added a retry button for failed orders", projectId: p.id }); await post("entry", { text: "Painted the office" }); await post("entry", { text: "Told the board about the lawsuit", projectId: p.id, private: true });
+  says = { problem: { text: "Orders were lost at night.", from: ["P"] }, did: [{ text: "Moved the checkout to a queue.", from: ["E1"] }, { text: "Rewrote it in Rust.", from: ["E1"] }, { text: "Slept.", from: [] }], features: [{ text: "Failed orders can be tried again", from: ["E2"] }],
+    outcome: { text: "Errors fell from 40 to 3 a day.", from: ["E1"] }, learned: { text: "", from: [] }, ask: ["How many people lost an order?", "Was it 500 people?", "Tell me more"] };
+  const r = await write({ task: "story", id: p.id });
+  assert.equal(r.status, 200, r.error);
+  assert.deepEqual([r.problem, r.did, r.features.length, r.outcome.from, r.learned, r.ask, r.read], [null, [{ text: "Moved the checkout to a queue.", from: [a.id] }], 1, [a.id], null, ["How many people lost an order?"], 2]);
+  assert.equal(/lawsuit|Painted/.test(JSON.stringify(sent[0].messages).split("entries of their work log on this project")[1]), false);
+  assert.equal(JSON.stringify(sent).includes("lawsuit"), false);
+  assert.equal((await write({ task: "story", id: p.id }, bob)).status, 400);
+  const c = (await post("company", { name: "Zephyr Bank", confidential: true, alias: "a bank" })).company, q = (await post("project", { name: "Vault", companyId: c.id })).project;
+  sent = [];
+  for (const body of [{ task: "story", id: q.id }, { task: "cards", id: q.id, goal: "Move every ledger over" }]) assert.match((await write(body)).error, /never sent/);
+  assert.equal(sent.length, 0);
+});
+
+test("cards for a plan: what is there is not repeated, a made-up tool or figure drops the card, nothing is saved", async () => {
+  give("plus");
+  const p = (await post("project", { name: "Checkout" })).project, before = [...rows.keys()].filter((k) => k.includes("TASK#")).length;
+  says = { cards: [{ title: "Show one order going through", why: "It proves the idea.", done: "An order arrives", size: "small" }, { title: "Write the queue", why: "", done: "", size: "huge" }, { title: "Set up Kafka on Amazon", why: "", done: "", size: "small" }, { title: "Ask 12 shops", why: "", done: "", size: "small" }] };
+  const r = await write({ task: "cards", id: p.id, goal: "No order is lost at night", cards: ["write the queue"] });
+  assert.equal(r.status, 200, r.error);
+  assert.deepEqual(r.cards, [{ title: "Show one order going through", why: "It proves the idea", done: "An order arrives", size: "small" }]);
+  assert.equal([...rows.keys()].filter((k) => k.includes("TASK#")).length, before);
+});
+
 test("a plan: notes and steps of its own are put into ours, measured steps keep their words, nothing is saved", async () => {
   give("plus");
   says = { notes: [{ n: 1, note: "Your entries already show release work, so start from there." }, { n: 99, note: "x" }], add: [{ part: 2, text: "Write down how one release went wrong", note: "Product teams ask about it." }, { part: 2, text: "Take the course Rust in Motion" }] };
@@ -183,10 +213,12 @@ test("a day has an end for one person and for everybody", async () => {
 test("no job can cost more than was set aside for it, even with everything as long as it gets", async () => {
   give("pro");
   const long = (n) => "word ".repeat(Math.ceil(n / 5)).slice(0, n).trim(), wide = "काम ".repeat(500).trim();
-  for (let i = 0; i < 12; i++) await post("entry", { text: `${long(240)} ${i}` });
+  const big = (await post("project", { name: long(95), summary: long(290), about: long(490), problem: long(990), outcome: long(990), learned: long(990), highlights: Array.from({ length: 12 }, (_, i) => `${long(280)} ${i}`), features: Array.from({ length: 12 }, (_, i) => `${long(180)} ${i}`) })).project.id;
+  for (let i = 0; i < 12; i++) await post("entry", { text: `${long(240)} ${i}`, projectId: big });
   const ids = [...rows.values()].filter((r) => r.sk.startsWith("ENTRY#")).map((r) => r.id);
   const full = { entry: { text: long(1990) }, line: { text: long(590) }, project: { field: "problem", text: long(990) }, steps: { title: long(115), why: long(990), steps: Array(20).fill(long(190)) }, answer: { q: long(490), entries: ids },
-    summary: { text: long(5900), role: long(110) }, tailor: { job: { title: "x", text: long(12000) }, lines: Array.from({ length: 20 }, (_, i) => ({ id: `l${i}`, text: long(390) })), entries: ids, summary: long(790) }, roadmap: { situation: "service-to-product", role: long(110), hours: 6, learn: [] }, review: { period: "year" }, letter: { job: { title: long(110), company: long(70), text: long(12000) } } };
+    summary: { text: long(5900), role: long(110) }, tailor: { job: { title: "x", text: long(12000) }, lines: Array.from({ length: 20 }, (_, i) => ({ id: `l${i}`, text: long(390) })), entries: ids, summary: long(790) }, roadmap: { situation: "service-to-product", role: long(110), hours: 6, learn: [] }, review: { period: "year" }, letter: { job: { title: long(110), company: long(70), text: long(12000) } },
+    story: { id: big }, cards: { id: big, goal: long(290), cards: Array(30).fill(long(190)) } };
   assert.deepEqual(Object.keys(full).sort(), Object.keys(TASKS).sort());
   for (const [task, body] of Object.entries(full)) {
     sent = []; rows.delete(`USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 10)}`);

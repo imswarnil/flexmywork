@@ -108,7 +108,7 @@ self-host, paid hosted version.
 - The project board (`flexmywork.com/leaderboard`, app page `/boost`, console section Projects) and paid boosts: read `docs/payments.md`, "Boosts", and `SECURITY.md`, "The project board". Only the console puts a card up, only billing
   writes a boost. Rules: `services/app/src/boost-rules.mjs`, shown from `packages/shared/boost.json`. Never invent an entry, choose the promoted project by who is looking, or let a boost touch a plan.
 - A project has a problem, what changed and up to 6 results in figures (`services/app/src/results.mjs`), features with pictures, and a private plan, a board from Idea to Done
-  (`services/app/src/project-plan.mjs`, `apps/app/src/components/projects/plan/`). Never fill in a result for a person: point at their own entries that hold a figure. Project ideas are
+  (`services/app/src/project-plan.mjs`, `apps/app/src/components/projects/plan/`). Its page has a place for each part (`components/projects/section.tsx`), and the form is a window with the same parts. "Write it from my log" (`story`) and "Suggest cards" (`cards`) are jobs in `writer-tasks.mjs`. Never fill in a result for a person: point at their own entries that hold a figure. Project ideas are
   fixed rules (`project-ideas.mjs`), and the page says so; a model would go in `choose` in `ideas.mjs`. Industries, one list: `services/app/src/industries.mjs`.
 - Skills: `apps/app/src/data/skill-list.{ts,json}` and the logos in `apps/app/public/skills` are made by `scripts/skill-icons.mjs` (Devicon, Simple Icons); do not edit the
   JSON by hand. A skill being learned has no level, on the server too. Any list to pick from: `Select` in `apps/app/src/components/picker.tsx`.

@@ -9,13 +9,17 @@ import { useLive } from '@/lib/session';
 
 import type { Basis, Draft } from './journey';
 
-export type Task = 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter';
+export type Task = 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards';
 export type How = 'clear' | 'short' | 'fix';
+/** One thing said, and the entries it stands on. */
+export type Said = { text: string; from: string[] };
 type Answers = {
   entry: { text: string; same?: boolean }; line: { text: string; same?: boolean }; project: { text: string; same?: boolean }; summary: { text: string; same?: boolean };
   steps: { steps: string[] }; answer: { lines: { text: string; from: string[] }[]; leftOut: number };
   tailor: { summary: string; lines: { id: string; text: string }[]; add: { id: string; text: string }[] }; roadmap: { draft: Draft; basis: Basis };
   review: { lines: { text: string; from: string[] }[]; read: number; of: number }; letter: { text: string; from: string[] };
+  story: { problem: Said | null; outcome: Said | null; learned: Said | null; did: Said[]; features: Said[]; ask: string[]; read: number; of: number };
+  cards: { cards: { title: string; why: string; done: string; size: 'small' | 'medium' | 'large' | '' }[] };
 };
 export type Given<T extends Task> = Answers[T] & { credits: number; left: number };
 type State = { on: boolean; left: number; max: number; costs: Partial<Record<Task, number>> };
