@@ -22,8 +22,10 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 | `steps` | Suggest steps, on a goal | light | 5 |
 | `answer` | In a few words, under an answer of Ask | light | 6 |
 | `summary` | Write it from my resume | heavy | 8 |
+| `cards` | Suggest cards, on the plan of a project | heavy | 10 |
 | `letter` | Write a letter, on a saved job | heavy | 13 |
 | `review` | Sum up my work, on the Work log | heavy | 15 |
+| `story` | Write it from my log, on a project | heavy | 15 |
 | `roadmap` | Fit it to me, on a new career plan | heavy | 16 |
 | `tailor` | Suggest changes, for one job | heavy | 17 |
 
@@ -48,6 +50,10 @@ Rules check every suggestion, whatever the model says:
 
 The rules catch figures and names. They cannot catch every untrue sentence, so a suggestion is always shown beside the original and
 is never saved by itself.
+
+For a project the aim is a story somebody else understands in a minute: what was wrong, what this person did, what is better now. `story` leaves a
+part empty when the log does not show it and asks the person a question instead, and figures under Results are never filled in. `cards` works
+backwards from the goal: something to show early, one card for showing it to people who have the problem, one for finding out whether it worked.
 
 It should sound like the person: three short entries of theirs and a few counted facts (length of a sentence, "I" or not) go along.
 

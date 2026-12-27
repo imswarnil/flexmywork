@@ -12,7 +12,7 @@
 // a confidential company never come out of it.
 import { LIMITS } from "./limits.mjs";
 import { ID } from "./store.mjs";
-import { Refused, looksSecret } from "./check.mjs";
+import { Refused, TASK_SIZES, looksSecret } from "./check.mjs";
 import { holdsMark } from "./redact.mjs";
 import { planDraft } from "./journey.mjs";
 import { AVOID, madeUp, plainer, sameWords } from "./writer-words.mjs";
@@ -232,6 +232,11 @@ function shownOf(tools, rows, most) {
   }
   return { list, text: list.map((e) => `${e.as} (${e.date}): ${e.masked}`).join("\n") };
 }
+/** The same rows in the order they happened, numbered again: what was picked for its figures still has to read as a story. */
+function oldestFirst(list) {
+  list.sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1)).forEach((e, i) => { e.as = `E${i + 1}`; });
+  return list.map((e) => `${e.as} (${e.date}): ${e.masked}`).join("\n");
+}
 /** Sentences that each name the entries they stand on. One that names none, or says more than they do, is dropped. */
 const standing = (tools, out, list, voice, most, foreign) => listIn(out).slice(0, most).flatMap((x) => {
   const from = list.filter((e) => Array.isArray(x.from) && x.from.includes(e.as)), source = from.map((e) => `${e.date} ${e.text}`).join("\n");
@@ -276,6 +281,72 @@ Answer with JSON alone: {"opening":"","proof":[{"text":"","from":["E1"]}],"close
   };
 }
 
+/** A project in lines, as its person wrote it. Lines that hold a key or an address stay here. */
+const projectLines = (p) => [["Name", p.name], ["In one line", p.summary], ["What it is", p.about], ["The problem", p.problem], ["What they did", (p.highlights || []).join("; ")], ["What changed", p.outcome], ["Features", (p.featureList || p.features || []).map((f) => f.text ?? f).join("; ")], ["Tools", (p.tech || []).join(", ")], ["What they learned", p.learned], ["Their role", p.role], ["Status", p.status]]
+  .filter(([, v]) => v && !looksSecret(v)).map(([k, v]) => `${k}: ${v.replace(/\s+/g, " ")}`);
+const safeLines = (tools, lines) => lines.map((l) => tools.hide(l)).filter((l) => !holdsMark(l)).join("\n");
+
+/** The case study of a project, from the entries filed under it. Each part names what it stands on; figures are never worked out. */
+const STORY = { problem: 1000, outcome: 1000, learned: 1000 };
+async function story(ctx, body, tools) {
+  const p = await tools.project(body.id), rows = (await tools.log()).filter((r) => r.projectId === p.id || (!r.projectId && r.project && r.project.toLowerCase() === p.name.toLowerCase()));
+  if (rows.length < 2) throw new Refused("File at least two entries of your log under this project first. We write its story from them.");
+  const figure = (r) => (/\d/.test(r.text) ? 1 : 0), { list } = shownOf(tools, [...rows].sort((a, b) => figure(b) - figure(a) || (a.date < b.date ? 1 : -1)), 2000), text = oldestFirst(list), mine = projectLines(p), voice = await tools.voice();
+  const own = { as: "P", id: "", date: "", text: mine.join("\n") }, known = [...list, own], source = known.map((e) => e.text).join("\n");
+  return {
+    user: join(part("how this person writes, for the sound only and not for facts", voice), part("P, the project as they wrote it so far", within(safeLines(tools, mine), 700)), part("entries of their work log on this project", text),
+      `Tell this project as a short case study that somebody who was not there understands in a minute: what was wrong, what this person did about it, and what is better now.
+First sort the material for yourself: which entries show the trouble, which the work, which the result, and which only a chore. Then write:
+problem: one or two sentences on what was wrong and for whom, before the work.
+did: 3 to 6 steps of the work in the order it was done. Each begins with a verb in the past tense and has at most 25 words. Put entries about the same thing into one step and leave chores out.
+features: up to 6 things the finished project can do for its users, at most 10 words each. Not steps of the work, and not what the project is.
+outcome: one or two sentences on what is better now, with the figures exactly as written.
+learned: one sentence, only if they say themselves that they learned something.
+ask: up to 3 short questions to the person, about what is missing and would make this story stronger: who had the problem, how much it cost them, what is different now, how it was measured. Ask nothing the material answers. No suggested answers.
+Name what each part stands on: entries, or "P". Leave a part empty ("" or []) when the material does not show it. An empty part with a good question is better than a guess.
+Answer with JSON alone: {"problem":{"text":"","from":["E1"]},"did":[{"text":"","from":["E1"]}],"features":[{"text":"","from":["P"]}],"outcome":{"text":"","from":["E1"]},"learned":{"text":"","from":[]},"ask":[""]}`),
+    read(said) {
+      const out = jsonIn(said);
+      if (!out) return null;
+      const clean = (l) => ({ text: l.text, from: l.from.filter(Boolean) });
+      const one = (k) => { const [l] = standing(tools, [out[k]], known, voice, 1); return l && l.text.length <= STORY[k] && !sameWords(l.text, p[k] || "") ? clean(l) : null; };
+      const many = (v, most, max, had) => { const seen = [...had]; return standing(tools, v, known, voice, most).filter((l) => l.text.length <= max && !seen.some((s) => sameWords(s, l.text)) && seen.push(l.text)).map(clean); };
+      const answer = { problem: one("problem"), did: many(out.did, 6, LIMITS.projectHighlight, p.highlights || []), features: many(out.features, 6, LIMITS.projectFeature, (p.featureList || p.features || []).map((f) => f.text ?? f)), outcome: one("outcome"), learned: one("learned") };
+      const ask = (Array.isArray(out.ask) ? out.ask : []).flatMap((q) => { const t = typeof q === "string" ? tools.show(plainer(q.replace(/\s+/g, " ").trim(), source)) : ""; return t.endsWith("?") && t.length <= 200 && !holdsMark(t) && !madeUp(t, source) ? [t] : []; }).slice(0, 3);
+      return answer.problem || answer.did.length || answer.features.length || answer.outcome || answer.learned || ask.length ? { ...answer, ask, read: list.length, of: rows.length } : null;
+    },
+  };
+}
+
+/** Cards for the plan of a project: the next things to do, each with why and when it is done. The person adds the ones they want. */
+async function cards(ctx, body, tools) {
+  const { text: goal, masked } = own(tools, body.goal, 300, "The goal"), p = await tools.project(body.id), mine = projectLines(p);
+  const had = (Array.isArray(body.cards) ? body.cards : []).map((c) => line(c, LIMITS.taskTitle)).filter((c) => c && !looksSecret(c)).slice(0, 30), source = [goal, ...mine, ...had].join("\n");
+  return {
+    user: join(part("what this person wants to reach", masked), part("the project as they wrote it so far", within(safeLines(tools, mine), 700)), part("cards already on their plan", within(safeLines(tools, had), 500)),
+      `Plan the way to what they want to reach. Work backwards for yourself: what must be true at the end, what has to exist for that, and what is still missing after the cards they have. Then write 4 to 7 cards in the order to do them.
+Rules for the cards:
+- The first gives something that works or can be shown to somebody, however small. The one thing most likely to go wrong comes early.
+- One has to be about showing it to the people who have the problem, and one about finding out whether the goal was reached.
+- title: one thing to build, find out or decide, begins with a verb, at most 10 words.
+- why: how it helps to reach the goal, at most 16 words.
+- done: how they can tell it is finished, something to see or check, at most 16 words.
+- size: "small" for an hour or two, "medium" for a day or two, "large" for more. Split what would be larger than a few days.
+Name no tool, product, course, company or person that is not in the material, and give no figure, amount or length of time that is not in it, not in words either. Repeat no card that is there, not in other words either. Begin the titles with different verbs.
+Answer with JSON alone: {"cards":[{"title":"","why":"","done":"","size":"small"}]}`),
+    read(said) {
+      const seen = [...had], good = (v, max) => { const t = typeof v === "string" ? tools.show(plainer(v.replace(/\s+/g, " ").trim(), source)).replace(/\.$/, "") : ""; return t && t.length <= max && !holdsMark(t) && !madeUp(t, source) ? t : ""; };
+      const list = listIn(jsonIn(said)?.cards).slice(0, 7).flatMap((c) => {
+        const title = good(c.title, LIMITS.taskTitle);
+        if (!title || seen.some((s) => sameWords(s, title))) return [];
+        seen.push(title);
+        return [{ title, why: good(c.why, LIMITS.taskProblem), done: good(c.done, 300), size: TASK_SIZES.includes(c.size) ? c.size : "" }];
+      });
+      return list.length ? { cards: list } : null;
+    },
+  };
+}
+
 const FIELD = { problem: "the problem a project solved", outcome: "what changed because of a project", about: "what a project is", learned: "what they learned in a project", did: "one thing they did in a project", me: "who they are and what they do, on their own profile" };
 export const TASKS = {
   entry: { size: "light", sent: 2400, most: 900, ms: 9000, prepare: oneText({ ask: "This is an entry of their work log.", max: LIMITS.entryText }) },
@@ -287,6 +358,8 @@ export const TASKS = {
   tailor: { size: "heavy", sent: 5300, most: 2000, ms: 23000, prepare: tailor },
   review: { size: "heavy", sent: 4300, most: 1700, ms: 23000, prepare: review },
   letter: { size: "heavy", sent: 4300, most: 1500, ms: 23000, prepare: letter },
+  story: { size: "heavy", sent: 4700, most: 1700, ms: 23000, prepare: story },
+  cards: { size: "heavy", sent: 3000, most: 1200, ms: 20000, prepare: cards },
   roadmap: { size: "heavy", sent: 4200, most: 2000, ms: 23000, prepare: roadmap },
 };
 export { RULES };

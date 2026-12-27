@@ -1,16 +1,16 @@
-// The problem a project solved and what it changed: how a project shows them at its top, and the form where its person writes them.
-// We never write one for them. What we do is point at their own entries that already hold a figure.
+// What a project changed: how it is shown, and the form where its person writes the figures. We never write one for them. What we do is point at their own entries that already hold a figure.
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/popover';
-import { Button, Card, Field, Label, Pill, Row, T, useWide } from '@/components/ui';
-import { Improve } from '@/components/writer/improve';
+import { Button, Field, Pill, Row, T } from '@/components/ui';
 import { formStyles } from '@/components/forms';
 import { Radius, Spacing } from '@/constants/theme';
 import type { Project, ProjectResult } from '@/data/live';
 import { dayLabel, type Entry } from '@/data/sample';
 import { useTheme } from '@/hooks/use-theme';
+
+import { Section } from './section';
 
 export const MAX_RESULTS = 6;
 export const blankResult = (entryId = ''): ProjectResult => ({ label: '', value: '', before: '', after: '', how: '', entryId });
@@ -36,23 +36,14 @@ function Figure({ result: r }: { result: ProjectResult }) {
   );
 }
 
-/** At the top of a project. `onEdit` opens the form, with an entry as the proof of a new result when one was picked. */
-export function ProblemAndResult({ project: p, figures, onEdit }: { project: Pick<Project, 'problem' | 'outcome' | 'results'>; figures: Entry[]; onEdit: (proof?: string) => void }) {
-  const theme = useTheme(), wide = useWide(900);
-  const used = new Set(p.results.map((r) => r.entryId)), open = p.results.length < MAX_RESULTS ? figures.filter((e) => !used.has(e.id)).slice(0, p.results.length ? 2 : 3) : [];
-  const part = (label: string, text: string, ask: string) => (
-    <View style={[styles.part, wide && styles.half]}>
-      <Label>{label}</Label>
-      {text ? <T>{text}</T> : <><T size="sm" tone="soft">{ask}</T><Row><Pill icon="plus" label={`Add: ${label}`} onPress={() => onEdit()}>Add it</Pill></Row></>}
-    </View>
-  );
+/** What came of a project: in words, in figures, and the entries that could back one more. `onEdit` opens the form, with an entry as the proof of a new result when one was picked. */
+export function Outcome({ project: p, figures, onEdit }: { project: Pick<Project, 'outcome' | 'results'>; figures: Entry[]; onEdit: (proof?: string) => void }) {
+  const theme = useTheme(), used = new Set(p.results.map((r) => r.entryId)), empty = !p.outcome && !p.results.length;
+  const open = p.results.length < MAX_RESULTS ? figures.filter((e) => !used.has(e.id)).slice(0, p.results.length ? 2 : 3) : [];
   return (
-    <Card style={styles.card}>
-      <View style={[styles.two, wide && styles.side]}>
-        {part('The problem', p.problem, 'Whose problem was it, and what did it cost them?')}
-        {part('What changed', p.outcome, 'What is better now, in your own words?')}
-      </View>
+    <Section icon="trending-up" title="Outcome" ask="What is better now, in your own words? A before and an after in figures says the most." add="Add the outcome" empty={empty} onEdit={() => onEdit()}>
       {p.results.length > 0 && <View style={styles.figures}>{p.results.map((r, i) => <Figure key={i} result={r} />)}</View>}
+      {p.outcome !== '' && <T>{p.outcome}</T>}
       {open.length > 0 && (
         <View style={styles.part}>
           <T size="sm" bold>{open.length === 1 ? 'This entry of yours holds a figure' : 'These entries of yours hold a figure'}</T>
@@ -64,19 +55,9 @@ export function ProblemAndResult({ project: p, figures, onEdit }: { project: Pic
           ))}
         </View>
       )}
-      {open.length === 0 && p.results.length === 0 && <Row><Pill icon="bar-chart-2" onPress={() => onEdit()}>Add a result in figures</Pill></Row>}
-    </Card>
+      {open.length === 0 && p.results.length === 0 && !empty && <Row><Pill icon="bar-chart-2" onPress={() => onEdit()}>Add a result in figures</Pill></Row>}
+    </Section>
   );
-}
-
-/** The two texts, the same in the first form and in the one that has everything. */
-export function ProblemFields({ problem, outcome, place, onChange }: { problem: string; outcome: string; /** Its company and project, which say whether its words may be sent anywhere. */ place?: object; onChange: (patch: { problem?: string; outcome?: string }) => void }) {
-  return <>
-    <Field label="The problem" tall value={problem} onChangeText={(v) => onChange({ problem: v })} maxLength={1000} box={formStyles.whole} placeholder="Whose problem it was, and what it cost them" />
-    <Improve back task="project" text={problem} body={{ ...place, field: 'problem' }} onUse={(v) => onChange({ problem: v })} />
-    <Field label="What changed" tall value={outcome} onChangeText={(v) => onChange({ outcome: v })} maxLength={1000} box={formStyles.whole} placeholder="What is better now because of it" />
-    <Improve back task="project" text={outcome} body={{ ...place, field: 'outcome' }} onUse={(v) => onChange({ outcome: v })} />
-  </>;
 }
 
 export function ResultsEditor({ results, entries, onChange }: { results: ProjectResult[]; /** Theirs, to show the one behind a figure. */ entries: Entry[]; onChange: (results: ProjectResult[]) => void }) {
@@ -115,10 +96,6 @@ export function ResultsEditor({ results, entries, onChange }: { results: Project
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 2 },
   said: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, gap: 2 },
-  card: { gap: Spacing.four },
-  two: { gap: Spacing.four },
-  side: { flexDirection: 'row' },
-  half: { flex: 1, minWidth: 0 },
   part: { gap: Spacing.two },
   label: { fontWeight: 500 },
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 2 },
