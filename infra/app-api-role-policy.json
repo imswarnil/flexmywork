@@ -159,42 +159,22 @@
       "Resource": "arn:aws:bedrock:ap-south-1::foundation-model/amazon.titan-embed-text-v2:0"
     },
     {
-      "Sid": "WriteLight",
+      "Sid": "Write",
       "Effect": "Allow",
       "Action": "bedrock:InvokeModel",
-      "Resource": "arn:aws:bedrock:ap-south-1:ACCOUNT_ID:inference-profile/in.anthropic.claude-haiku-5-5"
+      "Resource": "arn:aws:bedrock:ap-south-1:ACCOUNT_ID:inference-profile/in.anthropic.claude-haiku-4-5-20251001-v1:0"
     },
     {
-      "Sid": "WriteLightInIndiaOnly",
+      "Sid": "WriteInIndiaOnly",
       "Effect": "Allow",
       "Action": "bedrock:InvokeModel",
       "Resource": [
-        "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-haiku-5-5",
-        "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-haiku-5-5"
+        "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
       ],
       "Condition": {
         "StringEquals": {
-          "bedrock:InferenceProfileArn": "arn:aws:bedrock:ap-south-1:ACCOUNT_ID:inference-profile/in.anthropic.claude-haiku-5-5"
-        }
-      }
-    },
-    {
-      "Sid": "WriteHeavy",
-      "Effect": "Allow",
-      "Action": "bedrock:InvokeModel",
-      "Resource": "arn:aws:bedrock:ap-south-1:ACCOUNT_ID:inference-profile/in.anthropic.claude-sonnet-5-6"
-    },
-    {
-      "Sid": "WriteHeavyInIndiaOnly",
-      "Effect": "Allow",
-      "Action": "bedrock:InvokeModel",
-      "Resource": [
-        "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-sonnet-5-6",
-        "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-sonnet-5-6"
-      ],
-      "Condition": {
-        "StringEquals": {
-          "bedrock:InferenceProfileArn": "arn:aws:bedrock:ap-south-1:ACCOUNT_ID:inference-profile/in.anthropic.claude-sonnet-5-6"
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:ap-south-1:ACCOUNT_ID:inference-profile/in.anthropic.claude-haiku-4-5-20251001-v1:0"
         }
       }
     },

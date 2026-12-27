@@ -43,7 +43,7 @@ export function FitToJob({ doc, job, entries, where, change }: { doc: Doc; job: 
     <Part title="Better words for this job" note="We read the job, your lines and your log, and suggest what to say first. Nothing is made up, and nothing changes until you press Use this.">
       {first && !ok ? <FirstTime onYes={() => { setOk(true); go(); }} /> : <Btn small main={!out} icon="feather" disabled={busy} onPress={() => { if (ok) go(); else setFirst(true); }}>{busy ? 'Reading both' : out ? 'Suggest again' : 'Suggest changes'}</Btn>}
       {busy && <p className="ed-note" role="status">This takes up to twenty seconds.</p>}
-      {!busy && !out && <p className="ed-note">Uses about 15 to {costs.tailor ?? 35} credits.</p>}
+      {!busy && !out && <p className="ed-note">Uses up to {costs.tailor ?? 17} credits.</p>}
       {problem && <><p className="ed-warn">{problem}</p><SeePro when={problem} /></>}
       {out && !busy && <>
         {out.summary !== '' && <><b className="ed-fit-head">Summary</b><One was={plain(doc.sections.find((s) => s.kind === 'summary')?.text ?? '')} text={out.summary} done={taken.includes('summary')} use={() => take('summary', (d) => setSummary(d, out.summary))} /></>}

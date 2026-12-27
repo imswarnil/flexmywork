@@ -17,17 +17,20 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 ## Which model does what
 | Job | Button | Model | Credits, at the most |
 | --- | --- | --- | --- |
-| `entry`, `line`, `project` | Improve: clearer, shorter, or spelling only | light (Claude Haiku 5.5) | 1 |
-| `steps` | Suggest steps, on a goal | light | 1 |
-| `answer` | In a few words, under an answer of Ask | light | 1 |
-| `summary` | Write it from my resume | heavy (Claude Sonnet 5.6) | 16 |
-| `review` | Sum up my work, on the Work log | heavy | 29 |
-| `letter` | Write a letter, on a saved job | heavy | 26 |
-| `roadmap` | Fit it to me, on a new career plan | heavy | 32 |
-| `tailor` | Suggest changes, for one job | heavy | 34 |
+| `entry` | Improve: clearer, shorter, or spelling only | light | 8, mostly 1 to 3 |
+| `line`, `project` | the same, for a resume line and a project | light | 4 and 5 |
+| `steps` | Suggest steps, on a goal | light | 5 |
+| `answer` | In a few words, under an answer of Ask | light | 6 |
+| `summary` | Write it from my resume | heavy | 8 |
+| `letter` | Write a letter, on a saved job | heavy | 13 |
+| `review` | Sum up my work, on the Work log | heavy | 15 |
+| `roadmap` | Fit it to me, on a new career plan | heavy | 16 |
+| `tailor` | Suggest changes, for one job | heavy | 17 |
 
-One text goes to the light model. What has to weigh many things against each other goes to the heavy one, which costs twenty times
-as much for each word. When the heavy one is away or declines, the light one answers in its place, never the other way round.
+One text goes to the light model. What has to weigh many things against each other goes to the heavy one. **Both are Claude Haiku 4.5 for now**:
+AWS does not offer this account the newer models and answers "not available for this account" (seen on 28 December 2026 for Haiku 5.5, Sonnet 5 and
+Sonnet 5.6; asking for them goes through AWS). The rows for Haiku 5.5, about a tenth of the price, and Sonnet 5.6 wait in the note at the
+top of `model.mjs`. When the heavy model is another one and is away, the light one answers in its place, never the other way round.
 Both are asked through Bedrock's India addresses, so a request is answered in Mumbai or Hyderabad.
 
 ## What may leave
@@ -64,7 +67,7 @@ The rules for all jobs are `RULES`; each job has its own words beside it. Change
 staging and read the answers next to the originals. The tests use a made-up model: they show that the rules hold, not that the words are good.
 
 ## Switching it on
-1. An administrator writes the role again, which adds the two models: `infra/create-app-api.sh`.
+1. An administrator writes the role again, which allows the model and no other: `infra/create-app-api.sh`.
 2. The first use of a Claude model signs the account up through AWS Marketplace. An administrator does it once, by asking each model
    something in the Bedrock console, and filling in Anthropic's form if it asks. Until then AWS answers `AccessDeniedException`, and the function's
    log says why in one word (`whyNot` in `model.mjs`). The function's own role may not sign up for anything, on purpose.

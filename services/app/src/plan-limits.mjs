@@ -34,7 +34,7 @@ export const STORED = { free: "free", plus: "plus", pro: "premium" };
 const READ = { plus: "plus", premium: "pro" };
 /**
  * Credits pay for help that asks a language model (writer.mjs). A job takes one credit for each started CREDIT_USD of
- * what the model costs us, whichever model it was: tidying a line is one credit, fitting a resume to a job about twenty.
+ * what the model costs us, whichever model it was: tidying a line is one to three credits, fitting a resume to a job up to 17.
  */
 export const CREDIT_USD = 0.001;
 

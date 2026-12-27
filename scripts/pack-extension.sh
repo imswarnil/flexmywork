@@ -8,7 +8,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; FROM="$ROOT/apps/extension"; OUT="${OUT:-$FROM/dist}"
 rm -rf "$OUT"; mkdir -p "$OUT/flexmywork-apply"
-cp -R "$FROM"/{manifest.json,packet.js,match.js,page.js,fill.js,bridge.js,background.js,popup.html,popup.css,popup.js,icons} "$OUT/flexmywork-apply/"
+cp -R "$FROM"/{manifest.json,packet.js,match.js,page.js,fill.js,bridge.js,background.js,popup.html,popup.css,popup.js,icons,fonts} "$OUT/flexmywork-apply/"
 python3 - "$OUT/flexmywork-apply/manifest.json" "$@" <<'PY'
 import json, re, sys
 path, *apps = sys.argv[1:]

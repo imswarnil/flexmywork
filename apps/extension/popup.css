@@ -1,18 +1,35 @@
-:root { color-scheme: light dark; --ink: #14161a; --soft: #5b5f69; --line: #d9d6cd; --page: #fff; }
-@media (prefers-color-scheme: dark) { :root { --ink: #f2f1ec; --soft: #a9acb5; --line: #3a3d45; --page: #17191e; } }
-body { width: 300px; margin: 0; padding: 16px; box-sizing: border-box; background: var(--page); color: var(--ink); font: 400 14.5px/1.45 system-ui, sans-serif; }
-header { display: flex; align-items: center; gap: 8px; }
-h1 { margin: 0; font-size: 16px; }
-p { margin: 12px 0; }
-#company { display: block; color: var(--soft); }
-.soft { color: var(--soft); font-size: 13px; }
-#said:empty { display: none; }
-button { width: 100%; min-height: 40px; border: 1px solid var(--ink); border-radius: 9px; background: var(--ink); color: var(--page); font: inherit; font-weight: 600; cursor: pointer; }
-button.quiet { border-color: var(--line); background: transparent; color: var(--ink); }
-button:focus-visible { outline: 2px solid #ff5a1f; outline-offset: 2px; }
+/* The same colours, corners and letters as the app (apps/app/src/constants/theme.ts). */
+@font-face { font-family: 'Fmw Text'; src: url('fonts/hanken-grotesk.woff2') format('woff2'); font-weight: 100 900; }
+:root { color-scheme: light dark; --ink: #16181d; --soft: #5a5d66; --line: #e7e3da; --edge: #d5d0c4; --page: #f7f6f3; --card: #fff; --on: #fff; --sunken: #f3f1ec; --warn: #fcefc6; --warn-ink: #6a4b00; --orange: #ff5a1f; }
+@media (prefers-color-scheme: dark) { :root { --ink: #f3f2ee; --soft: #a9acb5; --line: #282a2f; --edge: #3a3d44; --page: #101113; --card: #17181b; --on: #16181d; --sunken: #24262b; --warn: #332a12; --warn-ink: #eec868; } }
+* { box-sizing: border-box; }
 [hidden] { display: none !important; }
-a { display: block; padding: 9px 0; border-radius: 9px; background: var(--ink); color: var(--page); text-align: center; text-decoration: none; font-weight: 600; }
-a:focus-visible { outline: 2px solid #ff5a1f; outline-offset: 2px; }
-#ask { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 9px; }
-#ask p { margin-top: 0; }
+body { width: 340px; margin: 0; background: var(--page); color: var(--ink); font: 400 15px/1.5 'Fmw Text', system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--card); }
+h1 { margin: 0; font-size: 16px; font-weight: 700; }
+main { padding: 18px; }
+section { animation: rise 0.34s cubic-bezier(0.2, 1, 0.3, 1) both; }
+h2 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
+p { margin: 14px 0 0; }
+ol { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: step; }
+li { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; counter-increment: step; }
+li::before { content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 7px; background: var(--sunken); font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+.card { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.card p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.card strong { display: block; line-height: 1.35; }
+.tile { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--ink); color: var(--on); font-size: 18px; font-weight: 700; line-height: 40px; text-align: center; }
+#company { color: var(--soft); font-size: 14.5px; }
+.soft { color: var(--soft); font-size: 13.5px; }
+#said { padding: 10px 12px; border-radius: 9px; background: var(--warn); color: var(--warn-ink); font-size: 14.5px; animation: rise 0.24s ease-out both; }
+#said:empty { display: none; }
+button, a { display: block; width: 100%; min-height: 42px; padding: 9px 14px; border: 1px solid var(--ink); border-radius: 9px; background: var(--ink); color: var(--on); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; transition: opacity 0.15s, transform 0.15s; }
+button:hover, a:hover { opacity: 0.88; }
+button:active, a:active { transform: scale(0.985); }
+button:disabled { opacity: 0.55; cursor: default; }
+button.quiet { margin-top: 12px; border-color: var(--edge); background: var(--card); color: var(--ink); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+#ask { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); animation: rise 0.28s ease-out both; }
+#ask p { margin: 0 0 12px; }
 #ask strong { overflow-wrap: anywhere; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

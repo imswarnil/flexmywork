@@ -49,9 +49,9 @@ export function Welcome() {
   const skipAll = () => { track('welcome_skipped', { at: step }); setStep(null); };
   return (
     <Modal transparent visible animationType="fade" onRequestClose={skipAll}>
-      <View style={styles.shade}>
+      <View style={styles.shade} {...({ dataSet: { shade: '' } } as object)}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.center}>
-          <View accessibilityViewIsModal aria-label="Welcome" style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]}>
+          <View accessibilityViewIsModal aria-label="Welcome" {...({ dataSet: { dialog: '' } } as object)} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]}>
             <Row style={styles.between}>
               <Row gap={6} accessibilityLabel={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <View key={s} style={[styles.dot, { backgroundColor: i <= at ? Brand.orange : theme.backgroundSelected }]} />)}<T size="xs" tone="soft">Step {at + 1} of {STEPS.length}</T></Row>
               <Button quiet onPress={skipAll}>Skip all</Button>
@@ -88,7 +88,7 @@ export function Welcome() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 4 },
-  shade: { flex: 1, backgroundColor: 'rgba(10,11,14,0.55)' },
+  shade: { flex: 1, backgroundColor: 'rgba(10,11,14,0.42)' },
   scroll: { flex: 1 },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
   card: { width: '100%', maxWidth: 520, borderWidth: 1, borderRadius: 22, padding: Spacing.four, gap: Spacing.three },

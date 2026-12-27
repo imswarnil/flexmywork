@@ -6,6 +6,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton, MenuItem, MenuLabel, Popover } from '@/components/popover';
 import { Button, Field, Row, T, Warn } from '@/components/ui';
+import { Shade, Stage } from '@/components/window-motion';
 import { Brand, Spacing } from '@/constants/theme';
 import type { Folder } from '@/data/documents';
 import { useTheme } from '@/hooks/use-theme';
@@ -47,14 +48,14 @@ export function Window({ title, onClose, children, foot, sheet, width = 420 }: {
   const theme = useTheme();
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
-      <Pressable style={[StyleSheet.absoluteFill, styles.shade]} onPress={onClose} accessibilityLabel="Close" {...({ tabIndex: -1 } as object)} />
-      <View style={[styles.stage, sheet && styles.stageSheet]} pointerEvents="box-none">
-        <View aria-label={title} role="group" {...({ dataSet: { rise: '' } } as object)} style={[styles.window, sheet ? styles.windowSheet : { width }, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]}>
+      <Stage foot={sheet}>
+        <Shade onPress={onClose} />
+        <View aria-label={title} role="group" {...({ dataSet: { dialog: sheet ? 'foot' : '' } } as object)} style={[styles.window, sheet ? styles.windowSheet : { width }, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]}>
           <Row style={styles.head}><T bold accessibilityRole="header" style={styles.flex} numberOfLines={2}>{title}</T><IconButton icon="x" size={32} label="Close" onPress={onClose} /></Row>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">{children}</ScrollView>
           {foot && <Row style={[styles.foot, { borderColor: theme.line }]}>{foot}</Row>}
         </View>
-      </View>
+      </Stage>
     </Modal>
   );
 }
@@ -135,11 +136,8 @@ export function RenameBox({ name, onDone }: { name: string; onDone: (name: strin
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   big: { gap: 4, marginHorizontal: -8 },
-  shade: { backgroundColor: 'rgba(10,11,14,0.45)' },
-  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
-  stageSheet: { justifyContent: 'flex-end', padding: 0 },
-  window: { maxWidth: '100%', maxHeight: '86%', borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  windowSheet: { width: '100%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: Spacing.two },
+  window: { maxWidth: '94%', maxHeight: '86%', borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
+  windowSheet: { width: '100%', maxWidth: '100%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: Spacing.two },
   head: { flexWrap: 'nowrap', paddingTop: Spacing.two + 4, paddingBottom: 4, paddingLeft: Spacing.three + 2, paddingRight: Spacing.two + 2 },
   scroll: { flexGrow: 0, flexShrink: 1 },
   body: { paddingHorizontal: Spacing.three + 2, paddingBottom: Spacing.three, paddingTop: 4, gap: Spacing.two + 4 },
