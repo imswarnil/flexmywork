@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Brand, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 const mark = (name: string) => ({ dataSet: { [name]: '' } }) as object;
@@ -49,8 +49,14 @@ export function FrameWait({ wide }: { wide: boolean }) {
     </View>
   );
 }
-/** Before the app's code is here: one small mark in the middle. In the page as it was built, so it knows no person and no colours. */
-export const FirstMark = () => <View style={styles.first}><View style={styles.dot} {...mark('wait')} /></View>;
+/** Before the app's code is here: our logo and a line that moves. It is in the page as it was built, so it knows no person, and its
+ *  ink comes from `global.css` ([data-ink]), which knows light from dark before the app does. */
+export const FirstMark = () => (
+  <View style={styles.first} accessibilityRole="progressbar" accessibilityLabel="Opening Flexmywork">
+    <View style={styles.logo} aria-hidden><View style={[styles.bar, { width: 40 }]} {...mark('ink')} /><View style={[styles.bar, { width: 26 }]} {...mark('ink')} /><View style={[styles.bar, styles.dot]} /></View>
+    <View style={styles.track} {...mark('track')} aria-hidden><View style={styles.run} {...mark('run')} /></View>
+  </View>
+);
 
 const styles = StyleSheet.create({
   all: { gap: Spacing.three, width: '100%' },
@@ -62,5 +68,6 @@ const styles = StyleSheet.create({
   mine: { alignItems: 'flex-end' },
   frame: { flex: 1, flexDirection: 'row', overflow: 'hidden' }, menu: { width: 256, borderRightWidth: 1, padding: 20, gap: 18 }, items: { gap: 23, marginTop: 14 },
   body: { flex: 1, minWidth: 0, padding: 24, paddingTop: 80, gap: 24 }, title: { gap: 12 },
-  first: { flex: 1, alignItems: 'center', justifyContent: 'center' }, dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#ff5a1f' },
+  first: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 26 }, logo: { gap: 5, width: 40 }, bar: { height: 11, borderRadius: 6 }, dot: { width: 12, backgroundColor: Brand.orange },
+  track: { width: 120, height: 3, borderRadius: 2, overflow: 'hidden' }, run: { width: 48, height: 3, borderRadius: 2, backgroundColor: Brand.orange },
 });

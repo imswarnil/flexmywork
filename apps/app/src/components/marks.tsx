@@ -1,7 +1,6 @@
 // The small picture that stands for a company or a project, the same one everywhere it shows: in lists,
 // dropdowns, on an entry and in search. A company has the icon of its own site, else its first letter on a
 // colour that stays the same. A project has the icon or picture its person chose, else a drawing that fits.
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -12,6 +11,7 @@ import { KIND_NAME, kindOf } from '@/data/project';
 import { PROJECT_ICONS, iconOfProject, safeIcon, shadeOf } from '@/data/project-icons';
 import { useAppearance } from '@/lib/appearance';
 
+import { Drawing } from './drawing';
 import type { Option } from './picker';
 
 // Deep enough for white letters on them, in light and dark alike.
@@ -33,14 +33,14 @@ export function ProjectMark({ project, size = 20 }: { project: Marked; size?: nu
   const [broken, setBroken] = useState('');
   if (project.iconUrl && broken !== project.iconUrl) return <View aria-hidden style={[styles.box, round(size)]}><Image source={{ uri: project.iconUrl }} onError={() => setBroken(project.iconUrl!)} style={styles.fill} contentFit="cover" alt="" /></View>;
   const [back, ink, backDark, inkDark] = SOFT[shadeOf(project.name, SOFT.length)];
-  return <View aria-hidden style={[styles.box, round(size), { backgroundColor: dark ? backDark : back }]}><MaterialCommunityIcons name={PROJECT_ICONS[iconOfProject(project)]} size={Math.round(size * 0.6)} color={dark ? inkDark : ink} /></View>;
+  return <View aria-hidden style={[styles.box, round(size), { backgroundColor: dark ? backDark : back }]}><Drawing name={PROJECT_ICONS[iconOfProject(project)]} size={Math.round(size * 0.6)} color={dark ? inkDark : ink} /></View>;
 }
 
 /** A wide soft ground with the project's drawing on it, for a card whose project has no picture yet. */
 export function ProjectBand({ project, height }: { project: Marked; height: number }) {
   const dark = useAppearance().scheme === 'dark';
   const [back, ink, backDark, inkDark] = SOFT[shadeOf(project.name, SOFT.length)];
-  return <View aria-hidden style={[styles.band, { height, backgroundColor: dark ? backDark : back }]}><MaterialCommunityIcons name={PROJECT_ICONS[iconOfProject(project)]} size={Math.round(height * 0.4)} color={dark ? inkDark : ink} /></View>;
+  return <View aria-hidden style={[styles.band, { height, backgroundColor: dark ? backDark : back }]}><Drawing name={PROJECT_ICONS[iconOfProject(project)]} size={Math.round(height * 0.4)} color={dark ? inkDark : ink} /></View>;
 }
 
 // ---- As rows of a dropdown ----
