@@ -2,7 +2,7 @@
 // way or failed (with a plain line), a way to try again, and a way to put a newer copy in place.
 import { useEffect, useRef, useState } from 'react';
 
-import { messageOf } from '@/lib/api';
+import { messageOf, reads } from '@/lib/api';
 
 /** `key` says when to load again: a new key, a new load. */
 export function useLoad<T>(load: () => Promise<T>, key = '') {
@@ -16,11 +16,14 @@ export function useLoad<T>(load: () => Promise<T>, key = '') {
     let gone = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a new load starts
     setLoading(true);
-    run.current().then(
+    const paths = new Set<string>();
+    // a newer copy of something this page shows came in behind it: read again, which now costs nothing
+    const stop = reads.onNewer((path) => { if (!gone && paths.has(path)) reads.noting(paths, () => run.current()).then((out) => { if (!gone) setData(out); }, () => {}); });
+    reads.noting(paths, () => run.current()).then(
       (out) => { if (!gone) { setData(out); setError(null); setLoading(false); } },
       (e) => { if (!gone) { setError(e instanceof Error && e.name !== 'ApiError' && e.message ? e.message : messageOf(e)); setLoading(false); } },
     );
-    return () => { gone = true; };
+    return () => { gone = true; stop(); };
   }, [key, tries]);
   return { data, setData, loading, error, reload: () => setTries((n) => n + 1) };
 }

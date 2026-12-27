@@ -1,5 +1,5 @@
 /* Flexa's moods. His holder sets them:  <div data-flexa data-mood="idle"> <Flexa /> </div>
-   idle · happy · joy (he writes) · shy · watch · dizzy · dance.   See README.md. */
+   idle · happy · joy (he writes) · shy · watch · dizzy · dance · talk · listen.   See README.md. */
 [data-flexa] .flexa { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
 
 /* which face is showing */
@@ -19,6 +19,11 @@
 [data-flexa]:is([data-mood="happy"], [data-mood="shy"], [data-mood="watch"]) .f-smile { opacity: 1; transform: none; }
 [data-flexa]:is([data-mood="joy"], [data-mood="dance"]) :is(.f-smile, .f-grin) { transform: none; }
 [data-flexa]:is([data-mood="joy"], [data-mood="dance"]) .f-grin { opacity: 1; }
+/* a practice interview: he asks, then he listens */
+[data-flexa][data-mood="talk"] .f-grin { opacity: 1; transform: scaleY(0.6); transition: opacity 0.15s; }
+[data-flexa][data-mood="listen"] .f-smile { opacity: 1; transform: translateY(1px) scaleY(0.6); }
+[data-flexa][data-mood="listen"] .f-open { transform: scale(1.08); }
+[data-flexa][data-mood="listen"] .flexa { transform: rotate(3deg); }
 [data-flexa][data-mood="watch"] .f-pupils { transition: none; }
 [data-flexa][data-mood="shy"] .f-shut { opacity: 1; }
 [data-flexa][data-mood="shy"] .f-open { opacity: 0; transform: scaleY(0.1); }
@@ -44,6 +49,11 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-flexa][data-mood="idle"] .fx-body { animation: fx-breathe 3.2s ease-in-out infinite alternate; }
   [data-flexa][data-mood="idle"] .f-open { animation: fx-blink 5.5s infinite; }
+  [data-flexa]:is([data-mood="talk"], [data-mood="listen"]) .fx-body { animation: fx-breathe 3.2s ease-in-out infinite alternate; }
+  [data-flexa][data-mood="talk"] .f-open { animation: fx-blink 4.5s infinite; }
+  [data-flexa][data-mood="listen"] .f-open { animation: fx-blink-wide 5s infinite; }
+  [data-flexa][data-mood="talk"] .f-grin { animation: fx-talk 0.72s ease-in-out infinite; }
+  [data-flexa][data-mood="listen"] .flexa { animation: fx-nod 6s ease-in-out infinite; }
   [data-flexa][data-mood="happy"] .fx-arm-r { animation: fx-wave 0.5s ease-in-out infinite alternate; }
   /* joy: he is writing. He rocks from side to side and a line of ink appears under him. */
   [data-flexa][data-mood="joy"] .fx-body { animation: fx-write 0.42s ease-in-out infinite alternate; }
@@ -55,6 +65,9 @@
 }
 @keyframes fx-breathe { from { transform: scale(1, 1); } to { transform: scale(1.015, 0.985); } }
 @keyframes fx-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes fx-blink-wide { 0%, 95%, 100% { transform: scale(1.08); } 97.5% { transform: scale(1.08, 0.08); } }
+@keyframes fx-talk { 0%, 100% { transform: scaleY(0.25); } 20% { transform: scaleY(0.8); } 40% { transform: scaleY(0.4); } 65% { transform: scaleY(1); } 82% { transform: scaleY(0.35); } }
+@keyframes fx-nod { 0%, 70%, 100% { transform: rotate(3deg); } 78% { transform: rotate(3deg) translateY(2.5px); } 86% { transform: rotate(3deg); } 92% { transform: rotate(3deg) translateY(1.5px); } }
 @keyframes fx-wave { from { transform: rotate(-90deg); } to { transform: rotate(-125deg); } }
 @keyframes fx-write { from { transform: rotate(-7deg) translateX(-3px); } to { transform: rotate(7deg) translateX(3px); } }
 @keyframes fx-wiggle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }

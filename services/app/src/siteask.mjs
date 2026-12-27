@@ -97,6 +97,9 @@ function prepared(q, have, subject, topic, answers) {
   return best?.a;
 }
 
+/** The figures of a project as lines, only when the page shows them. */
+const figures = (x) => list(x.results).filter((r) => r && typeof r === "object" && r.label).map((r) => `${text(r.label)}: ${text(r.value) || [text(r.before), text(r.after)].filter(Boolean).join(" to ")}`);
+
 /** Everything on the page that holds the words asked about, best first. */
 function matching(p, subject, wantYear) {
   const found = [];
@@ -109,12 +112,12 @@ function matching(p, subject, wantYear) {
   for (const e of p.entries) add([e.text, e.project, list(e.skills).join(" "), list(e.tags).join(" ")].join("\n"), 3, entryItem(e), text(e.date));
   for (const x of p.projects) {
     // the line of the project that says it best, not always its first one
-    const lines = [text(x.summary), ...sentences(x.about), ...list(x.highlights), ...sentences(x.outcome)].filter(Boolean);
+    const lines = [text(x.summary), ...sentences(x.about), ...list(x.highlights), ...sentences(x.outcome), text(x.problem), ...figures(x)].filter(Boolean);
     const line = subject.length ? lines.map((l) => [hits(subject, terms(l)), l]).sort((a, b) => b[0] - a[0])[0] : null;
     // when it is found by what it was built with, that is said beside the quote
     const item = projectItem(x, line?.[0] ? line[1] : ""), tools = list(x.tech).filter((t) => hits(subject, terms(t)) && !hits([...terms(t)], terms(item.text))).join(", ");
     if (tools) item.with = tools;
-    add([x.name, x.about, x.summary, x.role, list(x.highlights).join("\n"), x.outcome, list(x.tech).join(" ")].join("\n"), 2.5, item, "", year(x.start), year(x.end));
+    add([x.name, x.about, x.summary, x.role, list(x.highlights).join("\n"), x.outcome, x.problem, figures(x).join("\n"), list(x.tech).join(" ")].join("\n"), 2.5, item, "", year(x.start), year(x.end));
   }
   for (const j of p.jobs) add([j.role, j.company, j.industry, j.place].join("\n"), 2, jobItem(j), "", year(j.start), year(j.end));
   if (!wantYear) {

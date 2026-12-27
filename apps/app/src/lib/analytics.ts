@@ -26,7 +26,7 @@ const KEY = 'fmw-consent', OLD_KEY = 'fmw-analytics';      // 'yes' | 'no'
 const WHO = 'fmw-analytics-id';   // kept only after a yes
 
 /** The pages of the app. A page view carries one of these, never the address itself. */
-export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/integrations', '/plan-billing', '/boost', '/dream', '/prepare', '/website', '/inbox'] as const;
+export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/integrations', '/plan-billing', '/boost', '/dream', '/prepare', '/interview', '/pay', '/website', '/inbox'] as const;
 export type RouteName = (typeof ROUTES)[number] | 'other';
 type Mode = 'guest' | 'account' | 'sample';
 
@@ -47,6 +47,11 @@ export type Events = {
   company_removed: undefined;
   project_saved: { is_new: boolean };
   project_removed: undefined;
+  // The plan of a project and ideas for one: that it was done, never what a card or an idea says.
+  project_card_saved: { is_new: boolean };
+  project_card_moved: { column: 'idea' | 'planned' | 'building' | 'done' };
+  project_card_featured: { with_picture: boolean };
+  project_idea: { action: 'started' | 'hidden' };
   skill_saved: { is_new: boolean };
   skill_removed: undefined;
   skill_suggestion: { added: boolean };
@@ -61,6 +66,10 @@ export type Events = {
   job_saved: undefined;
   job_status_changed: { status: string };
   job_removed: undefined;
+  // Applying: how it went, never which job, which answer or whose details.
+  apply_started: { with: 'extension' | 'copy'; file: 'word' | 'pdf' | 'none' };
+  apply_answered: { sent: boolean };
+  apply_details_saved: { is_new: boolean; answers: number };
   resume_file_read: { type: 'pdf' | 'docx' | 'text'; ok: boolean };
   resume_imported: { companies: number; skills: number };
   search_used: { results: number };
@@ -105,6 +114,8 @@ export type Events = {
   prepare_opened: { themes: number; gaps: number };
   prepare_note_saved: { general: boolean };
   prepare_check_changed: { done: boolean };
+  practice_started: { kind: 'mixed' | 'technical' | 'about'; count: number; voice: boolean };
+  practice_reviewed: undefined;
   // Files: which kind, never a name or a size.
   file_uploaded: { kind: 'project-image' | 'document' | 'avatar' | 'page-cover' };
   file_upload_failed: { kind: 'project-image' | 'document' | 'avatar' | 'page-cover' };

@@ -102,7 +102,7 @@ Add to the test set, for each question, what a right answer must say. Then check
 Later ideas, only when the numbers ask for them: [a reranker](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank.html), a model that rewrites follow-ups, and [an answer that appears as it is written](https://docs.aws.amazon.com/lambda/latest/dg/configuration-response-streaming.html).
 
 ## What it costs
-- **Today**: reads and writes in DynamoDB. One question reads the person's log. It counts as one of the day's 200 searches.
+- **Today**: reads and writes in DynamoDB. One question reads the person's log. It counts as one of the day's 60 searches.
 - **Embeddings**: one small call for each entry saved and each question, at most `embedsPerDay`.
 - **A model**: you pay for what goes in and what comes out. What goes in is the larger part here, so sending 6 entries and not 60 is the best saving. `CREDIT_USD` in `plan-limits.mjs` is what one credit
   may cost us: take one for each started `CREDIT_USD`, worked out from the token counts in the answer.

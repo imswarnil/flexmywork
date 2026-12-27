@@ -14,7 +14,7 @@ export function OneEntry() {
   const entry = typeof id === 'string' ? entries.find((e) => e.id === id) : undefined, looking = !!id && !entry && !failed && (loading || more);
   useEffect(() => { if (looking && !loading) loadMore(); }, [looking, loading, loadMore]);
   if (!id) return null;
-  if (looking) return <Notice loading>Finding that entry.</Notice>;
+  if (looking) return <Notice loading shape="lines">Finding that entry.</Notice>;
   const close = <Button quiet icon="x" onPress={() => router.setParams({ entry: undefined })}>Close</Button>;
   if (!entry) return <Card><T size="sm" tone="soft">That entry is no longer in your log.</T>{close}</Card>;
   return <Panel icon="message-circle" title="The entry you opened" note={whenOf(entry)} action={close}><EntryRow entry={entry} last /></Panel>;

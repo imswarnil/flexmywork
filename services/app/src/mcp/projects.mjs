@@ -25,12 +25,12 @@ export default [
   },
   {
     name: "get_project", title: "Read one project", area: "projects",
-    description: "One project in full: what it is, the person's part, highlights, outcome, links, and its newest log entries.",
+    description: "One project in full: what it is, the person's part, highlights, the problem, what changed and by how much, links, and its newest log entries.",
     input: { id: text("The project's id.") }, required: ["id"],
     async run(ctx, a) {
       const { project: p, company, entries } = await projectRead(ctx, { id: a.id }), w = await work(ctx);
       const days = entries.latest.map(when);
-      return { project: { ...projectOut(p, w), ...tidy({ summary: p.summary, about: p.about, problem: p.problem, features: p.features, learned: p.learned, highlights: p.highlights, outcome: p.outcome, teamSize: p.teamSize, links: p.linkList.map((l) => tidy(l)) }) },
+      return { project: { ...projectOut(p, w), ...tidy({ summary: p.summary, about: p.about, problem: p.problem, features: p.features, learned: p.learned, highlights: p.highlights, outcome: p.outcome, results: p.results.map(({ entryId, ...r }) => tidy(r)), teamSize: p.teamSize, links: p.linkList.map((l) => tidy(l)) }) },
         company: company ? companyOut(company) : undefined, entries: tidy({ count: entries.count, newest: days[0], latest: entries.latest.map((e) => entryOut(e, w)) }) };
     },
   },

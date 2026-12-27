@@ -146,7 +146,7 @@ test("embeddings and searches are counted per person per day", async () => {
   assert.equal(counter().embeds, LIMITS.embedsPerDay, "a refused one is not counted");
   counter().searches = LIMITS.searchesPerDay;
   const over = await call("POST", "/api/search", { q: "billing" });
-  assert.deepEqual([over.status, /200 searches today/.test(over.error)], [429, true]);
+  assert.deepEqual([over.status, /60 searches today/.test(over.error)], [429, true]);
   assert.equal((await call("POST", "/api/search", { q: "billing" }, bob)).status, 200, "Bob has his own count");
   assert.equal(rowsOf(BOB, "ENTRY#").length, 0);
 });

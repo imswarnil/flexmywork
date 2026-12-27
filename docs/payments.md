@@ -31,7 +31,7 @@ payment, or a dispute, ends it. The owner can give Plus or Pro in the admin cons
 | To Free | Cancel under Manage | Nothing more |
 
 When the payment for a larger plan fails, the old plan stays. On a smaller plan everything a person made stays: they only cannot add.
-**Chats with the log are the one exception.** A new chat over the plan's number lets the oldest go, an unused one goes after the plan's days, and after a
+**Chats with the log, and practice interviews (the last ten, for the same days), are the exception.** A new chat over the plan's number lets the oldest go, an unused one goes after the plan's days, and after a
 move to a smaller plan the extra ones get a date 30 days on, which the list shows. A larger plan takes the date off. The log and everything a person made never go.
 
 ## Credits, and what each plan may cost

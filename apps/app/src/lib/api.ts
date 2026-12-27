@@ -5,6 +5,7 @@
 // - the sign-in token goes in `x-fmw-token`, because CloudFront replaces `Authorization`;
 // - a request with a body must carry the SHA-256 of that body, or AWS rejects it.
 import { config } from './config';
+import { makeReads } from './reads';
 import { currentToken, isGuest } from './session';
 
 export class ApiError extends Error {
@@ -84,9 +85,13 @@ function read<T>(path: string): Promise<T> {
   });
 }
 
+// What was read is kept for this visit (lib/reads), for the person who is signed in now and nobody else.
+export const reads = makeReads((path) => read<unknown>(path));
+const whose = () => { try { return String(JSON.parse(atob((currentToken() ?? '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub); } catch { return ''; } };
+
 export const api = {
-  get: <T>(path: string) => read<T>(path),
-  post: <T>(path: string, body?: unknown) => send<T>('POST', path, body),
+  get: <T>(path: string) => { if (isGuest()) return read<T>(path); reads.belongsTo(whose()); return reads.get(path) as Promise<T>; },
+  post: <T>(path: string, body?: unknown) => send<T>('POST', path, body).finally(() => reads.wrote(path)),
 };
 
 /** A plain line for any thrown thing. */

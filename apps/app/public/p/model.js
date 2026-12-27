@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '7';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
+  var VERSION = '8';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
   var HOME = 'https://flexmywork.com';
   var D = root.FmwDesign, THEMES = Object.keys(D.STYLES);   // design.js comes first
   var FONTS = ['theme', 'grotesk', 'sans', 'space', 'serif', 'book', 'mono'];
@@ -119,6 +119,12 @@
     out.outcome = text(p.outcome);
     out.problem = text(p.problem);
     out.features = texts(p.features, 20, 400);
+    // the picture beside each line of what it does, in the same order; '' for none
+    out.featureShots = list(p.featureShots, 20).map(function (s) { return media(s, preview); });
+    out.results = list(p.results, 6).map(function (r) {
+      r = obj(r);
+      return { label: text(r.label), value: text(r.value) || text(r.after), before: text(r.value) ? '' : text(r.before), how: text(r.how) };
+    }).filter(function (r) { return r.label && r.value; });
     out.learned = text(p.learned);
     out.when = done ? year(p.start) : when(p.start, p.end);
     out.dates = done ? month(p.start) : between(p.start, p.end);

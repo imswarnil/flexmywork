@@ -21,6 +21,10 @@ export const GET: APIRoute = async () => text(`
 - [Roadmap](${SITE}/roadmap): what is being built for launch and what comes after
 - [Changelog](${SITE}/changelog): what has shipped, newest first
 
+## Connect an assistant or build with it
+- [How to connect](https://app.flexmywork.com/llms.txt): the app's own page for assistants, with every address
+- MCP server: https://app.flexmywork.com/api/mcp (sign-in with OAuth; for people with an account, and accounts open on 1 January 2027)
+- [REST API](https://app.flexmywork.com/api/v1/openapi.json): the description, as OpenAPI
 
 ## Blog
 - [Blog](${SITE}/blog): notes from building Flexmywork

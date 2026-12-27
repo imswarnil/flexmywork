@@ -34,6 +34,7 @@ function makeSample(status: { id: string; status: string }[]): Jobs {
       const old = jobs.find((j) => j.id === d.id);
       const one: Job = { ...(old ?? { id: `s${++n}`, title: '', company: '', place: '', url: '', requirements: [], status: 'saved', notes: '', hasText: false, createdAt: now(), updatedAt: now() }), ...Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)), updatedAt: now() } as Job;
       one.hasText = !!one.text;
+      one.appliedAt = d.status === 'applied' ? old?.appliedAt || now() : d.status === 'saved' ? '' : old?.appliedAt ?? '';   // as the server does it
       jobs = old ? jobs.map((j) => (j.id === one.id ? one : j)) : [one, ...jobs];
       return one;
     },

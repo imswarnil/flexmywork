@@ -146,6 +146,10 @@ Strangers can ask and write on a published page. The table `flexmywork-sitechat`
 - **What strangers write** is drawn as text. In the Inbox a link can be pressed only after the person has answered.
 - Talks remove themselves after a year with nothing new, and with the account. They are in the export. The table has no backups, so removed means removed.
 
+## Pay
+What a person is paid, wants next or is offered is in rows of its own (`PAY#`, `PAYNEXT`, `PAYJOB#`), read by the Pay page and the person's own export only. The connector's
+gate names no such row, so no tool can read one. Never add an amount, a role or a place from there to a log, analytics, the console, a model or a public page.
+
 ## The project board
 `flexmywork.com/leaderboard` shows cards that people wrote, and money decides who stands first. Table `flexmywork-projects`, code in `services/app/src/{listings,projectboard}.mjs`,
 `services/billing/src/boost.mjs` and `services/admin/src/projects.mjs`.

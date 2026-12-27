@@ -24,14 +24,17 @@ const call = ({ seconds = 0.2, reads = 6, writes = 2 } = {}) => AWS.call + AWS.e
 export function most(plan) {
   const p = PLANS[plan];
   return AWS.signIn
-    + 1000 * DAYS * call()                                                                  // a thousand calls a day from the app itself
-    + p.claudeCalls * DAYS * call({ seconds: 0.6, reads: (LIMITS.searchScan * 1024) / 8192, writes: 2 })   // each one searches the whole log
+    + 600 * DAYS * call()                                                                   // calls a day from the app itself: a walk through ten pages makes about 12, and it keeps what it read (lib/reads.ts)
+    // each search reads the whole log: the app's and a tool's come out of one number a day, and a tool's other calls are taken to be as dear
+    + Math.max(p.claudeCalls, LIMITS.searchesPerDay) * DAYS * call({ seconds: 0.6, reads: (LIMITS.searchScan * 1024) / 8192, writes: 2 })
     + p.siteQuestions * call({ reads: 40 }) + p.siteQuestions * AWS.email
     + p.pagesRead * call({ seconds: 6, writes: 4 }) + p.credits * CREDIT_USD                // a slow page each time; credits as if a model had been asked
     + (p.fileBytes / GB) * (AWS.file + 2 * AWS.out)                                         // kept, and all of it downloaded twice
     + 0.05 * AWS.row                                                                        // 50 MB of rows: years of writing
     // every chat full, about 1 KB a question, all of them kept in use: their rows are written again once in every `chatSpare` days
     + p.chats * p.chatMessages * ((1024 / GB) * AWS.row + (DAYS / chatSpare(p.chatDays)) * AWS.write)
+    // practice interviews: as many answers as a day allows, each as long as one gets and written with what it follows on from
+    + LIMITS.interviewAnswersPerDay * DAYS * Math.ceil((LIMITS.interviewAnswer * 1.5) / 1024) * AWS.write + LIMITS.interviews * 80 * (1024 / GB) * AWS.row
     + LIMITS.embedsPerDay * DAYS * 100 * AWS.embed + LIMITS.mailsPerDay * DAYS * AWS.email;
 }
 // 4% + 0.5% for a subscription + 1.5% for a card from abroad, and a fixed part for each payment

@@ -4,9 +4,10 @@ import { Link, usePathname, type Href } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { MENU, type Page } from '@/constants/tabs';
+import { MENU, menuAt, type Page } from '@/constants/tabs';
 import { Fonts, Radius } from '@/constants/theme';
 import { useInbox } from '@/data/inbox';
+import { warm } from '@/data/warm';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Icon } from '../icon';
@@ -20,7 +21,7 @@ function Item({ page, on, small, count, onGo }: { page: Page; on: boolean; small
   const theme = useTheme();
   return (
     <Link href={page.href as Href} asChild>
-      <Pressable onPress={onGo} accessibilityRole="link" accessibilityLabel={count ? `${page.label}, ${count} new` : page.label} aria-current={on ? 'page' : undefined} {...(small ? ({ title: page.label } as object) : {})}
+      <Pressable onPress={onGo} onHoverIn={() => warm(page.href)} accessibilityRole="link" accessibilityLabel={count ? `${page.label}, ${count} new` : page.label} aria-current={on ? 'page' : undefined} {...(small ? ({ title: page.label } as object) : {})}
         style={StyleSheet.flatten([styles.item, small && styles.itemSmall, on && { backgroundColor: theme.raised, boxShadow: `0 0 0 1px ${theme.line}, ${theme.lift}` }])}>
         {({ hovered }: Look) => <>
           {hovered && !on && <View style={[StyleSheet.absoluteFill, styles.over, { backgroundColor: theme.hover }]} />}
@@ -35,7 +36,7 @@ function Item({ page, on, small, count, onGo }: { page: Page; on: boolean; small
 
 export function Sidebar({ small, onFind, onGo }: { small?: boolean; onFind: () => void; /** After a page was chosen (closes the drawer). */ onGo?: () => void }) {
   const theme = useTheme();
-  const path = usePathname();
+  const path = menuAt(usePathname());
   const { notes } = useInbox();
   // People who wrote through the public page and have not been read yet.
   const talks = notes.filter((n) => !n.read && n.kind === 'talk').length;

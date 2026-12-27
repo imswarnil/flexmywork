@@ -11,6 +11,8 @@ import { STATUS_NAME, type Company, type Project, type ProjectStatus } from '@/d
 import { KIND_NAME, kindOf, lasted, linkKind, when } from '@/data/project';
 import { useTheme } from '@/hooks/use-theme';
 
+import { resultLine } from '../../../../../services/app/src/results.mjs';
+
 const STATUS_TONE: Record<ProjectStatus, string> = { idea: Brand.sun, building: Brand.orange, shipped: Brand.teal, paused: '#8b8f98' };
 export function StatusPill({ status }: { status: Project['status'] }) {
   return status ? <Pill dot={STATUS_TONE[status]}>{STATUS_NAME[status]}</Pill> : null;
@@ -19,6 +21,7 @@ export function StatusPill({ status }: { status: Project['status'] }) {
 export function ProjectCard({ project: p, company, entries, onOpen }: { project: Project; company?: Company; entries: number; onOpen: () => void }) {
   const theme = useTheme();
   const long = lasted(p), dates = when(p);
+  const changed = p.results[0] ? resultLine(p.results[0]) : p.outcome.split('\n')[0];
   const github = p.linkList.some((l) => linkKind(l).name === 'GitHub');
   return (
     <Pressable onPress={onOpen} accessibilityRole="link" accessibilityLabel={`Open ${p.name}`} style={({ hovered, focused }: { pressed: boolean; hovered?: boolean; focused?: boolean }) => [styles.card, { backgroundColor: theme.backgroundElement, borderColor: hovered || focused ? theme.text : theme.line, boxShadow: theme.lift }]}>
@@ -34,6 +37,7 @@ export function ProjectCard({ project: p, company, entries, onOpen }: { project:
           </View>
         </Row>
         {(p.summary || p.about) !== '' && <T size="sm" tone="soft" numberOfLines={3}>{p.summary || p.about}</T>}
+        {changed !== '' && <Row gap={6} style={styles.nowrap}><Icon name="trending-up" size={14} color={theme.accent} /><T size="sm" bold numberOfLines={1} style={styles.shrink}>{changed}</T></Row>}
         <View style={styles.flex} />
         {p.tech.length > 0 && <Row gap={6}>{p.tech.slice(0, 4).map((t) => <Pill key={t} lead={<SkillIcon name={t} size={13} />}>{t}</Pill>)}{p.tech.length > 4 && <T size="xs" tone="soft">and {p.tech.length - 4} more</T>}</Row>}
         <Row style={styles.foot}>

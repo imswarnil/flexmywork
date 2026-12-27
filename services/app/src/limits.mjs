@@ -43,7 +43,7 @@ export const LIMITS = {
   embedText: 4000,
   reindex: 25,              // entries filled by one call to reindex,
   reindexMs: 8000,          // or as many as fit in this time
-  searchesPerDay: 200,
+  searchesPerDay: 60,       // each can read the whole log; test/cost.test.mjs says what that costs
   searchQuery: 200,
   searchScan: 3000,         // the newest entries a search looks through
   searchLimit: 50,
@@ -131,6 +131,12 @@ export const LIMITS = {
   projectLinks: 8, projectLinkLabel: 40, projectImages: 12, projectCaption: 200, projectTeam: 10000,
   projectFeatures: 12, projectFeature: 200, projectStory: 1000,   // the problem, and what was learned
   projectLatest: 5,         // entries given back with one project
+  prepareStories: 4, projectResults: 6, resultLabel: 80, resultFigure: 40, resultHow: 200,   // what it changed, in figures
+  // the plan of a project (project-plan.mjs) and ideas for one (ideas.mjs)
+  projectTasks: 100, tasks: 1000,   // cards on one plan, and in all of them
+  taskTitle: 200, taskProblem: 300, taskNote: 1000, taskPictures: 4, taskEntries: 10,
+  projectIdeas: 6, ideasNoted: 200,
+  profileIndustries: 5,
 
   askQuotes: 30,
   askFollowUps: 5,
@@ -145,6 +151,9 @@ export const LIMITS = {
   chatRowsAtOnce: 25,
   chatMs: 4000,             // how long one call may spend giving rows a new date; the next one goes on
 
+  // practice interviews (interview.mjs). How many days one is kept follows the plan's `chatDays`.
+  interviews: 10, interviewsPerDay: 5, interviewAnswer: 3000, interviewAnswersPerDay: 60,
+
   personEveryMs: 60 * 60 * 1000,   // how often opening the app is written on the person's row
   personMs: 2000,           // and how long that may take before the answer goes without it
   seenDays: 60, seenVisitors: 20,
@@ -154,6 +163,8 @@ export const LIMITS = {
 
   skillNote: 600, skillsIgnored: 200,
   evidenceLine: 300, evidenceLines: 5, evidenceProjects: 8, evidenceFound: 30,   // what the log says about each skill (skills.mjs)
+  applyAnswers: 30, applyQuestion: 300, applyAnswer: 2000,   // application details (apply.mjs)
+  pays: 40, payMost: 1e12, payFound: 10, payNote: 600, payPoints: 8,   // pay (pay.mjs)
   strengths: 40, strengthTitle: 120, strengthText: 1000, strengthSkills: 10, strengthProof: 8,
   upskill: 60, upskillName: 120, upskillReasons: 20, upskillReason: 300, upskillSteps: 40, upskillTopics: 80, upskillLine: 200, upskillLinks: 10, upskillProvider: 120,
   upskillPractice: 200, upskillNotes: 4000, upskillIdeas: 20,

@@ -4,10 +4,11 @@
 // The rules, whatever the numbers:
 //   - The work log is never behind payment. Writing, reading, search, export and removing are the same for everyone.
 //   - Nothing a person already has is hidden or deleted when they are over a limit. They can read, change,
-//     export and remove all of it. They only cannot add one more. The ONE exception is saved chats with the log
+//     export and remove all of it. They only cannot add one more. The exception is saved chats with the log
 //     (chats.mjs): a new chat past the number lets the oldest go, one that is not used goes after `chatDays`, and on
 //     a smaller plan the oldest ones too many go 30 days later, with the day shown beside each. The entries they
 //     quoted, and everything else a person made, are never touched.
+//     Practice interviews (interview.mjs) go the same way after `chatDays`; the newest ten are kept on every plan.
 //   - What a plan may use, all of it, every day, must leave three quarters of its price (test/cost.test.mjs).
 //     Credits count there at their full cost already, though nothing uses them yet (CREDITS_OPEN).
 //   - Nothing is enforced unless the function's setting PLAN_LIMITS is `on`.

@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Made-up form</title><style>label,.q,fieldset{display:block;margin:12px 0}input:not([type=radio],[type=checkbox]),textarea,select{display:block;width:320px}.gone{position:absolute;left:-9999px}</style><h1>Platform Engineer (made up)</h1><form id="application">
+<label for="first_name">First Name *</label><input id="first_name" name="first_name" autocomplete="given-name">
+<label for="last_name">Last Name *</label><input id="last_name" name="last_name">
+<label for="email">Email *</label><input id="email" type="text">
+<label for="phone">Phone</label><input id="phone" type="tel">
+<fieldset><legend>Resume/CV *</legend><button type="button">Attach</button><input class="gone" type="file" id="resume" accept=".pdf,.doc,.docx,.txt,.rtf"></fieldset>
+<fieldset><legend>Cover Letter</legend><input type="file" id="cover_letter"></fieldset>
+<label for="q1">LinkedIn Profile</label><input id="q1">
+<label for="q2">Are you authorized to work in India? *</label><select id="q2"><option value="">Select</option><option>Yes</option><option>No</option></select>
+<label for="gender">Gender</label><select id="gender"><option value="">Select</option><option>Female</option><option>Male</option></select>
+<label for="veteran">Veteran status</label><input id="veteran">
+<input class="gone" name="email_confirm_hp" aria-label="Email">
+<button>Submit application</button></form><script>window.sent=0;document.forms[0].addEventListener("submit",e=>{e.preventDefault();window.sent++})</script></html>

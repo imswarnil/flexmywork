@@ -38,6 +38,13 @@
 .win-text { white-space: pre-wrap; max-width: 36em; font-size: 17.5px; }
 .win-did { display: flex; flex-direction: column; gap: 12px; font-size: 17.5px; max-width: 36em; }
 .win-did li { display: list-item; list-style: square; margin-left: 1.1em; padding-left: 4px; }
+.win-shot { display: block; width: min(100%, 320px); aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; margin: 10px 0 4px; }
+.win-results { display: flex; flex-wrap: wrap; gap: 24px 36px; margin: 0; }
+.win-results > div { display: flex; flex-direction: column; gap: 2px; max-width: 15em; }
+.win-results dt { order: 3; font-size: 16px; font-weight: 600; }
+.win-results dd { order: 1; margin: 0; font-size: 30px; line-height: 1.15; font-weight: 600; }
+.win-results .win-from { order: 2; font-size: 15.5px; font-weight: 400; }
+.win-results .win-how { order: 4; font-size: 14.5px; font-weight: 400; line-height: 1.4; }
 .win-did li::marker { color: var(--ws-accent); }
 .win-side { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
 .win-facts { width: 100%; }

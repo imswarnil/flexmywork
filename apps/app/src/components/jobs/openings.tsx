@@ -18,13 +18,14 @@ const DAY = 86400000;
 export const isFresh = (f: Finding) => Date.now() - Date.parse(f.firstSeen) < 4 * DAY;
 type Item = { f: Finding; w: Watch };
 
-function Opening({ f, w, saved, onSaved }: Item & { saved?: Job; onSaved: (job: Job, note: string) => void }) {
+function Opening({ f, w, saved, onApply, onSaved }: Item & { saved?: Job; onApply: (job: Job) => void; onSaved: (job: Job, note: string) => void }) {
   const jobs = useJobs();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const save = async () => {
+  /** Applying saves it first, so that it is in your applications with the resume you sent. */
+  const save = async (apply = false) => {
     setBusy(true); setProblem(null);
-    try { const { job, note } = await saveOpening(jobs, { title: f.title, company: w.company, url: f.url, place: f.place }); track('job_saved'); onSaved(job, note); }
+    try { const { job, note } = await saveOpening(jobs, { title: f.title, company: w.company, url: f.url, place: f.place }); track('job_saved'); onSaved(job, note); if (apply) onApply(job); }
     catch (e) { setProblem(lineOf(e)); }
     setBusy(false);
   };
@@ -38,7 +39,8 @@ function Opening({ f, w, saved, onSaved }: Item & { saved?: Job; onSaved: (job: 
         </View>
         <Row style={styles.end}>
           {f.url !== '' && <Outside href={f.url}>Open</Outside>}
-          {saved ? <Pill icon="check">In your applications</Pill> : <Button quiet icon="bookmark" label={`Save ${f.title}`} onPress={save} disabled={busy}>{busy ? 'Saving.' : 'Save'}</Button>}
+          {saved ? <Pill icon="check">In your applications</Pill> : <Button quiet icon="bookmark" label={`Save ${f.title}`} onPress={() => save()} disabled={busy}>{busy ? 'Saving.' : 'Save'}</Button>}
+          {(!saved || saved.status === 'saved') && <Button icon="send" label={`Apply for ${f.title}`} onPress={() => (saved ? onApply(saved) : save(true))} disabled={busy}>Apply</Button>}
         </Row>
       </View>
       <JobSkills have={f.have ?? []} missing={f.missing ?? []} reason={{ kind: 'watch', id: w.id, label: `${f.title}, ${w.company}` }} most={5} />
@@ -48,7 +50,7 @@ function Opening({ f, w, saved, onSaved }: Item & { saved?: Job; onSaved: (job: 
   );
 }
 
-export function Openings({ watches, jobs, onSaved, onFollow }: { watches: Watch[]; jobs: Job[]; onSaved: (job: Job, note: string) => void; onFollow: () => void }) {
+export function Openings({ watches, jobs, onApply, onSaved, onFollow }: { watches: Watch[]; jobs: Job[]; onApply: (job: Job) => void; onSaved: (job: Job, note: string) => void; onFollow: () => void }) {
   const [company, setCompany] = useState('');
   const [words, setWords] = useState('');
   const [most, setMost] = useState(20);
@@ -65,7 +67,7 @@ export function Openings({ watches, jobs, onSaved, onFollow }: { watches: Watch[
         <View style={styles.pick}><Select label="Company" none="Every company" value={company} onChange={setCompany} options={watches.filter((w) => w.findings.length).map((w) => ({ id: w.id, label: w.company, note: `${w.findings.filter((f) => f.match).length} that fit`, mark: <CompanyMark name={w.company} icon={w.icon} size={18} /> }))} /></View>
       </View>
       <T size="sm" tone="soft">{shown.length} {shown.length === 1 ? 'opening fits' : 'openings fit'} you, out of {listed} we read.</T>
-      {shown.slice(0, most).map(({ f, w }) => <Opening key={`${w.id} ${f.title}`} f={f} w={w} onSaved={onSaved} saved={jobs.find((j) => (f.url && j.url === f.url) || (j.title === f.title && j.company === w.company))} />)}
+      {shown.slice(0, most).map(({ f, w }) => <Opening key={`${w.id} ${f.title}`} f={f} w={w} onSaved={onSaved} onApply={onApply} saved={jobs.find((j) => (f.url && j.url === f.url) || (j.title === f.title && j.company === w.company))} />)}
       {shown.length > most && <Row><Button quiet onPress={() => setMost(most + 20)}>Show more</Button></Row>}
       {!shown.length && <Notice>Nothing matches that search.</Notice>}
     </>
@@ -76,7 +78,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   words: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: 2 },
   shrink: { flexShrink: 1 },
-  end: { flexWrap: 'nowrap', marginLeft: 'auto' },
+  end: { marginLeft: 'auto' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'flex-end', zIndex: 2 },
   search: { flexGrow: 1, flexBasis: 260 },
   pick: { flexGrow: 0, flexBasis: 260 },

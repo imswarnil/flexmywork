@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { IndustriesField } from '@/components/industry';
 import { AvatarCrop } from '@/components/avatar-crop';
 import { CompletionCard } from '@/components/completion';
 import { FileButton, canPickFiles } from '@/components/file-button';
@@ -91,7 +92,7 @@ function ProfileCard() {
   const live = useLive();
   const { profile, saveProfile, error, loading } = useStore();
   const router = useRouter();
-  const blank = { name: profile.name, headline: profile.headline, place: profile.place ?? '', targetRole: profile.targetRole ?? '', about: profile.about ?? '', links: (profile.links ?? []).join('\n'), education: (profile.education ?? []).map((e) => ({ ...e })) };
+  const blank = { name: profile.name, headline: profile.headline, place: profile.place ?? '', targetRole: profile.targetRole ?? '', industries: profile.industries ?? [], about: profile.about ?? '', links: (profile.links ?? []).join('\n'), education: (profile.education ?? []).map((e) => ({ ...e })) };
   const setEdu = (i: number, patch: Partial<Education>) => set({ education: f.education.map((e, k) => (k === i ? { ...e, ...patch } : e)) });
   const [f, setF] = useState(blank);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
@@ -110,7 +111,7 @@ function ProfileCard() {
     const education = f.education.map((e) => ({ school: e.school.trim(), degree: e.degree.trim(), start: e.start.trim(), end: e.end.trim() })).filter((e) => e.school || e.degree).slice(0, 10);
     if (education.some((e) => (e.start && !YEAR.test(e.start)) || (e.end && !YEAR.test(e.end)))) return setProblem('Write an education date as a year, like 2018, or a year and month, like 2018-06.');
     setState('saving'); setProblem(null);
-    const change = { name: f.name.trim(), headline: f.headline.trim(), place: f.place.trim(), targetRole: f.targetRole.trim(), about: f.about.trim(), links, education };
+    const change = { name: f.name.trim(), headline: f.headline.trim(), place: f.place.trim(), targetRole: f.targetRole.trim(), industries: f.industries, about: f.about.trim(), links, education };
     const ok = await saveProfile(change);
     if (ok) track('profile_saved', { fields: Object.values(change).filter((v) => (Array.isArray(v) ? v.length > 0 : v !== '')).length });
     setState(ok ? 'saved' : 'failed');
@@ -125,6 +126,7 @@ function ProfileCard() {
         <Field id="field-place" label="Where you are" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} placeholder="A city, or remote" box={formStyles.half} hint={config.self ? 'Shown under your name on a resume.' : 'Shown under your name on a resume and your website.'} />
         <Field id="field-headline" label="Headline" value={f.headline} onChangeText={(headline) => set({ headline })} maxLength={160} placeholder="One line on what you do" box={formStyles.whole} hint="The line under your name: what you do, in your own words." />
         <Field id="field-targetRole" label="The role you want next" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer, platform" box={formStyles.whole} hint="Your plan aims at it, and it is never shown to anyone else." />
+        <IndustriesField value={f.industries} onChange={(industries) => set({ industries })} />
         <Field id="field-about" label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} hint={config.self ? 'The summary on a resume starts from this.' : 'The summary on a resume starts from this, and it is the About on your website.'} />
         <Field id="field-links" label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://" box={formStyles.whole} hint="A site, a profile or a project. Put on a resume and your website, where you choose to show them." />
       </View>

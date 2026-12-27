@@ -1,4 +1,5 @@
 // The person: their profile, their imported resume, a copy of everything they have, and removing it all.
+import { applyWire } from "./apply.mjs";
 import { LIMITS } from "./limits.mjs";
 import { Refused, oneLine, profileFields, resumeFields, companyFields, projectFields, skillFields } from "./check.mjs";
 import { ID, newId, skillId, today, get, put, patch, del, page, all, count } from "./store.mjs";
@@ -15,12 +16,16 @@ import { fileWire, readyFile, urlOf, dropFile, filesForget } from "./files.mjs";
 import { resumesAll } from "./rdocs.mjs";
 import { goalWire } from "./goals.mjs";
 import { chatsAll } from "./chats.mjs";
+import { interviewsAll } from "./interview.mjs";
 import { upskillWire } from "./upskill.mjs";
 import { strengthWire, ignoredOf } from "./skills.mjs";
+import { payAll } from "./pay.mjs";
 import { settingsExport } from "./mcp/settings.mjs";
 import { letIn, shutAll } from "./grants.mjs";
 import { room, usedThisMonth, countMonth, nothingCharging } from "./plan-gate.mjs";
 import { personForget, profileChanged } from "./person.mjs";
+import { tasksAll } from "./project-plan.mjs";
+import { ideasExport } from "./ideas.mjs";
 import { listingsAll, listingsForget } from "./listings.mjs";
 
 export { profileWire, companyWire, projectWire, skillWire, jobWire, skillId };
@@ -131,7 +136,7 @@ export async function exportAll(ctx, { before } = {}) {
     const [profile, companies, projects, skills, jobs, resume, folders, docs, site, watches, plan, prep, files, goals, claude] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"),
       all(db, sub, "SKILL#"), all(db, sub, "JOB#"), get(db, sub, "RESUME"), all(db, sub, "FOLDER#"), all(db, sub, "DOC#"), get(db, sub, "SITE"), all(db, sub, "WATCH#"), get(db, sub, "PLAN"), all(db, sub, "PREP#"),
       all(db, sub, "FILE#"), all(db, sub, "GOAL#"), get(db, sub, "CLAUDE")]);
-    const [learning, strengths, ignored] = await Promise.all([all(db, sub, "LEARN#"), all(db, sub, "STRENGTH#"), get(db, sub, "SKILLIGNORE")]);
+    const [learning, strengths, ignored, apply] = await Promise.all([all(db, sub, "LEARN#"), all(db, sub, "STRENGTH#"), get(db, sub, "SKILLIGNORE"), get(db, sub, "APPLY")]);
     // the support chat is in its own table, which may not be there yet: the copy is still given without it
     const support = await supportAll({ db, sub }).catch((err) => { console.error("export error", err?.name || "error"); return []; });
     const talks = await talksAll(ctx).catch((err) => { console.error("export error", err?.name || "error"); return []; });
@@ -140,7 +145,7 @@ export async function exportAll(ctx, { before } = {}) {
       folders: folders.map(folderWire), docs: docs.map(docWire), site: siteWire(site), watches: watches.map(watchWire), planDone: plan?.done || {},
       prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support, talks,
       files: files.map(fileWire),   // what each file is, never its bytes
-      listings: await listingsAll(ctx), goals: goals.map(goalWire), upskill: learning.map(upskillWire), strengths: strengths.map(strengthWire), skillsIgnored: ignoredOf(ignored), claude: settingsExport(claude),
+      listings: await listingsAll(ctx), goals: goals.map(goalWire), upskill: learning.map(upskillWire), strengths: strengths.map(strengthWire), skillsIgnored: ignoredOf(ignored), pay: await payAll(ctx), apply: applyWire(apply), claude: settingsExport(claude),
       access: await letIn({ db, sub }) };   // connected tools, API keys and own apps: what they are, never a secret or its hash
     room -= bytes(rest);
     // resume documents, whole while they fit in half of one answer; one that does not fit has `doc: null` and is read on its own
@@ -149,6 +154,11 @@ export async function exportAll(ctx, { before } = {}) {
     // chats with the log, the same way: one there is no room for has `messages: null`
     rest.chats = await chatsAll({ db, sub }, Math.min(room, LIMITS.exportChars / 4));
     room -= bytes(rest.chats);
+    rest.interviews = await interviewsAll({ db, sub }, Math.min(room, LIMITS.exportChars / 8));
+    room -= bytes(rest.interviews);
+    rest.projectPlans = await tasksAll({ db, sub }, Math.min(room, LIMITS.exportChars / 4));
+    rest.projectIdeas = ideasExport(await get(db, sub, "IDEAS"));
+    room -= bytes([rest.projectPlans, rest.projectIdeas]);
   }
   // entries a page at a time, until the answer is as large as one answer may be
   const entries = [];

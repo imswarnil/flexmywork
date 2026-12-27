@@ -39,7 +39,7 @@ function One({ item, data, onEdit }: { item: Strength; data: SkillData; onEdit: 
 export function Strengths({ data }: { data: SkillData }) {
   const { list, loading, failed, reload, save, remove } = useStrengths(), wide = useWide(960);
   const [open, setOpen] = useState<StrengthDraft | null>(null);
-  if (loading) return <Notice loading>Loading your strengths.</Notice>;
+  if (loading) return <Notice loading shape="cards">Loading your strengths.</Notice>;
   if (failed) return <Notice error={failed} onRetry={reload} />;
   const used = new Set(list.flatMap((s) => s.skills.map((k) => k.toLowerCase())));
   const top = data.skills.filter((s) => !s.wantToLearn && !used.has(s.name.toLowerCase()) && data.seen(s).count >= 3).sort((a, b) => data.seen(b).count - data.seen(a).count).slice(0, 3);

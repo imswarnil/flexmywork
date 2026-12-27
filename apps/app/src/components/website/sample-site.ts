@@ -45,7 +45,8 @@ export function buildSample(site: Site, parts: Parts, media: ReadonlyMap<string,
     return {
       ...base, slug: slugOf(p.name), role: noMail(p.role), summary: noMail(p.summary), highlights: p.highlights.map((h) => noMail(h)), outcome: noMail(p.outcome), start: p.start, end: p.end, status: p.status || undefined,
       teamSize: p.teamSize ?? undefined,
-      ...(s.cases.story ? { problem: noMail(p.problem), features: p.features.map((f) => noMail(f)), learned: noMail(p.learned) } : {}), linkNames: links.some((l) => l.label) ? links.map((l) => l.label) : undefined, cover: src(p.cover) ?? images[0]?.src, images: images.length > 1 ? images : undefined,
+      ...(s.cases.story ? { problem: noMail(p.problem), features: p.features.map((f) => noMail(f)), learned: noMail(p.learned), featureShots: p.featureList.map((f) => (f.fileId ? src(f.fileId) : undefined) ?? ''),
+        results: p.results.map((r) => ({ label: noMail(r.label), value: noMail(r.value), before: noMail(r.before), after: noMail(r.after), how: noMail(r.how) })) } : {}), linkNames: links.some((l) => l.label) ? links.map((l) => l.label) : undefined, cover: src(p.cover) ?? images[0]?.src, images: images.length > 1 ? images : undefined,
     };
   };
   const named = (id?: string) => { const p = parts.projects.find((x) => x.id === id); return p ? project(p).name : undefined; };

@@ -53,7 +53,7 @@ export function StateCard({ listing: l, paid, live, onEdit, onOff }: { listing: 
         <Row>
           <Button quiet icon="edit-2" onPress={onEdit}>{l.state === 'off' ? 'List it again' : 'Change the card'}</Button>
           {l.state !== 'off' && <Button quiet icon="eye-off" onPress={() => setAsking(true)}>Take it off the board</Button>}
-          {live && l.shown && <Outside href={`${config.site}/projects`}>Open the board</Outside>}
+          {live && l.shown && <Outside href={`${config.site}/leaderboard`}>Open the leaderboard</Outside>}
         </Row>
       )}
     </Card>

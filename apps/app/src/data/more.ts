@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 
 import { api } from '@/lib/api';
 import { daysOf } from '../../../../services/app/src/prepare-days.mjs';
+import { COMMON } from '../../../../services/app/src/prepare-words.mjs';
 import { useLive } from '@/lib/session';
 
 import { live } from './live';
@@ -36,7 +37,7 @@ export type Plan = {
   basis: { entries: number; jobs: number; watches: number; firstEntry: string; lastEntry: string };
 };
 
-export type PrepJob = { id: string; title: string; company: string; status: string; hasText: boolean };
+export type PrepJob = { id: string; title: string; company: string; status: string; hasText: boolean; /** The resume sent with it, when that is known. */ resumeId?: string };
 export type Prepare = {
   job: PrepJob;
   themes: { id: string; kind: 'skill' | 'duty'; title: string; question: string; evidence: { entry: Entry; score: number }[]; note: string; /** The person can answer it aloud. */ ready: boolean }[];
@@ -45,6 +46,9 @@ export type Prepare = {
   gaps: string[];
   checklist: { id: string; text: string; done: boolean }[];
   note: string;
+  /** Asked in nearly every interview, whatever the job. */ common: { id: string; question: string; note: string; ready: boolean }[];
+  /** What they want to ask, one to a line. */ ask: string; /** How it went, once it was. */ after: string;
+  /** Projects built with something the posting names. */ stories?: { id: string; skills: string[] }[];
 };
 type WirePrepare = Omit<Prepare, 'themes'> & { themes: (Omit<Prepare['themes'][number], 'evidence'> & { evidence: { entry: WireEntry; score: number }[] })[] };
 
@@ -71,6 +75,8 @@ export interface More {
   planStep(id: string, done: boolean): Promise<Plan>;
 
   prepJobs(): Promise<PrepJob[]>;
+  /** The day of each interview that has one, by job. */
+  prepDates(): Promise<Record<string, string>>;
   prepare(jobId: string): Promise<Prepare>;
   prepareNote(body: { jobId: string; themeId?: string; note?: string; ready?: boolean; date?: string; check?: string; done?: boolean }): Promise<Prepare>;
 
@@ -101,7 +107,8 @@ export const liveMore: More = {
   plan: async () => (await api.get<{ plan: Plan }>('/plan')).plan,
   planStep: async (id, done) => (await api.post<{ plan: Plan }>('/plan-step', { id, done })).plan,
 
-  prepJobs: async () => (await live.jobs()).map((j) => ({ id: j.id, title: j.title, company: j.company, status: j.status, hasText: j.hasText })),
+  prepJobs: async () => (await live.jobs()).map((j) => ({ id: j.id, title: j.title, company: j.company, status: j.status, hasText: j.hasText, resumeId: j.resumeId || undefined })),
+  prepDates: async () => (await api.get<{ dates?: Record<string, string> }>('/prep-dates')).dates ?? {},
   prepare: async (jobId) => prep((await api.get<{ prepare: WirePrepare }>(`/prepare?jobId=${encodeURIComponent(jobId)}`)).prepare),
   prepareNote: async (body) => prep((await api.post<{ prepare: WirePrepare }>('/prepare-note', given(body))).prepare),
 
@@ -158,7 +165,7 @@ export function makeSampleMore(): More {
     };
   };
 
-  const notes = new Map<string, string>([['o0|skill:backend-apis', 'The idempotency keys story: what broke before, what I changed, and how I checked it.']]);
+  const notes = new Map<string, string>([['o0|date', dayOf(-6)], ['o0|ask', 'What would you like to be different six months from now?'], ['o0|skill:backend-apis', 'The idempotency keys story: what broke before, what I changed, and how I checked it.']]);
   const ticks = new Set<string>(['o0|link']);
   const prepJobs: PrepJob[] = OPENINGS.map((o, i) => ({ id: `o${i}`, title: o.title, company: o.company, status: ['interview', 'applied', 'saved', 'saved', 'saved'][i] ?? 'saved', hasText: true }));
   const prepare = (jobId: string): Prepare => {
@@ -177,7 +184,8 @@ export function makeSampleMore(): More {
     const checklist = [['gaps', `Decide what to say about the ${gaps.length} ${gaps.length === 1 ? 'theme' : 'themes'} your log does not show`], ['stories', 'Pick three entries to tell as stories'], ['company', `Read about ${OPENINGS[i].company}`], ['questions', 'Write three questions to ask them'], ['link', 'Read the posting once more'], ['notes', 'Write a note for each question you expect']]
       .map(([cid, text]) => ({ id: cid, text, done: ticks.has(`${jobId}|${cid}`) }));
     const date = notes.get(`${jobId}|date`) ?? '', days = daysOf(date, themes, checklist, dayOf(0));
-    return { date, days, job: prepJobs[i], themes, gaps, checklist, note: notes.get(`${jobId}|general`) ?? '' };
+    return { date, days, job: prepJobs[i], themes, gaps, checklist, note: notes.get(`${jobId}|general`) ?? '',
+      common: COMMON.map((c) => ({ ...c, note: notes.get(`${jobId}|${c.id}`) ?? '', ready: ticks.has(`${jobId}|ready|${c.id}`) })), ask: notes.get(`${jobId}|ask`) ?? '', after: notes.get(`${jobId}|after`) ?? '' };
   };
 
   let notifications: Notification[] = [
@@ -237,6 +245,7 @@ export function makeSampleMore(): More {
     planStep: async (sid, isDone) => { if (isDone) done.set(sid, dayOf(0)); else done.delete(sid); return plan(); },
 
     prepJobs: async () => prepJobs,
+    prepDates: async () => Object.fromEntries([...notes].filter(([k, v]) => k.endsWith('|date') && v).map(([k, v]) => [k.split('|')[0], v])),
     prepare: async (jobId) => prepare(jobId),
     prepareNote: async (b) => {
       if (b.date !== undefined) notes.set(`${b.jobId}|date`, b.date);

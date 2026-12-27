@@ -1,7 +1,8 @@
 // The days up to the interview: what is left, a little each day. A day that was missed is spread again by itself.
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Row, T, Tick } from '@/components/ui';
+import { Button, Card, Notice, Row, T, Tick } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { Prepare } from '@/data/more';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,15 +14,18 @@ const name = (date: string, last: boolean) => {
   return `${n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : day}${last ? ', the interview' : ''}`;
 };
 
+const FIRST = 4;
+
 export function Days({ prep: p, onReady, onCheck }: { prep: Prepare; onReady: (themeId: string, on: boolean) => void; onCheck: (id: string, on: boolean) => void }) {
-  const theme = useTheme();
+  const theme = useTheme(), [all, setAll] = useState(false);
+  if (!p.days.length) return <Notice icon="calendar" title={p.date ? 'The day has been.' : 'When is the interview?'}>{p.date ? 'Set a new day at the top when there is a next round.' : 'Set the day at the top, and what is left is spread over the days before it.'}</Notice>;
+  const later = p.days.length - FIRST - 1, shown = all || later < 1 ? p.days : [...p.days.slice(0, FIRST), p.days[p.days.length - 1]];
   return (
     <Card>
-      <T size="lg" bold accessibilityRole="header">Day by day</T>
       <T size="sm" tone="soft">Questions your log does not answer come first, while there is time.</T>
-      {p.days.map((d, i) => (
+      {shown.map((d, i) => (
         <View key={d.date} style={[styles.day, { borderColor: i ? theme.line : theme.accent }]}>
-          <T bold>{name(d.date, i === p.days.length - 1)}</T>
+          <T bold>{name(d.date, i === shown.length - 1)}</T>
           {d.items.map((id) => {
             const t = p.themes.find((x) => x.id === id), c = p.checklist.find((x) => x.id === id);
             if (t) return <Tick key={id} on={t.ready} onChange={(on) => onReady(id, on)} label={t.question}><T size="sm" style={styles.words}>{p.gaps.includes(id) ? 'Find an answer: ' : 'Practise aloud: '}{t.kind === 'skill' ? t.title : t.question}</T></Tick>;
@@ -30,6 +34,7 @@ export function Days({ prep: p, onReady, onCheck }: { prep: Prepare; onReady: (t
           {!d.items.length && <Row><T size="sm" tone="soft">Nothing left. Rest.</T></Row>}
         </View>
       ))}
+      {!all && later > 0 && <Row><Button quiet icon="chevron-down" onPress={() => setAll(true)}>{`Show ${later} more ${later === 1 ? 'day' : 'days'}`}</Button></Row>}
     </Card>
   );
 }

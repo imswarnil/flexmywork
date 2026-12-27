@@ -1,11 +1,12 @@
 import { DarkTheme, DefaultTheme, ThemeProvider, usePathname } from 'expo-router';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppTabs from '@/components/app-tabs';
 import { CleanAddress } from '@/components/clean-address';
 import { LinkKeys } from '@/components/link-keys';
+import { FirstMark, FrameWait } from '@/components/skeleton';
 import { SignIn } from '@/components/sign-in';
 import { Authorize } from '@/components/door/authorize';
 import { ConsentStrip, GuestStrip } from '@/components/strips';
@@ -55,9 +56,10 @@ const never = () => () => {};
 function Gate() {
   const { status, guest } = useSession();
   const asking = usePathname() === '/authorize';   // a tool asks to connect: only a signed-in person can answer
-  const theme = useTheme();
+  const theme = useTheme(), { width } = useWindowDimensions();
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  if (!inBrowser) return <View style={{ flex: 1 }} />;
+  if (!inBrowser) return <FirstMark />;
+  if (status === 'loading') return <FrameWait wide={width >= 900} />;
   return (
     <StoreProvider key={guest ? 'guest' : 'account'}>
       <WorkProvider>

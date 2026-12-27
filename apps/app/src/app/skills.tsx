@@ -22,7 +22,7 @@ const VIEWS = ['Groups', 'Evidence', 'Cloud'] as const;
 function List({ data, onAdd }: { data: SkillData; onAdd: () => void }) {
   const [view, setView] = useKept('fmw-skills-view', VIEWS, 'Groups');
   const [q, setQ] = useState(''), [open, setOpen] = useState<string | null>(null);
-  if (data.loading) return <Notice loading>Loading your skills.</Notice>;
+  if (data.loading) return <Notice loading shape="cards">Loading your skills.</Notice>;
   if (data.failed) return <Notice error={data.failed} onRetry={data.reload} />;
   const words = q.trim().toLowerCase();
   const shown = data.skills.filter((s) => s.name.toLowerCase().includes(words) || (s.note ?? '').toLowerCase().includes(words)).sort(byStrength(data));

@@ -60,7 +60,7 @@ export default function Website() {
   // once it has begun it stays until the person is through, though they have an address by then
   if (!loading && first && guide === null) setGuide(true);
 
-  if (loading) return <Screen title="Website" lede={LEDE}><Notice loading>Loading your page.</Notice></Screen>;
+  if (loading) return <Screen title="Website" lede={LEDE}><Notice loading shape="page">Loading your page.</Notice></Screen>;
   if (live && desk.state === 'failed') return <Screen title="Website" lede={LEDE}><Notice error={desk.failed ?? undefined} onRetry={desk.retry} /></Screen>;
   if (guide) return <SiteStart desk={desk} parts={parts} onDone={() => { setGuide(false); setTab('Content'); }} />;
 

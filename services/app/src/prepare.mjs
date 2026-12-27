@@ -5,21 +5,15 @@
 import { createHash } from "node:crypto";
 import { LIMITS } from "./limits.mjs";
 import { Refused, prepFields } from "./check.mjs";
-import { ID, get, patch, bump, today } from "./store.mjs";
+import { ID, all, get, patch, bump, today } from "./store.mjs";
 import { wire as entryWire } from "./log.mjs";
+import { projectWire } from "./wires.mjs";
 import { asksOf, gather, jobWords } from "./plan.mjs";
 import { daysOf } from "./prepare-days.mjs";
+import { COMMON, mainWords } from "./prepare-words.mjs";
 
 const GONE = "That job is no longer here.";
 const hash = (text, n) => createHash("sha256").update(text).digest("hex").slice(0, n);
-
-// words that say nothing about what the work is
-const FILLER = new Set(("a an and the of for in at to with or on as by from into our your you we us is are be will have has had can able that this these those their it its not no " +
-  "experience experienced years year strong good great excellent ability abilities knowledge understanding skills skill proven track record working work works plus must should " +
-  "including such etc other others using use used well within across role team teams minimum least preferred required requirement requirements familiarity familiar proficiency " +
-  "proficient solid deep hands demonstrated highly related relevant new all any more than who what when which while").split(" "));
-const stem = (w) => { const s = w.replace(/(?:ing|ed|es|s)$/, ""); return s.length >= 4 ? s : w; };
-const mainWords = (text) => [...new Set((String(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*/gu) || []).map((w) => w.replace(/[.-]+$/, "")).filter((w) => w.length > 2 && !FILLER.has(w)).map(stem))];
 
 /** The lines of a job that say what the work is: its requirements, else the list items of its text. */
 function duties(job) {
@@ -33,7 +27,15 @@ function duties(job) {
   return out;
 }
 
-function make(job, prep, { entries, finder }) {
+/** Projects to tell as a story: the ones that say what was wrong and what changed, and that were built with something the job names. */
+function stories(job, projects, finder) {
+  const asked = new Set(asksOf(finder, jobWords(job), job.company).keys());
+  return projects.filter((p) => p.problem && (p.outcome || p.results?.length)).map((p) => ({ p, skills: (p.tech || []).filter((t) => asked.has(finder.keyOf(t))) })).filter((x) => x.skills.length)
+    .sort((a, b) => b.skills.length - a.skills.length || (a.p.id < b.p.id ? 1 : -1)).slice(0, LIMITS.prepareStories)
+    .map(({ p, skills }) => { const w = projectWire(p); return { id: w.id, name: w.name, problem: w.problem, highlights: w.highlights.slice(0, 3), outcome: w.outcome, results: w.results, skills }; });
+}
+
+export function make(job, prep, { entries, projects = [], finder }) {
   const notes = prep?.notes || {}, checks = prep?.checks || {}, ready = prep?.ready || {};
   const newest = (a, b) => b.score - a.score || (a.entry.id < b.entry.id ? 1 : -1);
   const top = (list) => list.sort(newest).slice(0, LIMITS.prepareEvidence).map(({ entry, score }) => ({ entry: entryWire(entry), score }));
@@ -64,10 +66,11 @@ function make(job, prep, { entries, finder }) {
   ].filter(Boolean);
   const checklist = list.map(([id, text]) => ({ id, text, done: checks[id] === true }));
   return { date: prep?.date || "", days: daysOf(prep?.date, themes, checklist, today()), job: { id: job.id, title: job.title, company: job.company || "", status: job.status || "saved", hasText: !!job.text }, themes, gaps,
-    checklist, note: typeof notes.general === "string" ? notes.general : "" };
+    checklist, stories: stories(job, projects, finder), note: typeof notes.general === "string" ? notes.general : "",
+    common: COMMON.map((c) => ({ ...c, note: notes[c.id] || "", ready: ready[c.id] === true })), ask: notes.ask || "", after: notes.after || "" };
 }
 
-const jobOf = async ({ db, sub }, jobId) => {
+export const jobOf = async ({ db, sub }, jobId) => {
   const job = typeof jobId === "string" && ID.test(jobId) ? await get(db, sub, `JOB#${jobId}`) : null;
   if (!job) throw new Refused(GONE, 400);
   return job;
@@ -79,6 +82,9 @@ export async function prepareRead(ctx, { jobId } = {}) {
   const [data, prep] = await Promise.all([gather(ctx), get(ctx.db, ctx.sub, `PREP#${job.id}`)]);
   return { prepare: make(job, prep, data) };
 }
+
+/** The days of the interviews that have one, so that the page can open on the next: { jobId: "2027-01-05" }. */
+export const prepDates = async ({ db, sub }) => ({ dates: Object.fromEntries((await all(db, sub, "PREP#")).filter((p) => p.date).map((p) => [p.sk.slice(5), p.date])) });
 
 /** Keeps the person's own answer for one theme, or a tick on the checklist. */
 export async function prepareNote(ctx, body) {

@@ -117,7 +117,7 @@ export function Conversation({ page }: { page: AskPage }) {
       onContentSizeChange={() => { if (!empty) follow(); }}>
       <View style={styles.column} role="log" aria-label="Conversation" aria-live="polite">
         {empty && <Start page={page} />}
-        {id !== '' && !open && !page.failed && <Notice loading>Opening the chat.</Notice>}
+        {id !== '' && !open && !page.failed && <Notice loading shape="chat">Opening the chat.</Notice>}
         {id !== '' && !open && page.failed && <Notice icon="message-circle" title="We could not open this chat." action={<Row><Button quiet icon="refresh-cw" onPress={page.retry}>Try again</Button><Button quiet icon="edit" onPress={() => page.go('')}>New chat</Button></Row>}>{page.failed}</Notice>}
         {open?.next && <Row style={styles.earlier}><Button quiet icon="chevron-up" disabled={older} onPress={async () => { stick.current = false; setOlder(true); await page.earlier(); setOlder(false); }}>{older ? 'Loading.' : 'Earlier questions'}</Button></Row>}
         {open?.messages.map((m, i, all) => <View key={m.id} {...(!asking && i === all.length - 1 ? newest : {})}><Turn message={m} entries={open.entries} /></View>)}

@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 
 import { slug } from '@/components/ui';
+import { resultLine } from '../../../../../services/app/src/results.mjs';
 import { publicName } from '@/data/live';
 import { bullet, designFor, isoDay, item, newId, section, toYm, type Doc, type Sec, type Source, type SrcEntry } from '@/data/resume-doc';
 import { PROFILE, PROJECT_INFO, RESUME, SITE, WORK, type Entry } from '@/data/sample';
@@ -26,7 +27,7 @@ export function useSource(): Source {
         name: profile.name, headline: profile.headline, place: profile.place ?? '', about: profile.about ?? '', links: profile.links ?? [],
         companies: work.companies.map((c) => ({ id: c.id, name: publicName(c), role: c.role, start: c.start, end: c.end, place: c.place, industry: c.industry, confidential: c.confidential, ...(!c.confidential && { website: c.website, icon: c.icon }) })),
         // The richer fields are read when the API has them. Pictures are left out: a resume prints none.
-        projects: work.projects.map((p) => ({ id: p.id, name: p.name, companyId: p.companyId || undefined, about: p.about, links: p.links, tech: p.tech, role: p.role, start: p.start, end: p.end, summary: p.summary, highlights: [...(p.highlights ?? []), ...(p.outcome?.trim() ? [p.outcome.trim()] : [])] })),
+        projects: work.projects.map((p) => ({ id: p.id, name: p.name, companyId: p.companyId || undefined, about: p.about, links: p.links, tech: p.tech, role: p.role, start: p.start, end: p.end, summary: p.summary, highlights: [...(p.highlights ?? []), ...(p.outcome?.trim() ? [p.outcome.trim()] : []), ...(p.results ?? []).map(resultLine)] })),
         education: profile.education ?? [], languages: profile.languages ?? [], certificates: profile.certificates ?? [],
         skills: work.skills.filter((s) => s.level || !s.wantToLearn).map((s) => s.name),
         skillRows: work.skills.filter((s) => s.level || !s.wantToLearn).map((s) => ({ id: s.id, name: s.name, level: s.level })),

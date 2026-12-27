@@ -28,7 +28,7 @@ export function ListingForm({ project, listing: l, onSave, onCancel }: { project
   return (
     <Card>
       <Label>{l ? 'Change the card' : 'List this project'}</Label>
-      <T size="sm" tone="soft">What you write here becomes public on flexmywork.com/projects once we have looked at it. Nothing else of the project does.</T>
+      <T size="sm" tone="soft">What you write here becomes public on flexmywork.com/leaderboard once we have looked at it. Nothing else of the project does.</T>
       <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={60} />
       <Field label="One line about it" value={f.line} onChangeText={(line) => set({ line })} maxLength={140} placeholder="What it does, and for whom" />
       <Field label="Link" value={f.link} onChangeText={(v) => set({ link: v })} maxLength={300} placeholder="https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" hint="Where people land when they press it. It has to open for anyone, without signing in." />
