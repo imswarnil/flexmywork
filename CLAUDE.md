@@ -123,7 +123,7 @@ self-host, paid hosted version.
   own rows, hashes only. Never send anyone to a return address that was not checked by `clientFor`, and never log a token.
 - What the app read is kept in memory (`apps/app/src/lib/reads.ts`): shown at once, read again behind when it is older than 90 seconds, forgotten when something that touches it is saved. A new write needs its line in
   `TOUCHES`, or it clears everything; an answer with addresses that run out belongs in `SHORT`, one that must be fresh in `NEVER`. While a page waits it shows its own shape: `<Notice loading shape="rows">` (`components/skeleton.tsx`).
-- The large drawing set for skills and projects is only used through `components/drawing.tsx`, which fetches it when a page shows one; never import it directly, or everyone waits for it at sign-in.
+- Drawings for skills and projects come from a small font of our own (`components/drawing.tsx`, `apps/app/assets/drawings/`), cut from a 1.3 MB one: after naming a new drawing run `node scripts/drawing-font.mjs`.
 - Number 1 on the leaderboard is shown by `Promoted.astro` (homepage, blog) and `PromotedCard` (Home and Projects in the app). Dodo's test products, webhook and settings: `scripts/setup-dodo.sh`.
 - Pages of the app and the console say `noindex` themselves, so their robots.txt lets a crawler read them. `app.flexmywork.com/llms.txt` (`apps/app/public/llms.txt`) says how an assistant connects: change it with the connector.
 - The app has guest mode ("Explore as a guest"): the made-up person, nothing sent or saved. App analytics
