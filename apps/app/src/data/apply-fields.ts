@@ -30,5 +30,9 @@ export function packetOf(job: { title: string; company: string; url: string }, a
   return { v: 1, url: job.url, title: job.title.slice(0, 200), company: job.company.slice(0, 200), fields: Object.fromEntries(TEXTS.filter((k) => a[k]).map((k) => [k, a[k]])), answers: a.answers.map(({ q, a: said }) => ({ q, a: said })), file };
 }
 export const canFill = (url: string) => /^https:\/\/[^/]+/i.test(url);
+/** The hiring systems whose forms fill in by themselves. On any other page the person presses the extension's button. The same list as
+ *  in apps/extension/packet.js, which a test checks. */
+const ALONE = /^https:\/\/((job-boards|boards)(\.eu)?\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|(jobs|careers)\.smartrecruiters\.com|apply\.workable\.com|(?!(www|api|app|docs|support)\.)[a-z0-9-]+\.recruitee\.com)\//i;
+export const fillsAlone = (url: string) => ALONE.test(url);
 /** A file's name as every form takes it, with its ending. */
 export const safeName = (name: string, end: string) => `${name.replace(/\.(docx|pdf)$/i, '').normalize('NFKD').replace(/[^\w ,.-]+/g, '').replace(/[ ,]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 100) || 'Resume'}.${end}`;

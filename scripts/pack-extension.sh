@@ -6,7 +6,7 @@
 # With addresses, the extension listens to those and to nothing else. Plain http is taken for this computer only.
 # Nothing is sent anywhere. Out: apps/extension/dist/ (not in git).
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"; FROM="$ROOT/apps/extension"; OUT="$FROM/dist"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; FROM="$ROOT/apps/extension"; OUT="${OUT:-$FROM/dist}"
 rm -rf "$OUT"; mkdir -p "$OUT/flexmywork-apply"
 cp -R "$FROM"/{manifest.json,packet.js,match.js,page.js,fill.js,bridge.js,background.js,popup.html,popup.css,popup.js,icons} "$OUT/flexmywork-apply/"
 python3 - "$OUT/flexmywork-apply/manifest.json" "$@" <<'PY'
@@ -17,10 +17,11 @@ for a in apps:
     if not re.fullmatch(r"https://[a-z0-9.-]+(:\d+)?|http://(localhost|127\.0\.0\.1)(:\d+)?", a): sys.exit(f"{a} is not an address like https://work.example.com")
 if apps:
     m["content_scripts"][0]["matches"] = [f"{a}/*" for a in apps]
+    m["host_permissions"] = [f"{a}/*" for a in apps] + [h for h in m["host_permissions"] if "app.flexmywork.com" not in h]
     m["name"] += " (own copy)"
 json.dump(m, open(path, "w"), indent=2)
 print("Listens to:", " ".join(m["content_scripts"][0]["matches"]))
 PY
 (cd "$OUT/flexmywork-apply" && zip -qr ../flexmywork-apply.zip . -x '.*')
-echo "Folder to load: apps/extension/dist/flexmywork-apply"
-echo "Zip for the store: apps/extension/dist/flexmywork-apply.zip"
+echo "Folder to load: ${OUT#"$ROOT"/}/flexmywork-apply"
+echo "Zip for the store: ${OUT#"$ROOT"/}/flexmywork-apply.zip"

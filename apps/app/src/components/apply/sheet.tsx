@@ -7,14 +7,14 @@ import { IconButton, Sheet } from '@/components/popover';
 import { Select } from '@/components/picker';
 import { Button, Card, Done, Label, Notice, Outside, Row, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { canFill, filledRows, missingFields, packetOf, suggested, useApplying, type Apply, type PacketFile } from '@/data/apply';
+import { canFill, filledRows, fillsAlone, missingFields, packetOf, suggested, useApplying, type Apply, type PacketFile } from '@/data/apply';
 import { useJobs } from '@/data/jobs';
 import type { Job } from '@/data/live';
 import { useStore } from '@/data/store';
 import { lineOf, useLoad } from '@/data/use-load';
 import { track } from '@/lib/analytics';
 import { config } from '@/lib/config';
-import { handOver, useExtension } from '@/lib/extension';
+import { handOver, useExtension, useReport } from '@/lib/extension';
 import { useLive, useSession } from '@/lib/session';
 
 import { ApplyDetails } from './details';
@@ -43,7 +43,7 @@ function CopyRows({ rows }: { rows: { label: string; value: string }[] }) {
 
 /** `next` is the saved job after this one, for going through them one by one. */
 export function ApplySheet({ job, next, onChange, onNext, onClose }: { job: Job; next?: Job; onChange: (job: Job) => void; onNext: (job: Job) => void; onClose: () => void }) {
-  const api = useApplying(), jobs = useJobs(), live = useLive(), { profile } = useStore(), email = useSession().user?.email ?? '', installed = useExtension();
+  const api = useApplying(), jobs = useJobs(), live = useLive(), { profile } = useStore(), email = useSession().user?.email ?? '', ext = useExtension(), installed = ext === 'yes', report = useReport();
   const { data, setData, error, reload } = useLoad(async () => { const [apply, resumes, pdfs] = await Promise.all([api.read(), api.resumes(), api.pdfs().catch(() => [])]); return { apply, resumes, pdfs }; });
   const [step, setStep] = useState<'ready' | 'edit' | 'away' | 'sent'>('ready');
   const [picked, setPicked] = useState<string | null>(null);   // a resume's id, or "pdf:" and a file's
@@ -95,12 +95,14 @@ export function ApplySheet({ job, next, onChange, onNext, onClose }: { job: Job;
             {missing.length > 0 && <T size="sm" tone="soft">Not filled in: {missing.join(', ')}.</T>}
             {!job.url && <Warn>This job has no link. Your details will be here to copy.</Warn>}
             <Row><Button icon="send" onPress={start} disabled={busy}>{busy ? 'Opening.' : 'Apply'}</Button></Row>
-            <T size="sm" tone="soft">{fills ? 'We open the form and fill it in. You read it and send it yourself.' : job.url ? 'We open the posting, and everything is here to copy. You send it yourself.' : 'You send it yourself, where you found the job.'}</T>
-            {web && !installed && live && <Row><Outside href={config.extension}>Have forms filled in for you</Outside></Row>}
+            <T size="sm" tone="soft">{fills ? (fillsAlone(job.url) ? 'We open the form and fill it in. You read it and send it yourself.' : 'We open the page. Go to its form, press the Flexmywork button at the top right of your browser, then Fill in this page. You send it yourself.') : job.url ? 'We open the posting, and everything is here to copy. You send it yourself.' : 'You send it yourself, where you found the job.'}</T>
+            {ext === 'old' && live && <Warn>Your browser extension is an old version and misses many forms. Open chrome://extensions, press the round arrow on Flexmywork Apply, then reload this page.</Warn>}
+            {web && ext === 'no' && live && <Row><Outside href={config.extension}>Have forms filled in for you</Outside></Row>}
           </>
           : step === 'away' ? <>
-            <Card><T bold>Did you send it?</T><T size="sm" tone="soft">{filled ? 'The form is open in a new tab. Check every line, then send it there.' : 'Fill in the form with what is below, then send it there.'}</T>
+            <Card><T bold>Did you send it?</T><T size="sm" tone="soft">{!filled ? 'Fill in the form with what is below, then send it there.' : report?.state === 'filled' ? `${report.filled} ${report.filled === 1 ? 'field is' : 'fields are'} filled in${report.left ? `, ${report.left} left for you` : ''}. Check every line, then send it there.` : 'The form is open in a new tab. Check every line, then send it there.'}</T>
               <Row><Button icon="check" onPress={() => sent(true)} disabled={busy}>Yes, I sent it</Button><Button quiet onPress={() => sent(false)} disabled={busy}>Not yet</Button></Row></Card>
+            {filled && (report ? report.state === 'press' : !fillsAlone(job.url)) && <Warn>This company has a page of its own, so it waits for you. Go to its form, press the Flexmywork button at the top right of your browser (it may be behind the puzzle piece), then Fill in this page.</Warn>}
             <Row>{job.url !== '' && <Outside href={job.url}>Open the posting</Outside>}{web && using !== '' && <Button quiet icon="download" onPress={download} disabled={busy}>{pdf ? 'Resume as PDF' : 'Resume as Word'}</Button>}</Row>
             {web && using !== '' && !pdf && <T size="sm" tone="soft">If they only take a PDF, open the resume, print it and choose Save as PDF.</T>}
             <Label>To copy</Label>

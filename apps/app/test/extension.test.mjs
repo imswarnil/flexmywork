@@ -6,6 +6,7 @@ import '../../extension/packet.js';
 import '../../extension/match.js';
 import { SENSITIVE } from '../../../services/app/src/check.mjs';
 import { boardOf } from '../../../services/app/src/boards.mjs';
+import { fillsAlone } from '../src/data/apply-fields.ts';
 
 const { checkPacket, samePlace, formOf, known, matchField, valueOf, pickOf } = globalThis.FMW;
 const UUID = '01234567-89ab-cdef-0123-456789abcdef';
@@ -37,14 +38,23 @@ test('the page of the form, and the systems of the manifest are the ones the app
   assert.equal(formOf('https://apply.workable.com/example/j/ABC123/'), 'https://apply.workable.com/example/j/ABC123/apply/');
   assert.equal(formOf('https://example.recruitee.com/o/engineer'), 'https://example.recruitee.com/o/engineer/c/new');
   assert.equal(formOf('https://careers.example.com/1'), 'https://careers.example.com/1');
-  for (const m of manifest.host_permissions) { const at = m.replace('*.', 'example.').replace('/*', '/example'); assert.ok(known(at), at); assert.ok(boardOf(at), at); }
+  // many companies have Greenhouse send a posting on to their own site: the form alone is asked for
+  for (const at of ['job-boards', 'boards']) assert.equal(formOf(`https://${at}.greenhouse.io/example/jobs/12?gh_src=x`), 'https://job-boards.greenhouse.io/embed/job_app?for=example&token=12');
+  assert.equal(formOf('https://boards.eu.greenhouse.io/example/jobs/12'), 'https://job-boards.eu.greenhouse.io/embed/job_app?for=example&token=12');
+  assert.equal(formOf('https://jobs.smartrecruiters.com/Example/123-engineer'), 'https://jobs.smartrecruiters.com/Example/123-engineer?oga=true');
+  for (const u of ['https://job-boards.greenhouse.io/example/jobs/1', 'https://boards.greenhouse.io/example/jobs/1', good.url, 'https://jobs.smartrecruiters.com/Example/1']) assert.ok(samePlace(u, formOf(u)), u);
+  assert.ok(!samePlace('https://boards.greenhouse.io/example/jobs/1', 'https://job-boards.greenhouse.io/embed/job_app?for=other&token=1'));
+  assert.ok(!samePlace('https://boards.greenhouse.io/example/jobs/1', 'https://job-boards.greenhouse.io/embed/job_app?token=1'));
+  for (const m of manifest.host_permissions.slice(1)) { const at = m.replace('*.', 'example.').replace('/*', '/example'); assert.ok(known(at), at); assert.ok(fillsAlone(at), at); assert.ok(boardOf(at), at); }
+  for (const u of ['https://careers.example.com/x', 'https://app.recruitee.com/x', 'https://jobs.lever.co.evil.example/a']) assert.equal(fillsAlone(u), known(u), u);
   assert.ok(!known('https://careers.example.com/x')); assert.ok(!known('https://app.recruitee.com/x'));
 });
 
 test('the extension asks for little: no page of its own choosing, no code from elsewhere, one app', () => {
   assert.deepEqual(manifest.permissions, ['storage', 'scripting', 'activeTab', 'alarms']);
   assert.deepEqual(manifest.content_scripts.map((c) => c.matches), [['https://app.flexmywork.com/*']]);
-  assert.ok(manifest.host_permissions.every((h) => /^https:\/\/(\*\.recruitee\.com|[a-z.-]+)\/\*$/.test(h)));
+  assert.equal(manifest.host_permissions[0], 'https://app.flexmywork.com/*');   // where it already listens: so that open tabs hear of it at once
+  assert.ok(manifest.host_permissions.slice(1).every((h) => /^https:\/\/(\*\.recruitee\.com|[a-z.-]+)\/\*$/.test(h)));
   assert.equal(manifest.externally_connectable, undefined);
   const code = ['background', 'bridge', 'fill', 'match', 'packet', 'page', 'popup'].map((f) => readFileSync(new URL(`../../extension/${f}.js`, import.meta.url), 'utf8')).join('\n');
   for (const never of [/\.submit\(/, /requestSubmit/, /\.click\(/, /\beval\(/, /new Function/, /innerHTML/, /\bfetch\(/, /XMLHttpRequest/, /storage\.(local|sync)/]) assert.doesNotMatch(code, never);
@@ -68,6 +78,8 @@ test('what is not sure, private or a consent is left alone', () => {
   for (const l of ['Do you need relocation assistance?', 'Will you require sponsorship?']) assert.equal(why(l, 'select'), 'unknown', l);
   assert.equal(why('Are you authorized to work in India?', 'select'), 'unknown');
   assert.equal(why('Are you open to relocation?', 'radio'), 'unknown');
+  assert.equal(why('If located in the US, in what city and state do you reside?'), 'unknown');
+  assert.equal(why('Autofill from resume. Upload your resume here', 'file'), 'off');
 });
 
 test('an answer they saved is used for the same question, and for no other', () => {
