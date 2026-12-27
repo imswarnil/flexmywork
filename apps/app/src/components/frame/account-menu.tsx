@@ -2,10 +2,12 @@
 import { useRouter, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { SHOWN } from '@/constants/tabs';
 import { Spacing } from '@/constants/theme';
 import { useInbox } from '@/data/inbox';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
+import { config } from '@/lib/config';
 import { useLive, useSession } from '@/lib/session';
 
 import { Avatar } from '../avatar';
@@ -13,13 +15,14 @@ import { Icon, type IconName } from '../icon';
 import { Drop, MenuItem } from '../popover';
 import { Divider, T } from '../ui';
 
-const LINKS: { label: string; note?: string; icon: IconName; href: Href }[] = [
+const ALL: { label: string; note?: string; icon: IconName; href: Href }[] = [
   { label: 'Profile and account', icon: 'user', href: { pathname: '/you', params: { view: 'account' } } },
   { label: 'Plan and billing', icon: 'credit-card', href: '/plan-billing' },
   { label: 'Import a resume', icon: 'upload', href: '/import' },
   { label: 'Connect Claude', icon: 'link', href: '/connect' },
   { label: 'Connections and API', icon: 'share-2', href: '/integrations' },
 ];
+const LINKS = ALL.filter((l) => typeof l.href !== 'string' || SHOWN.some((p) => p.href === l.href));
 
 export function AccountMenu({ small, onGo }: { small?: boolean; onGo?: () => void }) {
   const theme = useTheme();
@@ -34,7 +37,7 @@ export function AccountMenu({ small, onGo }: { small?: boolean; onGo?: () => voi
     <Drop bare hint={`${name}. Account menu`} width={248} style={[styles.who, small && styles.whoSmall]}
       label={(open) => <>
         <Avatar size={30} />
-        {!small && <View style={styles.text}><T size="sm" numberOfLines={1} style={styles.name}>{name}</T><T size="xs" tone="soft" numberOfLines={1}>{guest ? 'Guest' : 'Account and plan'}</T></View>}
+        {!small && <View style={styles.text}><T size="sm" numberOfLines={1} style={styles.name}>{name}</T><T size="xs" tone="soft" numberOfLines={1}>{guest ? 'Guest' : config.self ? 'Profile and account' : 'Account and plan'}</T></View>}
         {!small && <Icon name={open ? 'chevron-down' : 'chevron-up'} size={15} color={theme.faint} />}
       </>}
       menu={(close) => {
@@ -43,7 +46,7 @@ export function AccountMenu({ small, onGo }: { small?: boolean; onGo?: () => voi
           <View style={styles.head}><T size="sm" bold numberOfLines={1}>{name}</T>{!!under && <T size="xs" tone="soft" numberOfLines={1}>{under}</T>}</View>
           <Divider />
           {LINKS.map((l) => <MenuItem key={l.label} icon={l.icon} onPress={go(() => router.navigate(l.href))}>{l.label}</MenuItem>)}
-          <MenuItem icon="help-circle" onPress={go(() => setHelpOpen(true))}>Help and support</MenuItem>
+          {!config.self && <MenuItem icon="help-circle" onPress={go(() => setHelpOpen(true))}>Help and support</MenuItem>}
           <Divider />
           {guest ? <MenuItem icon="log-in" onPress={go(leaveGuest)}>Sign in</MenuItem> : live && <MenuItem icon="log-out" onPress={go(signOut)}>Sign out</MenuItem>}
         </>;

@@ -8,13 +8,15 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import assert from "node:assert/strict";
-import { ADA, DAY, EDGE, jwks, makeDodo, makeTables, payment, settings, signed, subscription, token } from "./fake.mjs";
+import { ADA, BOOSTED, DAY, EDGE, boostPayment, jwks, makeDodo, makeTables, payment, settings, signed, subscription, token } from "./fake.mjs";
 import { makeHandler as billingHandler } from "../src/handler.mjs";
 import { makeHandler as appHandler } from "../../app/src/handler.mjs";
 import { forgetPlans } from "../../app/src/plan-gate.mjs";
 import { fakeFiles, fakePublic, fakeTable, plans } from "../../app/test/fake.mjs";
+import { projects } from "../../app/test/projects-table.mjs";
+import { forgetBoard } from "../../app/src/projectboard.mjs";
 
-settings(); process.env.PLAN_LIMITS = "on";
+settings(); Object.assign(process.env, { PLAN_LIMITS: "on", PROJECTS_KEY: "made-up-for-tests", PROJECTS_SHOW_TEST: "yes" });   // test payments show on this board: it is nobody else's
 const log = console.log; console.log = (...a) => { if (!String(a[0]).startsWith('{"_aws"')) log(...a); };   // the app API's counts are not part of the story
 const [mode, folder, port = "0"] = process.argv.slice(2), serve = mode === "serve";
 const tables = makeTables(plans);
@@ -37,8 +39,14 @@ async function pages(req, res, url, state) {
   if (kind !== "session") return false;
   if (id.startsWith("cks_")) {
     const s = state.sessions.get(id), back = new URL(s.body.return_url);
-    if (!act) { html(res, "Pay for Flexmywork Pro", [["Pay with a card that works", `/session/${id}/pay`], ["Pay with a card that is declined", `/session/${id}/declined`], ["Pay, and tell the shop later", `/session/${id}/slow`], ["Go back", s.body.cancel_url.replace("https://app.flexmywork.com", site)]]); return true; }
+    if (!act) { html(res, s.body.product_cart[0].amount ? `Boost a project: US$${(s.body.product_cart[0].amount / 100).toFixed(2)}` : "Pay for Flexmywork Pro", [["Pay with a card that works", `/session/${id}/pay`], ["Pay with a card that is declined", `/session/${id}/declined`], ["Pay, and tell the shop later", `/session/${id}/slow`], ["Go back", s.body.cancel_url.replace("https://app.flexmywork.com", site)]]); return true; }
     const ok = act !== "declined"; n += 1;
+    if (s.body.product_cart[0].product_id === BOOSTED) {   // a boost: one payment, no subscription
+      const pay = boostPayment(s, { status: ok ? "succeeded" : "failed" });
+      if (act !== "slow") { state.payments.set(pay.payment_id, pay); Object.assign(s, { payment_id: pay.payment_id, payment_status: pay.status }); await send(ok ? "payment.succeeded" : "payment.failed", pay); }
+      for (const [k, v] of [["payment_id", pay.payment_id], ["status", pay.status], ["email", "ada@example.com"]]) back.searchParams.set(k, v);
+      return go(String(back));
+    }
     const product = s.body.product_cart[0].product_id, yearly = /yearly/.test(product), sub = subscription({ subscription_id: `sub_${n}`, product_id: product, status: ok ? "active" : "failed", metadata: s.body.metadata, next_billing_date: new Date(Date.now() + (yearly ? 365 : 30) * DAY).toISOString() });
     const pay = payment({ payment_id: `pay_${n}`, subscription_id: sub.subscription_id, status: ok ? "succeeded" : "failed", metadata: s.body.metadata });
     if (act !== "slow") { state.subscriptions.set(sub.subscription_id, sub); state.payments.set(pay.payment_id, pay); Object.assign(s, { payment_id: pay.payment_id, payment_status: pay.status });
@@ -57,6 +65,9 @@ const dodo = await makeDodo({ pay: pages });
 dodo.state.pages = dodo.base;
 const billing = billingHandler({ dodo: dodo.client(), db: tables.db, jwks, pages: new RegExp(`^${dodo.base}/`) });
 const app = appHandler({ jwks, embed: async () => null, tableFor: async (sub, email) => fakeTable(sub, email), publicTable: fakePublic, signalsTable: fakePublic, filesFor: fakeFiles });
+/** What the console does when we approve a card. */
+function approve(id) { const c = projects.get(`CHECK|${id}`); projects.set(`LIVE|${id}`, { pk: "LIVE", sk: id, id, owner: c.owner, ...c.next, liveAt: new Date().toISOString() }); Object.assign(c, { state: "live", shown: true }); delete c.next; forgetBoard(); }
+if (serve) setInterval(() => { for (const [k, c] of projects) if (k.startsWith("CHECK|") && c.next && Date.now() - Date.parse(c.sentAt) > 5000) approve(c.id); }, 1000).unref();   // nobody sits at the console here: a card is approved after a few seconds
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf", ".woff2": "font/woff2", ".ico": "image/x-icon" };
 
 const server = createServer(async (req, res) => {
@@ -107,6 +118,24 @@ else {
     await send("subscription.expired", { ...sub, status: "expired" }); forgetPlans();
     step("the paid time is over: the free plan again", (await call("GET", "billing")).plan === "free");
     step("both resumes are still there, and a third is refused", (await call("GET", "resumes")).resumes.length === 2 && (await resume("Three")).code === "plan");
+    // ---- A project put forward, looked at, boosted, and paid back ----
+    const project = (await call("POST", "project", { name: "Tidy Shelf" })).project.id, look = async () => { forgetBoard(); return (await fetch(`${site}/api/public-projects`)).json(); };
+    const card = (await call("POST", "listing", { project, name: "Tidy Shelf", line: "Keeps a small library in order.", link: "https://tidyshelf.example.com", icon: "book-open", tech: ["React"] })).listing.id;
+    step("a project put forward waits for us, and is not on the board", (await look()).items.length === 0);
+    const pay2 = { card, amount: 25, currency: "USD", agreed: true };
+    step(`it cannot be boosted before that: "${(await call("POST", "billing/boost", pay2)).error}"`, (await call("POST", "billing/boost", pay2)).status === 422);
+    approve(card);
+    step("we said yes: it is on the board, with no place", (await look()).items[0].place === 0);
+    page = (await call("POST", "billing/boost", pay2)).url;
+    back = await press(`${new URL(page).pathname}/pay`);
+    step("paid: the return address only says to look again", back.startsWith(`${site}/boost?back=checkout`));
+    const boosted = await call("POST", "billing/boost-check", {});
+    step("US$25 counts, and the tax on top of it does not", boosted.boost.state === "paid" && boosted.boost.counted === 2500);
+    const top = (await look()).items[0];
+    step("first on the board, and the promoted project in the app", top.place === 1 && top.cents === 2500 && (await call("GET", "promoted")).item.id === card);
+    const paid = [...dodo.state.payments.values()].findLast((p) => p.metadata.boost);
+    await send("refund.succeeded", { refund_id: "ref_1", payment_id: paid.payment_id, is_partial: false, amount: paid.total_amount, currency: "USD" });
+    step("paid back: no place any more, and the plan was never touched", (await look()).items[0].cents === 0 && (await call("GET", "billing")).plan === "free");
     step("nothing in the billing table names a card", !/card|4242/.test(JSON.stringify([...plans.values()])));
     step("what we kept is about this person only", [...plans.keys()].every((k) => k.startsWith(`USER#${ADA}|`) || k.startsWith("EVENT#")));
     console.log("The whole way works.");

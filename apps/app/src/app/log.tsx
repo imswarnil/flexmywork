@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { IconName } from '@/components/icon';
+import { OneEntry } from '@/components/ask/one-entry';
 import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
 import { FromResume } from '@/components/log-resume';
 import { Calendar, Timeline } from '@/components/log-views';
@@ -61,6 +62,7 @@ export default function Log() {
             ))}
           </Card>
         </>}>
+        <OneEntry />
         {view !== 'Calendar' && <Composer focusOn={compose} />}
         <Row>
           <Pill selected={!kind} onPress={() => setKind(null)}>Everything</Pill>

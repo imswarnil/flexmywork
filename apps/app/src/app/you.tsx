@@ -121,11 +121,11 @@ function ProfileCard() {
       <AvatarRow />
       <Divider />
       <View style={formStyles.grid}>
-        <Field id="field-name" label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={80} box={formStyles.half} hint="Heads every resume and your website." />
-        <Field id="field-place" label="Where you are" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} placeholder="A city, or remote" box={formStyles.half} hint="Shown under your name on a resume and your website." />
+        <Field id="field-name" label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={80} box={formStyles.half} hint={config.self ? 'Heads every resume.' : 'Heads every resume and your website.'} />
+        <Field id="field-place" label="Where you are" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} placeholder="A city, or remote" box={formStyles.half} hint={config.self ? 'Shown under your name on a resume.' : 'Shown under your name on a resume and your website.'} />
         <Field id="field-headline" label="Headline" value={f.headline} onChangeText={(headline) => set({ headline })} maxLength={160} placeholder="One line on what you do" box={formStyles.whole} hint="The line under your name: what you do, in your own words." />
         <Field id="field-targetRole" label="The role you want next" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer, platform" box={formStyles.whole} hint="Your plan aims at it, and it is never shown to anyone else." />
-        <Field id="field-about" label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} hint="The summary on a resume starts from this, and it is the About on your website." />
+        <Field id="field-about" label="About you" value={f.about} onChangeText={(about) => set({ about })} maxLength={1000} tall placeholder="A few plain sentences" box={formStyles.whole} hint={config.self ? 'The summary on a resume starts from this.' : 'The summary on a resume starts from this, and it is the About on your website.'} />
         <Field id="field-links" label="Links, one per line (up to 8)" value={f.links} onChangeText={(links) => set({ links })} tall autoCapitalize="none" placeholder="https://" box={formStyles.whole} hint="A site, a profile or a project. Put on a resume and your website, where you choose to show them." />
       </View>
       <View style={styles.edu}>
@@ -163,7 +163,7 @@ function SessionCard() {
       {!guest && !noAccount && <Row style={styles.between}><T size="sm" tone="soft">Email</T><T size="sm" numberOfLines={1} style={styles.shrink}>{user?.email}</T></Row>}
       <Row style={styles.between}><T size="sm" tone="soft">Mode</T><Pill dot={live ? Brand.teal : Brand.sun}>{guest ? 'Guest' : live ? 'Signed in' : noAccount ? 'Sample' : 'Preview'}</Pill></Row>
       <T size="xs" tone="soft">{guest ? 'You are looking around as a guest. This is a made-up person, and nothing you write is saved.' : live ? 'What you write is saved to your account, in your own locked space.' : noAccount ? 'Sample data. Nothing is saved, and there is no account to sign out of.' : 'You are signed in, on sample data. Nothing is saved yet.'}</T>
-      <Row style={styles.between}><T size="sm" tone="soft">Plan</T><Button quiet icon="credit-card" onPress={() => router.navigate('/plan-billing')}>Plan and billing</Button></Row>
+      {!config.self && <Row style={styles.between}><T size="sm" tone="soft">Plan</T><Button quiet icon="credit-card" onPress={() => router.navigate('/plan-billing')}>Plan and billing</Button></Row>}
       {guest ? <Row><Button onPress={leaveGuest}>Sign in</Button></Row>
         : !noAccount && <Row style={styles.between}><T size="xs" tone="soft" style={styles.flex}>Signing out removes your sign-in from this browser tab.</T><Button quiet onPress={signOut}>Sign out</Button></Row>}
     </Card>
@@ -202,7 +202,7 @@ function DataCard() {
   return (
     <Card>
       <Label>Your data</Label>
-      <T size="sm" tone="soft">Kept in your own locked space, encrypted. Take it with you or remove it at any time.</T>
+      <T size="sm" tone="soft">{config.self ? 'Kept on this server, in a space of your own. Take it with you or remove it at any time.' : 'Kept in your own locked space, encrypted. Take it with you or remove it at any time.'}</T>
       {!live && <Warn>{guest ? 'Guest mode: there is no account here, so there is nothing to export or delete. Sign in to use these.' : 'Sample data: there is nothing of yours here to export or delete.'}</Warn>}
       <View style={styles.action}>
         <View style={styles.grow}><T bold>Export my data</T><T size="xs" tone="soft">One file with your profile, every entry, companies, projects, skills, goals, saved jobs, resumes and the list of your files.{live && !web ? ' Works in the browser for now.' : ''}</T></View>
@@ -222,7 +222,7 @@ function DataCard() {
             <Button danger disabled={typed.trim().toLowerCase() !== CONFIRM || state === 'deleting'} onPress={remove}>{state === 'deleting' ? 'Deleting.' : 'Delete everything'}</Button>
             <Button quiet disabled={state === 'deleting'} onPress={() => setState('idle')}>Keep my account</Button>
           </Row>
-          <T size="xs" tone="soft">Your saved data is removed straight away and you are signed out. The sign-in itself is removed by us afterwards; until then signing in again would open an empty account.</T>
+          <T size="xs" tone="soft">Your saved data is removed straight away and you are signed out. {config.self ? 'Whoever runs this server can remove the sign-in too' : 'The sign-in itself is removed by us afterwards'}; until then signing in again would open an empty account.</T>
         </View>
       )}
       {problem && <Warn>{problem}</Warn>}
@@ -267,9 +267,9 @@ function LiveYou() {
             <Row style={styles.between}><T size="sm">Companies</T><T size="sm" bold>{companies.length}</T></Row>
             <Row style={styles.between}><T size="sm">Projects</T><T size="sm" bold>{projects.length}</T></Row>
             <Row style={styles.between}><T size="sm">Skills</T><T size="sm" bold>{skills.length}</T></Row>
-            <Row><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Import a resume</Button><Button quiet icon="link-2" onPress={() => router.navigate('/connect')}>Connect Claude</Button></Row>
+            <Row><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Import a resume</Button>{!config.self && <Button quiet icon="link-2" onPress={() => router.navigate('/connect')}>Connect Claude</Button>}</Row>
           </Card>
-          <PrivacyCard />
+          {!config.self && <PrivacyCard />}
         </>}>
         {!failed && <CompletionCard />}
         {failed ? <Notice error={error} onRetry={reload} /> : <ProfileCard />}
@@ -339,19 +339,19 @@ function SampleYou() {
         <Split
           side={<>
             <SessionCard />
-            <PrivacyCard />
+            {!config.self && <PrivacyCard />}
           </>}>
           <CompletionCard />
           <ProfileCard />
           <DataCard />
           <Card><Label>Emails you get</Label><Check done>Product updates: what changed and what is next</Check><Check done>Launch and early access</Check><Check done={false}>Tips and stories on keeping a work log</Check></Card>
-          <Card>
+          {!config.self && <Card>
             <Label>Connect</Label>
             <Row style={styles.between}><View style={styles.flex}><T size="sm" bold>Claude</T><T size="xs" tone="soft">log your work and ask your log from a chat</T></View><Button quiet onPress={() => router.navigate('/connect')}>How it works</Button></Row>
             {[['Command line', 'add an entry from your terminal'], ['GitHub', 'turn merged pull requests into entries'], ['Calendar', 'suggest entries from meetings you led']].map(([name, what]) => (
               <Row key={name} style={styles.between}><View style={styles.flex}><T size="sm" bold>{name}</T><T size="xs" tone="soft">{what}</T></View><Pill>Planned</Pill></Row>
             ))}
-          </Card>
+          </Card>}
           <Card><Label>Vote on what gets built</Label>{IDEAS.map(([idea, votes, mine]) => <Row key={idea} style={styles.between}><T size="sm" style={styles.flex}>{idea}</T><Pill dot={mine ? Brand.orange : undefined} selected={mine} icon="arrow-up">{votes}</Pill></Row>)}</Card>
         </Split>
       )}

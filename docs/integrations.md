@@ -41,7 +41,7 @@ Base address: `https://app.flexmywork.com/api/v1`. JSON in, JSON out. The full d
 | `DELETE /entries/{id}` | Take back one a tool added in the last 24 hours |
 | `GET /projects`, `/projects/{id}` | Companies and projects |
 | `GET /skills`, `GET /goals` | Skills, skills to learn, goals with steps |
-| `GET /jobs`, `/jobs/{id}` | Saved jobs and dream roles |
+| `GET /jobs`, `/jobs/{id}` | Saved jobs and followed companies |
 | `GET /resumes`, `/resumes/{id}` | Resumes, as text |
 
 ```

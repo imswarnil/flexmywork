@@ -25,7 +25,7 @@ table() { # name, then the arguments that say its shape
   aws dynamodb wait table-exists --table-name "$T"
   aws dynamodb update-time-to-live --table-name "$T" --time-to-live-specification Enabled=true,AttributeName=expiresAt >/dev/null
 }
-for N in app support sitechat signals billing; do
+for N in app support sitechat signals billing projects; do
   table "$N" --attribute-definitions AttributeName=pk,AttributeType=S AttributeName=sk,AttributeType=S --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE
 done
 table contact --attribute-definitions AttributeName=id,AttributeType=S --key-schema AttributeName=id,KeyType=HASH
@@ -89,12 +89,12 @@ aws iam attach-role-policy --role-name "$S-subscribe-role" --policy-arn arn:aws:
 echo "==> Functions"
 "$ROOT/scripts/deploy-staging-api.sh" pack "$TMP"
 umask 077
-CLIENT="$CLIENT" S="$S" ACCOUNT="$ACCOUNT" APP_URL="$APP_URL" SITE="$URL" SALT="$(openssl rand -hex 24)" KEY="$(openssl rand -hex 32)" python3 - "$TMP" <<'PY'
+CLIENT="$CLIENT" S="$S" ACCOUNT="$ACCOUNT" APP_URL="$APP_URL" SITE="$URL" SALT="$(openssl rand -hex 24)" KEY="$(openssl rand -hex 32)" BOARD="$(openssl rand -hex 32)" python3 - "$TMP" <<'PY'
 import json, os, sys
 e = os.environ; s = e["S"]
 shared = {"PEOPLE_TABLE": f"{s}-newsletter", "SIGNALS_TABLE": f"{s}-signals"}
-json.dump({"Variables": {**shared, "TABLE_NAME": f"{s}-app", "SUPPORT_TABLE": f"{s}-support", "SITECHAT_TABLE": f"{s}-sitechat", "BILLING_TABLE": f"{s}-billing",
-    "DATA_ROLE_ARN": f"arn:aws:iam::{e['ACCOUNT']}:role/{s}-app-data-role", "APP_CLIENT": e["CLIENT"], "APP_ORIGIN": e["APP_URL"], "SITECHAT_KEY": e["KEY"], "PLAN_LIMITS": "on"}}, open(f"{sys.argv[1]}/app.env", "w"))
+json.dump({"Variables": {**shared, "TABLE_NAME": f"{s}-app", "SUPPORT_TABLE": f"{s}-support", "SITECHAT_TABLE": f"{s}-sitechat", "BILLING_TABLE": f"{s}-billing", "PROJECTS_TABLE": f"{s}-projects",
+    "DATA_ROLE_ARN": f"arn:aws:iam::{e['ACCOUNT']}:role/{s}-app-data-role", "APP_CLIENT": e["CLIENT"], "APP_ORIGIN": e["APP_URL"], "SITECHAT_KEY": e["KEY"], "PROJECTS_KEY": e["BOARD"], "PROJECTS_SHOW_TEST": "yes", "PLAN_LIMITS": "on"}}, open(f"{sys.argv[1]}/app.env", "w"))
 json.dump({"Variables": {**shared, "TABLE_NAME": f"{s}-newsletter", "CONTACT_TABLE": f"{s}-contact", "SITE_URL": e["SITE"], "SEND_WELCOME": "false", "VOTE_SALT": e["SALT"]}}, open(f"{sys.argv[1]}/subscribe.env", "w"))
 PY
 make_fn() { # name, zip, role, handler, memory, seconds

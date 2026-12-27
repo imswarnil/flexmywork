@@ -1,0 +1,13 @@
+/* The gallery of sections (add-panel.tsx) and the picture of one section (section-picture.tsx). The paper is white
+   in the dark scheme too: it is a picture of the page. */
+.sp { position: relative; display: block; width: 100%; overflow: hidden; } .sp-in { display: block; width: var(--ed-w); zoom: var(--sp-zoom); }
+.ad { display: flex; flex-direction: column; gap: 12px; padding: 4px 18px 32px; } .ad-group > h3 { margin: 10px 0 8px; font-size: 14.5px; font-weight: 700; }
+.ad-group > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.ad-group > div > button { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; user-select: none; } .ad-group > div > button > b { font-size: 14.5px; font-weight: 500; line-height: 1.3; }
+.ad-paper { display: block; overflow: hidden; background: #fff; color: #14161a; } .ad-group .ad-paper { height: 104px; padding: 10px; border-radius: 8px; box-shadow: 0 0 0 1px var(--ed-edge); transition: box-shadow 0.15s; }
+.ad-group > div > button:is(:hover, :focus-visible) .ad-paper { box-shadow: 0 0 0 2px var(--ed-orange); }
+.ad-large { position: fixed; z-index: 60; display: flex; flex-direction: column; width: min(420px, calc(100vw - 460px)); min-width: 260px; padding: 12px; border: 1px solid var(--ed-line); border-radius: 14px; background: var(--ed-raised); box-shadow: var(--ed-float); pointer-events: none; animation: ad-in 0.14s ease-out; } .ad-large .ad-paper { max-height: 250px; padding: 16px; border-radius: 8px; box-shadow: 0 0 0 1px var(--ed-line); }
+.ad-large b { margin-top: 11px; font-size: 16px; } .ad-large > span:not(.ad-paper) { color: var(--ed-soft); font-size: 14.5px; } .ad-large small { margin-top: 5px; color: var(--ed-soft); font-size: 13px; }
+body.is-sorting .ad-large { display: none; }
+@keyframes ad-in { from { opacity: 0; transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) { .ad-large { animation: none; } }

@@ -4,7 +4,7 @@
 // details. Nothing here is saved; what you add or change is kept only until the page is reloaded.
 export type Kind = 'shipped' | 'learned' | 'helped';
 /** `gif` is the address of a small moving picture chosen for the entry; `skills` are the person's own skills it shows; `projectId` names one of their saved projects. */
-export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string; project?: string; sensitive?: boolean; skills?: string[]; gif?: string; projectId?: string; /** An entry read from a resume: its company, and the months it lies between in place of a day (data/span.ts). */ companyId?: string; span?: { from: string; to: string } };
+export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string; /** Every link, when there is more than one. `link` is the first. */ links?: string[]; project?: string; sensitive?: boolean; skills?: string[]; gif?: string; projectId?: string; /** An entry read from a resume: its company, and the months it lies between in place of a day (data/span.ts). */ companyId?: string; span?: { from: string; to: string } };
 
 export const PERSON = { name: 'Asha R.', role: 'Senior Software Engineer', company: 'Quillmate Logistics', goal: 'Staff engineer, platform', initials: 'AR' };
 export const SUMMARY = 'Senior software engineer with 8+ years building backend services and the web apps on top of them, in logistics, health and billing. Strong in TypeScript, Node.js, PostgreSQL and React. Leads migrations and performance work from the first measurement to the release, takes part in on-call, reviews code every day and mentors newer engineers. Now learning Go and system design at larger scale.';
@@ -244,15 +244,11 @@ Distributed systems (evening course), Database internals (online), Cloud archite
 SKILLS
 ${RESUME_SKILLS.join(', ')}`;
 
-// ---- Ask your log: saved chats. Only the newest CHATS_KEPT are kept; older ones are deleted. ----
-export const CHATS_KEPT = 5;
-export type Chat = { id: string; title: string; daysAgo: number; turns: number };
-export const CHATS: Chat[] = [
-  { id: 'c5', title: 'What made the Tracking API safer to depend on?', daysAgo: 0, turns: 2 },
-  { id: 'c4', title: 'What should I bring to my appraisal?', daysAgo: 2, turns: 6 },
-  { id: 'c3', title: 'Entries that fit a leadership question', daysAgo: 5, turns: 4 },
-  { id: 'c2', title: 'Summarise last week in three lines', daysAgo: 8, turns: 2 },
-  { id: 'c1', title: 'What have I learned about Go?', daysAgo: 13, turns: 4 },
+// ---- Ask your log: saved chats. Only the questions are made up; the answers are found in the entries above. ----
+export const CHATS: { daysAgo: number; asked: string[] }[] = [
+  { daysAgo: 0, asked: ['What did I ship for the Tracking API?', 'and where did I help someone?'] },
+  { daysAgo: 4, asked: ['Which work was about Postgres?', 'and React?'] },
+  { daysAgo: 13, asked: ['What have I learned about Go?'] },
 ];
 
 // ---- Career roadmap: from what the log shows to the role the person wants ----

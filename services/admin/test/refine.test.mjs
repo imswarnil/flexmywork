@@ -287,7 +287,7 @@ test("the overview over a chosen number of days, beside the days before", async 
   assert.deepEqual([d.range, d.trend.length, d.list.days.length], [7, 7, 7]);
   assert.deepEqual([d.trend.at(-1).visits, d.today.signups, d.before.visits, d.before.signups], [9, 2, 5, 1]);
   assert.deepEqual([d.before.joined, d.before.left], [0, 0]);
-  assert.deepEqual(d.needs, { messages: 1, support: 1, newsletterDrafts: 1, stoppedSends: 0, failedSends: 1, postDrafts: 1, fileWins: 1, changelogDrafts: 1 });
+  assert.deepEqual(d.needs, { messages: 1, support: 1, projects: 0, newsletterDrafts: 1, stoppedSends: 0, failedSends: 1, postDrafts: 1, fileWins: 1, changelogDrafts: 1 });
   assert.deepEqual(d.feed.map((x) => x.kind).filter((k, i, a) => a.indexOf(k) === i).sort(), ["guestbook", "message", "newsletter", "support", "user"]);
   assert.ok(d.feed.every((x) => !/@|Dee|dark mode|Hello wall/.test(JSON.stringify(x))), "a line says what kind of thing happened, never who or what");
   assert.equal((await call("GET", "/api/overview", null, token(), { days: "5000" })).range, 30, "an unknown range is the usual one");

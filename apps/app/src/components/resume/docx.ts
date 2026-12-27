@@ -2,10 +2,10 @@
 // has, to read Word files) makes the zip, and the XML is written here. One column whatever the look, with
 // Word's own heading and list styles, so it opens clean, is easy to change, and programs that read
 // resumes see plain headings, lines and dates in order. The look's colour is kept; its fonts are swapped
-// for ones every computer has.
+// for ones every computer has. Logos, icons and the photo stay out of it: the words beside them are all there.
 import { strToU8, zipSync } from 'fflate';
 
-import { LEVELS, PAPERS, isBlock, isEmpty, itemSaid, joint, pairing, plain, runs, safeUrl, shapeOf, showDate, showRange, themeOf, type Doc, type Item, type Sec } from '@/data/resume-doc';
+import { LEVELS, PAPERS, detailShown, isBlock, isEmpty, itemSaid, joint, pairing, plain, runs, safeUrl, shapeOf, showDate, showRange, themeOf, type Bullet, type Doc, type Item, type Sec } from '@/data/resume-doc';
 import { headerOf, headingOf } from '@/data/resume-layout';
 import { readable } from '@/data/resume-templates';
 
@@ -70,12 +70,14 @@ export function docxOf(doc: Doc): Uint8Array {
   };
   const top = headerOf(d), heads = headingOf(d), centred = top === 'theme' ? theme.word.centre : top === 'centre', middle = centred ? '<w:jc w:val="center"/>' : '';
   const contact = doc.header.contact.filter((c) => !c.hidden && said(c.text));
+  /** As on the page: the name of a link when it has one, else its address the short way. */
+  const detailLink = (c: Bullet) => { const { text: t, name, href } = detailShown(c); if (!href) return text(c.text, { soft: true }); links.push(href); return `<w:hyperlink r:id="rIdL${links.length}">${run(name || t, { soft: true })}</w:hyperlink>`; };
   // A divider or a spacer with nothing after it is left out, as on the page.
   let printed = doc.sections.filter((s) => !s.hidden && !isEmpty(s));
   while (printed.length && isBlock(printed[printed.length - 1].kind)) printed = printed.slice(0, -1);
   const body = [
     said(doc.header.name) && para(text(doc.header.name), 'Title', middle), said(doc.header.title) && para(text(doc.header.title), 'Subtitle', middle),
-    contact.length && para(contact.map((c) => url(c.text, { soft: true })).join(run(' | ', { soft: true })), 'Contact', middle), ...printed.map(section),
+    contact.length && para(contact.map(detailLink).join(run(' | ', { soft: true })), 'Contact', middle), ...printed.map(section),
   ].filter(Boolean).join('');
   // The name and the page number at the foot of every page after the first, for the templates that carry one.
   const folio = !!theme.folio && !!said(doc.header.name);

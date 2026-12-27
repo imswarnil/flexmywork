@@ -7,7 +7,7 @@
 //
 // Table flexmywork-app: pk USER#<sub>; sk PROFILE, ENTRY#<id>, COMPANY#<id>, PROJECT#<id>, SKILL#<id>,
 // JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>,
-// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, GOAL#<id>, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), GRANT#<id>, CODE#<id>, KEY#<id> and DEVAPP#<id> (other tools: grants.mjs), SEEN (the days the app
+// RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, CHAT#<id> and CHATMSG#<chat>#<id> (chats with the log), GOAL#<id>, LISTING#<project>, LEARN#<id>, STRENGTH#<id>, SKILLIGNORE, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), GRANT#<id>, CODE#<id>, KEY#<id> and DEVAPP#<id> (other tools: grants.mjs), SEEN (the days the app
 // was opened and the browsers tied to the account).
 // Bucket flexmywork-app-files-<account>: users/<sub>/<kind>/<id>.<ending>, reached only with that person's sign-in.
 // An id starts with the time it was made, so the newest page is one query and an edit never moves the
@@ -21,6 +21,7 @@
 //   log.mjs      entries, GIF search, search and reindex       embed.mjs   embeddings (Bedrock) and scoring
 //   people.mjs   profile, resume, export, removing the account  resume.mjs  a resume's text as a structure
 //   work.mjs     companies, projects, skills, jobs, links      fetch.mjs, html.mjs, page.mjs   reading a page by its link
+//   favicon.mjs  a company's own icon, from its website
 //   usage.mjs    feature counts                                mcp.mjs, mcp/, redact.mjs   the Claude connector
 //   oauth.mjs, oauth-api.mjs, clients.mjs, grants.mjs, credential.mjs, bearer.mjs   the sign-in we run for other tools
 //   authorize.mjs what a person lets in, API keys, own apps      rest.mjs   /api/v1, the same tools for scripts
@@ -31,10 +32,13 @@
 //   wires.mjs    rows as the app gets them                     icons.mjs   technology names and their icons
 //   import.mjs   bringing in a resume: read, confirm, undo     propose.mjs what a resume could become (pure), resume-words.mjs its words
 //   rdocs.mjs    resume documents from the editor              goals.mjs   goals and their steps
+//   skills.mjs   what the log shows of each skill, strengths   upskill.mjs what the person learns, and why
 //   files.mjs    the person's files                            bucket.mjs, sign.mjs   signed addresses into their folder
 //   sitechat.mjs the chat on a public page   siteask.mjs   its answers, from the published copy only
 //   sitemedia.mjs, sitepicture.mjs   the pictures of a public page   siteletter.mjs   the one email it sends
 //   plan-limits.mjs, plan-gate.mjs   what each plan may add, and the plan a person is on
+//   chats.mjs    saved chats with the log, and when they go     recall.mjs, ask-words.mjs   what a question finds and what is said
+//   listings.mjs a person's projects put forward for the board   projectboard.mjs, boost-rules.mjs   the board, who stands where, counting
 //   ask.mjs      ask your log: quotes, counted                 person.mjs  the person's row in the master table, and journeys
 //
 // Status codes: never 403 or 404, which CloudFront turns into a page. 401 sign in, 400 bad request, 422 refused,
@@ -46,7 +50,7 @@ import { LIMITS } from "./limits.mjs";
 import { Refused } from "./check.mjs";
 import * as scope from "./scope.mjs";
 import { makeEmbed } from "./embed.mjs";
-import { makeFetchPage, makeFetchDocument, makeFetchBoard } from "./fetch.mjs";
+import { makeFetchPage, makeFetchDocument, makeFetchBoard, makeFetchHead, makeFetchIcon } from "./fetch.mjs";
 import * as log from "./log.mjs";
 import * as people from "./people.mjs";
 import * as work from "./work.mjs";
@@ -59,6 +63,8 @@ import * as claude from "./mcp/settings.mjs";
 import * as docs from "./docs.mjs";
 import * as site from "./site.mjs";
 import * as sitechat from "./sitechat.mjs";
+import * as board from "./projectboard.mjs";
+import * as listings from "./listings.mjs";
 import { mediaFor as realMediaFor } from "./sitemedia.mjs";
 import * as watch from "./watch.mjs";
 import * as plan from "./plan.mjs";
@@ -69,8 +75,12 @@ import * as files from "./files.mjs";
 import * as rdocs from "./rdocs.mjs";
 import * as imports from "./import.mjs";
 import * as goals from "./goals.mjs";
+import * as journey from "./journey.mjs";
+import * as skills from "./skills.mjs";
+import * as upskill from "./upskill.mjs";
 import { billingRead } from "./plan-gate.mjs";
 import { ask } from "./ask.mjs";
+import * as chats from "./chats.mjs";
 import { filesFor as realFilesFor } from "./bucket.mjs";
 import * as person from "./person.mjs";
 import { whereOf } from "../../api/src/signals.mjs";
@@ -85,26 +95,29 @@ const json = (statusCode, obj) => ({
 const READ = {
   me: people.meRead, entries: (ctx, q) => log.entriesRead(ctx, { before: q.before }), export: (ctx, q) => people.exportAll(ctx, { before: q.before }), resume: people.resumeRead,
   companies: work.companiesRead, projects: work.projectsRead, skills: work.skillsRead, jobs: work.jobsRead, job: work.jobRead,
-  docs: docs.docsRead, site: site.siteRead, "site-stats": sitechat.statsRead, talks: sitechat.talksRead, talk: sitechat.talkRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }),
+  docs: docs.docsRead, site: site.siteRead, "site-handle": site.handleRead, "site-stats": sitechat.statsRead, talks: sitechat.talksRead, talk: sitechat.talkRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }),
   notifications: notes.notificationsRead, support: support.supportRead,
   resumes: rdocs.resumesRead, imports: imports.importsRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
-  billing: billingRead,
-  project: work.projectRead, goals: goals.goalsRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead, connections: tools.connectionsRead,
+  listings: listings.listingsRead, "listing-stats": listings.statsRead, promoted: board.promotedRead,
+  billing: billingRead, chats: chats.chatsRead, chat: (ctx, q) => chats.chatRead(ctx, { id: q.id, before: q.before }),
+  project: work.projectRead, goals: goals.goalsRead, journeys: journey.journeysRead, "jobs-fit": journey.jobsFit, upskill: upskill.upskillRead, "upskill-ideas": upskill.ideasRead, "skill-evidence": skills.evidenceRead, strengths: skills.strengthsRead, "claude-settings": claude.settingsRead, "claude-preview": claude.previewRead, connections: tools.connectionsRead,
 };
 const WRITE = {
   me: people.meWrite, "account-remove": people.accountRemove, resume: people.resumeWrite, "resume-apply": people.resumeApply,
   entry: (ctx, body) => log.entryWrite(ctx, body), "entry-remove": log.entryRemove, gifs: log.gifs, search: (ctx, body) => log.search(ctx, body), reindex: log.reindex,
-  company: work.companyWrite, "company-remove": work.companyRemove, project: work.projectWrite, "project-remove": work.projectRemove,
-  skill: work.skillWrite, "skill-remove": work.skillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
+  company: work.companyWrite, "company-icon": work.companyIcon, "company-remove": work.companyRemove, project: work.projectWrite, "project-remove": work.projectRemove,
+  skill: work.skillWrite, "skill-remove": work.skillRemove, "skill-ignore": skills.skillIgnore, strength: skills.strengthWrite, "strength-remove": skills.strengthRemove, upskill: upskill.upskillWrite, "upskill-remove": upskill.upskillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
   doc: docs.docWrite, "doc-remove": docs.docRemove, folder: docs.folderWrite, "folder-remove": docs.folderRemove,
   site: site.siteWrite, "site-publish": site.sitePublish, "site-question-remove": sitechat.questionRemove,
-  "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-check": watch.watchCheck,
+  "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-refresh": watch.watchRefresh, "plan-draft": journey.planDraft, "watch-check": watch.watchCheck,
   "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "notifications-read": notes.notificationsMark,
   support: support.supportWrite, "support-read": support.supportMark,
   "resume-doc": rdocs.resumeDocWrite, "resume-doc-remove": rdocs.resumeDocRemove,
   "import-read": imports.importRead, "import-save": imports.importSave, "import-undo": imports.importUndo,
   "file-start": files.fileStart, "file-done": files.fileDone, "file-remove": files.fileRemove,
   ask: (ctx, body) => ask(ctx, body),   // as the app: the connector has no way to this route
+  "chat-ask": chats.chatAsk, "chat-rename": chats.chatRename, "chat-remove": chats.chatRemove, "chats-remove": chats.chatsRemove,
+  listing: listings.listingWrite, "listing-off": listings.listingOff, "promoted-seen": board.promotedSeen,
   signal: person.signal,
   goal: goals.goalWrite, "goal-step": goals.goalStep, "goal-remove": goals.goalRemove, "claude-settings": claude.settingsWrite,
   "consent-look": tools.consentLook, "consent-answer": tools.consentAnswer, "connection-remove": tools.connectionRemove, key: tools.keyWrite, "key-remove": tools.keyRemove,
@@ -129,11 +142,11 @@ async function readMany(ctx, body, route) {
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Everything but `jwks` has a real default; tests pass their own. */
-export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), fetchDocument = makeFetchDocument(), fetchBoard = makeFetchBoard(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
+export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = scope.publicTable, signalsTable = scope.publicTable, embed = makeEmbed(), gifSearch = searchGiphy, fetchPage = makeFetchPage(), fetchDocument = makeFetchDocument(), fetchBoard = makeFetchBoard(), fetchHead = makeFetchHead(), fetchIcon = makeFetchIcon(), filesFor = realFilesFor, mediaFor = realMediaFor, letter, captcha } = {}) => async (event) => {
   const method = event?.requestContext?.http?.method || "GET";
   const path = (event?.rawPath || "/").replace(/\/+$/, "");
   const route = path.slice(path.lastIndexOf("/") + 1);
-  const deps = { embed, gifSearch, fetchPage, fetchDocument, fetchBoard, letter, captcha };
+  const deps = { embed, gifSearch, fetchPage, fetchDocument, fetchBoard, fetchHead, fetchIcon, letter, captcha };
 
   // The connector's own way in (infra/create-connector.sh): CloudFront adds a header only it knows.
   const edge = process.env.EDGE_SECRET;
@@ -150,11 +163,11 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
 
   // A published page, for anyone: no token is read, no person is taken on, and the function's own
   // sign-in can read nothing but the one row a handle names (site.mjs).
-  if (method === "GET" && route === "public") {
+  if (method === "GET" && (route === "public" || route === "public-projects")) {
     try {
-      const out = await site.publicRead(publicTable(), event?.queryStringParameters || {}, sitechat.viewed(publicTable()));
-      called("GET public");
-      return { ...json(200, { ok: true, ...out }), headers: { "content-type": "application/json", "cache-control": `public, max-age=${LIMITS.publicCacheSeconds}`, "x-content-type-options": "nosniff" } };
+      const out = route === "public" ? await site.publicRead(publicTable(), event?.queryStringParameters || {}) : await board.boardRead(publicTable());   // the project board: approved cards and nothing else
+      called(`GET ${route}`);
+      return { ...json(200, { ok: true, ...out }), headers: { "content-type": "application/json", "cache-control": `public, max-age=${route === "public" ? LIMITS.publicCacheSeconds : LIMITS.boardSeconds}`, "x-content-type-options": "nosniff" } };
     } catch (err) {
       if (err instanceof Refused) return json(err.status, { ok: false, error: err.message });
       console.error("app error", route, err?.name || "error");
@@ -164,13 +177,13 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
 
   // A visitor of a published page asks it something or writes to its person. No token is read and no person is
   // taken on: the function's own sign-in has no way to anyone's rows (sitechat.mjs).
-  if (method === "POST" && Object.hasOwn(sitechat.OPEN, route)) {
+  if (method === "POST" && (Object.hasOwn(sitechat.OPEN, route) || route === "public-project-seen")) {
     try {
       const text = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}");
       let body = null;
       if (text.length <= LIMITS.visitorBytes) try { body = JSON.parse(text); } catch { /* said below */ }
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(400, { ok: false, error: "Invalid request." });
-      const out = await sitechat.visitor(route, publicTable(), event, deps, body);
+      const out = route === "public-project-seen" ? await board.seen(publicTable(), event, body) : await sitechat.visitor(route, publicTable(), event, deps, body);
       called(`POST ${route}`);
       return json(200, { ok: true, ...out });
     } catch (err) {
@@ -231,6 +244,7 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
     const out = await run(ctx, input);
     if (method === "GET" && route === "me") await person.opened(ctx, out);
     if (method === "POST") await site.refresh(ctx, route, input);   // a published page follows what it was made from
+    if (method === "POST") await listings.follow(ctx, route);          // and so does the project board
     called(`${method} ${route}`);
     return json(200, { ok: true, ...out });
   } catch (err) {

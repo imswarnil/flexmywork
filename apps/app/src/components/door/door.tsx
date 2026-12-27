@@ -20,11 +20,11 @@ export function Door({ children, showcase }: { children: ReactNode; showcase?: b
       <ScrollView style={styles.half} contentContainerStyle={styles.column}>
         <View style={styles.top}><View style={styles.brand}><Mark /><T bold style={styles.name}>flexmywork</T></View><ThemeButton /></View>
         <View style={styles.middle} role="main">{children}</View>
-        <View style={styles.foot}>
+        {!config.self && <View style={styles.foot}>
           <Outside href={`${config.site}/privacy`}>Privacy</Outside>
           <Outside href={`${config.site}/terms`}>Terms</Outside>
           <Outside href={`${config.site}/contact`}>Contact</Outside>
-        </View>
+        </View>}
       </ScrollView>
       {showcase && wide && <Showcase />}
     </View>

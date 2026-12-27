@@ -44,7 +44,7 @@ export function Fold({ title, children }: { title: string; children: ReactNode }
 
 const AREA: Record<Area, { icon: IconName; name: string }> = {
   log: { icon: 'edit-3', name: 'Work log' }, projects: { icon: 'folder', name: 'Projects and companies' }, learning: { icon: 'target', name: 'Skills, goals and plan' },
-  jobs: { icon: 'briefcase', name: 'Jobs and dream roles' }, resumes: { icon: 'file-text', name: 'Resumes' },
+  jobs: { icon: 'briefcase', name: 'Jobs and companies you follow' }, resumes: { icon: 'file-text', name: 'Resumes' },
 };
 type Change = (change: SettingsChange) => Promise<boolean>;
 

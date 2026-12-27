@@ -97,6 +97,22 @@ export function openings(html, pageUrl) {
   return found;
 }
 
+const CAREERS = /^(?:(?:view |see |browse |search )?(?:open |our |all |current )*(?:careers?|jobs|roles|positions|openings|vacancies|opportunities)(?: at .{2,40})?|join (?:us|our team|the team)|work (?:with|for|at) .{2,30}|we(?:'|\u2019)re hiring|hiring)$/i;
+/** Where a company's own page says its openings are, or "": for a person who gave its front page. Never the page itself. */
+export function careersLink(html, pageUrl) {
+  const page = new URL(pageUrl), out = [];
+  let link = null;
+  for (const t of tokens(String(html))) {
+    if (t.open === "a") link = typeof t.attrs.href === "string" ? { href: t.attrs.href.trim(), text: "" } : null;
+    else if (link && t.close === "a") {
+      const url = shown(link.href, page), text = str(link.text).replace(/[^\p{L}\p{N}'\u2019 ]+$/u, "").trim();
+      if (url && url.replace(/\/$/, "") !== page.href.replace(/#.*$/, "").replace(/\/$/, "") && (CAREERS.test(text) || /\/(?:careers?|jobs)\/?$/i.test(new URL(url).pathname))) out.push({ url, open: /open|view|see|jobs|positions|openings|roles/i.test(text) });
+      link = null;
+    } else if (link && t.text !== undefined) link.text += t.text;
+  }
+  return (out.find((l) => l.open) || out[0])?.url || "";
+}
+
 const STOP = new Set(["a", "an", "and", "the", "of", "for", "in", "at", "to", "with", "or", "on", "i", "ii", "iii", "iv"]);
 export const wordsOf = (text) => [...new Set(String(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.]*/gu) || [])].map((w) => w.replace(/\.+$/, "")).filter((w) => w && !STOP.has(w));
 

@@ -95,7 +95,10 @@ test("the policy files give the two roles what the code asks for and no more", a
     [["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"], table.replace("flexmywork-app", "flexmywork-signals"), { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": "V#*" }, Null: { "dynamodb:LeadingKeys": "false" } }],
       [["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"], table.replace("flexmywork-app", "flexmywork-sitechat"), { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["LINK#*", "DESK#*", "SEEN#*"] }, Null: { "dynamodb:LeadingKeys": "false" } }],
     ["dynamodb:PutItem", table.replace("flexmywork-app", "flexmywork-sitechat"), { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": "DROP#*" }, StringEqualsIfExists: { "dynamodb:ReturnValues": "NONE" }, Null: { "dynamodb:LeadingKeys": "false" } }],
-  ], "the journeys of single browsers, never the counts; the stranger's side of talks; and a message left at a door, never read there");
+    // the project board: it reads the board, sends cards in to be looked at, counts, and takes a card down. It can never put one up, nor say that something was paid
+    ...[[["dynamodb:GetItem", "dynamodb:Query"], ["CHECK", "LIVE", "WEEK#*", "COUNT#*"]], [["dynamodb:UpdateItem", "dynamodb:DeleteItem"], ["CHECK", "COUNT#*", "MARK#*"]], ["dynamodb:DeleteItem", ["LIVE"]]]
+      .map(([may, keys]) => [may, table.replace("flexmywork-app", "flexmywork-projects"), { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": keys }, Null: { "dynamodb:LeadingKeys": "false" } }]),
+  ], "the journeys of single browsers, never the counts; the stranger's side of talks; a message left at a door, never read there; and the project board");
   assert.ok(!JSON.stringify(own).includes("ses:"), "sending email is not in the role: infra/switch-sitechat-mail.sh adds it, as a policy of its own");
   assert.deepEqual(actions(data, table.replace("flexmywork-app", "flexmywork-sitechat"), "USER#*"), actions(session, table.replace("ACCOUNT_ID", "000000000000").replace("flexmywork-app", "flexmywork-sitechat"), `USER#${ADA}`));
   // the master table: only a change, only of the listed fields, on the row of the one email

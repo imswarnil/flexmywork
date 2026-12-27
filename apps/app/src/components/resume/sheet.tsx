@@ -12,10 +12,13 @@ import './resume.css';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 
 import { initials } from '@/components/ui';
-import { KINDS, LEVELS, PAPERS, bullet, contactKind, fontsOf, isBlock, isEmpty, isProject, item as newItem, itemSaid, joint, linesAt, plain, runs, safeUrl, shapeOf, showDate, themeOf, toYm, type Bullet, type Column, type Design, type Doc, type Item, type ListShape, type Sec, type Sel } from '@/data/resume-doc';
-import { headerOf, headingOf, layoutOf } from '@/data/resume-layout';
+import { KINDS, LEVELS, PAPERS, bullet, detailShown, fontsOf, isBlock, isEmpty, isProject, item as newItem, itemSaid, joint, linesAt, plain, runs, safeUrl, shapeOf, showDate, themeOf, toYm, type Bullet, type Column, type Design, type Doc, type Item, type ListShape, type Sec, type Sel } from '@/data/resume-doc';
+import { detailInfo, retype, tidyDetail } from '@/data/resume-details';
+import { columnWidth, headerOf, headingOf, isMark, layoutOf, logosFit, photoOf } from '@/data/resume-layout';
 import { readable } from '@/data/resume-templates';
 
+import { Building, DetailIcon } from './icons';
+import { skillLogo } from './marks';
 import { paginate, type Measure } from './paginate';
 import { sortList, sortRow } from './sortable';
 import { around, caret, edge, fromDom, pastedLines, tidy, toHtml } from './words';
@@ -51,16 +54,27 @@ type EditProps = {
   can: boolean; id: string; value: string; on: (text: string) => void; prompt: string; className?: string; multiline?: boolean;
   /** Dates and other places where bold and links make no sense. */
   bare?: boolean;
+  /** Puts a skill's logo before each of the names in the box. They are pictures only: what is typed is read without them. */
+  dress?: boolean;
   enter?: (before: string, after: string) => void;
+  /** The person left the box: what is in it now. */
+  done?: (text: string) => void;
   /** Backspace with the cursor at the very start. Answers true when it did something. */
   back?: (text: string) => boolean;
   /** Several lines were pasted: the words before and after the cursor, and the lines. */
   paste?: (before: string, lines: string[], after: string) => void;
 };
+/** The names of a group of skills, each with its logo before it. The words are escaped as everywhere (`toHtml`) and
+ *  stay letter for letter; the address of a logo is only ever one of our own files. */
+const dressed = (text: string) => (/[*[]/.test(text) ? toHtml(text) : text.split(/(,\s*)/).map((part, n) => {
+  const logo = n % 2 ? '' : skillLogo(part);
+  return logo ? `<span class="rz-with"><img class="rz-logo" src="${logo}" alt="" draggable="false">${toHtml(part)}</span>` : toHtml(part);
+}).join(''));
 /** Words that are typed where they stand. */
-function Edit({ can, id, value, on, prompt, className = '', multiline, bare, enter, back, paste }: EditProps) {
+function Edit({ can, id, value, on, prompt, className = '', multiline, bare, dress, enter, done, back, paste }: EditProps) {
   const ref = useRef<HTMLSpanElement>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [first] = useState(() => ({ __html: toHtml(value) }));
+  const html = (text: string) => (dress ? dressed(text) : toHtml(text)), was = useRef(dress);
+  const [first] = useState(() => ({ __html: html(value) }));
   const read = () => (ref.current ? tidy(bare ? ref.current.textContent ?? '' : fromDom(ref.current), multiline) : value);
   const latest = useRef({ on, value });
   const keep = () => {
@@ -73,10 +87,10 @@ function Edit({ can, id, value, on, prompt, className = '', multiline, bare, ent
     const el = ref.current;
     if (!el || timer.current) return;
     // The document says something else than the box: an undo, or a line that was joined.
-    if (read() !== tidy(value, multiline)) { const here = document.activeElement === el ? around(el)?.at ?? 'end' : null; el.innerHTML = toHtml(value); if (here !== null) caret(el, here); }
+    if (read() !== tidy(value, multiline) || was.current !== dress) { const here = document.activeElement === el ? around(el)?.at ?? 'end' : null; was.current = dress; el.innerHTML = html(value); if (here !== null) caret(el, here); }
   });
   useEffect(() => () => { waiting.delete(id); if (timer.current) clearTimeout(timer.current); }, [id]);
-  if (!can) return plain(value).trim() ? <span className={className}><Rich text={value} /></span> : null;
+  if (!can) return plain(value).trim() ? (dress ? <span className={className} dangerouslySetInnerHTML={{ __html: dressed(value) }} /> : <span className={className}><Rich text={value} /></span>) : null;
   const blank = !plain(value).trim();
   const act = (fn: () => void) => { if (timer.current) { clearTimeout(timer.current); timer.current = undefined; } waiting.delete(id); fn(); };
   const step = (el: HTMLElement, by: -1 | 1) => {
@@ -117,18 +131,10 @@ function Edit({ can, id, value, on, prompt, className = '', multiline, bare, ent
         waiting.set(id, keep);
         timer.current = setTimeout(keep, 350);
       }}
-      onBlur={() => keep()}
+      onBlur={() => { keep(); done?.(read()); if (dress && ref.current) ref.current.innerHTML = html(read()); }}
       dangerouslySetInnerHTML={first} />
   );
 }
-
-const CONTACT: Record<ReturnType<typeof contactKind>, ReactNode> = {
-  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
-  phone: <><rect x="6" y="2" width="12" height="20" rx="2.5" /><path d="M11 18h2" /></>,
-  link: <><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></>,
-  place: <><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>,
-};
-const ContactIcon = ({ text }: { text: string }) => <svg className="rz-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{CONTACT[contactKind(plain(text))]}</svg>;
 
 const PROMPT: Record<ListShape, [string, string]> = {
   lines: ['What did you do, and what came of it?', ''], tags: ['Skill', ''], groups: ['Skill, skill, skill', 'Group'], bars: ['Skill', ''], words: ['Skill', ''], by: ['Who said it, and what they do', ''], rows: ['Language', 'How well'],
@@ -146,10 +152,12 @@ type Props = {
   edit?: SheetEdit;
   /** Never measured, never paged: for small pictures of a page. */
   thumb?: boolean;
+  /** Just the sections of one column, without the head and the margins: for a picture of one section. `wide` is how wide, in millimetres. */
+  only?: { column: Column; wide?: number };
   onMeasure?: (m: Measure) => void;
 };
 
-export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Props) {
+export function Sheet({ doc, design = doc.design, edit, thumb, only, onMeasure }: Props) {
   const root = useRef<HTMLElement>(null), seen = useRef('');
   const theme = themeOf(design.theme), paper = PAPERS[design.paper], fonts = fontsOf(design.fonts);
   const layout = layoutOf(design), two = layout.two, can = !!edit, [count, setCount] = useState(1);
@@ -183,8 +191,9 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
   const focus = (id: string, at: number | 'end' = 'end') => edit?.wantFocus(id, at);
 
   // ---- Lines, skills, rows, tiles ----
+  const logosOn = (s: Sec | null) => !!s?.style?.logos && logosFit(design);
   const row = (s: Sec | null, it: Item | null, b: Bullet, shape: ListShape, last: boolean) => {
-    const sid = s?.id ?? 'header', iid = it?.id ?? null, group = shape === 'lines' ? 'lines' : `${shape}:${sid}`;
+    const sid = s?.id ?? 'header', iid = it?.id ?? null, logos = !it && s?.kind === 'skills' && logosOn(s), group = shape === 'lines' ? 'lines' : `${shape}:${sid}`;
     const mine = (d: Doc) => { const all = linesAt(d, sid, iid) ?? []; return { all, at: all.findIndex((y) => y.id === b.id) }; };
     const set = (key: 'text' | 'label' | 'date') => (text: string) => change((d) => { const { all, at } = mine(d); if (at >= 0) all[at][key] = key === 'date' ? toYm(text) : text; }, `t:${b.id}:${key}`);
     const enter = (before: string, after: string) => {
@@ -207,7 +216,8 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
       change((d) => { const { all, at } = mine(d); if (at < 0) return; const rest = [...add]; if (before || !plain(all[at].text).trim()) { const head = rest.shift(); all[at].text = `${before}${before ? ' ' : ''}${head?.text ?? ''}`; if (head && add.length) focus(add.length > 1 ? add[add.length - 1].id : b.id); } if (after && rest.length) rest[rest.length - 1].text += ` ${after}`; all.splice(at + 1, 0, ...rest); });
     };
     if (b.hidden || (!can && !plain(b.text).trim() && !plain(b.label ?? '').trim())) return null;
-    const text = <Edit can={can} id={b.id} value={b.text} on={set('text')} prompt={promptOf(s, shape)} enter={enter} back={back} paste={paste} className="rz-v" />;
+    const text = <Edit can={can} id={b.id} value={b.text} on={set('text')} prompt={promptOf(s, shape)} enter={enter} back={back} paste={paste} dress={logos && shape === 'groups'} className="rz-v" />;
+    const src = logos && shape !== 'groups' ? skillLogo(b.text, b.logo) : '', logo = src && <img className="rz-logo" src={src} alt="" draggable={false} />;
     const label = <Edit can={can} id={`${b.id}:l`} value={b.label ?? ''} on={set('label')} prompt={PROMPT[shape][1] || 'Name'} className="rz-l" />;
     const cls = { lines: 'rz-b', tags: 'rz-tag', groups: 'rz-group', bars: 'rz-skill', words: 'rz-word', by: 'rz-by', rows: 'rz-row', links: 'rz-link', tiles: 'rz-tile', facts: 'rz-fact' }[shape];
     const link = shape === 'links' && !can ? safeUrl(plain(b.text)) : '';
@@ -220,13 +230,13 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
         {shape === 'links' && <>{label}{link ? <a className="rz-v" href={link}>{plain(b.text)}</a> : text}</>}
         {(shape === 'rows' || shape === 'tiles') && <>{text}{label}</>}
         {(shape === 'lines' || shape === 'by') && text}
-        {shape === 'tags' && <>{text}{!last && <span className="rz-sep">, </span>}</>}
+        {shape === 'tags' && <>{logo}{text}{!last && <span className="rz-sep">, </span>}</>}
         {shape === 'words' && <>
-          {text}{!can && b.level && <span className="rz-level">{plain(b.text).trim() ? ', ' : ''}{LEVELS[b.level - 1]}</span>}
+          {logo}{text}{!can && b.level && <span className="rz-level">{plain(b.text).trim() ? ', ' : ''}{LEVELS[b.level - 1]}</span>}
           {can && <select className={`rz-pick${b.level ? '' : ' is-none'}`} contentEditable={false} aria-label="How well" value={b.level ?? 0} onChange={(e) => change((d) => { const { all, at } = mine(d); if (at >= 0) all[at].level = Number(e.target.value) || undefined; })}><option value={0}>Choose a level</option>{LEVELS.map((l, n) => <option key={l} value={n + 1}>{l}</option>)}</select>}
         </>}
         {shape === 'bars' && <>
-          {text}
+          {logo ? <span className="rz-with">{logo}{text}</span> : text}
           {(can || b.level) && (
             <span className="rz-bar" contentEditable={false} role={can ? 'group' : 'img'} aria-label={b.level ? `Level ${b.level} of 4` : 'No level set'}>
               {[1, 2, 3, 4].map((lv) => can
@@ -244,19 +254,21 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
     if (!shown.length && !(can && it)) return null;
     const wrap = shape === 'tags' || shape === 'tiles' || shape === 'facts', group = shape === 'lines' ? 'lines' : `${shape}:${s.id}`;
     const cls = { lines: 'rz-bullets', tags: 'rz-tags', groups: 'rz-groups', bars: 'rz-skills', words: 'rz-words', by: 'rz-bys', rows: 'rz-rows', links: 'rz-links', tiles: 'rz-tiles', facts: 'rz-facts' }[shape];
-    return <ul className={cls} data-keep={wrap ? '' : undefined} {...(can ? sortList(group, `${s.id}|${it?.id ?? ''}`, { wrap }) : {})}>{shown.map((b, n) => row(s, it, b, shape, n === shown.length - 1))}</ul>;
+    return <ul className={`${cls}${shape === 'tags' && s.kind === 'skills' && !it && logosOn(s) ? ' has-logos' : ''}`} data-keep={wrap ? '' : undefined} {...(can ? sortList(group, `${s.id}|${it?.id ?? ''}`, { wrap }) : {})}>{shown.map((b, n) => row(s, it, b, shape, n === shown.length - 1))}</ul>;
   };
 
   // ---- A job, a project, a degree ----
   const entry = (s: Sec, it: Item) => {
     const info = KINDS[s.kind], dates = s.style?.dates !== false;
     if (it.hidden || (!can && !itemSaid(it))) return null;
+    const has = (t?: string) => !!plain(t ?? '').trim();
     const field = (key: 'title' | 'org' | 'place' | 'tech' | 'link', code: string, prompt: string, cls: string, extra?: Partial<EditProps>) => (
-      <Edit can={can} id={`${it.id}:${code}`} value={it[key] ?? ''} on={(text) => change((d) => { const x = itemOf(d, s.id, it.id); if (x) x[key] = text; }, `t:${it.id}:${code}`)} prompt={prompt} className={cls} {...extra} />
+      <Edit can={can} id={`${it.id}:${code}`} value={it[key] ?? ''} on={(text) => change((d) => { const x = itemOf(d, s.id, it.id); if (x) { x[key] = text; if (key === 'org') delete x.mark; } }, `t:${it.id}:${code}`)} prompt={prompt} className={cls} {...extra} />
     );
     const when = (key: 'start' | 'end', code: string, value: string, prompt: string) => <Edit can={can} bare id={`${it.id}:${code}`} value={value} prompt={prompt} on={(text) => change((d) => { const x = itemOf(d, s.id, it.id); if (x) x[key] = toYm(text); }, `t:${it.id}:${code}`)} />;
+    // The company's icon, or a plain drawing. It says nothing the name beside it does not, and never as a letter: that would be read as part of the name.
+    const mark = !!s.style?.logos && s.kind !== 'skills' && logosFit(design) && (has(it.org) || has(it.title)) && (isMark(it.mark) ? <img className="rz-mark" src={it.mark} alt="" draggable={false} /> : <span className="rz-mark is-shape" contentEditable={false} aria-hidden><Building /></span>);
     const start = showDate(it.start, design.dates), end = it.end ? showDate(it.end, design.dates) : it.start ? 'Present' : '';
-    const has = (t?: string) => !!plain(t ?? '').trim();
     const Title = field('title', 't', info.ph.title ?? 'Title', 'rz-it', { back: (text) => { if (has(text) || itemSaid(it) || s.items.length < 2) return false; const all = s.items, prev = all[all.indexOf(it) - 1]; if (prev) focus(prev.bullets[prev.bullets.length - 1]?.id ?? `${prev.id}:t`); change((d) => { const x = sec(d, s.id); if (x) x.items = x.items.filter((i) => i.id !== it.id); }); return true; } });
     const Org = field('org', 'o', info.ph.org ?? 'Where', 'rz-io');
     const Place = field('place', 'p', 'Place', 'rz-ip');
@@ -280,9 +292,10 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
       line: <><span className="rz-ihl">{Title}{comma(has(it.title) && has(it.org), it.title)}{Org}{comma(has(it.place) && (has(it.org) || has(it.title)), it.org || it.title)}{Place}</span>{When}</>,
       left: <>{When}<span className="rz-ihl">{Title}{comma(has(it.title) && has(it.org), it.title)}{Org}{comma(has(it.place) && (has(it.org) || has(it.title)), it.org || it.title)}{Place}</span></>,
     }[how];
+    const keep = it.bullets.some((b) => !b.hidden && (can || has(b.text))) || (extra && (has(it.tech) || has(it.link))) ? 'next' : '', top = <div className={`rz-ih rz-ih-${how}`} data-keep={mark ? undefined : keep}>{head}</div>;
     return (
       <li key={it.id} className={`rz-item${sel?.item === it.id ? ' is-on' : ''}${!itemSaid(it) ? ' is-empty' : ''}`} {...(can ? { ...sortRow('items', it.id), 'data-item': it.id, 'data-el': it.id } : {})}>
-        <div className={`rz-ih rz-ih-${how}`} data-keep={it.bullets.some((b) => !b.hidden && (can || has(b.text))) || (extra && (has(it.tech) || has(it.link))) ? 'next' : ''}>{head}</div>
+        {mark ? <div className="rz-marked" data-keep={keep}>{mark}{top}</div> : top}
         {list(s, it, it.bullets, 'lines')}
         {extra && (
           <p className="rz-more" data-keep="">
@@ -323,21 +336,25 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
   const contactMine = (d: Doc, id: string) => d.header.contact.findIndex((y) => y.id === id);
   const reach = contact.length > 0 && (
     <ul className={`rz-contact${contact.every((c) => !plain(c.text).trim()) ? ' is-bare' : ''}`} data-keep={layout.beside ? '' : undefined}>
-      {contact.map((c, n) => (
-        <li key={c.id} className={!plain(c.text).trim() ? 'is-empty' : undefined} {...(can ? { 'data-line': c.id } : {})}>
-          {design.icons && <ContactIcon text={c.text} />}
-          {!can && contactKind(plain(c.text)) !== 'place' && contactKind(plain(c.text)) !== 'phone' && safeUrl(plain(c.text)) ? <a href={safeUrl(plain(c.text))}>{plain(c.text)}</a> : (
-            <Edit can={can} id={c.id} value={c.text} prompt="City, email, phone or link" on={(text) => change((d) => { const at = contactMine(d, c.id); if (at >= 0) d.header.contact[at].text = text; }, `t:${c.id}`)}
-              enter={(before, after) => { const next = bullet(after); focus(next.id, 0); change((d) => { const at = contactMine(d, c.id); if (at >= 0) { d.header.contact[at].text = before; d.header.contact.splice(at + 1, 0, next); } }); }}
-              back={(text) => { if (plain(text).trim() || h.contact.length < 2) return false; const prev = h.contact[h.contact.findIndex((y) => y.id === c.id) - 1]; focus(prev?.id ?? 'h:t'); change((d) => { d.header.contact = d.header.contact.filter((y) => y.id !== c.id); }); return true; }} />
-          )}
-          {n < contact.length - 1 && !layout.beside && <span className="rz-sep"> | </span>}
-        </li>
-      ))}
+      {contact.map((c, n) => {
+        const { kind, text, name, href } = detailShown(c);
+        const set = (key: 'text' | 'label') => (typed: string) => change((d) => { const at = contactMine(d, c.id); if (at >= 0) retype(d.header.contact[at], key, typed); }, `t:${c.id}:${key}`);
+        return (
+          <li key={c.id} className={!text ? 'is-empty' : undefined} {...(can ? { 'data-line': c.id } : {})}>
+            {design.icons && !c.bare && (isMark(c.mark) ? <img className="rz-ico is-mark" src={c.mark} alt="" draggable={false} /> : <DetailIcon kind={kind} />)}
+            {!can && href ? <a href={href}>{name || text}</a> : name ? <Edit can={can} id={`${c.id}:l`} value={c.label ?? ''} prompt="Name of the link" on={set('label')} /> : (
+              <Edit can={can} id={c.id} value={c.text} prompt={c.as ? detailInfo(kind).ph : 'City, email, phone or link'} on={set('text')} done={(typed) => { const short = tidyDetail(kind, typed); if (short !== typed) set('text')(short); }}
+                enter={(before, after) => { const next = bullet(after); focus(next.id, 0); change((d) => { const at = contactMine(d, c.id); if (at >= 0) { d.header.contact[at].text = before; d.header.contact.splice(at + 1, 0, next); } }); }}
+                back={(typed) => { if (plain(typed).trim() || h.contact.length < 2) return false; const prev = h.contact[h.contact.findIndex((y) => y.id === c.id) - 1]; focus(prev?.id ?? 'h:t'); change((d) => { d.header.contact = d.header.contact.filter((y) => y.id !== c.id); }); return true; }} />
+            )}
+            {n < contact.length - 1 && !layout.beside && <span className="rz-sep"> | </span>}
+          </li>
+        );
+      })}
     </ul>
   );
   const onHead = sel?.sec === 'header' ? ' is-on' : '', headAttrs = can ? { 'data-sec': 'header' } : {};
-  const photo = design.photo ? h.photo : undefined;
+  const photo = design.photo ? h.photo : undefined, look = photoOf(design);
   const head = (
     <header className={`rz-header${onHead}`} data-head="" {...headAttrs}>
       {/* A picture says nothing a program could use, so it is passed over when the page is read aloud. */}
@@ -358,7 +375,7 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
     if (!can) { mine = mine.filter((s) => !isEmpty(s)); while (mine.length && isBlock(mine[mine.length - 1].kind)) mine = mine.slice(0, -1); }
     return (
       <div key={which} className={`rz-col ${which !== 'side' ? 'rz-main' : layout.plan === 'equal' ? 'rz-main rz-second' : 'rz-side'}`} data-flow="" {...(can ? sortList('sections', which, { accepts: 'section' }) : {})}>
-        {which === 'side' && layout.beside && reach && <div className={`rz-details${onHead}`} {...headAttrs}>{reach}</div>}
+        {which === 'side' && layout.beside && !only && reach && <div className={`rz-details${onHead}`} {...headAttrs}>{reach}</div>}
         {mine.map(block)}
         {can && mine.length === 0 && <p className="rz-hint" contentEditable={false}>{two ? 'Drag a section or a widget here' : 'Drag a widget here'}</p>}
       </div>
@@ -376,15 +393,15 @@ export function Sheet({ doc, design = doc.design, edit, thumb, onMeasure }: Prop
 
   const style = {
     '--rz-accent': readable(design.accent), '--rz-mark': design.accent, '--rz-left': DATE_ROOM[design.dates], '--rz-head': fonts.head, '--rz-body': fonts.body, '--rz-size': design.size * fonts.scale, '--rz-line': design.line,
-    '--rz-margin': `${design.margin}mm`, '--rz-gap': `${design.gap}pt`, '--rz-w': `${paper.w}mm`, '--rz-h': `${paper.h}mm`, ...(design.split !== undefined && { '--rz-split': layout.split }),
+    '--rz-margin': `${design.margin}mm`, '--rz-gap': `${design.gap}pt`, '--rz-w': `${only ? only.wide ?? columnWidth(design, only.column, paper.w) : paper.w}mm`, '--rz-h': `${paper.h}mm`, ...(design.split !== undefined && { '--rz-split': layout.split }),
   } as CSSProperties;
   // With the details at the side, the short facts are read right after who the person is; otherwise the work comes first.
   const cols = !two ? column('all') : layout.beside ? <>{column('side')}{column('main')}</> : <>{column('main')}{column('side')}</>;
   return (
     <article ref={root} lang="en" style={style} onInput={can ? lay : undefined} data-sort-root={can ? '' : undefined} data-drop-root={can ? '' : undefined} onFocus={can ? (e) => pick(e.target) : undefined}
-      className={`rz rz-t-${theme.id} rz-cols-${two ? 2 : 1}${two ? ` rz-side-${layout.plan}` : ''}${layout.beside ? ' rz-beside' : ''}${layout.own ? '' : ' rz-recut'}${theme.set.fonts === design.fonts ? '' : ' rz-other-letters'}${headerOf(design) === 'theme' ? '' : ` rz-hd-${headerOf(design)}`}${photo ? ' rz-has-photo' : ''} rz-bul-${design.bullets}${can ? ' rz-editing' : ''}${thumb ? ' rz-thumb' : ''}${count > 1 ? ' is-long' : ''}`}>
-      {head}
-      <div className="rz-body">{cols}</div>
+      className={`rz rz-t-${theme.id} rz-cols-${two ? 2 : 1}${two ? ` rz-side-${layout.plan}` : ''}${layout.beside ? ' rz-beside' : ''}${layout.own ? '' : ' rz-recut'}${theme.set.fonts === design.fonts ? '' : ' rz-other-letters'}${headerOf(design) === 'theme' ? '' : ` rz-hd-${headerOf(design)}`}${photo ? ` rz-has-photo rz-photo-${look.shape} rz-photo-${look.side}` : ''} rz-bul-${design.bullets}${can ? ' rz-editing' : ''}${thumb ? ' rz-thumb' : ''}${only ? ' rz-only' : ''}${count > 1 ? ' is-long' : ''}`}>
+      {!only && head}
+      <div className="rz-body">{only ? column(two ? only.column : 'all') : cols}</div>
       {theme.folio && !thumb && plain(h.name).trim() && Array.from({ length: count - 1 }, (_, n) => <p key={n} className="rz-folio" contentEditable={false} style={{ top: `${(n + 2) * paper.h - design.margin * 0.62}mm` }}>{plain(h.name).trim()}, page {n + 2} of {count}</p>)}
     </article>
   );

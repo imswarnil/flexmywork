@@ -12,13 +12,13 @@ import { Chevron, Drop } from './popover';
 import { SkillIcon } from './skill-icon';
 import { Button, T, Warn } from './ui';
 
-export type Option = { id: string; label: string; note?: string; icon?: string };
+export type Option = { id: string; label: string; note?: string; icon?: string; /** A small picture before the words (components/marks). */ mark?: ReactNode };
 
 /** A button that opens a list to pick from, with a box to search it and, when `onAdd` is given, a row
  *  that makes a new one from what was typed. `many` keeps it open so several can be ticked. */
-export function Picker({ icon, label, hint, value, options, onPick, onAdd, empty, many, skills, width = 300 }: {
+export function Picker({ icon, label, hint, value, options, onPick, onAdd, empty, many, skills, width = 300, lead }: {
   icon: IconName; label: string; hint: string; value: string[]; options: Option[]; onPick: (id: string) => void;
-  onAdd?: (name: string) => Promise<string | null> | void; empty: string; many?: boolean; skills?: boolean; width?: number;
+  onAdd?: (name: string) => Promise<string | null> | void; empty: string; many?: boolean; skills?: boolean; width?: number; /** The picture on the button, in place of the icon. */ lead?: ReactNode;
 }) {
   const theme = useTheme();
   const on = value.length > 0;
@@ -26,7 +26,7 @@ export function Picker({ icon, label, hint, value, options, onPick, onAdd, empty
     <Drop bare scroll={false} width={width} hint={hint}
       label={(open) => (
         <View style={[styles.chip, { borderColor: open || on ? theme.text : theme.line, backgroundColor: theme.backgroundElement }]}>
-          <Icon name={icon} size={13} tone={on ? 'text' : 'soft'} />
+          {lead ?? <Icon name={icon} size={13} tone={on ? 'text' : 'soft'} />}
           <T size="xs" bold={on} numberOfLines={1} style={styles.chipText}>{label}</T>
           <Chevron open={open} size={13} />
         </View>
@@ -35,7 +35,8 @@ export function Picker({ icon, label, hint, value, options, onPick, onAdd, empty
   );
 }
 
-function PickerList({ options, value, onPick, onAdd, empty, many, skills, close }: { options: Option[]; value: string[]; onPick: (id: string) => void; onAdd?: (name: string) => Promise<string | null> | void; empty: string; many?: boolean; skills?: boolean; close: () => void }) {
+/** The list itself, for a menu with a button of its own. */
+export function PickerList({ options, value, onPick, onAdd, empty, many, skills, close }: { options: Option[]; value: string[]; onPick: (id: string) => void; onAdd?: (name: string) => Promise<string | null> | void; empty: string; many?: boolean; skills?: boolean; close: () => void }) {
   const theme = useTheme();
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,7 @@ function PickerList({ options, value, onPick, onAdd, empty, many, skills, close 
           return (
             <Pressable key={o.id} onPress={() => onPick(o.id)} accessibilityRole="menuitem" accessibilityState={{ selected: picked }}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.option, (hovered || pressed || picked) && { backgroundColor: theme.backgroundSelected }]}>
+              {o.mark}
               {skills && <SkillIcon name={o.label} icon={o.icon} size={16} />}
               <View style={styles.optionText}><T size="sm" bold={picked} numberOfLines={2}>{o.label}</T>{!!o.note && <T size="xs" tone="soft" numberOfLines={1}>{o.note}</T>}</View>
               {picked && <Icon name="check" size={15} color={Brand.teal} />}
@@ -99,7 +101,7 @@ export function Select({ label, value, options, onChange, none, icon, placeholde
       <Drop bare scroll={false} width={220} hint={`${label ?? placeholder}: ${said}`} style={styles.wide}
         label={(open) => (
           <View style={[styles.select, { borderColor: open ? theme.text : theme.edge, backgroundColor: theme.raised }]}>
-            {lead ?? (icon && <Icon name={icon} size={15} tone="soft" />)}
+            {lead ?? one?.mark ?? (icon && <Icon name={icon} size={15} tone="soft" />)}
             <T size="sm" tone={one ? 'text' : 'soft'} numberOfLines={1} style={styles.optionText}>{said}</T>
             <Chevron open={open} />
           </View>

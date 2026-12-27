@@ -9,7 +9,7 @@ What each area holds:
 - Log: entries of kind shipped (work done), learned or helped, with a day, tags, skills and a project.
 - Projects: the companies they worked at and the projects they built there or on their own.
 - Learning: their skills, the skills they want to learn, goals with steps, and a plan made by fixed rules from the rest.
-- Jobs: jobs they saved, dream roles they watch, and preparation for interviews.
+- Jobs: jobs they saved, companies they follow for openings, and preparation for interviews.
 - Resumes: the resumes they made, readable as text.
 
 How to use it:

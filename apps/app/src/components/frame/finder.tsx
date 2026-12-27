@@ -4,19 +4,20 @@ import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 
-import { PAGES, type Page } from '@/constants/tabs';
+import { SHOWN } from '@/constants/tabs';
 import { Radius } from '@/constants/theme';
-import { useFind } from '@/data/find';
+import { useFind, type Hit } from '@/data/find';
 import { KIND } from '@/data/sample';
 import { whenOf } from '@/data/span';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Icon, type IconName } from '../icon';
+import { CompanyMark, ProjectMark } from '../marks';
 import { T, Tile } from '../ui';
 import { Key } from './sidebar';
 
-type Line = { key: string; group: string; icon: IconName; title: string; note?: string; run: () => void };
+type Line = { key: string; group: string; icon: IconName; title: string; note?: string; run: () => void; hit?: Hit };
 const ICON = { Jobs: 'target', Companies: 'briefcase', Projects: 'layers', Skills: 'award' } as const;
 const PER_GROUP = 5;
 
@@ -36,18 +37,18 @@ export function Finder({ onClose, onNew }: { onClose: () => void; onNew: () => v
     const fits = (...all: (string | undefined)[]) => { const s = all.join(' ').toLowerCase(); return low.split(/\s+/).every((w) => s.includes(w)); };
     const todo: Line[] = [
       { key: 'new', group: 'Do', icon: 'plus', title: 'Write a new entry', note: 'What did you do today?', run: () => { onClose(); onNew(); } },
-      { key: 'job', group: 'Do', icon: 'link', title: 'Add a job by link', note: 'Paste the address of the posting', run: go({ pathname: '/jobs', params: { view: 'find-by-link' } }) },
+      { key: 'job', group: 'Do', icon: 'link', title: 'Add a job by link', note: 'Paste the address of the posting', run: go({ pathname: '/jobs', params: { view: 'applications', add: 'link' } }) },
       { key: 'project', group: 'Do', icon: 'layers', title: 'Add a project', run: go({ pathname: '/projects', params: { add: '1' } }) },
       { key: 'import', group: 'Do', icon: 'upload', title: 'Import a resume', note: 'Turn the resume you have into a log', run: go('/import') },
     ];
-    const pages = (PAGES as readonly Page[]).filter((p) => !['search', 'import', 'authorize'].includes(p.name)).map((p): Line => ({ key: p.name, group: 'Go to', icon: p.icon, title: p.label, note: text ? p.group : undefined, run: go(p.href as Href) }));
+    const pages = SHOWN.filter((p) => !['search', 'import', 'authorize'].includes(p.name)).map((p): Line => ({ key: p.name, group: 'Go to', icon: p.icon, title: p.label, note: text ? p.group : undefined, run: go(p.href as Href) }));
     if (!text) return [...todo, ...pages];
-    const also = new Map((PAGES as readonly Page[]).map((p) => [p.name, p.also]));
+    const also = new Map(SHOWN.map((p) => [p.name, p.also]));
     return [
       ...pages.filter((p) => fits(p.title, also.get(p.key))).slice(0, 4),
       ...todo.filter((d) => fits(d.title, d.note)).slice(0, 3),
       ...found.slice(0, PER_GROUP).map((e): Line => ({ key: `e-${e.id}`, group: 'Entries', icon: e.sensitive ? 'lock' : 'edit-3', title: e.text, note: `${whenOf(e)} · ${KIND[e.kind].label}${e.project ? ` · ${e.project}` : ''}`, run: go('/log') })),
-      ...groups.flatMap((g) => others[g].slice(0, PER_GROUP).map((h): Line => ({ key: `${g}-${h.key}`, group: g, icon: ICON[g], title: h.title, note: h.note, run: go(h.href) }))),
+      ...groups.flatMap((g) => others[g].slice(0, PER_GROUP).map((h): Line => ({ key: `${g}-${h.key}`, group: g, icon: ICON[g], title: h.title, note: h.note, run: go(h.href), hit: h }))),
       { key: 'all', group: 'More', icon: 'search', title: `See every result for "${text}"`, note: 'With filters by kind and date', run: () => { setQuery(text); onClose(); router.navigate('/search'); } },
     ];
   }, [text, found, others, groups, onClose, onNew, router, setQuery]);
@@ -77,7 +78,7 @@ export function Finder({ onClose, onNew }: { onClose: () => void; onNew: () => v
             <View key={line.key}>
               {line.group !== lines[i - 1]?.group && <T size="xs" tone="soft" style={styles.group}>{line.group}</T>}
               <Pressable nativeID={`find-${i}`} onPress={line.run} onHoverIn={() => setAt(i)} accessibilityRole="button" accessibilityState={{ selected: i === on }} style={[styles.line, i === on && { backgroundColor: theme.sunken }]}>
-                <Tile icon={line.icon} size={28} />
+                {line.hit?.company ? <CompanyMark name={line.hit.company.name} icon={line.hit.company.icon} size={28} /> : line.hit?.project ? <ProjectMark project={line.hit.project} size={28} /> : <Tile icon={line.icon} size={28} />}
                 <View style={styles.words}><T numberOfLines={1} style={styles.title}>{line.title}</T>{!!line.note && <T size="xs" tone="soft" numberOfLines={1}>{line.note}</T>}</View>
                 {i === on && !narrow && <Icon name="corner-down-left" size={14} tone="soft" />}
               </Pressable>

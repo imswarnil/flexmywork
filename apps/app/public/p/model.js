@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '5';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
+  var VERSION = '6';   // the ?v= of every file of the page; change it here, in index.html and in preview.html
   var HOME = 'https://flexmywork.com';
   var D = root.FmwDesign, THEMES = Object.keys(D.STYLES);   // design.js comes first
   var FONTS = ['theme', 'grotesk', 'sans', 'space', 'serif', 'book', 'mono'];
@@ -117,6 +117,9 @@
     out.summary = text(p.summary, 600);
     out.highlights = texts(p.highlights, 20, 600);
     out.outcome = text(p.outcome);
+    out.problem = text(p.problem);
+    out.features = texts(p.features, 20, 400);
+    out.learned = text(p.learned);
     out.when = done ? year(p.start) : when(p.start, p.end);
     out.dates = done ? month(p.start) : between(p.start, p.end);
     out.status = has(STATUS, p.status) ? STATUS[p.status] : '';

@@ -99,8 +99,10 @@ export type ProjectDetail = {
 };
 
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
-/** `icon` is a slug the app maps to a picture: the person's choice, else the built-in one for the name (SKILL_ICONS), else none. */
-export type Skill = { id: Id; name: string; level?: SkillLevel; wantToLearn: boolean; handsOn: boolean; lastUsed: string; icon?: string; createdAt: IsoTime; updatedAt: IsoTime };
+/** `icon` is a slug the app maps to a picture: the person's choice, else the built-in one for the name (SKILL_ICONS), else none.
+ *  `group` is '' until the person moves it (the app then guesses). `note` is theirs only: never on the public page or given to a tool. */
+export type SkillGroup = 'technical' | 'code' | 'tool' | 'managerial' | 'interpersonal' | 'domain' | 'spoken';
+export type Skill = { id: Id; name: string; level?: SkillLevel; wantToLearn: boolean; handsOn: boolean; lastUsed: string; icon?: string; group?: SkillGroup | ''; note?: string; createdAt: IsoTime; updatedAt: IsoTime };
 
 export type JobStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'closed';
 /** A job the person saved. `text` comes only when one job is read, not in the list. */

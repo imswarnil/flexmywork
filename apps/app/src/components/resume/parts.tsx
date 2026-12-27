@@ -2,6 +2,7 @@
 // switch, a row of choices, a slider, a menu that opens at a place, and a small picture of a page.
 import './editor.css';
 import './builder.css';
+import './panels.css';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 
@@ -56,11 +57,11 @@ export function Seg<V extends string>({ options, value, onChange, label }: { opt
 export function Slider({ label, value, range, unit, onChange }: { label: string; value: number; range: readonly [number, number, number]; unit: string; onChange: (v: number) => void }) {
   return <label className="ed-slider"><span>{label}<b>{value}{unit}</b></span><input type="range" min={range[0]} max={range[1]} step={range[2]} value={value} onChange={(e) => onChange(Number(e.target.value))} /></label>;
 }
-export function Part({ title, note, children, action }: { title: string; note?: string; children: ReactNode; action?: ReactNode }) {
-  return <section className="ed-part"><header><h3>{title}</h3>{action}</header>{note && <p className="ed-note">{note}</p>}{children}</section>;
+export function Part({ title, note, children, action }: { title?: string; note?: string; children: ReactNode; action?: ReactNode }) {
+  return <section className="ed-part">{title && <header><h3>{title}</h3>{action}</header>}{note && <p className="ed-note">{note}</p>}{children}</section>;
 }
 
-const opened = new Set<string>(['Columns']);
+const opened = new Set<string>(['Templates', 'Colour']);
 /** A group that opens on a press, with what is chosen now beside its name. Which ones are open is kept while the app is. */
 export function Fold({ title, now, warn, children }: { title: string; now: string; warn?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(() => opened.has(title));

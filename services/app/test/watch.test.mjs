@@ -63,7 +63,7 @@ test("the score is the share of a wanted title found, plus a little for each key
 
 let fetched = [], next = PAGE;
 const fetchPage = async (url) => { fetched.push(url); if (next instanceof Error) throw next; return { url, html: next }; };
-const call = caller(makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub), fetchPage }));
+const call = caller(makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub), fetchPage, fetchBoard: async () => { throw new Error("down"); }, fetchIcon: async () => null }));
 const NONE = "20200101T000000000Z-000000000000";
 let watch;
 
@@ -94,17 +94,17 @@ test("a check reads the one page, scores what it lists, and says what is new", a
   const out = await call("POST", "/api/watch-check", { id: watch.id });
   assert.equal(out.status, 200);
   assert.deepEqual(fetched, ["https://northwind.example.com/careers"], "one page, and no link on it is followed");
-  assert.deepEqual([out.result, out.found, out.matches, out.message], ["ok", 9, 4, "9 openings listed, 4 match what you want, 4 of them new."]);
-  assert.deepEqual(out.fresh.map((f) => [f.title, f.score, f.matched, f.firstSeen]), [["Senior Backend Engineer", 100, ["backend", "engineer"], "2026-12-20"], ["Staff Engineer, Payments", 100, ["staff", "engineer", "payments"], "2026-12-20"],
-    ["Data Engineer", 50, ["engineer"], "2026-12-20"], ["Security Engineer", 50, ["engineer"], "2026-12-20"]]);
-  assert.deepEqual([out.watch.findings.length, out.watch.findings[0].title, out.watch.findings.at(-1).match, out.watch.lastResult, out.watch.lastChecked], [9, "Senior Backend Engineer", false, "ok", "2026-12-20T10:00:00.000Z"]);
+  assert.deepEqual([out.result, out.found, out.matches, out.message], ["ok", 9, 4, "9 openings listed, 4 fit you, 4 of them new."]);
+  assert.deepEqual(out.fresh.map((f) => [f.title, f.firstSeen]).sort(), [["Data Engineer", "2026-12-20"], ["Security Engineer", "2026-12-20"], ["Senior Backend Engineer", "2026-12-20"], ["Staff Engineer, Payments", "2026-12-20"]]);
+  assert.deepEqual([out.watch.findings.length, out.watch.listed, out.watch.findings.every((f) => f.match)], [4, 9, true], "only what fits is kept, and how many were listed");
+  assert.deepEqual([out.watch.findings[0].title, out.watch.lastResult, out.watch.lastChecked], ["Senior Backend Engineer", "ok", "2026-12-20T10:00:00.000Z"]);
   const notes = await call("GET", "/api/notifications");
   assert.deepEqual(notes.notifications.map((n) => [n.kind, n.title, n.body, n.screen, n.ref, n.read]), [["match", "4 new openings at Northwind Labs", "Senior Backend Engineer, Staff Engineer, Payments, Data Engineer", "jobs", watch.id, false]]);
 
   t.mock.timers.tick(3 * 86400000);
   next = PAGE.replace("Product <b>Designer</b>", "Backend Engineer II").replace('<li><a href="https://evil.example.org/jobs/9">Security Engineer</a></li>', "");
   const again = await call("POST", "/api/watch-check", { id: watch.id });
-  assert.deepEqual([again.found, again.matches, again.fresh.map((f) => [f.title, f.firstSeen]), again.message], [8, 4, [["Backend Engineer II", "2026-12-23"]], "8 openings listed, 4 match what you want, 1 of them new."]);
+  assert.deepEqual([again.found, again.matches, again.fresh.map((f) => [f.title, f.firstSeen]), again.message], [8, 4, [["Backend Engineer II", "2026-12-23"]], "8 openings listed, 4 fit you, 1 of them new."]);
   const kept = again.watch.findings.find((f) => f.title === "Senior Backend Engineer");
   assert.deepEqual([kept.firstSeen, kept.lastSeen, again.watch.findings.some((f) => f.title === "Security Engineer")], ["2026-12-20", "2026-12-23", false], "the first day is kept; one no longer listed is dropped");
   assert.equal((await call("GET", "/api/notifications")).unread, 2);
@@ -113,7 +113,7 @@ test("a check reads the one page, scores what it lists, and says what is new", a
   assert.deepEqual([same.fresh, (await call("GET", "/api/notifications")).unread], [[], 2], "nothing new: no notification");
 
   const edited = (await call("POST", "/api/watch", { id: watch.id, titles: ["Product Designer"], keywords: [] })).watch;
-  assert.deepEqual([edited.findings.filter((f) => f.match).length, edited.findings.length], [0, 8], "what is wanted changed: the kept findings are scored again");
+  assert.deepEqual([edited.findings, edited.lastChecked], [[], ""], "what is wanted changed: the list is read again");
   assert.deepEqual((await call("POST", "/api/watch", { id: watch.id, url: "https://northwind.example.com/jobs" })).watch.findings, [], "another page: the findings start over");
 });
 
@@ -123,7 +123,7 @@ test("a page with no openings is said plainly and changes nothing kept; failures
   await call("POST", "/api/watch-check", { id: watch.id });
   next = "<html><body><div id='root'></div><script src='/app.js'></script></body></html>";
   const empty = await call("POST", "/api/watch-check", { id: watch.id });
-  assert.deepEqual([empty.status, empty.result, empty.found, empty.fresh, /draw their list with scripts/.test(empty.message), empty.watch.findings.length, empty.watch.lastResult], [200, "empty", 0, [], true, 9, "empty"]);
+  assert.deepEqual([empty.status, empty.result, empty.found, empty.fresh, /draw their list with scripts/.test(empty.message), empty.watch.findings.length, empty.watch.lastResult], [200, "empty", 0, [], true, 4, "empty"]);
   next = new Refused("That page did not answer. Paste the job text instead.");
   const down = await call("POST", "/api/watch-check", { id: watch.id });
   assert.deepEqual([down.status, down.error], [422, "That page did not answer."]);

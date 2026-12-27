@@ -21,6 +21,8 @@ type Work = {
   putProject: (p: ProjectDraft) => Promise<Project | string>;
   /** The same for a company. */
   putCompany: (c: Partial<Company>) => Promise<Company | string>;
+  /** Reads the icon of the company's site again, or takes it off. */
+  companyIcon: (id: string, remove?: boolean) => Promise<Company | string>;
   removeProject: (id: string) => Promise<string | null>;
   saveSkill: (s: SkillPatch) => Promise<string | null>;
   removeSkill: (id: string) => Promise<string | null>;
@@ -71,6 +73,7 @@ export function WorkProvider({ children }: { children: ReactNode }) {
       // A project's technologies are added to the skills list by the API, so the list is read again.
       putProject: (p) => live.saveProject(p).then((one) => { setProjects((all) => byName(put(all, one))); track('project_saved', { is_new: !p.id }); if (p.tech) live.skills().then((s) => setSkills(byName(s)), () => {}); return one; }, messageOf),
       putCompany: (c) => live.saveCompany(c).then((one) => { setCompanies((all) => byStart(put(all, one))); track('company_saved', { is_new: !c.id }); return one; }, messageOf),
+      companyIcon: (id, remove) => live.companyIcon(id, remove).then((one) => { setCompanies((all) => byStart(put(all, one))); return one; }, messageOf),
       removeProject: (id) => live.removeProject(id).then(() => { setProjects((all) => all.filter((x) => x.id !== id)); track('project_removed'); return done(); }, messageOf),
       saveSkill: (s) => live.saveSkill(s).then((one) => { track('skill_saved', { is_new: !skills.some((x) => x.id === one.id) }); setSkills((all) => byName(put(all, one))); return done(); }, messageOf),
       removeSkill: (id) => live.removeSkill(id).then(() => { setSkills((all) => all.filter((x) => x.id !== id)); track('skill_removed'); return done(); }, messageOf),

@@ -12,6 +12,7 @@
 //   POST /message       { id, status: new | done }                      you need it to answer them)
 //   GET  /wall          every note on the wall
 //   POST /wall-remove   { id }                                          take one note down
+//   GET  /projects, POST /project-decide { id, sentAt, do, reason }     projects people want on the board: approve, refuse, hide (projects.mjs)
 //   GET  /people, POST /person, /person-remove                          the list as a table: edit, unsubscribe, delete
 //   GET  /campaigns, POST /campaign, -preview, -test, -send, -remove    write a newsletter, pick who gets it, send it
 //   POST /message-reply { id, text, done? }, /message-preview           answer a message from admin@flexmywork.com; `done` closes it
@@ -62,6 +63,7 @@ import * as accounts from "./accounts.mjs";
 import { appUsage } from "./appusage.mjs";
 import { makeSearch } from "./search.mjs";
 import * as support from "./support.mjs";
+import * as projects from "./projects.mjs";
 import * as signin from "./signin.mjs";
 import * as activity from "./activity.mjs";
 import * as users from "./users.mjs";
@@ -156,12 +158,13 @@ async function people(n = 30) {
 
 // What waits for the owner, as counts. A part that could not be read is null, and the page leaves it out.
 async function needs(messages, threads, content) {
-  const [campaigns, posts, site] = await Promise.all([soft("campaigns", manage.campaignRows), soft("posts", blog.postRows), soft("site posts", blog.siteRows)]);
+  const [cards, campaigns, posts, site] = await Promise.all([projects.checkRows().catch(() => null), soft("campaigns", manage.campaignRows), soft("posts", blog.postRows), soft("site posts", blog.siteRows)]);
   const files = site && new Set(site.filter((p) => p.from === "file").map((p) => p.slug));
   const drafts = soft0(() => JSON.parse(content.drafts || "[]").filter((e) => e.date < day(Date.now())).length);
   return {
     messages: messages ? messages.filter((m) => m.status === "new").length : null,
     support: threads ? threads.filter((t) => t.status === "open").length : null,
+    projects: cards ? cards.filter((c) => c.state === "waiting").length : 0,   // 0 too while there is no board
     newsletterDrafts: campaigns ? campaigns.filter((c) => (!c.state || c.state === "draft") && c.archived !== true).length : null,
     stoppedSends: campaigns ? campaigns.filter((c) => c.state === "sending").length : null,
     failedSends: campaigns ? campaigns.filter((c) => c.state === "sent" && (c.failed || 0) > 0 && c.archived !== true && Date.now() - new Date(c.sentAt || 0).getTime() < 30 * 86400000).length : null,
@@ -448,6 +451,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "email") return await emailRead(q);
       if (route === "messages") return json(200, { ok: true, messages: await readMessages() });
       if (route === "wall") return await wallRead();
+      if (route === "projects") return await projects.projectsRead({ people: everybody });
       if (route === "usage") return await usage(q);
       if (route === "people") return await users.people(who);
       if (route === "people-stats") return await users.peopleStats(q, who);
@@ -491,7 +495,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
     if (look) return await look(body, who);
     console.log("admin change", route);   // what was changed, never by whom or with what
     search.forget(); find.forget();
-    const change = { email: emailWrite, message: messageWrite, "wall-remove": wallRemove,
+    const change = { email: emailWrite, message: messageWrite, "wall-remove": wallRemove, "project-decide": projects.projectDecide,
       "people-bulk": users.peopleBulk, "people-export": manage.peopleExport, "people-saved": manage.peopleSaved, "campaign-archive": manage.campaignArchive, "media-alt": manage.mediaAlt, "media-remove": manage.mediaRemove, person: users.personWrite, "person-remove": users.personRemove, "person-email": letters.personEmail,
       campaign: manage.campaignWrite, 
       "campaign-test": manage.campaignTest, "campaign-send": manage.campaignSend, "campaign-remove": manage.campaignRemove,

@@ -26,7 +26,7 @@ export type Shown = { show: boolean };
 export type Sections = {
   about: Shown; links: Shown; experience: Pick; projects: Pick; skills: Pick; log: { show: boolean; items: string[] };
   education: Shown; certificates: { show: boolean; items: string[] }; contact: Shown; open: { show: boolean; looking: string };
-  /** Each project opens as a window with its whole story. */ cases: Shown;
+  /** Each project opens as a window. `story`: with the problem, the features and what was learned too. */ cases: Shown & { story?: boolean };
   photo: Shown & { /** What the picture shows, for people who cannot see it. */ alt?: string }; /** The wide picture at the top. */ cover: { show: boolean; fileId: string; alt?: string };
   /** File ids of the project pictures that may be copied to the public place. */ pictures: { show: boolean; items: string[]; /** File id to what it shows. */ alts?: Record<string, string> }; resume: { show: boolean; fileId: string };
 };
@@ -35,7 +35,7 @@ export type ChatSettings = { ask: boolean; write: boolean; use: SiteUse[]; answe
 export type Site = {
   handle: string; published: boolean; publishedAt: string; theme: SiteTheme; font: SiteFont; accent: SiteAccent; order: SitePart[]; design: Design;
   /** Search engines may list the page. */ find: boolean;
-  sections: Sections; chat: ChatSettings; updatedAt: string;
+  sections: Sections; chat: ChatSettings; updatedAt: string; /** The page is public, and what is chosen here is not on it yet. */ changed?: boolean;
 };
 export type PublicProject = {
   name: string; about: string; tech: string[]; links: string[]; linkNames?: string[]; slug?: string; role?: string; summary?: string; highlights?: string[]; outcome?: string;
@@ -94,13 +94,14 @@ export function hide(page: PublicPage, design: Design): PublicPage {
   return out;
 }
 
+export const RESERVED_SAYS = 'That address is not available.';
 /** The handle as the API will keep it, and what is wrong with it, if anything. */
 export function checkHandle(raw: string): { handle: string; problem: string | null } {
   const handle = raw.trim().toLowerCase();
   if (!handle) return { handle, problem: null };
   if (handle.length < 3 || handle.length > 30) return { handle, problem: 'Use 3 to 30 characters.' };
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(handle) || handle.includes('--')) return { handle, problem: 'Use small letters, numbers and single dashes. Start and end with a letter or a number.' };
-  if (RESERVED.has(handle)) return { handle, problem: 'That handle is not available.' };
+  if (RESERVED.has(handle)) return { handle, problem: RESERVED_SAYS };
   return { handle, problem: null };
 }
 
@@ -111,9 +112,17 @@ export const picked = (pick: { items: 'all' | string[] }, all: string[]) => (pic
 export const sameQuestion = (a: string, b: string) => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
 
 export type SiteChange = Partial<Omit<Site, 'sections' | 'chat' | 'published' | 'publishedAt' | 'updatedAt'>> & { sections?: Partial<Sections>; chat?: Partial<ChatSettings> };
-export type SiteAnswer = { site: Site; preview: PublicPage; can?: Can };
+/** What a person chooses, apart from the address. */
+export type Choices = { [K in 'theme' | 'font' | 'accent' | 'order' | 'design' | 'find' | 'sections' | 'chat']: Site[K] };
+export const choicesOf = (s: Site): Choices => ({ theme: s.theme, font: s.font, accent: s.accent, order: s.order, design: s.design, find: s.find, sections: s.sections, chat: s.chat });
+/** `live`: what the public page was made from, sent while a draft waits beside it. */
+export type SiteAnswer = { site: Site; preview: PublicPage; can?: Can; live?: Choices };
+export type HandleAnswer = { handle: string; free: boolean; ideas: string[] };
 export const siteApi = {
   load: () => api.get<SiteAnswer>('/site'),
-  save: (change: SiteChange) => api.post<SiteAnswer>('/site', change),
+  /** On a public page this is public at once. */ save: (change: SiteChange) => api.post<SiteAnswer>('/site', change),
+  /** A public page stays as it is until it is published again. */ draft: (change: SiteChange) => api.post<SiteAnswer>('/site', { ...change, draft: true }),
+  /** One project on the page or off it, at once, and nothing else of a waiting draft with it. */ project: (id: string, on: boolean) => api.post<SiteAnswer>('/site', { project: { id, on } }),
+  look: (handle: string) => api.get<HandleAnswer>(`/site-handle?handle=${encodeURIComponent(handle)}`),
   publish: (published: boolean) => api.post<SiteAnswer>('/site-publish', { published }),
 };

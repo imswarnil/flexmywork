@@ -43,6 +43,38 @@
       }
     },
     {
+      "Sid": "IsTheProjectOnTheBoard",
+      "Effect": "Allow",
+      "Action": "dynamodb:GetItem",
+      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-projects",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": [
+            "LIVE"
+          ]
+        },
+        "Null": {
+          "dynamodb:LeadingKeys": "false"
+        }
+      }
+    },
+    {
+      "Sid": "WhatWasPaidForItThisWeek",
+      "Effect": "Allow",
+      "Action": "dynamodb:PutItem",
+      "Resource": "arn:aws:dynamodb:ap-south-1:ACCOUNT_ID:table/flexmywork-projects",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": [
+            "WEEK#*"
+          ]
+        },
+        "Null": {
+          "dynamodb:LeadingKeys": "false"
+        }
+      }
+    },
+    {
       "Sid": "TableKeyThroughDynamoDBOnly",
       "Effect": "Allow",
       "Action": [

@@ -31,12 +31,45 @@ payment, or a dispute, ends it. The owner can give Plus or Pro in the admin cons
 | To Free | Cancel under Manage | Nothing more |
 
 When the payment for a larger plan fails, the old plan stays. On a smaller plan everything a person made stays: they only cannot add.
+**Chats with the log are the one exception.** A new chat over the plan's number lets the oldest go, an unused one goes after the plan's days, and after a
+move to a smaller plan the extra ones get a date 30 days on, which the list shows. A larger plan takes the date off. The log and everything a person made never go.
 
 ## Credits, and what each plan may cost
 `services/app/test/cost.test.mjs` works out what a person can cost when they use all of their plan every day, and fails when Plus or Pro would keep
 less than three quarters of its price. **Credits are in that sum already**, at `CREDIT_USD` each (`plan-limits.mjs`), though nothing uses them: what
 is built later must take one credit for each started US$0.005 that a language model costs us, and stop at the month's number. Then set
 `CREDITS_OPEN` there and `creditsOpen` in `pricing.json`. `SHOW=1 node --test test/cost.test.mjs` prints the figures.
+
+## Boosts: a place on the project board
+A person lists a project from the app, we look at it in the console (Projects), and it shows on `flexmywork.com/projects`. Listing is free. A **boost** is a
+one-time payment, of an amount the person picks, that places it higher for one week. It has nothing to do with plans.
+
+| What | Where |
+|---|---|
+| The rules and their numbers, as enforced | `services/app/src/boost-rules.mjs` |
+| The same numbers as shown, and `open` for the words on the site | `packages/shared/boost.json` (a test keeps the numbers equal) |
+| Checkout, webhook, what a payment is worth | `services/billing/src/boost.mjs` |
+| Cards, places, counting | `services/app/src/listings.mjs`, `projectboard.mjs` |
+
+- **Rank.** The sum of confirmed boosts of one project in the calendar week, Monday to Sunday in UTC. On the same sum, who paid first. A boost counts in the week in which we first
+  hear that it is paid. On Monday everyone is at zero, and last week's first three stay on a small list.
+- **Amounts.** Whole numbers, US$2 to US$500 or ₹99 to ₹45,000, as often as one likes, up to 20 checkouts a day. ₹90 count as US$1: one fixed rate, set by hand, shown on the page. Tax is on top and never counts.
+- **What makes it count.** The session must be the one our server made, for our product, and the payment is read again at Dodo each time. The amount in a request is checked
+  and written down before anyone can pay, and a payment is never worth more than that. The address of the return page proves nothing. News that comes twice changes nothing.
+- **Money back.** A partial refund takes its share off the board, a full one all of it. A dispute counts for nothing until it is won or withdrawn.
+- **When we refuse or take down a project after it was paid for,** we pay back what was paid for it in that week, by hand: console, Projects, Boosts gives the number of the boost;
+  find the payment with that `boost` in its metadata in the Dodo dashboard and refund it. The board follows by itself. The person sees the reason in the app. Nothing does this
+  for us, so do it the same day. A person who takes their own project down gets nothing back; if they list it again in the same week the boost counts again.
+- **Test payments** are not on the live board. They show only where the app API has `PROJECTS_SHOW_TEST=yes` (staging), and never once `BILLING_ENVIRONMENT` is `live_mode`.
+
+The product at Dodo (Test Mode on): **one time**, **pay what you want** on, base currency **USD**, minimum price **US$1**, tax not included. The minimum is under ours because ₹99 is
+US$1.10; ours is checked on our server. Dodo takes only USD, GBP or EUR as the base of such a price, so we send US cents and ask for rupees with `billing_currency`: that needs **Adaptive
+Currency** switched on, and Dodo turns the dollars into rupees at its own rate, so the sum on its page can differ a little. Give the product's id to `scripts/set-dodo-keys.sh`
+(the last question). Without it the app says that boosting is not open yet, and listing works. The webhook needs the same events as below.
+
+In this order: `infra/create-app-api.sh` and `infra/create-billing.sh` (rights), `scripts/deploy-admin-api.sh`, `scripts/deploy-app-api.sh`, `scripts/deploy-billing.sh`, `infra/create-projects.sh`,
+`scripts/set-dodo-keys.sh`, `infra/publish-rewrite.sh` (the name `projects`), then the site, the app and the console page. To close the board: `infra/create-projects.sh off`.
+Before real money: the marked part of `terms.astro` read by a lawyer, and `"open": true` in `boost.json`.
 
 ## Setting up test mode
 In the Dodo dashboard with **Test Mode** on, the owner:

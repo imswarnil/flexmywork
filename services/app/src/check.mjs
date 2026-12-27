@@ -6,6 +6,7 @@ import { ID } from "./store.mjs";
 import { HANDLE, FILE_KINDS } from "./scope.mjs";
 import { RESERVED } from "./names.mjs";
 import { USES } from "./siteask.mjs";
+import { MARKS } from "./boost-rules.mjs";
 import { THEMES, SITE_ACCENTS, SITE_ORDER, checkDesign } from "./sitefile.mjs";
 
 /** A request we will not save. 422 unless said otherwise. */
@@ -139,6 +140,7 @@ export function entryFields(body, { create }) {
   else if (body.link !== undefined) out.links = links([body.link]);   // one link is the common case
   if (body.project !== undefined) out.project = oneLine(body.project, LIMITS.project, "The project name");   // "" takes it off
   if (body.projectId !== undefined) out.projectId = id(body.projectId, "That project is no longer here.");   // "" takes it off
+  if (body.companyId !== undefined) out.companyId = id(body.companyId, "That company is no longer here.");   // for work under no project; "" takes it off
   if (body.skills !== undefined) out.skills = list(body.skills, LIMITS.entrySkills, LIMITS.skillName, "Skills");
   if (body.gif !== undefined) {
     out.gif = cleanGif(typeof body.gif === "string" ? body.gif : "x");   // "" takes it off
@@ -184,6 +186,12 @@ export function profileFields(body) {
   return guard(some(out));
 }
 
+/** A company's own address. "acme.com" is enough; "" takes it off. Its icon is ours to read (favicon.mjs), never a field of a request. */
+function website(v) {
+  const typed = oneLine(v, LIMITS.linkLength, "The website"), url = !typed || /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`;
+  if (url && !/^https?:\/\/[^\s/@]+\.[^\s]+$/i.test(url)) throw new Refused("The website is a web address, like example.com.");
+  return url;
+}
 export function companyFields(body, { create }) {
   const out = {};
   if (body.name !== undefined || create) {
@@ -193,6 +201,7 @@ export function companyFields(body, { create }) {
   if (body.industry !== undefined) out.industry = oneLine(body.industry, LIMITS.industry, "The industry");
   if (body.role !== undefined) out.role = oneLine(body.role, LIMITS.role, "The role");
   if (body.place !== undefined) out.place = oneLine(body.place, LIMITS.place, "The place");
+  if (body.website !== undefined) out.website = website(body.website);
   if (body.start !== undefined) out.start = month(body.start, "The start");
   if (body.end !== undefined) out.end = month(body.end, "The end");
   if (out.start && out.end && out.end < out.start.slice(0, out.end.length)) throw new Refused("The end is before the start.");
@@ -202,6 +211,7 @@ export function companyFields(body, { create }) {
 }
 
 export const PROJECT_STATUSES = ["idea", "building", "shipped", "paused"];
+export const PROJECT_KINDS = ["work", "side", "open-source", "study", "freelance"];
 const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
 /** A project's links: each an address, or an address with a label. */
 function labelled(v) {
@@ -238,6 +248,17 @@ export function projectFields(body, { create }) {
   if (body.summary !== undefined) out.summary = oneLine(body.summary, LIMITS.projectSummary, "The summary");
   if (body.highlights !== undefined) out.highlights = list(body.highlights, LIMITS.projectHighlights, LIMITS.projectHighlight, "Highlights");
   if (body.outcome !== undefined) out.outcome = block(body.outcome, LIMITS.projectOutcome, "The outcome");
+  if (body.kind !== undefined) {
+    if (body.kind !== "" && !PROJECT_KINDS.includes(body.kind)) throw new Refused("Unknown kind of project.");
+    out.kind = body.kind;
+  }
+  if (body.problem !== undefined) out.problem = block(body.problem, LIMITS.projectStory, "The problem");
+  if (body.features !== undefined) out.features = list(body.features, LIMITS.projectFeatures, LIMITS.projectFeature, "Features");
+  if (body.learned !== undefined) out.learned = block(body.learned, LIMITS.projectStory, "What you learned");
+  if (body.icon !== undefined) {
+    if (typeof body.icon !== "string" || (body.icon !== "" && !ICON.test(body.icon))) throw new Refused("An icon is a short lower-case name.");
+    out.icon = body.icon;   // one of the app's drawings, by its name; "" goes back to the one that fits
+  }
   if (body.teamSize !== undefined) {
     if (body.teamSize === null || body.teamSize === "") out.teamSize = "";
     else if (!Number.isInteger(body.teamSize) || body.teamSize < 1 || body.teamSize > LIMITS.projectTeam) throw new Refused(`The team size is a whole number from 1 to ${LIMITS.projectTeam}.`);
@@ -252,10 +273,13 @@ export function projectFields(body, { create }) {
     }
   }
   if (body.cover !== undefined) out.cover = id(body.cover, NO_PICTURE);
+  if (body.iconImage !== undefined) out.iconImage = id(body.iconImage, NO_PICTURE);
   return guard(create ? out : some(out));
 }
 
 export const LEVELS = ["beginner", "intermediate", "advanced", "expert"];
+/** Where a skill stands in the list. With none chosen the app guesses from the name, and nothing is kept here. */
+export const SKILL_GROUPS = ["technical", "code", "tool", "managerial", "interpersonal", "domain", "spoken"];
 const ICON = new RegExp(`^[a-z0-9-]{1,${LIMITS.icon}}$`);
 export function skillFields(body) {
   const out = { name: oneLine(body.name ?? "", LIMITS.skillName, "The skill") };
@@ -271,6 +295,11 @@ export function skillFields(body) {
     if (typeof v !== "string" || (v !== "" && (!/^(19[5-9]\d|20\d\d)(-(0[1-9]|1[0-2]))?$/.test(v) || v > soon))) throw new Refused("Last used is a month or a year that has started.");
     out.lastUsed = v;
   }
+  if (body.group !== undefined) {
+    if (body.group !== "" && !SKILL_GROUPS.includes(body.group)) throw new Refused("Unknown group.");
+    out.group = body.group;   // "" goes back to the guess
+  }
+  if (body.note !== undefined) out.note = block(body.note, LIMITS.skillNote, "The note");
   if (body.icon !== undefined) {
     if (typeof body.icon !== "string" || (body.icon !== "" && !ICON.test(body.icon))) throw new Refused("An icon is a short lower-case name.");
     out.icon = body.icon;   // "" takes the person's choice off
@@ -327,6 +356,21 @@ export function searchFields(body) {
     out.limit = body.limit;
   }
   return guard(out);
+}
+
+/** A question in a chat (chats.mjs): the chat, unless it is a new one, the question, and what narrows it. */
+export function chatFields(body) {
+  const out = { q: block(body.q ?? "", LIMITS.chatQuestion, "The question") };
+  if (!out.q) throw new Refused("Write a question.");
+  if (body.id !== undefined && body.id !== "") { if (typeof body.id !== "string" || !ID.test(body.id)) throw new Refused("That chat is no longer here.", 400); out.id = body.id; }
+  const { q: _q, limit: _limit, ...filter } = searchFields({ ...body, q: "", limit: undefined });
+  out.filter = Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== "" && v !== false));
+  return guard(out);
+}
+export function chatTitle(v) {
+  const title = oneLine(v, LIMITS.chatTitle, "The name of the chat");
+  if (!title) throw new Refused("Give the chat a name.");
+  return guard({ title }).title;
 }
 
 export function gifQuery(body) {
@@ -406,6 +450,10 @@ function alts(v, items) {
 }
 export function siteFields(body) {
   const out = {};
+  if (body.project !== undefined) {   // one project on or off, and nothing else with it
+    if (typeof body.project?.id !== "string" || !ID.test(body.project.id) || typeof body.project.on !== "boolean") throw new Refused("Invalid request.", 400);
+    return { project: { id: body.project.id, on: body.project.on } };
+  }
   if (body.handle !== undefined) {
     const handle = typeof body.handle === "string" ? body.handle.trim().toLowerCase() : null;
     if (handle === null || (handle !== "" && !HANDLE.test(handle))) throw new Refused("A handle is 3 to 30 letters, numbers and dashes.");
@@ -428,7 +476,7 @@ export function siteFields(body) {
     if (s.log !== undefined) out.sections.log = section(s.log, "Entries", { ids: ID, all: false, max: LIMITS.siteEntries });
     if (s.education !== undefined) out.sections.education = section(s.education, "Education");
     if (s.certificates !== undefined) out.sections.certificates = section(s.certificates, "Certificates", { ids: ID, all: false, max: LIMITS.siteCertificates });
-    if (s.cases !== undefined) out.sections.cases = section(s.cases, "Project pages");
+    if (s.cases !== undefined) out.sections.cases = { ...section(s.cases, "Project pages"), ...(s.cases.story === undefined ? {} : { story: yesNo(s.cases.story, "The story of a project") }) };
     if (s.contact !== undefined) out.sections.contact = section(s.contact, "Contact");
     if (s.photo !== undefined) out.sections.photo = { ...section(s.photo, "Your picture"), ...alt(s.photo.alt) };
     if (s.cover !== undefined) out.sections.cover = { ...section(s.cover, "The picture at the top"), fileId: id(s.cover.fileId ?? "", "That picture is no longer here."), ...alt(s.cover.alt) };
@@ -507,6 +555,8 @@ export function watchFields(body, { create }) {
   if (body.url !== undefined) out.url = oneLine(body.url, LIMITS.linkLength, "The link");   // checked as a public https address by watch.mjs
   if (body.titles !== undefined) out.titles = list(body.titles, LIMITS.watchTitles, LIMITS.watchTitle, "Titles");
   if (body.keywords !== undefined) out.keywords = list(body.keywords, LIMITS.watchKeywords, LIMITS.watchKeyword, "Keywords");
+  if (body.exclude !== undefined) out.exclude = list(body.exclude, LIMITS.watchExclude, LIMITS.watchKeyword, "Words to leave out");
+  if (body.place !== undefined) out.place = oneLine(body.place, LIMITS.watchPlace, "The place");
   return guard(create ? out : some(out));
 }
 
@@ -519,7 +569,12 @@ export function prepFields(body) {
     if (!CHECKS.includes(body.check)) throw new Refused("Unknown line of the checklist.");
     return { jobId: body.jobId, check: body.check, done: yesNo(body.done, "Done") };
   }
+  if (body.date !== undefined) {
+    if (body.date !== "" && !(typeof body.date === "string" && realDay(body.date))) throw new Refused("The interview is on a day, like 2027-06-30.");
+    return { jobId: body.jobId, date: body.date };
+  }
   if (typeof body.themeId !== "string" || !THEME.test(body.themeId)) throw new Refused("That question is no longer here.", 400);
+  if (body.ready !== undefined) return { jobId: body.jobId, themeId: body.themeId, ready: yesNo(body.ready, "Ready") };
   return guard({ jobId: body.jobId, themeId: body.themeId, note: block(body.note ?? "", LIMITS.prepNote, "The note") });
 }
 
@@ -539,6 +594,24 @@ export function resumePhoto(v) {
   return bytes.length > 100 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9 && !looksSecret(bytes.toString("latin1"));
 }
 
+/** The small icon of a company or a site: a whole PNG as a data address, no wider than 128 pixels. Nothing else. */
+export function resumeMark(v) {
+  if (typeof v !== "string" || v.length > LIMITS.resumeMark) return false;
+  const text = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(v)?.[1];
+  if (!text || text.length % 4) return false;
+  const b = Buffer.from(text, "base64"), fits = (n) => n > 0 && n <= 128;
+  return b.length > 40 && b.toString("latin1", 0, 8) === "\x89PNG\r\n\x1a\n" && b.toString("latin1", 12, 16) === "IHDR" && fits(b.readUInt32BE(16)) && fits(b.readUInt32BE(20))
+    && b.toString("latin1", b.length - 8, b.length - 4) === "IEND" && !looksSecret(b.toString("latin1"));
+}
+/** The list with every checked icon left out, so what is left can be searched for keys. `seen` counts them. */
+function withoutMarks(list, seen) {
+  return Array.isArray(list) ? list.map((x) => {
+    if (!obj(x) || x.mark === undefined) return x;
+    if (!resumeMark(x.mark) || (seen.marks += 1) > LIMITS.resumeMarks) throw new Refused("One of the small icons on this resume could not be saved. Take it off and try again.");
+    return { ...x, mark: "" };
+  }) : list;
+}
+
 // ---- A resume document: the editor's own JSON, kept as it is given ----
 /**
  * Checks that `doc` is a JSON object of a sane size and depth with no key in its text, and answers it as
@@ -549,8 +622,9 @@ export function resumeDoc(doc) {
   if (!obj(doc)) throw bad;
   let nodes = 0;
   const texts = [];
-  // The one picture a resume may hold: a small JPEG in its head. It is checked as a picture and left out of the
-  // search for keys, which would take its long run of letters for one. Anywhere else such text is refused.
+  // The pictures a resume may hold: a small JPEG in its head, and the small icons beside a contact detail or a
+  // company (`mark`). They are checked as pictures and left out of the search for keys, which would take their
+  // long runs of letters for one. Anywhere else such text is refused.
   const photo = obj(doc.header) ? doc.header.photo : undefined;
   if (photo !== undefined && !resumePhoto(photo)) throw new Refused("That photo could not be saved. Choose a JPEG, a PNG or a WebP again, and we make it small.");
   const walk = (v, depth) => {
@@ -561,7 +635,10 @@ export function resumeDoc(doc) {
     else if (typeof v === "object") for (const [k, x] of Object.entries(v)) { if (k.length > LIMITS.resumeDocKey) throw bad; walk(x, depth + 1); }
     else throw bad;
   };
-  walk(photo === undefined ? doc : { ...doc, header: { ...doc.header, photo: "" } }, 1);
+  const seen = { marks: 0 }, bare = { ...doc };
+  if (obj(doc.header)) bare.header = { ...doc.header, ...(photo !== undefined && { photo: "" }), ...(doc.header.contact !== undefined && { contact: withoutMarks(doc.header.contact, seen) }) };
+  if (Array.isArray(doc.sections)) bare.sections = doc.sections.map((s) => (obj(s) && s.items !== undefined ? { ...s, items: withoutMarks(s.items, seen) } : s));
+  walk(bare, 1);
   const body = JSON.stringify(doc), bytes = Buffer.byteLength(body);
   if (bytes > LIMITS.resumeDocBytes) throw new Refused(`That resume is too large to save. Keep it under ${Math.round(LIMITS.resumeDocBytes / 1024)} KB.`);
   if (looksSecret(texts.join("\n"))) throw new Refused(SECRET_LINE);
@@ -589,6 +666,10 @@ export function fileFields(body) {
 
 // ---- Goals ----
 export const GOAL_STATUSES = ["open", "paused", "done", "dropped"];
+/** Where the person starts from. A plan is made for one of these (journey.mjs). */
+export const SITUATIONS = ["first-job", "service-to-product", "laid-off", "grow", "change-field", "return"];
+/** What a step can be measured by, from the person's own rows, so that nobody has to tick it. */
+export const MEASURES = ["entries", "numbers", "skill", "role", "resume", "resume-for-job", "follow", "saved", "applied", "interview", "ready", "projects", "strengths", "site", "learn-done"];
 const STEP_ID = /^[0-9a-f]{12}$/;
 export function goalFields(body, { create }) {
   const out = {};
@@ -615,9 +696,21 @@ export function goalFields(body, { create }) {
       if (!step.text) throw new Refused("A step needs some words.");
       if (raw.id !== undefined) { if (typeof raw.id !== "string" || !STEP_ID.test(raw.id)) throw new Refused("That step is no longer here.", 400); step.id = raw.id; }
       if (raw.done !== undefined) step.done = yesNo(raw.done, "Done");
+      if (raw.phase !== undefined) { if (!Number.isInteger(raw.phase) || raw.phase < 0 || raw.phase >= LIMITS.goalPhases) throw new Refused("That part of the plan is not there."); step.phase = raw.phase; }
+      if (raw.due !== undefined && raw.due !== "") { if (typeof raw.due !== "string" || !realDay(raw.due)) throw new Refused("A step is due on a day, like 2027-06-30."); step.due = raw.due; }
+      if (raw.note !== undefined && raw.note !== "") step.note = block(raw.note, LIMITS.goalStepNote, "The note");
+      if (raw.measure !== undefined && raw.measure !== null) {
+        const m = raw.measure;
+        if (!obj(m) || !MEASURES.includes(m.by) || !Number.isInteger(m.need) || m.need < 1 || m.need > 999) throw new Refused("That step cannot be measured like this.");
+        step.measure = { by: m.by, need: m.need, ...(m.of !== undefined && m.of !== "" ? { of: oneLine(m.of, 60, "What is measured") } : {}) };
+      }
       return step;
     });
   }
+  if (body.situation !== undefined) { if (body.situation !== "" && !SITUATIONS.includes(body.situation)) throw new Refused("Unknown situation."); out.situation = body.situation; }
+  if (body.role !== undefined) out.role = oneLine(body.role, LIMITS.goalRole, "The role");
+  if (body.hours !== undefined) { if (!Number.isInteger(body.hours) || body.hours < 1 || body.hours > 60) throw new Refused("Hours a week: a number from 1 to 60."); out.hours = body.hours; }
+  if (body.phases !== undefined) out.phases = list(body.phases, LIMITS.goalPhases, LIMITS.goalPhase, "Parts of the plan");
   if (body.skills !== undefined) out.skills = list(body.skills, LIMITS.goalSkills, LIMITS.skillName, "Skills");
   if (body.jobId !== undefined) out.jobId = id(body.jobId, "That job is no longer here.");
   if (body.watchId !== undefined) out.watchId = id(body.watchId, "That watch is no longer here.");
@@ -626,4 +719,115 @@ export function goalFields(body, { create }) {
 export function goalStepFields(body) {
   if (typeof body.id !== "string" || !ID.test(body.id) || typeof body.stepId !== "string" || !STEP_ID.test(body.stepId)) throw new Refused("That step is no longer here.", 400);
   return { id: body.id, stepId: body.stepId, done: yesNo(body.done, "Done") };
+}
+
+// ---- Strengths, and what the person works on (skills.mjs): their own notes, read by nobody else ----
+export const STRENGTH_KINDS = ["strength", "work"];
+export function strengthFields(body, { create }) {
+  const out = {};
+  if (body.kind !== undefined || create) {
+    if (!STRENGTH_KINDS.includes(body.kind)) throw new Refused("Unknown kind.");
+    out.kind = body.kind;
+  }
+  if (body.title !== undefined || create) {
+    out.title = oneLine(body.title ?? "", LIMITS.strengthTitle, "The first line");
+    if (!out.title) throw new Refused("Write what it is first.");
+  }
+  if (body.text !== undefined) out.text = block(body.text, LIMITS.strengthText, "The text");
+  if (body.doing !== undefined) out.doing = block(body.doing, LIMITS.strengthText, "What you do about it");
+  if (body.skills !== undefined) out.skills = list(body.skills, LIMITS.strengthSkills, LIMITS.skillName, "Skills");
+  if (body.proof !== undefined) {   // the words of the entry are kept with it, so the proof stays when the entry is changed
+    if (!Array.isArray(body.proof) || body.proof.length > LIMITS.strengthProof || !body.proof.every(obj)) throw new Refused(`Proof: up to ${LIMITS.strengthProof} lines.`);
+    out.proof = body.proof.map((p) => {
+      const one = { text: oneLine(p.text ?? "", LIMITS.evidenceLine, "A line of proof"), date: p.date ? p.date : "", entryId: id(p.entryId ?? "", "That entry is no longer here.") };
+      if (!one.text) throw new Refused("A line of proof needs some words.");
+      if (one.date && !realDay(one.date)) throw new Refused("That date is not one we can use.");
+      return one;
+    });
+  }
+  return guard(create ? out : some(out));
+}
+
+// ---- Upskill (upskill.mjs): what the person is learning or getting certified in ----
+export const UPSKILL_KINDS = ["skill", "certificate"];
+export const UPSKILL_STATUSES = ["planned", "doing", "done"];
+export const REASON_KINDS = ["job", "watch", "goal", "self"];
+/** A day from 1950 to 30 years ahead, or "". With `months`, 2027-06 will do. */
+function ahead(v, what, months = false) {
+  if (v === "") return "";
+  const ok = typeof v === "string" && (realDay(v) || (months && /^\d{4}-(0[1-9]|1[0-2])$/.test(v))) && v >= "1950" && Number(v.slice(0, 4)) <= new Date().getUTCFullYear() + 30;
+  if (!ok) throw new Refused(`${what} is a day${months ? " or a month, like 2027-06-30 or 2027-06" : ", like 2027-06-30"}.`);
+  return v;
+}
+function lines(v, max, what) {
+  if (!Array.isArray(v) || v.length > max || !v.every(obj)) throw new Refused(`${what}: a list of up to ${max}.`);
+  return v.map((raw) => {
+    const one = { text: oneLine(raw.text ?? "", LIMITS.upskillLine, `One of the ${what.toLowerCase()}`) };
+    if (!one.text) throw new Refused(`${what}: each needs some words.`);
+    if (raw.id !== undefined) { if (typeof raw.id !== "string" || !STEP_ID.test(raw.id)) throw new Refused("That line is no longer here.", 400); one.id = raw.id; }
+    if (raw.done !== undefined) one.done = yesNo(raw.done, "Done");
+    return one;
+  });
+}
+const hoursOf = (v, max) => { if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) throw new Refused(`Hours are a number from 0 to ${max}.`); return Math.round(v * 4) / 4; };
+export function upskillFields(body, { create }) {
+  const out = {};
+  if (body.name !== undefined || create) {
+    out.name = oneLine(body.name ?? "", LIMITS.upskillName, "The name");
+    if (!out.name) throw new Refused("Write what you want to learn first.");
+  }
+  if (body.kind !== undefined || create) {
+    out.kind = body.kind ?? "skill";
+    if (!UPSKILL_KINDS.includes(out.kind)) throw new Refused("It is a skill or a certificate.");
+  }
+  if (body.skillId !== undefined) {
+    if (typeof body.skillId !== "string" || (body.skillId !== "" && !SKILL_ID.test(body.skillId))) throw new Refused("That skill is no longer here.");
+    out.skillId = body.skillId;
+  }
+  if (body.reasons !== undefined) {
+    if (!Array.isArray(body.reasons) || body.reasons.length > LIMITS.upskillReasons || !body.reasons.every(obj)) throw new Refused(`Reasons: a list of up to ${LIMITS.upskillReasons}.`);
+    out.reasons = body.reasons.map((r) => {
+      if (!REASON_KINDS.includes(r.kind)) throw new Refused("Unknown kind of reason.");
+      const label = oneLine(r.label ?? "", LIMITS.upskillReason, "A reason"), ref = id(r.id ?? "", "That reason points at nothing.");
+      if (!label) throw new Refused("A reason needs some words.");
+      return ref ? { kind: r.kind, id: ref, label } : { kind: r.kind, label };
+    });
+  }
+  if (body.status !== undefined) {
+    if (!UPSKILL_STATUSES.includes(body.status)) throw new Refused("Unknown status.");
+    out.status = body.status;
+  }
+  if (body.target !== undefined) out.target = ahead(body.target, "The target", true);
+  if (body.examDate !== undefined) out.examDate = ahead(body.examDate, "The exam date");
+  if (body.steps !== undefined) out.steps = lines(body.steps, LIMITS.upskillSteps, "Steps");
+  if (body.topics !== undefined) out.topics = lines(body.topics, LIMITS.upskillTopics, "Topics");
+  if (body.links !== undefined) out.links = list(body.links, LIMITS.upskillLinks, LIMITS.linkLength, "Links").map((l) => webLink(l, "The link"));
+  if (body.provider !== undefined) out.provider = oneLine(body.provider, LIMITS.upskillProvider, "Who gives it");
+  if (body.hours !== undefined) out.hours = body.hours === null || body.hours === "" ? "" : hoursOf(body.hours, 10000);
+  if (body.result !== undefined) {
+    if (!["", "passed", "failed"].includes(body.result)) throw new Refused("The result is passed or failed.");
+    out.result = body.result;
+  }
+  if (body.practice !== undefined) {   // what was practised, a line a time
+    if (!Array.isArray(body.practice) || body.practice.length > LIMITS.upskillPractice || !body.practice.every(obj)) throw new Refused(`The practice log: up to ${LIMITS.upskillPractice} lines.`);
+    out.practice = body.practice.map((p) => {
+      const one = { date: ahead(p.date ?? "", "A day of practice"), text: oneLine(p.text ?? "", LIMITS.upskillLine, "A line of practice"), ...(p.hours === undefined || p.hours === null ? {} : { hours: hoursOf(p.hours, 24) }) };
+      if (!one.date || !one.text) throw new Refused("A line of practice needs a day and some words.");
+      return one;
+    });
+  }
+  if (body.notes !== undefined) out.notes = block(body.notes, LIMITS.upskillNotes, "The notes");
+  return guard(create ? out : some(out));
+}
+
+const UNSEEN = /[\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;   // marks nobody sees, that can turn text around or hide a letter
+/** A card for the project board. Everything on it is public, so nothing is guessed: each part is there or the card is refused. The link is checked in listings.mjs. */
+export function listingFields(body) {
+  const text = (v, max, what) => oneLine(typeof v === "string" ? v.replace(UNSEEN, "") : v, max, what);
+  const out = { name: text(body.name, LIMITS.listingName, "The name"), line: text(body.line, LIMITS.listingLine, "The line about it"), link: text(body.link, LIMITS.listingLink, "The link"), icon: body.icon, showPage: body.showPage === true };
+  if (!out.name) throw new Refused("Give the project a name.");
+  if (!out.line) throw new Refused("Say in one line what it is.");
+  if (!MARKS.includes(out.icon)) throw new Refused("Pick a picture from the list.");
+  out.tech = list(body.tech ?? [], LIMITS.listingTech, LIMITS.listingTechLength, "Technologies").map((t) => t.replace(UNSEEN, "")).filter(Boolean);
+  return guard(out);
 }

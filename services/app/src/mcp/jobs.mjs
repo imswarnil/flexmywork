@@ -13,8 +13,8 @@ export const dreamOut = (r) => tidy({ id: r.id, company: r.company, titles: r.ti
 
 export default [
   {
-    name: "list_jobs", title: "List saved jobs and dream roles", area: "jobs",
-    description: "Lists the jobs the person saved with their status, and the dream roles they watch: companies, titles wanted, and openings found.",
+    name: "list_jobs", title: "List saved jobs and followed companies", area: "jobs",
+    description: "Lists the jobs the person saved with their status, and the companies they follow: titles wanted, and the openings that fit them.",
     input: { status: oneOf(STATUSES), page: PAGE },
     async run(ctx, a) {
       if (a.status !== undefined && !STATUSES.includes(a.status)) throw new Refused("Unknown status.");
@@ -37,7 +37,7 @@ export default [
     route: () => ["job", {}],
   },
   {
-    name: "save_dream_role", title: "Save a dream role", area: "jobs", writes: true, destructive: true,
+    name: "save_dream_role", title: "Follow a company", area: "jobs", writes: true, destructive: true,
     description: "Adds a company the person wants to work at with the titles they want there, or with `id` changes the fields sent on that one.",
     input: { id: text("Leave out to add one."), company: text("", LIMITS.watchCompany), url: text("Its careers page.", LIMITS.linkLength), titles: texts("Titles wanted.", LIMITS.watchTitles), keywords: texts("Words to look for.", LIMITS.watchKeywords) },
     async run(ctx, a) { return { saved: dreamOut((await watchWrite(ctx.full, a)).watch) }; },

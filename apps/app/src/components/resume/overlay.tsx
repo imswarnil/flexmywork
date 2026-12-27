@@ -5,12 +5,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { Icon } from '@/components/icon';
-import { MenuItem, MenuLabel, Popover } from '@/components/popover';
+import { Popover } from '@/components/popover';
 import type { Advice } from '@/data/resume-advice';
-import { KINDS, bullet, canStep, duplicateEl, hideEl, isBlock, linesAt, moveBullet, moveItem, moveSection, placeSection, plain, removeEl, safeUrl, stepEl, type Column, type Doc, type SectionKind, type Sel, type Source } from '@/data/resume-doc';
+import { KINDS, bullet, isBlock, linesAt, moveBullet, moveItem, moveSection, placeSection, plain, safeUrl, type Column, type Doc, type SectionKind, type Sel, type Source } from '@/data/resume-doc';
 import { layoutOf } from '@/data/resume-layout';
 import { makeWidget, type Widget } from '@/data/resume-widgets';
 
+import { ElMenu } from './el-menu';
 import { rectOf, type Spot } from './parts';
 import { flushEdits, type SheetEdit } from './sheet';
 import { keyMove, startDrag, type Move } from './sortable';
@@ -29,7 +30,7 @@ const kindOf = (el: HTMLElement): Over['kind'] => (el.dataset.line ? 'line' : el
 /** Where the cursor goes in a section that was just made. */
 export const firstPlace = (s: { id: string; text: string; items: { id: string }[]; bullets: { id: string }[]; kind: SectionKind }) => (s.items[0] ? `${s.items[0].id}:t` : KINDS[s.kind].text ? `${s.id}:x` : s.bullets[0]?.id ?? `${s.id}:t`);
 
-export function Overlay({ paper, canvas, doc, source, edit, advice, openLog, logCount }: { paper: RefObject<HTMLDivElement | null>; canvas: RefObject<HTMLDivElement | null>; doc: Doc; source: Source; edit: SheetEdit; advice: Map<string, Advice[]>; openLog: (sec: string, item: string) => void; logCount: (item: string) => number }) {
+export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLog, logCount }: { gone: (what: string) => void; paper: RefObject<HTMLDivElement | null>; canvas: RefObject<HTMLDivElement | null>; doc: Doc; source: Source; edit: SheetEdit; advice: Map<string, Advice[]>; openLog: (sec: string, item: string) => void; logCount: (item: string) => number }) {
   const [over, setOver] = useState<Over | null>(null), [gap, setGap] = useState<Gap | null>(null), [here, setHere] = useState<{ item: Box | null; line: Box | null }>({ item: null, line: null });
   const [menu, setMenu] = useState<{ at: Spot; of: Over } | null>(null), [adding, setAdding] = useState<{ at: Spot; gap: Gap } | null>(null), [tips, setTips] = useState<Spot | null>(null);
   const layout = layoutOf(doc.design), two = layout.two, { change, sel, select, wantFocus } = edit;
@@ -114,28 +115,9 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, openLog, log
         <div className="ov-tips">{mine.map((a) => <div key={a.id}><b>{a.say}</b><span>{a.how}</span>{a.fix && <button type="button" className="ed-btn is-small" onClick={() => { const s = sel!; change((d) => { const l = linesAt(d, s.sec, s.item)?.find((b) => b.id === s.line); if (l) l.text = a.fix!; }); setTips(null); }}>Take it out</button>}</div>)}</div>
       </Popover>
       <Popover at={adding?.at ?? null} onClose={() => { setAdding(null); setGap(null); }} width={270}><WidgetMenu pick={add} /></Popover>
-      <Popover at={menu?.at ?? null} onClose={() => setMenu(null)} width={220}>{menu && <ElMenu doc={doc} of={selOf(menu.of)} two={two} edit={edit} close={() => { setMenu(null); setOver(null); }} />}</Popover>
+      <Popover at={menu?.at ?? null} onClose={() => setMenu(null)} width={250}>{menu && <ElMenu doc={doc} of={selOf(menu.of)} act={{ change, gone }} close={() => { setMenu(null); setOver(null); }} />}</Popover>
       <Format paper={paper} />
     </div>
-  );
-}
-
-/** What can be done with a section, a job or a line. */
-function ElMenu({ doc, of, two, edit: { change, select }, close }: { doc: Doc; of: Sel; two: boolean; edit: SheetEdit; close: () => void }) {
-  const s = doc.sections.find((x) => x.id === of.sec), whole = !of.item && !of.line;
-  const run = (fn: (d: Doc) => void) => () => { flushEdits(); change(fn); close(); };
-  return (
-    <>
-      {canStep(doc, of, -1, two) && <MenuItem icon="arrow-up" onPress={run((d) => stepEl(d, of, -1, two))}>Move up</MenuItem>}
-      {canStep(doc, of, 1, two) && <MenuItem icon="arrow-down" onPress={run((d) => stepEl(d, of, 1, two))}>Move down</MenuItem>}
-      {whole && s && two && <MenuItem icon="columns" onPress={run((d) => moveSection(d, s.id, s.column === 'side' ? 'main' : 'side', null))}>{`Move to the ${layoutOf(doc.design).names[s.column === 'side' ? 'main' : 'side'].toLowerCase()}`}</MenuItem>}
-      {whole && s?.kind === 'spacer' && [6, -6].map((by) => <MenuItem key={by} icon={by > 0 ? 'maximize-2' : 'minimize-2'} onPress={run((d) => { const x = d.sections.find((y) => y.id === s.id); if (x) x.size = Math.min(120, Math.max(6, (x.size ?? 18) + by)); })}>{by > 0 ? 'Taller' : 'Shorter'}</MenuItem>)}
-      <MenuItem icon="copy" onPress={run((d) => { duplicateEl(d, of); })}>Duplicate</MenuItem>
-      <MenuItem icon="eye-off" note="Show it again from Content" onPress={run((d) => { hideEl(d, of); select(null); })}>Hide</MenuItem>
-      <MenuItem icon="trash-2" danger onPress={run((d) => { removeEl(d, of); select(null); })}>Remove</MenuItem>
-      {whole && s && KINDS[s.kind].variants && <><MenuLabel>Show as</MenuLabel>{KINDS[s.kind].variants!.map((v) => <MenuItem key={v.id} selected={(s.variant ?? KINDS[s.kind].variants![0].id) === v.id} onPress={run((d) => { const x = d.sections.find((y) => y.id === s.id); if (x) x.variant = v.id; })}>{v.label}</MenuItem>)}</>}
-      {whole && s && KINDS[s.kind].items && <MenuItem icon={s.style?.dates === false ? 'square' : 'check-square'} onPress={run((d) => { const x = d.sections.find((y) => y.id === s.id); if (x) x.style = { ...x.style, dates: x.style?.dates === false }; })}>Show dates</MenuItem>}
-    </>
   );
 }
 

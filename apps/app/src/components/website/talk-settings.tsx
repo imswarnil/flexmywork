@@ -1,4 +1,4 @@
-// Step three of the Website page: the chat on it. On or off, what the answers may use, the person's own
+// Chat, on the Website page. On or off, what the answers may use, the person's own
 // prepared answers, a box to try it in, and the questions nobody could answer yet.
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';

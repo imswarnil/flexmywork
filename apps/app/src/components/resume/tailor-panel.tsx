@@ -9,7 +9,7 @@ import { bullet, fromEntry, section, versionFor, type Doc, type ForJob, type Sou
 import { OPENINGS } from '@/data/sample';
 import { messageOf } from '@/lib/api';
 
-import { EntryLine } from './content-panel';
+import { EntryLine } from './log-panel';
 import { Btn, Part } from './parts';
 import { homeFor } from './related';
 

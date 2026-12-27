@@ -64,7 +64,8 @@ self-host, paid hosted version.
   secret check: `src/check.mjs`. Never log entry text, names or ids. Tests: `pnpm --filter @flexmywork/app-api test`.
   Created once with `infra/create-app-api.sh`, published with `scripts/deploy-app-api.sh`.
   It also holds companies, projects, skills, saved jobs, an imported resume, search and export; every route is in
-  `services/app/API.md`. The app asks for a page's reads in one call (`POST read`, up to 12): add new reads there, not as extra calls. It reads one public page when a person pastes a job link, and the open job list of six hiring systems for dream roles (`src/boards.mjs`). `src/fetch.mjs`: https only, public
+  `services/app/API.md`. The app asks for a page's reads in one call (`POST read`, up to 12): add new reads there, not as extra calls. It reads one public page when a person pastes a job link, and the open job list of six hiring systems for the companies a person follows (`src/boards.mjs`). Only openings that fit are kept: `src/match.mjs`,
+  fixed rules. Lists are read again when the app is opened (`watch-refresh`), never by a timer. Career plans are goals with a `situation`: steps in `src/journey-steps.mjs`, shared with the app. `src/fetch.mjs`: https only, public
   addresses only, checked again on every redirect; do not loosen it. Entries get an embedding from one Bedrock model
   when that is switched on (`src/embed.mjs`); private entries and confidential companies are never sent. Counts of
   routes used go to CloudWatch (`Flexmywork/App`), names only. Settings: `scripts/set-app-key.sh`.
@@ -76,15 +77,26 @@ self-host, paid hosted version.
   `infra/publish-rewrite.sh`. The app's preview is `p/preview.html`. No inline code or styles there, and what a person wrote is only ever set as text.
 - The look of a public page is data: the choices and checks are in `services/app/src/sitefile.mjs`, drawn by `apps/app/public/p/design.js`, `layout.css` and `themes/`.
   Read `docs/site-file.md` before adding one. The resume journey, layouts and widgets: `apps/app/src/components/resume/`, `src/data/resume-{layout,widgets}.ts`.
+- The Website page saves a draft (`draft: true`): a public page changes only when it is published again, though what is made private leaves it at once. Visits are counted by name
+  (`services/app/src/sitestats.mjs`, sent by `apps/app/public/p/p.js`): numbers about nobody. A new name needs its words in `apps/app/src/components/website/visitors-names.ts`; change `privacy.astro` if more is counted.
 - The chat of public pages (`services/app/src/{siteask,sitechat,sitemedia}.mjs`, table `flexmywork-sitechat`): answers are quotes from the
   published page only; a stranger's message goes to a door the function can put into and never read. Published pictures are cleaned copies
   in a bucket of their own (`infra/create-site-media.sh`), never the private one.
+- Skills, strengths and Upskill (`services/app/src/{skills,upskill}.mjs`, `apps/app/src/data/{skill-groups,upskill}.ts`): strengths and what a person works on are private to them;
+  they never go to a public page, a resume or the connector. Put a skill on Upskill with `useUpskill().save({ name, reasons })`.
+- Pictures of companies come only from the company's own site (`services/app/src/favicon.mjs`); no icon service is asked, and SVG is never taken. Show them with `components/marks.tsx`.
+- `selfhost/` runs the app without AWS: the same `makeHandler` over SQLite, its own sign-in (read `docs/self-hosting.md`). `EXPO_PUBLIC_EDITION=self` hides what only we host.
+  A new expression in a DynamoDB call must work there too: CI runs the app API's tests on it.
+- Ask your log (`/ask`, `services/app/src/{chats,recall,ask-words}.mjs`, read `docs/ask.md`): saved chats are the one thing a plan's limit may delete. The seam for retrieval
+  and a model is `recall.mjs`; whatever leaves us goes through its `outbound`.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
 - Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind
   `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Three plans: Free, Plus, Pro (kept as `free`, `plus`, `premium`). Prices and the shown limits: `packages/shared/pricing.json`.
   Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Plus or Pro used in full, future credits included, would leave less than 75% of its price.
   Never put reading, editing, exporting or deleting a
   person's own things behind a plan, and never give Pro from a return address. Tests: `pnpm --filter @flexmywork/billing-api test`.
+- The project board (`flexmywork.com/projects`, app page `/boost`, console section Projects) and paid boosts: read `docs/payments.md`, "Boosts", and `SECURITY.md`, "The project board". Only the console puts a card up, only billing
+  writes a boost. Rules: `services/app/src/boost-rules.mjs`, shown from `packages/shared/boost.json`. Never invent an entry, choose the promoted project by who is looking, or let a boost touch a plan.
 - Skills: `apps/app/src/data/skill-list.{ts,json}` and the logos in `apps/app/public/skills` are made by `scripts/skill-icons.mjs` (Devicon, Simple Icons); do not edit the
   JSON by hand. A skill being learned has no level, on the server too. Any list to pick from: `Select` in `apps/app/src/components/picker.tsx`.
 - Files (`services/app/src/{files,bucket,sign}.mjs`): each person's pictures and documents sit in their own folder,

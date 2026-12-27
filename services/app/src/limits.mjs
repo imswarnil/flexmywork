@@ -2,7 +2,7 @@
 // the service fast for everyone else. Later these move to a LIMITS row per plan (docs/architecture.md).
 export const LIMITS = {
   bodyBytes: 16 * 1024,     // one request
-  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "import-read": 200 * 1024, "import-save": 600 * 1024, "resume-doc": 256 * 1024, site: 48 * 1024 },   // the routes that carry a page of text, or a resume document
+  bodyBytesFor: { job: 64 * 1024, resume: 200 * 1024, "import-read": 200 * 1024, "import-save": 600 * 1024, "resume-doc": 256 * 1024, site: 48 * 1024, upskill: 64 * 1024 },   // the routes that carry a page of text, or a resume document
   readsAtOnce: 12,          // GETs in one `POST read`
   entryText: 2000,          // characters in one entry
   tags: 10, tagLength: 32,
@@ -25,6 +25,9 @@ export const LIMITS = {
   fetchBytes: 1.5 * 1024 * 1024,
   boardBytes: 4 * 1024 * 1024, boardMs: 6000,   // a hiring system's open list of jobs
   redirects: 3,
+  iconsPerDay: 40,          // sites asked for their icon, per person
+  iconBytes: 24 * 1024, iconMs: 2500, iconPageBytes: 512 * 1024, iconPageMs: 3500,
+  iconTotalMs: 6000,        // the site's page and its icon, all together
   pageText: 12000,          // characters of a page given back, and of a saved job
   jobTitle: 160, jobCompany: 120, jobPlace: 120, jobNotes: 2000,
   requirements: 40, requirementLength: 300,
@@ -73,6 +76,9 @@ export const LIMITS = {
   talkName: 80, talkCompany: 100, talkText: 2000,
   talksPerVisitor: 5, talksPerPage: 30, talksPerSender: 3,   // new talks a day; a sender is an address on one page
   saysPerVisitor: 60, saysPerPage: 200,        // further messages a day
+  // counts of a public page (sitestats.mjs): what one visitor may add in a day, what one page may take in, and how long a day is kept (13 months)
+  visitsPerVisitor: 20, didPerVisitor: 80, visitsPerPage: 20000, marksPerPage: 40000, countDays: 396, countPageMs: 60 * 1000,
+  handleChecks: 300,        // addresses a person may look up a day, to see if one is free
   opensPerVisitor: 600,     // times a day one visitor may open a talk by its link
   talkMessages: 60,         // in one talk, both sides together (one row holds it)
   talks: 500,               // given back to the person, newest activity first
@@ -82,7 +88,9 @@ export const LIMITS = {
   mailsPerTalk: 10, mailsPerDay: 20, mailEveryMs: 30 * 60 * 1000,   // "there is an answer" emails
 
   watches: 20, watchCompany: 120, watchTitles: 10, watchTitle: 80, watchKeywords: 20, watchKeyword: 40,
-  watchFindings: 100,       // openings kept on one watch
+  watchFindings: 60,        // openings kept on one watch: only those that fit
+  watchExclude: 10, watchPlace: 120, openingText: 6000,   // characters of an opening's text looked at; none of it is kept
+  watchAutoDays: 2, watchAutoAtOnce: 3,   // how old a list may be before opening the app reads it again, and how many at once
   watchChecksPerDay: 10,    // career pages read per person per day
   watchMatch: 50,           // a score from here up is a match
 
@@ -107,6 +115,7 @@ export const LIMITS = {
   resumeDocBytes: 200 * 1024,   // one document, as JSON
   resumeDocDepth: 12, resumeDocNodes: 20000, resumeDocKey: 100,
   resumePhoto: 60000,       // the photo inside one, as text (the app keeps to the same: data/resume-layout.ts)
+  resumeMark: 16000, resumeMarks: 30,   // one small icon of a company or a site inside it, as text, and how many (the same file)
   resumeDocSavesPerDay: 1000,
 
   files: 300,               // files one person may keep, pending ones counted
@@ -120,17 +129,41 @@ export const LIMITS = {
 
   projectRole: 100, projectSummary: 300, projectHighlights: 12, projectHighlight: 300, projectOutcome: 1000,
   projectLinks: 8, projectLinkLabel: 40, projectImages: 12, projectCaption: 200, projectTeam: 10000,
+  projectFeatures: 12, projectFeature: 200, projectStory: 1000,   // the problem, and what was learned
   projectLatest: 5,         // entries given back with one project
 
   askQuotes: 30,
   askFollowUps: 5,
+
+  // saved chats with the log (chats.mjs). The first three hold only while plans are not counted (plan-limits.mjs has them for each plan).
+  chats: 50, chatMessages: 100, chatDays: 180,
+  chatTitle: 80, chatQuestion: 500,
+  chatSources: 6,           // entries shown under one answer
+  chatHistory: 6,           // questions before this one that are read to understand it
+  chatPage: 30,             // questions in one answer of `GET chat`
+  chatGraceDays: 30,        // the notice a chat gets on a smaller plan
+  chatRowsAtOnce: 25,
+  chatMs: 4000,             // how long one call may spend giving rows a new date; the next one goes on
 
   personEveryMs: 60 * 60 * 1000,   // how often opening the app is written on the person's row
   personMs: 2000,           // and how long that may take before the answer goes without it
   seenDays: 60, seenVisitors: 20,
   signalsPerDay: 500,       // batches of journey steps from one person
 
-  goals: 30, goalTitle: 120, goalWhy: 1000, goalSteps: 20, goalStep: 200, goalSkills: 10,
+  goals: 30, goalTitle: 120, goalWhy: 1000, goalSteps: 60, goalStep: 200, goalSkills: 10, goalRole: 120, goalPhases: 8, goalPhase: 60, goalStepNote: 500,
+
+  skillNote: 600, skillsIgnored: 200,
+  evidenceLine: 300, evidenceLines: 5, evidenceProjects: 8, evidenceFound: 30,   // what the log says about each skill (skills.mjs)
+  strengths: 40, strengthTitle: 120, strengthText: 1000, strengthSkills: 10, strengthProof: 8,
+  upskill: 60, upskillName: 120, upskillReasons: 20, upskillReason: 300, upskillSteps: 40, upskillTopics: 80, upskillLine: 200, upskillLinks: 10, upskillProvider: 120,
+  upskillPractice: 200, upskillNotes: 4000, upskillIdeas: 20,
+
+  // the project board (projectboard.mjs, listings.mjs). The amounts of a boost are in boost-rules.mjs
+  listings: 10, listingsPerDay: 20, listingName: 60, listingLine: 140, listingLink: 300, listingTech: 5, listingTechLength: 30,
+  boardSeconds: 60,         // the board is read again at most this often
+  boardRead: 1000, boardCards: 200,   // cards read, and cards shown
+  seenAtOnce: 50,           // cards in one report of what was on the screen
+  seenBoardPerDay: 300, seenAppPerDay: 20, seenClicksPerDay: 60,   // cards one visitor is counted for in a day, each of them once
 
   // other tools: the sign-in we run for them, API keys, a person's own apps (grants.mjs, clients.mjs)
   oauthBytes: 8 * 1024,     // one request to register, token or revoke

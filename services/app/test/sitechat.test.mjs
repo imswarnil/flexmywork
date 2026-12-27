@@ -105,7 +105,7 @@ test("a question without an answer is kept for the person, once, without who ask
   const stats = await call("GET", "/api/site-stats");
   const one = stats.unanswered.find((x) => /ubernetes/.test(x.q));
   assert.deepEqual([one.q, one.n], ["Does Ada know Kubernetes?", 2]);
-  assert.ok(stats.views >= 2 && stats.asks > 10, "numbers only");
+  assert.ok(stats.now.asks > 10 && stats.now.unanswered >= 2, "numbers only");
   assert.ok(!stats.text.includes("192.0.2"));
   assert.equal((await call("GET", "/api/site-stats", null, bob)).unanswered.length, 0, "and it is the person's alone");
   assert.equal((await call("POST", "/api/site-question-remove", { id: one.id }, bob)).status, 200);

@@ -1,7 +1,7 @@
 // The one way the app asks for a date: a field that opens a small calendar in the app's own colours.
 // `mode="day"` gives 2026-12-25, `mode="month"` gives 2026-12. Arrow keys move, Enter picks, Escape
 // closes; Clear empties it. Works the same in light and dark, on the web and on phones.
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Brand, Spacing } from '@/constants/theme';
@@ -24,9 +24,9 @@ export function dateLabel(v: string) {
 }
 
 type Rect = { x: number; y: number; w: number; h: number };
-type Props = { label?: string; value: string; onChange: (v: string) => void; mode?: 'day' | 'month'; placeholder?: string; box?: StyleProp<ViewStyle>; /** The last day (or month) that can be picked. */ max?: string; emptyLabel?: string };
+type Props = { label?: string; value: string; onChange: (v: string) => void; mode?: 'day' | 'month'; placeholder?: string; box?: StyleProp<ViewStyle>; /** The last day (or month) that can be picked. */ max?: string; emptyLabel?: string; /** A small button of its own in place of the field, which then always holds a day. */ trigger?: ReactNode };
 
-export function DateField({ label, value, onChange, mode = 'day', placeholder, box, max, emptyLabel = 'Clear' }: Props) {
+export function DateField({ label, value, onChange, mode = 'day', placeholder, box, max, emptyLabel = 'Clear', trigger }: Props) {
   const theme = useTheme();
   const ref = useRef<ComponentRef<typeof View>>(null);
   const [at, setAt] = useState<Rect | null>(null);
@@ -64,14 +64,14 @@ export function DateField({ label, value, onChange, mode = 'day', placeholder, b
   };
   return (
     <View style={[styles.field, box]}>
-      {label && <T size="xs" tone="soft">{label}</T>}
+      {label && <T size="sm" style={styles.label}>{label}</T>}
       <View>
         <Pressable ref={ref} onPress={() => (at ? close() : open())} accessibilityRole="button" accessibilityLabel={`${label ?? 'Date'}: ${value ? dateLabel(value) : 'not set'}. Opens a calendar`} accessibilityState={{ expanded: !!at }}
-          style={[styles.input, value !== '' && styles.withClear, { borderColor: at ? theme.text : theme.line, backgroundColor: theme.background }]}>
-          <Icon name="calendar" size={14} tone="soft" />
-          <T size="sm" tone={value ? 'text' : 'soft'} style={styles.flex} numberOfLines={1}>{value ? dateLabel(value) : placeholder ?? (mode === 'month' ? 'Pick a month' : 'Pick a day')}</T>
+          style={trigger ? undefined : [styles.input, value !== '' && styles.withClear, { borderColor: at ? theme.text : theme.line, backgroundColor: theme.background }]}>
+          {trigger ?? <><Icon name="calendar" size={14} tone="soft" />
+          <T size="sm" tone={value ? 'text' : 'soft'} style={styles.flex} numberOfLines={1}>{value ? dateLabel(value) : placeholder ?? (mode === 'month' ? 'Pick a month' : 'Pick a day')}</T></>}
         </Pressable>
-        {value !== '' && <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={`${emptyLabel}: ${label ?? 'date'}`} hitSlop={8} style={styles.clear}><Icon name="x" size={14} tone="soft" /></Pressable>}
+        {value !== '' && !trigger && <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={`${emptyLabel}: ${label ?? 'date'}`} hitSlop={8} style={styles.clear}><Icon name="x" size={14} tone="soft" /></Pressable>}
       </View>
       <Popover at={at} onClose={close} width={mode === 'month' ? 264 : 292} scroll={false}>
         {at && (
@@ -92,7 +92,7 @@ export function DateField({ label, value, onChange, mode = 'day', placeholder, b
                 </View>
               </>}
             <View style={[styles.foot, { borderColor: theme.line }]}>
-              <Pressable onPress={() => pick('')} accessibilityRole="button"><T size="xs" tone="soft" bold>{emptyLabel}</T></Pressable>
+              {trigger ? <View /> : <Pressable onPress={() => pick('')} accessibilityRole="button"><T size="xs" tone="soft" bold>{emptyLabel}</T></Pressable>}
               <Pressable onPress={() => pick(out(new Date()))} accessibilityRole="button"><T size="xs" bold style={styles.accent}>{mode === 'month' ? 'This month' : 'Today'}</T></Pressable>
             </View>
           </View>
@@ -103,6 +103,7 @@ export function DateField({ label, value, onChange, mode = 'day', placeholder, b
 }
 
 const styles = StyleSheet.create({
+  label: { fontWeight: 500 },
   flex: { flex: 1, minWidth: 0 },
   accent: { color: Brand.orange },
   field: { gap: 4 },

@@ -6,10 +6,14 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { DateField } from '@/components/date-field';
+import { AddJob } from '@/components/jobs/add';
+import { Days } from '@/components/prepare/days';
 import { Drop, MenuItem } from '@/components/popover';
 import { Button, Card, Field, Label, Notice, Pill, Progress, Row, Screen, Segmented, Split, T, Tick, Warn } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { useMore, type Prepare as Prep } from '@/data/more';
+import { useUpskill } from '@/data/upskill';
 import { KIND } from '@/data/sample';
 import { whenOf } from '@/data/span';
 import { lineOf, useLoad } from '@/data/use-load';
@@ -41,6 +45,8 @@ function Themes({ jobId }: { jobId: string }) {
   const { data, setData, loading, error, reload } = useLoad(() => more.prepare(jobId), jobId);
   const [show, setShow] = useState<(typeof SHOW)[number]>('Everything');
   const [problem, setProblem] = useState<string | null>(null);
+  const [learning, setLearning] = useState<string[]>([]);
+  const upskill = useUpskill();
   const themes = data?.themes.length ?? -1, gapCount = data?.gaps.length ?? 0;
   useEffect(() => { if (themes >= 0) track('prepare_opened', { themes, gaps: gapCount }); }, [jobId, themes, gapCount]);
   if (loading && !data) return <Notice loading>Reading the job and your log.</Notice>;
@@ -56,12 +62,20 @@ function Themes({ jobId }: { jobId: string }) {
     try { setData(await more.prepareNote({ jobId, check: id, done })); track('prepare_check_changed', { done }); }
     catch (e) { setProblem(lineOf(e)); setData(p); }
   };
-  const done = p.checklist.filter((c) => c.done).length;
+  const change = async (body: { themeId?: string; ready?: boolean; date?: string }) => { setProblem(null); try { setData(await more.prepareNote({ jobId, ...body })); } catch (e) { setProblem(lineOf(e)); } };
+  const learn = async (name: string) => { setProblem(null); try { await upskill.save({ name, reasons: [{ kind: 'job', id: jobId, label: [p.job.title, p.job.company].filter(Boolean).join(', ') }] }); setLearning((l) => [...l, name]); } catch (e) { setProblem(lineOf(e)); } };
+  const done = p.checklist.filter((c) => c.done).length, ready = p.themes.filter((t) => t.ready).length;
   const proved = p.themes.length - p.gaps.length;
   const list = p.themes.filter((t) => (show === 'Gaps' ? p.gaps.includes(t.id) : show === 'With proof' ? !p.gaps.includes(t.id) : true));
   return (
     <Split
       side={<>
+        <Card>
+          <Label>The interview</Label>
+          <DateField value={p.date} onChange={(date) => change({ date })} placeholder="No day yet" emptyLabel="No day" />
+          {!p.date && <T size="sm" tone="soft">Pick the day and we spread what is left over the days before it.</T>}
+          {p.themes.length > 0 && <><T size="sm"><T size="sm" bold>{ready} of {p.themes.length}</T> answers ready</T><Progress value={ready / p.themes.length} color={Brand.teal} /></>}
+        </Card>
         <Card>
           <Label>Your log against this job</Label>
           <T size="xl" bold>{proved} of {p.themes.length}</T>
@@ -82,6 +96,7 @@ function Themes({ jobId }: { jobId: string }) {
       {p.themes.length === 0 ? (
         <Notice icon="file-text" title="Add the job text first." action={<Button quiet iconAfter="arrow-right" onPress={() => router.navigate('/jobs')}>Open your jobs</Button>}>This job has no text and no requirements saved, so there is nothing to take themes from. Open it under Jobs and paste the posting.</Notice>
       ) : <>
+        {p.days.length > 0 && <Days prep={p} onReady={(themeId, on) => change({ themeId, ready: on })} onCheck={tick} />}
         <Row style={styles.between}>
           <T size="sm" tone="soft" style={styles.flex}>Each question is built from the posting&apos;s own words. Under it are your entries that answer it best.</T>
           <Segmented options={SHOW} value={show} onChange={setShow} />
@@ -100,6 +115,7 @@ function Themes({ jobId }: { jobId: string }) {
                   <Icon name="alert-circle" size={15} color={theme.warnText} />
                   <View style={styles.flex}><T size="sm" style={{ color: theme.warnText }}>Nothing in your log answers this yet. If you have done it, write the entry now. If you have not, decide what you will say.</T></View>
                   <Link href="/log" asChild><Button quiet icon="edit-3">Write an entry</Button></Link>
+                  {t.kind === 'skill' && (learning.includes(t.title) ? <Pill icon="check">On Upskill</Pill> : <Button quiet icon="trending-up" label={`Learn ${t.title}`} onPress={() => learn(t.title)}>Learn it</Button>)}
                 </View>
               ) : (
                 <View style={styles.proofs}>
@@ -117,6 +133,7 @@ function Themes({ jobId }: { jobId: string }) {
                 </View>
               )}
               <Note key={t.id} label="Your answer, in your own words" start={t.note} placeholder="The situation, what you did, what came of it" onSave={note(t.id)} />
+              <Tick on={t.ready} onChange={(on) => change({ themeId: t.id, ready: on })} label={`I can answer this aloud: ${t.title}`}><T size="sm">I can answer this aloud</T></Tick>
             </Card>
           );
         })}
@@ -130,18 +147,20 @@ export default function Prepare() {
   const router = useRouter();
   const params = useLocalSearchParams<{ job?: string }>();
   const { data: jobs, loading, error, reload } = useLoad(() => more.prepJobs());
+  const [adding, setAdding] = useState(false);
   const open = (jobs ?? []).filter((j) => j.status !== 'closed');
   const picked = open.find((j) => j.id === params.job) ?? open.find((j) => j.status === 'interview') ?? open[0];
   return (
     <Screen title="Prepare" lede="Get ready for an interview with what you have really done. Pick a job: we show what it asks for and the entries in your log that answer it."
-      action={picked && open.length > 1 ? (
+      action={<Row>{picked && open.length > 1 ? (
         <Drop icon="briefcase" hint="Which job" width={340} label={`${picked.title}${picked.company ? `, ${picked.company}` : ''}`.slice(0, 44)} menu={(close) => open.map((j) => (
           <MenuItem key={j.id} selected={j.id === picked.id} note={[j.company, STATUS[j.status] ?? j.status].filter(Boolean).join(' · ')} onPress={() => { close(); router.setParams({ job: j.id }); }}>{j.title}</MenuItem>
         ))} />
-      ) : undefined}>
+      ) : null}<Button quiet={!!picked} icon="plus" onPress={() => setAdding(true)}>Another job</Button></Row>}>
+      {adding && <AddJob way="By link" role="" onClose={() => setAdding(false)} onWatch={() => setAdding(false)} onJob={(job) => { setAdding(false); router.setParams({ job: job.id }); reload(); }} />}
       {loading && !jobs ? <Notice loading>Loading your saved jobs.</Notice>
         : error && !jobs ? <Notice error={error} onRetry={reload} />
-        : !picked ? <Notice icon="briefcase" title="Save a job first." action={<Button icon="link" onPress={() => router.navigate({ pathname: '/jobs', params: { view: 'find-by-link' } })}>Add a job by link</Button>}>Preparation starts from a job you saved. Add one by its link and come back.</Notice>
+        : !picked ? <Notice icon="briefcase" title="Save a job first." action={<Button icon="link" onPress={() => setAdding(true)}>Add a job by link</Button>}>Preparation starts from a job you saved. Add one by its link and come back.</Notice>
         : <>
           <Pressable accessibilityRole="header"><Row gap={Spacing.two}><Icon name="briefcase" size={16} tone="soft" /><T bold>{picked.title}</T><T tone="soft">{picked.company}</T><Pill>{STATUS[picked.status] ?? picked.status}</Pill></Row></Pressable>
           <Themes key={picked.id} jobId={picked.id} />

@@ -13,11 +13,10 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Sections } from './site';
 
 export const ALT_MAX = 200;
-export function CoverChoice({ cover, onChange }: { cover: Sections['cover']; onChange: (cover: Sections['cover']) => void }) {
+export function CoverChoice({ cover, onChange, onLeave: drop }: { cover: Sections['cover']; onChange: (cover: Sections['cover']) => void; /** A picture that is no longer the one. */ onLeave: (fileId: string) => void }) {
   const next = useNext(), theme = useTheme();
   const [found, setFound] = useState<{ id: string; url: string } | null>(null);
   const { fileId } = cover;
-  const drop = (id: string) => { if (id) next.removeFile(id).catch(() => {}); };   // a file left behind only takes room, and shows nowhere
   const { items, send, retry, dismiss, busy } = useUploads('page-cover', (row, sent) => { setFound({ id: row.id, url: URL.createObjectURL(sent) }); onChange({ show: true, fileId: row.id }); drop(fileId); });
   useEffect(() => {
     if (!fileId || found?.id === fileId) return;

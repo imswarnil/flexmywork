@@ -36,14 +36,14 @@ export function SignIn({ asked }: { asked?: boolean }) {
         {note && <T size="sm" accessibilityRole="alert" style={[styles.note, { backgroundColor: theme.warnBg, color: theme.warnText }]}>{note}</T>}
         <Big main icon="mail" onPress={() => signIn()}>Continue with email</Big>
         {config.googleSignIn && <Big onPress={() => signIn({ with: 'Google' })}>Continue with Google</Big>}
-        <View style={styles.safe}><Icon name="shield" size={14} tone="soft" /><T size="sm" tone="soft">Your password, then a code we email you.</T></View>
+        <View style={styles.safe}><Icon name="shield" size={14} tone="soft" /><T size="sm" tone="soft">{config.self ? 'The email and password made on this server.' : 'Your password, then a code we email you.'}</T></View>
         {!asked && <><View style={styles.or}><View style={[styles.rule, { backgroundColor: theme.line }]} /><T size="sm" tone="soft">or</T><View style={[styles.rule, { backgroundColor: theme.line }]} /></View>
         <Big icon="eye" onPress={() => { track('guest_started'); startGuest(); }}>Look around as a guest</Big>
         <T size="sm" tone="soft" style={styles.center}>You see a made-up person&apos;s log. Nothing you write is saved.</T>
         <View style={[styles.new, { borderColor: theme.line }]}>
           <T size="sm" bold>New here?</T>
-          <T size="sm" tone="soft">Accounts open one by one. Leave your email and we write when yours is ready.</T>
-          <Outside href={config.site}>Join the list</Outside>
+          {config.self ? <T size="sm" tone="soft">Whoever runs this server can make an account for you.</T> : <><T size="sm" tone="soft">Accounts open one by one. Leave your email and we write when yours is ready.</T>
+          <Outside href={config.site}>Join the list</Outside></>}
         </View></>}
       </>}
     </Door>

@@ -42,7 +42,7 @@ export const ACTION_LABELS = {
   signed_in: "Signed in", entry_added: "Wrote an entry", entry_edited: "Edited an entry", voice_used: "Spoke an entry", company_saved: "Saved a company", project_saved: "Saved a project",
   skill_saved: "Saved a skill", job_saved: "Saved a job", resume_imported: "Imported a resume", resume_created: "Made a resume", resume_printed: "Printed a resume",
   website_published: "Published their page", doc_saved: "Saved a document", file_uploaded: "Uploaded a file", search_used: "Searched", ask_sent: "Asked their log", goal_saved: "Saved a goal",
-  watch_saved: "Saved a dream role", prepare_opened: "Prepared for an interview", support_sent: "Wrote to support", data_exported: "Downloaded their data",
+  watch_saved: "Followed a company", prepare_opened: "Prepared for an interview", support_sent: "Wrote to support", data_exported: "Downloaded their data",
 };
 export const ACTIONS = Object.keys(ACTION_LABELS);
 

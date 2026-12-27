@@ -2,6 +2,7 @@
 //   USER#<account> / PLAN          the plan the app reads
 //   USER#<account> / SUB#<id>      what we last heard of one subscription
 //   USER#<account> / ASKED         the person opened a checkout with us, and the one that is open now
+//   USER#<account> / BOOST#<id>    one boost of a project, and BOOSTING, the checkout open for one (boost.mjs)
 //   USER#<account> / COUNT#<day>   how often they asked today (deletes itself)
 //   EVENT#<webhook id> / EVENT     a webhook we have seen (deletes itself)
 // No card data is ever sent to us, so none is here.
@@ -9,6 +10,7 @@ import { GetCommand, PutCommand, UpdateCommand, DeleteCommand, QueryCommand } fr
 
 export const TABLE = process.env.BILLING_TABLE || "flexmywork-billing";
 export const PEOPLE = process.env.PEOPLE_TABLE || "flexmywork-newsletter";
+export const PROJECTS = process.env.PROJECTS_TABLE || "flexmywork-projects";
 export const ACCOUNT = /^[0-9A-Za-z-]{8,64}$/;
 const EVENT_ID = /^[\x21-\x7e]{1,200}$/;
 const missed = (err) => err?.name === "ConditionalCheckFailedException";
@@ -23,9 +25,26 @@ export function makeStore(db) {
   const get = async (Key) => (await db.send(new GetCommand({ TableName: TABLE, Key, ConsistentRead: true }))).Item;
   return {
     get: (account, sk) => get(keyOf(account, sk)),
-    async subs(account) {
-      const out = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: "pk = :pk AND begins_with(sk, :s)", ExpressionAttributeValues: { ":pk": keyOf(account).pk, ":s": "SUB#" }, ConsistentRead: true }));
-      return out.Items || [];
+    async rows(account, prefix) {
+      const items = [];
+      let start;
+      do {
+        const out = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: "pk = :pk AND begins_with(sk, :s)", ExpressionAttributeValues: { ":pk": keyOf(account).pk, ":s": prefix }, ConsistentRead: true, ExclusiveStartKey: start }));
+        items.push(...(out.Items || [])); start = out.LastEvaluatedKey;
+      } while (start);
+      return items;
+    },
+    subs(account) { return this.rows(account, "SUB#"); },
+    /** A card that is on the project board now, or null. The table may not be there yet. */
+    async card(id) {
+      try { return (await db.send(new GetCommand({ TableName: PROJECTS, Key: { pk: "LIVE", sk: id }, ConsistentRead: true }))).Item || null; }
+      catch (err) { if (["ResourceNotFoundException", "AccessDeniedException"].includes(err?.name)) { console.error("billing board", err.name); return null; } throw err; }
+    },
+    /** What one boost counts for, on the shelf of its week. Older news never goes over newer: `rev` is the row's own. */
+    async tellBoard({ week, id, ...row }) {
+      try {
+        await db.send(new PutCommand({ TableName: PROJECTS, Item: { pk: `WEEK#${week}`, sk: id, ...row }, ConditionExpression: "attribute_not_exists(pk) OR #rev < :rev", ExpressionAttributeNames: { "#rev": "rev" }, ExpressionAttributeValues: { ":rev": row.rev } }));
+      } catch (err) { if (!missed(err)) throw err; }
     },
     /**
      * Reads a row, lets `fn` make the next one, and writes it only if nobody changed it in between (our own

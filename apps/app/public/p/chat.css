@@ -20,6 +20,14 @@
 .wc-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .wc-face-big { width: 76px; height: 76px; font-size: 30px; }
 
+/* ---- Who is asking, if they want to say ---- */
+.wc-as { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 14.5px; color: var(--ws-soft); }
+.wc-as span { margin-right: 4px; }
+.wc .wc-as button { background: none; color: var(--ws-ink); border: 1px solid color-mix(in srgb, var(--ws-ink) 26%, transparent); border-radius: min(var(--ws-round) * 99, 99px); padding: 5px 12px; }
+.wc .wc-as button:hover { background: color-mix(in srgb, var(--ws-ink) 6%, transparent); }
+.wc .wc-as button[aria-pressed='true'] { background: var(--ws-solid); color: var(--ws-on); border-color: transparent; }
+.wc-field .wc-as { justify-content: flex-start; margin-top: 9px; }
+
 /* ---- The column ---- */
 .wc-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; }
 .wc-column { max-width: 768px; min-height: 100%; margin: 0 auto; padding: 28px 24px 36px; display: flex; flex-direction: column; gap: 22px; }

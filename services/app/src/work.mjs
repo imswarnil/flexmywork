@@ -5,6 +5,7 @@ import { mayRead, didRead } from "./plan-gate.mjs";
 import { ID, newId, skillId, get, put, patch, del, all, count, bump } from "./store.mjs";
 import { companyWire, projectWire, skillWire, jobWire } from "./wires.mjs";
 import { checkUrl } from "./fetch.mjs";
+import { countedFavicon } from "./favicon.mjs";
 import { jobAt } from "./boards.mjs";
 import { readPage } from "./page.mjs";
 import { linkSkills, wire as entryWire } from "./log.mjs";
@@ -55,12 +56,39 @@ const projects = kind({ prefix: "PROJECT#", name: "project", max: LIMITS.project
       if (f.cover && !images.some((i) => i.fileId === f.cover)) throw new Refused("The cover is one of the project's pictures.");
       if (f.cover === undefined && cover && !images.some((i) => i.fileId === cover)) f.cover = "";   // the cover was taken out of the pictures
     }
+    if (f.iconImage || (f.images && id)) {   // the same rule for a picture used as the icon
+      const old = id ? await get(db, sub, `PROJECT#${id}`) : null, images = f.images ?? old?.images ?? [], mark = f.iconImage ?? old?.iconImage ?? "";
+      if (mark && !images.some((i) => i.fileId === mark)) { if (f.iconImage) throw new Refused("The icon is one of the project's pictures."); f.iconImage = ""; }
+    }
     if (f.tech?.length) f.tech = await linkSkills(ctx, f.tech);   // written as the skills list has them; new ones join the list
   } });
 const jobs = kind({ prefix: "JOB#", name: "job", max: LIMITS.jobs, fields: jobFields, wire: jobWire });
 
 export const companiesRead = async (ctx) => ({ companies: await companies.list(ctx) });
-export const companyWrite = async (ctx, body) => ({ company: await companies.write(ctx, body) });
+/** The company is saved first. Its site is then asked for its icon when the address is new; that can fail in silence, and never undoes the save. */
+export async function companyWrite(ctx, body) {
+  const f = companyFields(body, { create: body.id === undefined });
+  const was = f.website !== undefined && body.id !== undefined ? await get(ctx.db, ctx.sub, `COMPANY#${idOf(body, NO_COMPANY)}`) : null;
+  const company = await companies.write(ctx, body);
+  if (f.website === undefined || f.website === (was?.website || "")) return { company };
+  return { company: await setIcon(ctx, company, company.website ? await countedFavicon(ctx, company.website) : "") };
+}
+const NO_COMPANY = "That company is no longer here.";
+async function setIcon(ctx, company, icon) {
+  if (icon === company.icon) return company;
+  try { return companyWire(await patch(ctx.db, ctx.sub, `COMPANY#${company.id}`, { icon }, { mustExist: true }) || company); }
+  catch (err) { console.error("icon error", err?.name || "error"); return company; }
+}
+/** Reads the icon again, or takes it off. The request never brings a picture. */
+export async function companyIcon(ctx, body) {
+  const id = idOf(body, NO_COMPANY), row = await get(ctx.db, ctx.sub, `COMPANY#${id}`);
+  if (!row) throw new Refused(NO_COMPANY, 400);
+  if (body.remove === true) return { company: await setIcon(ctx, companyWire(row), "") };
+  if (!row.website) throw new Refused("Add the company's website first.");
+  const icon = await countedFavicon(ctx, row.website);
+  if (!icon) throw new Refused("We could not read an icon from that site.");
+  return { company: await setIcon(ctx, companyWire(row), icon) };
+}
 /** No entry is deleted. The company's projects are kept as side projects, so entries keep pointing at them. */
 export async function companyRemove(ctx, body) {
   const { db, sub } = ctx;
@@ -71,12 +99,12 @@ export async function companyRemove(ctx, body) {
 }
 
 const NO_PICTURE = "That picture is no longer here.";
-/** Each project with a cover gets an address for it. The file rows are read once, and only when some project has a cover. */
+/** Each project with a cover, or a picture as its icon, gets an address for it. The file rows are read once, and only when some project has one. */
 export async function projectsRead(ctx) {
   const list = await projects.list(ctx);
-  if (!list.some((p) => p.cover)) return { projects: list };
+  if (!list.some((p) => p.cover || p.iconImage)) return { projects: list };
   const files = new Map((await all(ctx.db, ctx.sub, "FILE#")).map((f) => [f.id, f]));
-  return { projects: await Promise.all(list.map(async (p) => (p.cover ? { ...p, coverUrl: await urlOf(ctx, files.get(p.cover)) } : p))) };
+  return { projects: await Promise.all(list.map(async (p) => ({ ...p, ...(p.cover ? { coverUrl: await urlOf(ctx, files.get(p.cover)) } : {}), ...(p.iconImage ? { iconUrl: await urlOf(ctx, files.get(p.iconImage)) } : {}) }))) };
 }
 /** One project in full: its pictures with addresses to read them, its company, and the entries filed under it. */
 export async function projectRead(ctx, { id } = {}) {
@@ -91,7 +119,7 @@ export async function projectRead(ctx, { id } = {}) {
   }
   const filed = entries.filter((e) => e.projectId === row.id || (!e.projectId && e.project && e.project.toLowerCase() === row.name.toLowerCase()));
   const days = filed.filter((e) => !e.dateFrom).map((e) => e.date).sort();   // a point read from a resume has no day of its own
-  return { project: { ...projectWire(row), images, coverUrl: images.find((i) => i.fileId === row.cover)?.url || "" }, company: company ? companyWire(company) : null,
+  return { project: { ...projectWire(row), images, coverUrl: images.find((i) => i.fileId === row.cover)?.url || "", iconUrl: images.find((i) => i.fileId === row.iconImage)?.url || "" }, company: company ? companyWire(company) : null,
     entries: { count: filed.length, firstDate: days[0] || "", lastDate: days.at(-1) || "", latest: filed.sort((a, b) => (a.date < b.date || (a.date === b.date && a.id < b.id) ? 1 : -1)).slice(0, LIMITS.projectLatest).map(entryWire) },
     expiresIn: LIMITS.fileUrlSeconds };
 }

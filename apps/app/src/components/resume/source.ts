@@ -24,7 +24,7 @@ export function useSource(): Source {
     if (live) {
       return {
         name: profile.name, headline: profile.headline, place: profile.place ?? '', about: profile.about ?? '', links: profile.links ?? [],
-        companies: work.companies.map((c) => ({ id: c.id, name: publicName(c), role: c.role, start: c.start, end: c.end, place: c.place, industry: c.industry, confidential: c.confidential })),
+        companies: work.companies.map((c) => ({ id: c.id, name: publicName(c), role: c.role, start: c.start, end: c.end, place: c.place, industry: c.industry, confidential: c.confidential, ...(!c.confidential && { website: c.website, icon: c.icon }) })),
         // The richer fields are read when the API has them. Pictures are left out: a resume prints none.
         projects: work.projects.map((p) => ({ id: p.id, name: p.name, companyId: p.companyId || undefined, about: p.about, links: p.links, tech: p.tech, role: p.role, start: p.start, end: p.end, summary: p.summary, highlights: [...(p.highlights ?? []), ...(p.outcome?.trim() ? [p.outcome.trim()] : [])] })),
         education: profile.education ?? [], languages: profile.languages ?? [], certificates: profile.certificates ?? [],

@@ -6,6 +6,9 @@
 //   POST /api/billing/stay       takes back a change that has not started yet -> { plan }
 //   POST /api/billing/check      back from the payment page: we ask Dodo how it went -> { plan, payment }
 //   POST /api/billing/portal     { url }: Dodo's own page to cancel, change the card and get invoices
+//   GET  /api/billing/boosts     what this person paid to boost their projects, and whether they may (boost.mjs)
+//   POST /api/billing/boost      { card, amount, currency, agreed } -> { url }: the payment page for one boost
+//   POST /api/billing/boost-check   back from that page: we ask Dodo how it went -> { payment, boost }
 //   POST /api/billing/webhook    Dodo tells us what happened (webhook.mjs)
 // (`GET /api/billing`, the plan and what is used of it, is the app API's: it alone can count a person's things.)
 //
@@ -24,17 +27,16 @@ import { NAME, ORDER, planOf } from "../../app/src/plan-limits.mjs";
 import { ACCOUNT, makeStore } from "./store.mjs";
 import { NotReady, environment, makeDodo, mayBuy, productOf, products } from "./settings.mjs";
 import { takeIn, webhook } from "./webhook.mjs";
+import { boost, boostCheck, boosts } from "./boost.mjs";
+import { DODO_PAGES, Refused, emailOf } from "./kit.mjs";
 
-const DODO_PAGES = /^https:\/\/([a-z0-9-]+\.)*dodopayments\.com\//;   // a person is only ever sent to a page there
 const BACK = "https://app.flexmywork.com/plan-billing";   // fixed here, never taken from a request
 const SAME_SESSION_MS = 10 * 60 * 1000, SESSION_MINUTES = 60;
 const PER_DAY = { checkout: 20, portal: 20, check: 200, look: 60, change: 10 };
 const SOON = "Plus and Pro open soon. Payments are being tested, so nobody can buy them yet.";
 
 const answer = (statusCode, body) => ({ statusCode, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }, body: JSON.stringify(body) });
-class Refused extends Error { constructor(message, status = 422, more) { super(message); this.status = status; this.more = more; } }
 const same = (a, b) => { const x = Buffer.from(typeof a === "string" ? a : ""), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
-const emailOf = (who) => { const e = String(who.email || "").trim().toLowerCase(); return (who.email_verified === true || who.email_verified === "true") && /^[^\s@#]{1,100}@[^\s@]+\.[^\s@]+$/.test(e) ? e : ""; };
 const shown = (row, env) => { const { charging: _charging, ...plan } = planOf(row, Date.now(), env); return plan; };
 
 /** The product somebody asks for. What it costs is written at Dodo and nowhere in a request. */
@@ -157,7 +159,7 @@ async function portal({ store, dodo, env, sub, pages }) {
   return { url: made.link };
 }
 
-const ROUTES = { "GET shop": shop, "POST checkout": checkout, "POST check": check, "POST portal": portal, "POST change": change, "POST stay": stay };
+const ROUTES = { "GET shop": shop, "POST checkout": checkout, "POST check": check, "POST portal": portal, "POST change": change, "POST stay": stay, "GET boosts": boosts, "POST boost": boost, "POST boost-check": boostCheck };
 
 let db;
 /** Tests, and the local walk, pass their own `dodo`, `db`, `jwks` and `pages`. */

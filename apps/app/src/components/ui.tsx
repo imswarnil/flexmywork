@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   panel: { gap: Spacing.three },
   panelHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two + 4 },
   panelText: { flex: 1, flexBasis: 160, minWidth: 0 },
-  pillText: { fontWeight: 600 },
+  pillText: { fontWeight: 600, flexShrink: 1 },
   buttonIcon: { width: 38, paddingHorizontal: 0 },
   buttonOver: { opacity: 0.88 },
   down: { transform: [{ translateY: 0.5 }] },
@@ -314,7 +314,7 @@ export function Tick({ on, onChange, children, label, disabled }: { on: boolean;
   const theme = useTheme();
   return (
     <Pressable onPress={() => !disabled && onChange(!on)} disabled={disabled} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: !!disabled }} accessibilityLabel={label} style={[tickStyles.row, disabled && styles.disabled]}>
-      <View style={[tickStyles.box, { borderColor: on ? Brand.teal : theme.line, backgroundColor: on ? Brand.teal : 'transparent' }]}>{on && <Icon name="check" size={13} color="#fff" />}</View>
+      <View style={[tickStyles.box, { borderColor: on ? Brand.teal : theme.faint, backgroundColor: on ? Brand.teal : 'transparent' }]}>{on && <Icon name="check" size={13} color="#fff" />}</View>
       <View style={tickStyles.body}>{children}</View>
     </Pressable>
   );

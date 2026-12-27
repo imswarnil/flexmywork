@@ -15,6 +15,7 @@ import { useLive } from '@/lib/session';
 import { wholeProject, type Company, type Project, type ProjectDraft, type ProjectImage, type ProjectLink } from './live';
 import { fromWire, type WireEntry } from './repo';
 import { COMPANIES, ENTRIES, GOALS, PROJECT_INFO, WORK, type Entry, type Kind } from './sample';
+import { COMPANY_ICONS, COMPANY_SITES, STORIES } from './sample-projects';
 import { useWork } from './work';
 
 // ---- Files ----
@@ -76,9 +77,14 @@ export type Answer = {
 export const GOAL_STATUS = ['open', 'paused', 'done', 'dropped'] as const;
 export type GoalStatus = (typeof GOAL_STATUS)[number];
 export const GOAL_STATUS_NAME: Record<GoalStatus, string> = { open: 'Open', paused: 'Paused', done: 'Reached', dropped: 'Dropped' };
-export type GoalStep = { id: string; text: string; done: boolean; doneAt: string };
-export type Goal = { id: string; title: string; why: string; target: string; status: GoalStatus; steps: GoalStep[]; skills: string[]; jobId?: string; watchId?: string; createdAt: string; updatedAt: string };
-export type GoalDraft = { id?: string; title?: string; why?: string; target?: string; status?: GoalStatus; steps?: { id?: string; text: string; done?: boolean }[]; skills?: string[]; jobId?: string; watchId?: string };
+/** Where a plan starts from, and what a step is measured by (services/app/src/journey-steps.mjs). */
+export type Situation = 'first-job' | 'service-to-product' | 'laid-off' | 'grow' | 'change-field' | 'return';
+export type Measure = { by: string; need: number; of?: string };
+type StepMore = { phase?: number; due?: string; note?: string; measure?: Measure };
+export type GoalStep = { id: string; text: string; done: boolean; doneAt: string } & StepMore;
+type PlanFields = { situation?: Situation; role?: string; hours?: number; phases?: string[] };
+export type Goal = { id: string; title: string; why: string; target: string; status: GoalStatus; steps: GoalStep[]; skills: string[]; jobId?: string; watchId?: string; createdAt: string; updatedAt: string } & PlanFields;
+export type GoalDraft = { id?: string; title?: string; why?: string; target?: string; status?: GoalStatus; steps?: ({ id?: string; text: string; done?: boolean } & StepMore)[]; skills?: string[]; jobId?: string; watchId?: string } & PlanFields;
 
 export interface Next {
   files(kind?: FileKind): Promise<Files>;
@@ -96,7 +102,7 @@ export interface Next {
 }
 
 const given = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
-const wholeGoal = (g: Partial<Goal> & { id: string }): Goal => ({ id: g.id, title: g.title ?? '', why: g.why ?? '', target: g.target ?? '', status: g.status ?? 'open', steps: g.steps ?? [], skills: g.skills ?? [], jobId: g.jobId || undefined, watchId: g.watchId || undefined, createdAt: g.createdAt ?? '', updatedAt: g.updatedAt ?? '' });
+const wholeGoal = (g: Partial<Goal> & { id: string }): Goal => ({ ...(g.situation ? { situation: g.situation, role: g.role ?? '', hours: g.hours ?? 0, phases: g.phases ?? [] } : {}), id: g.id, title: g.title ?? '', why: g.why ?? '', target: g.target ?? '', status: g.status ?? 'open', steps: g.steps ?? [], skills: g.skills ?? [], jobId: g.jobId || undefined, watchId: g.watchId || undefined, createdAt: g.createdAt ?? '', updatedAt: g.updatedAt ?? '' });
 const wholeAnswer = (a: Partial<Answer>, q: string): Answer => ({ q: a.q ?? q, mode: a.mode ?? 'words', count: a.count ?? a.quotes?.length ?? 0, total: a.total, range: a.range ?? null, privateLeftOut: a.privateLeftOut ?? 0, quotes: (a.quotes ?? []).map((x) => ({ ...x, tags: x.tags ?? [], skills: x.skills ?? [], project: x.project ?? '', projectId: x.projectId ?? '', company: x.company ?? '', companyId: x.companyId ?? '', month: x.month ?? x.date.slice(0, 7) })), byMonth: a.byMonth ?? [], byProject: a.byProject ?? [], byCompany: a.byCompany ?? [], skills: a.skills ?? [], followUps: a.followUps ?? [] });
 
 /** Sends the bytes to the address storage gave us, with exactly the headers it was signed for. */
@@ -184,16 +190,18 @@ const SAMPLE_OUTCOME: Record<string, [string, number | null, string]> = {
   Pagewatch: ['Open source, and used to watch its own status page.', 1, 'Author'],
 };
 function makeSampleWork(): SampleWork {
-  const companies: Company[] = WORK.filter((w) => w.role).map((w, i) => ({ id: `c${i}`, name: w.name, industry: w.industry, role: w.role, ...span(w.years), place: w.place, confidential: w.confidential, alias: w.alias }));
+  const companies: Company[] = WORK.filter((w) => w.role).map((w, i) => ({ id: `c${i}`, name: w.name, industry: w.industry, role: w.role, ...span(w.years), place: w.place, confidential: w.confidential, alias: w.alias, website: COMPANY_SITES[w.name] ?? '', icon: COMPANY_ICONS[w.name] ?? '' }));
   const projects: Project[] = PROJECT_INFO.map((p, i) => {
     const company = companies.find((c) => c.name === p.company);
-    const linkList: ProjectLink[] = p.links.map((l) => (l.includes('.') ? { label: '', url: `https://${l}` } : { label: l[0].toUpperCase() + l.slice(1), url: `https://docs.example.com/${slug(l)}` }));
+    const told = STORIES[p.name] ?? {}, captions = told.captions ?? [''];
+    const linkList: ProjectLink[] = told.links ?? p.links.map((l) => (l.includes('.') ? { label: '', url: `https://${l}` } : { label: l[0].toUpperCase() + l.slice(1), url: `https://docs.example.com/${slug(l)}` }));
     const [outcome, teamSize, role] = SAMPLE_OUTCOME[p.name] ?? ['', null, ''];
     const now = /now|ongoing/i.test(p.dates);
     return wholeProject({
-      id: `p-${slug(p.name)}`, name: p.name, companyId: company?.id, about: p.what, summary: p.what.split('. ')[0].replace(/\.$/, '') + '.', highlights: p.features, tech: p.tech,
-      role, status: now ? 'building' : 'shipped', ...(p.dates === 'Ongoing' ? { start: '', end: '' } : span(p.dates)), outcome, teamSize,
-      links: linkList.map((l) => l.url), linkList, images: i < 8 ? [{ fileId: `s-cover-${i}`, caption: '' }] : [], cover: i < 8 ? `s-cover-${i}` : '', coverUrl: i < 8 ? sampleCover(i) : undefined,
+      id: `p-${slug(p.name)}`, name: p.name, companyId: company?.id, about: p.what, summary: p.what.split('. ')[0].replace(/\.$/, '') + '.', highlights: told.did ?? p.features, tech: p.tech,
+      kind: told.kind, problem: told.problem, features: told.features, learned: told.learned,
+      role, status: now ? 'building' : 'shipped', ...(p.dates === 'Ongoing' ? { start: told.start ?? '', end: '' } : span(p.dates)), outcome, teamSize,
+      links: linkList.map((l) => l.url), linkList, images: i < 8 ? captions.map((caption, k) => ({ fileId: `s-cover-${i + k * 20}`, caption })) : [], cover: i < 8 ? `s-cover-${i}` : '', coverUrl: i < 8 ? sampleCover(i) : undefined,
     });
   });
   return { companies, projects: projects.sort((a, b) => a.name.localeCompare(b.name)) };
@@ -283,14 +291,14 @@ export function makeSampleNext(): Next {
     ask: async (q, filter = {}) => sampleAsk(q, filter),
     goals: async () => goals,
     saveGoal: async (g) => {
-      const steps = (old: GoalStep[]) => (g.steps ?? old).map((s) => { const was = old.find((x) => x.id === s.id); const done = s.done ?? was?.done ?? false; return { id: was?.id ?? id('st'), text: s.text, done, doneAt: done ? was?.doneAt || dayOf(0) : '' }; });
+      const steps = (old: GoalStep[]) => (g.steps ?? old).map((s) => { const was = old.find((x) => x.id === s.id); const done = s.done ?? was?.done ?? false; return { ...was, ...given(s), id: was?.id ?? id('st'), text: s.text, done, doneAt: done ? was?.doneAt || dayOf(0) : '' }; });
       if (g.id) {
         goals = goals.map((x) => (x.id === g.id ? { ...x, ...given(g), id: x.id, steps: steps(x.steps), jobId: g.jobId === '' ? undefined : g.jobId ?? x.jobId, watchId: g.watchId === '' ? undefined : g.watchId ?? x.watchId, updatedAt: now() } as Goal : x));
         const one = goals.find((x) => x.id === g.id);
         if (!one) throw new Error('That goal is no longer here.');
         return one;
       }
-      const one = wholeGoal({ id: id('g-'), title: g.title ?? '', why: g.why, target: g.target, status: g.status, steps: steps([]), skills: g.skills, jobId: g.jobId || undefined, watchId: g.watchId || undefined, createdAt: now(), updatedAt: now() });
+      const one = wholeGoal({ situation: g.situation, role: g.role, hours: g.hours, phases: g.phases, id: id('g-'), title: g.title ?? '', why: g.why, target: g.target, status: g.status, steps: steps([]), skills: g.skills, jobId: g.jobId || undefined, watchId: g.watchId || undefined, createdAt: now(), updatedAt: now() });
       goals = [one, ...goals];
       return one;
     },
@@ -319,14 +327,18 @@ export type WorkData = {
   saveProject: (p: ProjectDraft) => Promise<Project | string>;
   /** Null when it worked, or a plain line that says why it did not. */
   removeCompany: (id: string) => Promise<string | null>;
+  /** Reads the icon of the company's site again, or takes it off. */
+  companyIcon: (id: string, remove?: boolean) => Promise<Company | string>;
   removeProject: (id: string) => Promise<string | null>;
 };
 
 const byStart = (all: Company[]) => [...all].sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+const sampleUrl = (id: string) => (id ? sampleFiles.get(id)?.url ?? (/^s-cover-\d+$/.test(id) ? sampleCover(Number(id.slice(8))) : undefined) : undefined);
 const sampleData: Omit<WorkData, 'companies' | 'projects' | 'live'> = {
   loading: false, failed: null, reload: () => {},
   saveCompany: async (c) => {
-    const w = getWork();
+    const w = getWork(), was = w.companies.find((x) => x.id === c.id);
+    if (c.website !== undefined && c.website !== (was?.website ?? '')) c = { ...c, icon: '' };   // the icon was the old site's
     const one: Company = { id: c.id ?? `c-${Date.now().toString(36)}`, name: '', industry: '', role: '', start: '', end: '', place: '', confidential: false, alias: '', ...w.companies.find((x) => x.id === c.id), ...given(c) } as Company;
     setWork({ ...w, companies: byStart(w.companies.some((x) => x.id === one.id) ? w.companies.map((x) => (x.id === one.id ? one : x)) : [...w.companies, one]) });
     return one;
@@ -338,11 +350,13 @@ const sampleData: Omit<WorkData, 'companies' | 'projects' | 'live'> = {
     const images = p.images ?? old?.images ?? [];
     const cover = p.cover !== undefined ? p.cover : old?.cover ?? '';
     const coverId = images.some((i) => i.fileId === cover) ? cover : '';
+    const mark = p.iconImage ?? old?.iconImage ?? '', markId = images.some((i) => i.fileId === mark) ? mark : '';
     const one = wholeProject({ ...old, ...(given(p) as Partial<Project>), id: old?.id ?? `p-${Date.now().toString(36)}`, name: p.name ?? old?.name ?? '', companyId: p.companyId === '' ? undefined : p.companyId ?? old?.companyId, linkList, links: linkList.map((l) => l.url), images, cover: coverId,
-      coverUrl: coverId ? sampleFiles.get(coverId)?.url ?? (/^s-cover-/.test(coverId) ? sampleCover(Number(coverId.slice(8))) : undefined) : undefined });
+      coverUrl: sampleUrl(coverId), iconImage: markId, iconUrl: sampleUrl(markId) });
     setWork({ ...w, projects: (old ? w.projects.map((x) => (x.id === one.id ? one : x)) : [...w.projects, one]).sort((a, b) => a.name.localeCompare(b.name)) });
     return one;
   },
+  companyIcon: async (cid, remove) => { const c = getWork().companies.find((x) => x.id === cid); return !c ? 'That company is no longer here.' : remove ? sampleData.saveCompany({ id: cid, icon: '' }) : 'Guest mode: nothing is sent, so we cannot read an icon from the site.'; },
   removeCompany: async (cid) => { const w = getWork(); setWork({ companies: w.companies.filter((c) => c.id !== cid), projects: w.projects.map((p) => (p.companyId === cid ? { ...p, companyId: undefined } : p)) }); return null; },
   removeProject: async (pid) => { const w = getWork(); setWork({ ...w, projects: w.projects.filter((p) => p.id !== pid) }); return null; },
 };
@@ -352,7 +366,7 @@ export function useWorkData(): WorkData {
   const work = useWork();
   const made = useSyncExternalStore(hear, getWork, getWork);
   return useMemo<WorkData>(() => (isLive
-    ? { live: true, companies: work.companies, projects: work.projects, loading: work.loading, failed: work.failed, reload: work.reload, saveCompany: work.putCompany, saveProject: work.putProject, removeCompany: work.removeCompany, removeProject: work.removeProject }
+    ? { live: true, companies: work.companies, projects: work.projects, loading: work.loading, failed: work.failed, reload: work.reload, saveCompany: work.putCompany, saveProject: work.putProject, companyIcon: work.companyIcon, removeCompany: work.removeCompany, removeProject: work.removeProject }
     : { live: false, companies: made.companies, projects: made.projects, ...sampleData }), [isLive, work, made]);
 }
 

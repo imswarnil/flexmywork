@@ -2,7 +2,7 @@
 // the page and the headings. Drawn in the colour of the words around them, so they work in light and dark.
 import type { ColumnPlan, HeaderStyle, HeadingStyle, Pages } from '@/data/resume-layout';
 
-const Frame = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => <svg className={`ed-pic ${className}`} viewBox="0 0 60 78" aria-hidden="true"><rect className="is-paper" x="0.5" y="0.5" width="59" height="77" rx="3" />{children}</svg>;
+const Frame = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => <svg className={`ed-pic ${className}`} viewBox="0 0 60 78" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><rect className="is-paper" x="0.5" y="0.5" width="59" height="77" rx="3" />{children}</svg>;
 const bars = (x: number, w: number, from: number, to: number, soft = true) => Array.from({ length: Math.floor((to - from) / 5) }, (_, i) => <rect key={`${x}-${i}`} className={i % 5 === 0 ? 'is-head' : soft ? 'is-soft' : undefined} x={x} y={from + i * 5} width={i % 5 === 0 ? w * 0.5 : i % 5 === 4 ? w * 0.7 : w} height="2" rx="1" />);
 const Name = () => <><rect className="is-name" x="7" y="7" width="26" height="4" rx="1.5" /><rect className="is-soft" x="7" y="13.5" width="34" height="2" rx="1" /></>;
 

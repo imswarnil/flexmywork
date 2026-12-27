@@ -1,7 +1,7 @@
 // Companies and projects for Claude. What keeps a name hidden cannot be undone from here: a confidential
 // company stays confidential, keeps its name and keeps its projects. Those changes are made in the app.
 import { LIMITS } from "../limits.mjs";
-import { Refused, PROJECT_STATUSES } from "../check.mjs";
+import { Refused, PROJECT_STATUSES, PROJECT_KINDS } from "../check.mjs";
 import { ID, get } from "../store.mjs";
 import { work } from "../log.mjs";
 import { companyWrite, projectWrite, projectRead, companiesRead, byName } from "../work.mjs";
@@ -10,7 +10,7 @@ import { text, oneOf, texts, yes, whole, entryOut, when, sent, tidy, short, page
 
 const IN_APP = "That company is confidential. Its name, and which projects are its own, are changed in the app only.";
 export const companyOut = (c) => tidy({ id: c.id, name: c.name, role: c.role, industry: c.industry, place: c.place, start: c.start, end: c.end || (c.start ? "now" : ""), confidential: c.confidential });
-export const projectOut = (p, w) => tidy({ id: p.id, name: p.name, company: w.companies.find((c) => c.id === p.companyId)?.name, side: !p.companyId, status: p.status, role: p.role, start: p.start, end: p.end, tech: p.tech, summary: short(p.summary || p.about, 200) });
+export const projectOut = (p, w) => tidy({ id: p.id, name: p.name, company: w.companies.find((c) => c.id === p.companyId)?.name, side: !p.companyId, kind: p.kind, status: p.status, role: p.role, start: p.start, end: p.end, tech: p.tech, summary: short(p.summary || p.about, 200) });
 
 export default [
   {
@@ -30,7 +30,7 @@ export default [
     async run(ctx, a) {
       const { project: p, company, entries } = await projectRead(ctx, { id: a.id }), w = await work(ctx);
       const days = entries.latest.map(when);
-      return { project: { ...projectOut(p, w), ...tidy({ summary: p.summary, about: p.about, highlights: p.highlights, outcome: p.outcome, teamSize: p.teamSize, links: p.linkList.map((l) => tidy(l)) }) },
+      return { project: { ...projectOut(p, w), ...tidy({ summary: p.summary, about: p.about, problem: p.problem, features: p.features, learned: p.learned, highlights: p.highlights, outcome: p.outcome, teamSize: p.teamSize, links: p.linkList.map((l) => tidy(l)) }) },
         company: company ? companyOut(company) : undefined, entries: tidy({ count: entries.count, newest: days[0], latest: entries.latest.map((e) => entryOut(e, w)) }) };
     },
   },
@@ -38,7 +38,7 @@ export default [
     name: "save_project", title: "Save a project", area: "projects", writes: true, destructive: true,
     description: "Adds a project, or with `id` changes the fields sent on that one; the rest stay. A list that is sent replaces the whole list.",
     input: { id: text("Leave out to add a new project."), name: text("", LIMITS.projectName), companyId: text("The company's id. Without one it is a side project."), about: text("What it is.", LIMITS.projectAbout), summary: text("One line.", LIMITS.projectSummary),
-      role: text("The person's part in it.", LIMITS.projectRole), status: oneOf(PROJECT_STATUSES), start: text(MONTH), end: text(MONTH), highlights: texts("What was done, a line each.", LIMITS.projectHighlights),
+      role: text("The person's part in it.", LIMITS.projectRole), status: oneOf(PROJECT_STATUSES), kind: oneOf(PROJECT_KINDS), problem: text("What was wrong or missing.", LIMITS.projectStory), features: texts("What it does, a line each.", LIMITS.projectFeatures), learned: text("What the person learned, in their words.", LIMITS.projectStory), start: text(MONTH), end: text(MONTH), highlights: texts("What was done, a line each.", LIMITS.projectHighlights),
       outcome: text("What came of it.", LIMITS.projectOutcome), teamSize: whole("How many people.", 1, LIMITS.projectTeam), tech: texts("Tools and languages.", LIMITS.tech), links: texts("Web addresses.", LIMITS.projectLinks) },
     async run(ctx, a) {
       if (a.id !== undefined) {

@@ -11,6 +11,7 @@ import { makeDb } from "../../api/test/fake.mjs";
 import { PERSON_FIELDS } from "../src/scope.mjs";
 import { newId } from "../src/store.mjs";
 import { mint } from "../src/credential.mjs";
+import { PROJECTS, projectsAs } from "./projects-table.mjs";
 
 export const rows = new Map();   // the app table: "pk|sk" -> row
 export const support = new Map();   // the support table, the same way
@@ -67,6 +68,8 @@ function run(rows, cmd, pk) {
       if (c === "attribute_not_exists(pk) OR #holder = :me") return !row || row[N("#holder")] === V(":me");
       if (c === "#holder = :me") return !!row && row[N("#holder")] === V(":me");
       if (c === "#rev = :was") return !!row && row[N("#rev")] === V(":was");
+      const cap = c.match(/^attribute_not_exists\((#\w+)\) OR \1 < :max$/)?.[1];   // a counter with an end, under any name
+      if (cap && cap !== "#c") return !row || row[N(cap)] === undefined || row[N(cap)] < V(":max");
       if (c === "attribute_not_exists(#c) OR #c < :max") return !row || row[N("#c")] === undefined || row[N("#c")] < V(":max");
       throw new Error("unexpected condition " + c);
     };
@@ -84,7 +87,7 @@ function run(rows, cmd, pk) {
         if (keep) row[N(left)] ??= V(keep[2]); else row[N(left)] = V(right);
       }
       for (const n of remove ? remove.split(", ") : []) delete row[N(n)];
-      if (add) { const [n, v] = add.split(" "); row[N(n)] = (row[N(n)] || 0) + V(v); }
+      for (const one of add ? add.split(", ") : []) { const [n, v] = one.split(" "); row[N(n)] = (row[N(n)] || 0) + V(v); }
       rows.set(at(i.Key), kept(row));
       return { Attributes: { ...row } };
     }
@@ -124,10 +127,12 @@ export function upload(url, size) {
   objects.set(decodeURIComponent(u.pathname.slice(1)), size);
 }
 /** The function's own sign-in: one HANDLE# row of the app table by its exact key; in the sitechat table its own shelves, and a new row at a door. */
+const board = projectsAs("app-api-role-policy.json");
 export const fakePublic = () => ({
   async send(cmd) {
     const i = cmd.input, name = cmd.constructor.name;
     asked.push({ sub: null, name, pk: i.Key?.pk, table: i.TableName });
+    if (i.TableName === PROJECTS) return board(cmd);
     if (i.TableName === "flexmywork-sitechat") {
       const own = String(i.Key?.pk ?? i.Item?.pk ?? i.ExpressionAttributeValues?.[":pk"]);
       if (!/^(LINK|DESK|SEEN)#/.test(own) && !(name === "PutCommand" && own.startsWith("DROP#") && !i.ReturnValues)) throw denied();

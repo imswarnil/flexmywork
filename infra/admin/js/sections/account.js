@@ -74,7 +74,7 @@ export const costs = { lede: 'What it costs to run: this month beside last month
 } };
 
 // The activity log: what was done in this console, newest first. Read only.
-const KIND = { email: ['Email settings', 'email'], message: ['Messages', 'mail'], case: ['Cases', 'cases'], guestbook: ['Guestbook', 'guestbook'], user: ['Users', 'users'], newsletter: ['Newsletter', 'newsletter'], template: ['Templates', 'templates'], component: ['Saved blocks', 'component'], journey: ['Journeys', 'journeys'], roadmap: ['Roadmap and changelog', 'roadmap'], picture: ['Library', 'library'], post: ['Blog', 'blog'], site: ['Site', 'globe'], support: ['Chat', 'chat'], account: ['Accounts', 'users'], lead: ['Outreach', 'outreach'] };
+const KIND = { email: ['Email settings', 'email'], message: ['Messages', 'mail'], case: ['Cases', 'cases'], guestbook: ['Guestbook', 'guestbook'], user: ['Users', 'users'], newsletter: ['Newsletter', 'newsletter'], template: ['Templates', 'templates'], component: ['Saved blocks', 'component'], journey: ['Journeys', 'journeys'], roadmap: ['Roadmap and changelog', 'roadmap'], picture: ['Library', 'library'], post: ['Blog', 'blog'], site: ['Site', 'globe'], support: ['Chat', 'chat'], account: ['Accounts', 'users'], lead: ['Outreach', 'outreach'], project: ['Projects', 'trophy'] };
 export const activityLog = { lede: 'What was done in this console, and when. It cannot be changed from here.', load: async () => {
   const d = await api('activity'), items = d.items || [];
   if (!items.length) return [empty('Nothing has been done yet.', 'Each change made in the console gets one line here: what kind of thing it was, and when.'), about(d)];

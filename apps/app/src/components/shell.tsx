@@ -93,7 +93,7 @@ export function NotificationsButton() {
           <ScrollView style={styles.panelList} contentContainerStyle={styles.panelInner}>
             {inbox.notesState === 'loading' && inbox.notes.length === 0 && <View style={styles.empty}><ActivityIndicator color={theme.textSecondary} accessibilityLabel="Loading" /></View>}
             {inbox.notesState === 'failed' && <View style={styles.empty}><T size="sm" tone="soft" style={styles.center}>We could not load your notifications.</T><Button quiet icon="refresh-cw" onPress={inbox.reloadNotes}>Try again</Button></View>}
-            {inbox.notesState === 'ready' && inbox.notes.length === 0 && <View style={styles.empty}><Icon name="bell-off" size={22} tone="soft" /><T size="sm" bold>Nothing new.</T><T size="xs" tone="soft" style={styles.center}>A reply from the team, a job that matches a dream role, and changes to your plan show up here.</T></View>}
+            {inbox.notesState === 'ready' && inbox.notes.length === 0 && <View style={styles.empty}><Icon name="bell-off" size={22} tone="soft" /><T size="sm" bold>Nothing new.</T><T size="xs" tone="soft" style={styles.center}>{config.self ? 'An opening that fits you and changes to your plan show up here.' : 'A reply from the team, a job that matches a company you follow, and changes to your plan show up here.'}</T></View>}
             {inbox.notes.map((n) => <NoteRow key={n.id} note={n} onOpen={() => open(n, close)} />)}
           </ScrollView>
         </View>

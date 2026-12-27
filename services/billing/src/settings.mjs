@@ -7,8 +7,9 @@
 //   DODO_PAYMENTS_PRODUCT_ID_YEARLY       Pro by the year
 //   DODO_PAYMENTS_PRODUCT_ID_PLUS         Plus by the month
 //   DODO_PAYMENTS_PRODUCT_ID_PLUS_YEARLY  Plus by the year. Any of the four may be missing: it is then not sold
+//   DODO_PAYMENTS_PRODUCT_ID_BOOST        a boost of a project: one payment, the amount is picked. Missing: boosting is not open
 //   BILLING_TESTERS                  account ids that may pay with a test card, with commas between
-// Set by infra/create-billing.sh: BILLING_TABLE, PEOPLE_TABLE, EDGE_SECRET (the header only CloudFront knows).
+// Set by infra/create-billing.sh: BILLING_TABLE, PEOPLE_TABLE, PROJECTS_TABLE, EDGE_SECRET (the header only CloudFront knows).
 import DodoPayments from "dodopayments";
 
 /** Something is missing or not allowed. The message says which, and never holds a value. */
@@ -35,6 +36,8 @@ export function products(env = process.env) {
 }
 /** The product of a plan and a period, or undefined when it is not sold. */
 export const productOf = (plan, period, env = process.env) => [...products(env)].find(([, p]) => p.plan === plan && p.period === period)?.[0];
+/** The product of a boost, or "": boosting is then not open. Never one that also gives a plan. */
+export function boostProduct(env = process.env) { const id = env.DODO_PAYMENTS_PRODUCT_ID_BOOST || ""; return PRODUCT.test(id) && !products(env).has(id) ? id : ""; }
 /** The official client. Its address follows from the environment and nothing else. */
 export function makeDodo(env = process.env) {
   const mode = environment(env);

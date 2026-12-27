@@ -15,7 +15,7 @@ type Event = { type: 'view' | 'action' | 'exit' | 'time'; page?: string; before?
 const AT_ONCE = 20, WAIT = 1500;
 
 /** POST that still goes out while the page is closing. */
-const post = (path: string, data: unknown) => {
+export const post = (path: string, data: unknown) => {
   const body = JSON.stringify(data);
   return fetch(path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'x-amz-content-sha256': sha256(body) }, body });
 };

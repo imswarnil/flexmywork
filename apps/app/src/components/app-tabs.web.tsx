@@ -22,7 +22,7 @@ export default function AppTabs() {
   const wide = useWindowDimensions().width >= 900;
   const router = useRouter();
   const { askCompose } = useStore();
-  const { small, flip } = useSide();
+  const { small, away, bare, flip } = useSide();
   const [finding, setFinding] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const find = useCallback(() => { setDrawer(false); setFinding(true); }, []);
@@ -33,9 +33,9 @@ export default function AppTabs() {
     <Tabs style={styles.shell}>
       {/* The router learns the pages from this list. What a person sees is the sidebar and the bottom bar. */}
       <TabList style={styles.hidden}>{PAGES.map((page) => <TabTrigger key={page.name} name={page.name} href={page.href} />)}</TabList>
-      {wide && <Sidebar small={small} onFind={find} />}
+      {wide && !away && <Sidebar small={small} onFind={find} />}
       <View style={styles.main}>
-        <TopBar wide={wide} onSide={wide ? flip : () => setDrawer(true)} onFind={find} onNew={write} />
+        {!(wide && bare) && <TopBar wide={wide} onSide={wide ? flip : () => setDrawer(true)} onFind={find} onNew={write} />}
         <TabSlot style={styles.slot} />
         {!wide && <BottomBar />}
       </View>

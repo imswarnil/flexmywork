@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CREDIT_USD, PLANS } from "../src/plan-limits.mjs";
+import { CREDIT_USD, PLANS, chatSpare } from "../src/plan-limits.mjs";
 import { LIMITS } from "../src/limits.mjs";
 
 const { prices } = JSON.parse(readFileSync(new URL("../../../packages/shared/pricing.json", import.meta.url), "utf8"));
@@ -30,6 +30,8 @@ export function most(plan) {
     + p.pagesRead * call({ seconds: 6, writes: 4 }) + p.credits * CREDIT_USD                // a slow page each time; credits as if a model had been asked
     + (p.fileBytes / GB) * (AWS.file + 2 * AWS.out)                                         // kept, and all of it downloaded twice
     + 0.05 * AWS.row                                                                        // 50 MB of rows: years of writing
+    // every chat full, about 1 KB a question, all of them kept in use: their rows are written again once in every `chatSpare` days
+    + p.chats * p.chatMessages * ((1024 / GB) * AWS.row + (DAYS / chatSpare(p.chatDays)) * AWS.write)
     + LIMITS.embedsPerDay * DAYS * 100 * AWS.embed + LIMITS.mailsPerDay * DAYS * AWS.email;
 }
 // 4% + 0.5% for a subscription + 1.5% for a card from abroad, and a fixed part for each payment

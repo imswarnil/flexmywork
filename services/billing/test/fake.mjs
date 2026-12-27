@@ -6,17 +6,18 @@ import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import DodoPayments from "dodopayments";
 import { Webhook } from "standardwebhooks";
 import { APP_CLIENT, ISSUER } from "../../api/src/token.mjs";
+import { PROJECTS, projectsAs } from "../../app/test/projects-table.mjs";
 
 export const TEST_KEY = ["dodo", "test", "made-up-for-tests"].join("_");
 export const LIVE_KEY = ["dodo", "live", "made-up-for-tests"].join("_");
 export const SIGNING = `whsec_${randomBytes(24).toString("base64")}`;
-export const MONTHLY = "pdt_monthly_made_up", YEARLY = "pdt_yearly_made_up", PLUS = "pdt_plus_made_up", PLUS_YEARLY = "pdt_plus_yearly_made_up", EDGE = "edge-made-up";
+export const MONTHLY = "pdt_monthly_made_up", YEARLY = "pdt_yearly_made_up", PLUS = "pdt_plus_made_up", PLUS_YEARLY = "pdt_plus_yearly_made_up", BOOSTED = "pdt_boost_made_up", EDGE = "edge-made-up";
 export const ADA = "11111111-aaaa-4aaa-8aaa-111111111111", BOB = "22222222-bbbb-4bbb-8bbb-222222222222";
 export const DAY = 86400000;
 
 export const settings = (over = {}) => {
   for (const k of ["BILLING_ALLOW_LIVE", "BILLING_TESTERS", "BILLING_ENVIRONMENT"]) delete process.env[k];
-  Object.assign(process.env, { DODO_PAYMENTS_ENVIRONMENT: "test_mode", DODO_PAYMENTS_API_KEY: TEST_KEY, DODO_PAYMENTS_WEBHOOK_KEY: SIGNING, DODO_PAYMENTS_PRODUCT_ID: MONTHLY, DODO_PAYMENTS_PRODUCT_ID_YEARLY: YEARLY, DODO_PAYMENTS_PRODUCT_ID_PLUS: PLUS, DODO_PAYMENTS_PRODUCT_ID_PLUS_YEARLY: PLUS_YEARLY, EDGE_SECRET: EDGE, ...over });
+  Object.assign(process.env, { DODO_PAYMENTS_ENVIRONMENT: "test_mode", DODO_PAYMENTS_API_KEY: TEST_KEY, DODO_PAYMENTS_WEBHOOK_KEY: SIGNING, DODO_PAYMENTS_PRODUCT_ID: MONTHLY, DODO_PAYMENTS_PRODUCT_ID_YEARLY: YEARLY, DODO_PAYMENTS_PRODUCT_ID_PLUS: PLUS, DODO_PAYMENTS_PRODUCT_ID_PLUS_YEARLY: PLUS_YEARLY, DODO_PAYMENTS_PRODUCT_ID_BOOST: BOOSTED, EDGE_SECRET: EDGE, ...over });
   for (const [k, v] of Object.entries(over)) if (v === undefined) delete process.env[k];
 };
 
@@ -24,7 +25,7 @@ export const settings = (over = {}) => {
 const failed = () => Object.assign(new Error("condition"), { name: "ConditionalCheckFailedException" });
 const denied = () => Object.assign(new Error("denied"), { name: "AccessDeniedException" });
 export function makeTables(billing = new Map()) {
-  const people = new Map(), trouble = { next: null }, calls = [];
+  const people = new Map(), trouble = { next: null }, calls = [], board = projectsAs("billing-role-policy.json");
   const id = (k) => `${k.pk}|${k.sk}`;
   const clean = (row) => Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined));
   async function send(cmd) {
@@ -45,6 +46,7 @@ export function makeTables(billing = new Map()) {
       for (const part of i.UpdateExpression.replace(/^SET /, "").split(", ")) { const [l, r] = part.split(" = "); row[N(l)] = V(r); }
       return {};
     }
+    if (i.TableName === PROJECTS) return board(cmd);
     if (i.TableName !== "flexmywork-billing") throw denied();
     if (kind === "GetCommand") { const r = billing.get(id(i.Key)); return { Item: r && structuredClone(r) }; }
     if (kind === "QueryCommand") return { Items: [...billing.values()].filter((r) => r.pk === V(":pk") && r.sk.startsWith(V(":s"))).map((r) => structuredClone(r)) };
@@ -79,6 +81,9 @@ export async function makeDodo({ pay } = {}) {
     if (req.method === "POST" && url.pathname === "/checkouts") {
       const key = asked.at(-1).key, known = state.byKey.get(key);
       if (known) return known.text === text ? say(200, known.out) : say(422, { code: "IDEMPOTENCY_KEY_REUSED" });
+      // a product with "pay what you want": the amount we send is the price, and one under the product's own smallest is refused
+      const line = body.product_cart[0];
+      if (line.product_id === BOOSTED && !(Number.isInteger(line.amount) && line.amount >= 100)) return say(422, { code: "INVALID_REQUEST_BODY" });
       n += 1;
       const id = `cks_${n}`, out = { session_id: id, checkout_url: `${state.pages || "https://test.checkout.dodopayments.com"}/session/${id}` };
       state.sessions.set(id, { id, created_at: new Date().toISOString(), payment_id: null, payment_status: null, body });
@@ -110,6 +115,10 @@ export async function makeDodo({ pay } = {}) {
 export const subscription = (over = {}) => ({ payload_type: "Subscription", subscription_id: "sub_1", product_id: MONTHLY, status: "active", customer: { customer_id: "cus_1", email: "ada@example.com", name: "Ada" },
   metadata: { account: ADA }, next_billing_date: new Date(Date.now() + 30 * DAY).toISOString(), previous_billing_date: new Date().toISOString(), created_at: new Date().toISOString(), cancel_at_next_billing_date: false, currency: "USD", recurring_pre_tax_amount: 900, quantity: 1, ...over });
 export const payment = (over = {}) => ({ payload_type: "Payment", payment_id: "pay_1", subscription_id: "sub_1", status: "succeeded", metadata: { account: ADA }, customer: { customer_id: "cus_1", email: "ada@example.com", name: "Ada" }, total_amount: 900, currency: "USD", is_update_payment_method: false, ...over });
+
+/** The payment of a boost's session, as Dodo writes one: the amount of the session, and tax on top. */
+export const boostPayment = (session, over = {}) => ({ payload_type: "Payment", payment_id: `pay_${session.id}`, subscription_id: null, status: "succeeded", metadata: session.body.metadata, customer: { customer_id: "cus_1", email: "ada@example.com", name: "Ada" },
+  total_amount: Math.round(session.body.product_cart[0].amount * 1.18), tax: Math.round(session.body.product_cart[0].amount * 0.18), currency: "USD", checkout_session_id: session.id, product_cart: [{ product_id: session.body.product_cart[0].product_id, quantity: 1 }], refunds: [], disputes: [], created_at: new Date().toISOString(), ...over });
 
 let made = 0;
 /** One webhook, signed the way Standard Webhooks says. `at` is when it happened, `sentAt` when it was sent. */

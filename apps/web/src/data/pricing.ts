@@ -28,12 +28,13 @@ export const TABLE: { title: string; rows: [string, Cell, Cell, Cell][] }[] = [
     all('Export everything in one file'), all('Delete your account and everything in it'),
   ] },
   { title: 'What a larger plan raises', rows: [
-    row('Resumes you keep', 'resumes'), row('Resumes read from a file, a month', 'imports'), row('Space for documents and pictures', 'fileMB', space), row('Dream roles you follow', 'dreamRoles'),
+    row('Resumes you keep', 'resumes'), row('Resumes read from a file, a month', 'imports'), row('Space for documents and pictures', 'fileMB', space), row('Companies you follow for openings', 'dreamRoles'),
     row('Job and careers pages we read for you, a month', 'pagesRead'), row('Questions people can ask on your website, a month', 'siteQuestions'), row('Requests from Claude and other tools, a day', 'claudeCalls'),
+    row('Chats with your log you keep', 'chats'), row('Questions in one chat', 'chatMessages'), row('Days an unused chat is kept', 'chatDays'),
     row(`Credits for help with writing, a month${data.creditsOpen ? '' : ' (coming later)'}`, 'credits', (x) => (x ? n(x) : 'None')),
   ] },
 ];
-const points = (p: typeof pro) => [`${p.resumes} resumes, one for each kind of job`, `${space(p.fileMB)} for documents`, `${many(p.dreamRoles, 'dream role')} to follow`, `${many(p.pagesRead, 'job page')} read for you a month`, `${n(p.siteQuestions)} questions a month on your website`, `${n(p.claudeCalls)} requests a day from Claude`, `${n(p.credits)} credits a month${data.creditsOpen ? '' : ', when they arrive'}`];
+const points = (p: typeof pro) => [`${p.resumes} resumes, one for each kind of job`, `${space(p.fileMB)} for documents`, `Openings that fit you from ${p.dreamRoles} companies`, `${many(p.pagesRead, 'job page')} read for you a month`, `${n(p.siteQuestions)} questions a month on your website`, `${n(p.claudeCalls)} requests a day from Claude`, `${n(p.chats)} chats with your log, ${n(p.chatMessages)} questions in each`, `${n(p.credits)} credits a month${data.creditsOpen ? '' : ', when they arrive'}`];
 export const PLANS = [
   { id: 'free' as const, name: 'Free', line: 'The whole work log, for as long as you like.', above: '', points: ['Every entry you ever write', `${many(free.resumes, 'resume')} to keep`, `${space(free.fileMB)} for documents`, 'Your own website', 'Export at any time'] },
   { id: 'plus' as const, name: 'Plus', line: 'For keeping a few resumes and roles going.', above: 'Free', points: points(plus) },
@@ -43,14 +44,15 @@ export const PLANS = [
 const when = OPEN ? '' : 'The paid plans are not open yet. ';
 export const QUESTIONS: { q: string; a: string }[] = [
   { q: 'Can I buy Plus or Pro today?', a: OPEN ? 'Yes. Open Plan and billing in the app.' : 'No. Flexmywork opens on 1 January 2027 with the free plan, and Plus and Pro open after that. The prices here are the ones we plan to start with. Nobody can pay us anything yet.' },
-  { q: 'What happens if I go over a limit?', a: 'You cannot add one more, and that is all. Nothing you already have is hidden or deleted. You can still open it, change it, export it and remove it.' },
-  { q: 'Can I move between plans?', a: `${when}You will move up or down from the app. Moving up starts at once: you pay the new price less what is left of the old one. Moving down starts when the time you paid for ends, and until then you keep what you have. Whatever you made stays, also when it is more than the smaller plan holds.` },
+  { q: 'What happens if I go over a limit?', a: 'You cannot add one more, and that is all. Nothing you already have is hidden or deleted. You can still open it, change it, export it and remove it. Chats with your log are the one exception: a new chat over the limit deletes the oldest one, a full chat asks you to start a new one, and a chat you do not use is deleted after the days shown above. The entries a chat found always stay in your log.' },
+  { q: 'Can I move between plans?', a: `${when}You will move up or down from the app. Moving up starts at once: you pay the new price less what is left of the old one. Moving down starts when the time you paid for ends, and until then you keep what you have. Whatever you made stays, also when it is more than the smaller plan holds. Only chats with your log are different: the oldest ones over the smaller limit are deleted after 30 days, and the app shows the day.` },
   { q: 'What are credits?', a: 'They are for help with writing, such as shaping a resume for one job from your own log. That help comes later, and until then no credit is used and none is needed. We show the numbers now because their cost is already in the price, so it does not go up when they arrive.' },
-  { q: 'Can I cancel?', a: `${when}You will cancel from the app, without writing to anyone. You keep your plan until the end of the time you paid for, and then you are on the free plan with everything still there.` },
+  { q: 'Can I cancel?', a: `${when}You will cancel from the app, without writing to anyone. You keep your plan until the end of the time you paid for, and then you are on the free plan with everything you made still there. Only the oldest chats with your log, over what Free keeps, go 30 days later.` },
   { q: 'Can I get my money back?', a: 'Yes, within 7 days of a payment. Write to us and we give it back in full. After that a payment is not returned, but you can cancel at any time so that there is no next one.' },
+  { q: 'Is a project boost part of a plan?', a: 'No. A boost is a separate one-time payment for a higher place on the Projects page. It buys that place, not visitors, users, jobs or a larger plan, and it is not paid back once it was shown. The terms have the full rules.' },
   { q: 'Is tax included?', a: 'No. Where a sales tax such as GST or VAT applies, it is added at checkout, and you see the full amount before you pay.' },
   { q: 'Who takes the payment?', a: 'Dodo Payments. It is the seller of record: it sells you the plan for us, takes the payment, handles the tax and sends the receipt, so its name is on your statement. We never see or keep your card number.' },
-  { q: 'What do you do with my data if I stop paying?', a: 'Nothing changes. Your log, documents and resumes stay in your account, and you can export or delete them on the free plan too. We do not sell your data on any plan.' },
+  { q: 'What do you do with my data if I stop paying?', a: 'Your log, documents and resumes stay in your account, and you can export or delete them on the free plan too. Old chats with your log, over what Free keeps, are deleted after 30 days. We do not sell your data on any plan.' },
   { q: 'Is there a price for India or for students?', a: `In India Plus costs ${PRICE.plus.monthlyInr} a month or ${PRICE.plus.yearlyInr} a year, and Pro ${PRICE.pro.monthlyInr} a month or ${PRICE.pro.yearlyInr} a year. There is no student price yet. The free plan has the whole work log, and that is the part that matters most while you study.` },
   { q: 'Can I run it myself instead?', a: 'Yes. The code is open source under the MIT licence. If you host it yourself, there is nothing to pay us.' },
 ];

@@ -130,6 +130,24 @@
       return { form: form, box: box, fit: fit, set: function (text) { box.value = text; fit(); }, busy: function (yes) { form.dataset.busy = yes ? 'yes' : ''; fit(); } };
     }
 
+    // ---- Who is asking or writing, if they want to say ----
+    var as = '';
+    function whoRow(words) {
+      var box = el('div', 'wc-as'), label = el('span', '', words), all = [['recruiter', 'A recruiter'], ['manager', 'A hiring manager'], ['other', 'Someone else']].map(function (w) {
+        var b = button(w[1], '', function () { as = as === w[0] ? '' : w[0]; mark(); });
+        b.dataset.who = w[0];
+        return b;
+      });
+      function mark() { all.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.who === as ? 'true' : 'false'); }); }
+      label.id = 'wc-as';
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-labelledby', label.id);
+      box.appendChild(label);
+      all.forEach(function (b) { box.appendChild(b); });
+      mark();
+      return box;
+    }
+
     // ---- Ask ----
     var asked = el('div', 'wc-log'), field = null, busy = false, turn = 0, half = '';
     asked.setAttribute('role', 'log');
@@ -147,7 +165,7 @@
       chips.setAttribute('aria-label', 'Questions you could ask');
       some.forEach(function (q) { chips.appendChild(el('li', '', '', button(str(q, 200), '', function () { ask(str(q, 200)); }))); });
       if (empty) column.appendChild(el('div', 'wc-start', '', face('wc-face wc-face-big'), el('h3', '', 'What would you like to know about ' + who + '?'),
-        el('p', '', 'You get the words ' + who + ' published here, each with the place it comes from. Nothing is made up, and it is not ' + who + ' typing.' + (it.settings.write ? ' To reach ' + who + ', write a message.' : '')), some.length ? chips : null));
+        el('p', '', 'You get the words ' + who + ' published here, each with the place it comes from. Nothing is made up, and it is not ' + who + ' typing.' + (it.settings.write ? ' To reach ' + who + ', write a message.' : '')), some.length ? chips : null, whoRow('You are, if you want to say:')));
       else { column.appendChild(asked); if (about) column.appendChild(chips); fresh(); }
       field = composer('Ask about ' + who, 300, ask);
       field.set(half);
@@ -208,7 +226,7 @@
       var wait = el('div', 'wc-turn', '', face('wc-face'), el('p', 'wc-wait', '', dots, el('span', '', 'Looking through the page')));
       asked.appendChild(wait);
       down();
-      it.send('public-ask', { handle: it.handle, q: q }).then(function (out) {
+      it.send('public-ask', { handle: it.handle, q: q, as: as }).then(function (out) {
         if (now !== turn) return;   // a new conversation was begun
         busy = false;
         wait.remove();
@@ -266,6 +284,7 @@
       var trap = input('website', 'Leave this empty', { autocomplete: 'off', tabIndex: -1 });
       trap.box.className = 'wc-trap';
       trap.box.setAttribute('aria-hidden', 'true');
+      company.box.appendChild(whoRow('You are, if you want to say:'));
       [name.box, email.box, company.box, words.box, trap.box].forEach(function (b) { form.appendChild(b); });
       var check = captcha(form), said = el('div'), go = el('button', 'wc-send', 'Send');
       go.type = 'submit';
@@ -273,7 +292,7 @@
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         said.textContent = '';
-        var f = { handle: it.handle, name: name.i.value, email: email.i.value, company: company.i.value, text: words.i.value, website: trap.i.value };
+        var f = { handle: it.handle, name: name.i.value, email: email.i.value, company: company.i.value, text: words.i.value, website: trap.i.value, as: as };
         var bad = wrong(f) || (check.need() ? 'Please confirm you are not a robot first.' : '');
         if (bad) { said.appendChild(problem(bad)); (!f.name.trim() ? name : /email/.test(bad) ? email : words).i.focus(); return; }
         wrote = f.text;

@@ -17,7 +17,7 @@ import { Readable, pipeline } from "node:stream";
 import { LIMITS } from "./limits.mjs";
 import { Refused } from "./check.mjs";
 
-export const USER_AGENT = "FlexmyworkBot/1.0 (+https://flexmywork.com; reads one page when a person adds its link)";
+export const USER_AGENT = process.env.FETCH_AGENT || "FlexmyworkBot/1.0 (+https://flexmywork.com; reads one page when a person adds its link)";
 const NOT_PUBLIC = "We can only read public https pages.";
 const NO_ANSWER = "That page did not answer. Paste the job text instead.";
 const NOT_A_PAGE = "That link is not a web page we can read.";
@@ -108,11 +108,11 @@ function openHttps(u, pick, ms, accept = "text/html,application/xhtml+xml") {
   });
 }
 
-async function* capped(source, max) {
+async function* capped(source, max, cut = false) {
   let n = 0;
   for await (const chunk of source) {
     n += chunk.length;
-    if (n > max) throw new Refused(TOO_LARGE);
+    if (n > max) { if (cut) return; throw new Refused(TOO_LARGE); }   // `cut`: the start is all that is wanted, and reading stops here
     yield chunk;
   }
 }
@@ -123,20 +123,25 @@ const PAGE = { types: /^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/, bytes:
 const DOCUMENT = { types: /^\s*application\/([\w.-]+\+)?json\s*(;|$)/, bytes: LIMITS.clientDocBytes, redirects: 0, ms: LIMITS.clientDocMs, accept: "application/json" };
 // the open job list of a hiring system (boards.mjs): one of a few fixed hosts, JSON, no redirect
 const BOARD = { types: /^\s*application\/json\s*(;|$)/, bytes: LIMITS.boardBytes, redirects: 0, ms: LIMITS.boardMs, accept: "application/json" };
+// a company's site (favicon.mjs): the start of its page, where its icon is named, and the icon itself as bytes. A drawing (SVG) can hold
+// a script, so it is never read; what the bytes really are is checked there, not believed from the header.
+const HEAD = { ...PAGE, bytes: LIMITS.iconPageBytes, ms: LIMITS.iconPageMs, cut: true };
+const ICON = { types: /^\s*(image\/(?!svg)|(application|binary)\/octet-stream|text\/plain|$)/, bytes: LIMITS.iconBytes, redirects: LIMITS.redirects, ms: LIMITS.iconMs, accept: "image/png,image/webp,image/x-icon,image/*;q=0.5", raw: true };
 
 async function body(res, kind) {
   const type = String(res.headers["content-type"] || "").toLowerCase();
   if (!kind.types.test(type)) throw new Refused(NOT_A_PAGE);
-  if (Number(res.headers["content-length"]) > kind.bytes) throw new Refused(TOO_LARGE);
+  if (!kind.cut && Number(res.headers["content-length"]) > kind.bytes) throw new Refused(TOO_LARGE);
   const packing = String(res.headers["content-encoding"] || "identity").toLowerCase().trim();
-  let source = capped(res.body, kind.bytes);
+  let source = capped(res.body, kind.bytes, kind.cut);
   if (packing !== "identity") {
     if (!Object.hasOwn(UNPACK, packing)) throw new Refused(NOT_A_PAGE);
-    source = capped(pipeline(Readable.from(source), UNPACK[packing](), () => {}), kind.bytes);   // capped again: a small file can unpack to a huge one
+    source = capped(pipeline(Readable.from(source), UNPACK[packing](), () => {}), kind.bytes, kind.cut);   // capped again: a small file can unpack to a huge one
   }
   const chunks = [];
-  for await (const chunk of source) chunks.push(chunk);
+  try { for await (const chunk of source) chunks.push(chunk); } catch (err) { if (!kind.cut || !chunks.length || err instanceof Refused) throw err; }   // a packed page cut short ends in an error: what came before it is enough
   const bytes = Buffer.concat(chunks);
+  if (kind.raw) return bytes;
   const named = type.match(/charset\s*=\s*["']?([\w-]+)/)?.[1] || bytes.subarray(0, 2048).toString("latin1").match(/<meta[^>]+charset\s*=\s*["']?([\w-]+)/i)?.[1] || "utf-8";
   let decoder;
   try { decoder = new TextDecoder(named); } catch { decoder = new TextDecoder("utf-8"); }
@@ -179,3 +184,7 @@ export const makeFetchPage = (own) => { const get = makeFetch(PAGE, own); return
 export const makeFetchDocument = (own) => makeFetch(DOCUMENT, own);
 /** The open job list of a hiring system: { url, text }. */
 export const makeFetchBoard = (own) => makeFetch(BOARD, own);
+/** The start of a site's page: { url, text }. */
+export const makeFetchHead = (own) => makeFetch(HEAD, own);
+/** A small picture of a site: { url, bytes }. */
+export const makeFetchIcon = (own) => { const get = makeFetch(ICON, own); return async (raw) => { const { url, text } = await get(raw); return { url, bytes: text }; }; };

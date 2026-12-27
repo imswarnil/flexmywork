@@ -4,6 +4,7 @@ import { Link, useRouter, type Href } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { PromotedCard } from '@/components/boost/promoted';
 import { CompletionCard } from '@/components/completion';
 import type { IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
@@ -67,7 +68,7 @@ function NextJob({ glance }: { glance: Glance }) {
   return (
     <Panel icon="target" title="Next job" note={any ? undefined : 'Save a job from its link and keep track of where it stands.'} action={any ? <Link href="/jobs"><More>Jobs</More></Link> : undefined}>
       {any && <View style={styles.stages}>{stages.map(([name, n]) => <View key={name} style={[styles.stage, { backgroundColor: theme.sunken }]}><T size="xl" bold mono style={n === 0 && { color: theme.faint }}>{n}</T><T size="xs" tone="soft" numberOfLines={1} style={styles.stageName}>{name}</T></View>)}</View>}
-      <Row><Link href={{ pathname: '/jobs', params: { view: 'find-by-link' } }} asChild><Button quiet icon="link">Add a job by link</Button></Link><Link href="/roadmap" asChild><Button quiet icon="map">Your plan</Button></Link></Row>
+      <Row><Link href={{ pathname: '/jobs', params: { view: 'applications', add: 'link' } }} asChild><Button quiet icon="link">Add a job by link</Button></Link><Link href="/roadmap" asChild><Button quiet icon="map">Your plan</Button></Link></Row>
     </Panel>
   );
 }
@@ -97,6 +98,7 @@ export default function Home() {
           <Panel icon="calendar" title="Last 12 weeks" note="Each square is a day."><Heat /></Panel>
           {glance && <NextJob glance={glance} />}
           <CompletionCard compact />
+          <PromotedCard />
         </>}>
         <Composer />
         <NeedsYou glance={glance} />

@@ -8,9 +8,10 @@ import { KIND, type Entry, type Kind } from '@/data/sample';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
-import { Composer, EntryMeta, EntryRow } from './log';
+import { Composer, EntryRow } from './log';
+import { TimelineEntry } from './log/entry';
 import { IconButton } from './popover';
-import { Button, Card, Label, Meta, Pill, Row, T } from './ui';
+import { Button, Card, Label, Row, T } from './ui';
 
 const DAY = 86400000;
 const midnight = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -45,9 +46,7 @@ export function Timeline({ entries }: { entries: Entry[] }) {
                       {!(i === days.length - 1 && k === list.length - 1) && <View style={[styles.line, { backgroundColor: theme.line }]} />}
                     </View>
                     <View style={styles.itemBody}>
-                      <Row><Meta>{[e.time, KIND[e.kind].label].filter(Boolean).join(' · ')}</Meta>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
-                      <T>{e.text}</T>
-                      <EntryMeta entry={e} />
+                      <TimelineEntry entry={e} />
                     </View>
                   </View>
                 ))}
@@ -154,7 +153,7 @@ const styles = StyleSheet.create({
   dateNarrow: { width: 38 },
   dayBody: { flex: 1, minWidth: 0 },
   item: { flexDirection: 'row', gap: Spacing.two + 4 },
-  rail: { alignItems: 'center', width: 14, paddingTop: 5 },
+  rail: { alignItems: 'center', width: 14, paddingTop: 8 },
   node: { width: 12, height: 12, borderRadius: 6 },
   line: { flex: 1, width: 2, marginTop: 3, borderRadius: 1 },
   itemBody: { flex: 1, minWidth: 0, gap: 5, paddingBottom: Spacing.three + 2 },

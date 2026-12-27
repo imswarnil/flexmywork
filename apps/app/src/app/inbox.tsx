@@ -11,7 +11,7 @@ import { Button, Card, Notice, Pill, Row, Screen, Segmented, T, Warn, useWide } 
 import { Brand, Spacing } from '@/constants/theme';
 import { useInbox } from '@/data/inbox';
 import { lineOf, useLoad } from '@/data/use-load';
-import { useWebsiteChat, type Talk, type TalkHead } from '@/data/website-chat';
+import { useWebsiteChat, WHO_NAME, type Talk, type TalkHead } from '@/data/website-chat';
 import { useTheme } from '@/hooks/use-theme';
 import { useLive } from '@/lib/session';
 
@@ -31,7 +31,7 @@ export default function Inbox() {
   const [problem, setProblem] = useState<{ id: string; says: string } | null>(null);
   const [show, setShow] = useState<(typeof SHOW)[number]>('Open');
 
-  const head = (t: Talk): TalkHead => ({ id: t.id, name: t.name, email: t.email, company: t.company, state: t.state, unread: t.unread, lastAt: t.lastAt, createdAt: t.createdAt, answered: t.answered, count: t.messages.length, last: t.messages[t.messages.length - 1] ?? t.last });
+  const head = (t: Talk): TalkHead => ({ id: t.id, name: t.name, email: t.email, company: t.company, as: t.as, state: t.state, unread: t.unread, lastAt: t.lastAt, createdAt: t.createdAt, answered: t.answered, count: t.messages.length, last: t.messages[t.messages.length - 1] ?? t.last });
   const took = (t: Talk) => {
     setTalk(t);
     setData((now) => (now ? { ...now, talks: now.talks.map((x) => (x.id === t.id ? head(t) : x)).sort((a, b) => b.lastAt.localeCompare(a.lastAt)) } : now));
@@ -75,7 +75,7 @@ export default function Inbox() {
               <View style={styles.flex}>
                 <Row style={styles.nameRow}><T size="sm" bold={t.unread} numberOfLines={1} style={styles.flex}>{t.name}{t.company ? `, ${t.company}` : ''}</T><T size="xs" tone="soft">{ago(t.lastAt)}</T></Row>
                 <T size="xs" tone="soft" numberOfLines={2}>{t.last.from === 'person' ? 'You: ' : ''}{t.last.text}</T>
-                {t.state === 'reported' && <Row><Pill>{STATE_NAME.reported}</Pill></Row>}
+                {(t.state === 'reported' || !!t.as) && <Row>{t.state === 'reported' && <Pill>{STATE_NAME.reported}</Pill>}{!!t.as && <Pill>{WHO_NAME[t.as]}</Pill>}</Row>}
               </View>
             </Pressable>
           ))}

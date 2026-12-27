@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Chevron, Drop, IconButton, MenuItem, Sheet as Slide } from '@/components/popover';
-import { Button, Card, Field, Meta, Pill, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Field, Meta, Row, Screen, Segmented, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { adviseLine } from '@/data/resume-advice';
 import { KINDS, LEVELS, bullet, fromEntry, hasLabel, isBlock, isProject, item as newItem, linesAt, moveSection, plain, shapeOf, showDate, stepEl, toYm, traceDay, type Bullet, type Doc, type Item, type Sec, type Sel } from '@/data/resume-doc';
@@ -14,19 +14,20 @@ import { layoutOf } from '@/data/resume-layout';
 import { WIDGETS, WIDGET_GROUPS, addAfter, makeWidget, type Widget } from '@/data/resume-widgets';
 import { useTheme } from '@/hooks/use-theme';
 
-import { HAS_PAGE, PhonePanel, PhonePrint, Preview, WholePage, printNow, saveText, saveWord } from './index';
+import { HAS_PAGE, PhoneAdd, PhoneLook, PhonePanel, PhonePrint, WholePage, printNow, saveText, saveWord } from './index';
 import { freshFor } from './related';
 import { savedLine } from './saved';
 import type { Resumes } from './use-resumes';
 
-const TABS = ['Write', 'Design', 'Tailor', 'Check'] as const;
+const TABS = ['Write', 'Arrange', 'Look', 'Check'] as const;
 type Change = (fn: (d: Doc) => void, key?: string) => void;
 
 export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; open: (id: string) => void }) {
   const doc = r.doc as Doc, { store, state, live, source } = r, change = store.change, saved = savedLine(live, state), theme = useTheme();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Write'), [shown, setShown] = useState<string | null>('header'), [page, setPage] = useState(false), [adding, setAdding] = useState(false), [pages, setPages] = useState(1), [log, setLog] = useState<{ sec: string; item: string } | null>(null);
-  const add = (w: Widget) => { const s = makeWidget(w, doc, source); change((d) => addAfter(d, s, shown && shown !== 'header' ? shown : null)); setShown(s.id); setAdding(false); setTimeout(() => globalThis.document?.getElementById(`section-${s.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); };
+  const add = (w: Widget) => { const s = makeWidget(w, doc, source); change((d) => addAfter(d, s, shown && shown !== 'header' ? shown : null)); setShown(s.id); setAdding(false); setTab('Write'); setTimeout(() => globalThis.document?.getElementById(`section-${s.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); };
   const goTo = (sel: Sel) => { setTab('Write'); setShown(sel.sec); };
+  const panel = { r, pages, open, goTo, toAdd: () => setAdding(true), toDetails: () => goTo({ sec: 'header' }) };
   const target = log && doc.sections.find((s) => s.id === log.sec)?.items.find((i) => i.id === log.item);
   return (
     <Screen title={doc.name} lede={`${saved.text}. ${pages} ${pages === 1 ? 'page' : 'pages'}.`} action={(
@@ -36,34 +37,37 @@ export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; op
         <Drop bare hint="More" width={230} label={<View style={styles.dots}><Icon name="more-horizontal" size={18} /></View>} menu={(close) => <><MenuItem icon="rotate-ccw" onPress={() => { close(); store.undo(); }}>Undo</MenuItem><MenuItem icon="copy" onPress={() => { close(); store.duplicate(doc.id); const id = store.get().openId; if (id) open(id); }}>Duplicate</MenuItem></>} />
       </Row>
     )}>
-      {HAS_PAGE && <Pressable onPress={() => setPage(true)} accessibilityRole="button" accessibilityLabel="See the whole page" style={[styles.look, { borderColor: theme.line, backgroundColor: theme.backgroundSelected }]}><View style={styles.small}><Preview doc={doc} /></View><View style={styles.cover}><Pill icon="maximize-2">See the whole page</Pill></View></Pressable>}
       {HAS_PAGE && <Segmented options={TABS} value={tab} onChange={setTab} />}
-      {tab !== 'Write' && PhonePanel ? <PhonePanel r={r} which={tab.toLowerCase() as 'design'} pages={pages} open={open} goTo={goTo} /> : (
+      {tab !== 'Write' && PhonePanel ? <PhonePanel {...panel} which={tab.toLowerCase() as 'look'} /> : (
         <>
-          <Fold title="You" icon="user" note={plain(doc.header.name)} on={shown === 'header'} toggle={() => setShown(shown === 'header' ? null : 'header')}>
+          <Fold title="You" icon="user" note={`${plain(doc.header.name)}${HAS_PAGE ? ', details and photo' : ''}`} on={shown === 'header'} toggle={() => setShown(shown === 'header' ? null : 'header')}>
             <Field label="Name of this resume" value={doc.name} onChangeText={(t) => store.rename(doc.id, t.slice(0, 80))} />
-            <Field label="Your name" value={plain(doc.header.name)} onChangeText={(t) => change((d) => { d.header.name = t; }, 'f:n')} />
-            <Field label="What you do" value={plain(doc.header.title)} onChangeText={(t) => change((d) => { d.header.title = t; }, 'f:t')} />
-            {doc.header.contact.map((c, n) => <Row key={c.id} style={styles.line}><Field box={styles.flex} label={n ? undefined : 'City, email, phone, links'} accessibilityLabel="Contact" value={plain(c.text)} onChangeText={(t) => change((d) => { const x = d.header.contact.find((y) => y.id === c.id); if (x) x.text = t; }, `f:${c.id}`)} /><IconButton icon="x" size={32} tone="soft" label="Remove" onPress={() => change((d) => { d.header.contact = d.header.contact.filter((y) => y.id !== c.id); })} /></Row>)}
-            <Row><Button quiet icon="plus" onPress={() => change((d) => { d.header.contact.push(bullet()); })}>Add a contact line</Button></Row>
+            {PhonePanel ? <PhonePanel {...panel} which="details" /> : <>
+              <Field label="Your name" value={plain(doc.header.name)} onChangeText={(t) => change((d) => { d.header.name = t; }, 'f:n')} />
+              <Field label="What you do" value={plain(doc.header.title)} onChangeText={(t) => change((d) => { d.header.title = t; }, 'f:t')} />
+              {doc.header.contact.map((c, n) => <Row key={c.id} style={styles.line}><Field box={styles.flex} label={n ? undefined : 'City, email, phone, links'} accessibilityLabel="Contact" value={plain(c.text)} onChangeText={(t) => change((d) => { const x = d.header.contact.find((y) => y.id === c.id); if (x) x.text = t; }, `f:${c.id}`)} /><IconButton icon="x" size={32} tone="soft" label="Remove" onPress={() => change((d) => { d.header.contact = d.header.contact.filter((y) => y.id !== c.id); })} /></Row>)}
+              <Row><Button quiet icon="plus" onPress={() => change((d) => { d.header.contact.push(bullet()); })}>Add a contact line</Button></Row>
+            </>}
           </Fold>
           {doc.sections.map((s) => <View key={s.id} nativeID={`section-${s.id}`}><Section s={s} doc={doc} change={change} on={shown === s.id} toggle={() => setShown(shown === s.id ? null : s.id)} fresh={(it) => freshFor(doc, it, source).length} openLog={(item) => setLog({ sec: s.id, item })} /></View>)}
-          <Row><Button quiet icon="plus" onPress={() => setAdding(true)}>Add to the page</Button></Row>
+          <Row><Button quiet icon="plus" onPress={() => setAdding(true)}>Add a section</Button></Row>
         </>
       )}
       <Slide open={page} onClose={() => setPage(false)} title={doc.name} icon="file-text"><View style={styles.scroll}>{WholePage && <WholePage doc={doc} />}</View></Slide>
-      <Slide open={adding} onClose={() => setAdding(false)} title="Add to the page" icon="plus-square">
-        <View style={styles.list}>
-          <T size="sm" tone="soft">Press one to put it after the section that is open. Prompts never print.</T>
-          {WIDGET_GROUPS.map((g) => (
-            <View key={g} style={styles.group}>
-              <T bold size="sm">{g}</T>
-              <View style={styles.tiles}>
-                {WIDGETS.filter((w) => w.group === g).map((w) => <Pressable key={w.id} onPress={() => add(w)} accessibilityRole="button" accessibilityLabel={`Add ${w.name}. ${w.says}`} style={({ pressed }) => [styles.tile, { borderColor: theme.line, backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement }]}><Icon name={w.icon as IconName} size={16} tone="soft" /><T size="sm" style={styles.flex}>{w.name}</T></Pressable>)}
+      <Slide open={adding} onClose={() => setAdding(false)} title="Add a section" icon="plus-square">
+        {PhoneAdd ? <View style={styles.list}><PhoneAdd r={r} add={add} /></View> : (
+          <View style={styles.list}>
+            <T size="sm" tone="soft">Press one to put it after the section that is open. Prompts never print.</T>
+            {WIDGET_GROUPS.map((g) => (
+              <View key={g} style={styles.group}>
+                <T bold size="sm">{g}</T>
+                <View style={styles.tiles}>
+                  {WIDGETS.filter((w) => w.group === g).map((w) => <Pressable key={w.id} onPress={() => add(w)} accessibilityRole="button" accessibilityLabel={`Add ${w.name}. ${w.says}`} style={({ pressed }) => [styles.tile, { borderColor: theme.line, backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement }]}><Icon name={w.icon as IconName} size={16} tone="soft" /><T size="sm" style={styles.flex}>{w.name}</T></Pressable>)}
+                </View>
               </View>
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        )}
       </Slide>
       <Slide open={!!target} onClose={() => setLog(null)} title="From your log" icon="book-open">
         <View style={styles.list}>
@@ -71,6 +75,7 @@ export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; op
           {target && !freshFor(doc, target, source).length && <T size="sm" tone="soft">Everything in your log for this one is on the page.</T>}
         </View>
       </Slide>
+      {PhoneLook && !page && !adding && <PhoneLook onPress={() => setPage(true)} pages={pages} />}
       {PhonePrint && <PhonePrint doc={doc} onPages={setPages} />}
     </Screen>
   );
@@ -107,7 +112,7 @@ function Section({ s, doc, change, on, toggle, fresh, openLog }: { s: Sec; doc: 
       {s.kind === 'divider' && <T size="sm" tone="soft">A fine line. Nothing to fill in.</T>}
       {info.text && <Field tall accessibilityLabel={info.title} placeholder={info.ph.text} value={s.text} onChangeText={(t) => change((d) => { const x = mine(d); if (x) x.text = t; }, `f:${s.id}:x`)} />}
       {info.items && s.items.map((it) => {
-        const open = item === it.id || s.items.length === 1, set = (key: 'title' | 'org' | 'place' | 'start' | 'end' | 'tech' | 'link') => (t: string) => change((d) => { const x = mine(d)?.items.find((i) => i.id === it.id); if (x) x[key] = t; }, `f:${it.id}:${key}`), done = (key: 'start' | 'end') => () => change((d) => { const x = mine(d)?.items.find((i) => i.id === it.id); if (x) x[key] = toYm(x[key]); }, `f:${it.id}:${key}`);
+        const open = item === it.id || s.items.length === 1, set = (key: 'title' | 'org' | 'place' | 'start' | 'end' | 'tech' | 'link') => (t: string) => change((d) => { const x = mine(d)?.items.find((i) => i.id === it.id); if (x) { x[key] = t; if (key === 'org') delete x.mark; } }, `f:${it.id}:${key}`), done = (key: 'start' | 'end') => () => change((d) => { const x = mine(d)?.items.find((i) => i.id === it.id); if (x) x[key] = toYm(x[key]); }, `f:${it.id}:${key}`);
         const n = fresh(it);
         return (
           <View key={it.id} style={styles.item}>
@@ -155,9 +160,6 @@ const styles = StyleSheet.create({
   tile: { flexDirection: 'row', alignItems: 'center', gap: 9, width: '48%', minHeight: 46, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 9 },
   flex: { flex: 1, minWidth: 0 },
   dots: { padding: 8 },
-  look: { borderWidth: 1, borderRadius: 9, height: 190, overflow: 'hidden', alignItems: 'center', paddingTop: Spacing.three },
-  small: { width: 250 },
-  cover: { position: 'absolute', bottom: 10, borderRadius: 9, backgroundColor: '#fffdf8' },
   fold: { flexWrap: 'nowrap' },
   foldName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, minHeight: 34 },
   body: { gap: Spacing.two + 4, paddingTop: Spacing.one },

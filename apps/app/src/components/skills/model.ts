@@ -1,22 +1,16 @@
-// What the Skills page needs, whether the skills are a signed-in person's or the sample's.
-import { LEVELS, type Level, type Skill, type SkillPatch } from '@/data/live';
+// What the pieces of the Skills page share: which group a skill is in, how its evidence reads, and the order.
+import type { Skill, SkillPatch } from '@/data/live';
+import { guessGroup, wayOf, wayRank, type SkillGroup } from '@/data/skill-groups';
+import { logoOf } from '@/data/skill-list';
+import type { Line, Seen, SkillData } from '@/data/skills';
 
-/** What the log says about a skill: how many entries name it, and the month of the newest one. */
-export type Seen = { count: number; last: string };
-export type Source = {
-  skills: Skill[]; loading?: boolean; failed?: string | null; reload?: () => void;
-  save: (s: SkillPatch) => Promise<string | null>;
-  remove: (id: string) => Promise<string | null>;
-  seen: (name: string) => Seen;
-  note: string;
-};
-export type { Level, Skill, SkillPatch };
-export { LEVELS };
-export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-export const LEVEL_SAYS: Record<Level, string> = { beginner: 'You know the basics', intermediate: 'You work with it on your own', advanced: 'You solve the hard parts', expert: 'Others come to you for it' };
-/** 1 to 4, or 0 when no level is set. */
-export const rankOf = (s: Skill) => (s.level && !s.wantToLearn ? LEVELS.indexOf(s.level) + 1 : 0);
-/** The person's own answer first, then what the log says. */
-export const lastOf = (s: Skill, seen: Seen) => s.lastUsed || seen.last;
-export const monthOf = (daysAgo: number) => { const d = new Date(Date.now() - daysAgo * 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-export const thisMonth = () => monthOf(0);
+export type { Line, Seen, Skill, SkillData, SkillPatch };
+/** The person's own choice, else our guess from the name. */
+export const groupOf = (s: Skill): SkillGroup => s.group || guessGroup(s.name, !!logoOf(s.name));
+export const entriesText = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
+/** When it was last used: what the log shows, else a month the person gave before we worked it out. */
+export const lastOf = (s: Skill, seen: Seen) => { const day = seen.last || s.lastUsed || ''; return day; };
+/** Best known first, then what the log shows most, then by name. */
+export const byStrength = (data: SkillData) => (a: Skill, b: Skill) => wayRank(wayOf(b)) - wayRank(wayOf(a)) || data.seen(b).count - data.seen(a).count || a.name.localeCompare(b.name);
+/** Three bars for the three steps, for a small picture of how well. */
+export const STEPS = [1, 2, 3] as const;

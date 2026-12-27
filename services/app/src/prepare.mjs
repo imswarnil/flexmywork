@@ -5,9 +5,10 @@
 import { createHash } from "node:crypto";
 import { LIMITS } from "./limits.mjs";
 import { Refused, prepFields } from "./check.mjs";
-import { ID, get, patch, bump } from "./store.mjs";
+import { ID, get, patch, bump, today } from "./store.mjs";
 import { wire as entryWire } from "./log.mjs";
 import { gather, jobWords } from "./plan.mjs";
+import { daysOf } from "./prepare-days.mjs";
 
 const GONE = "That job is no longer here.";
 const hash = (text, n) => createHash("sha256").update(text).digest("hex").slice(0, n);
@@ -33,7 +34,7 @@ function duties(job) {
 }
 
 function make(job, prep, { entries, finder }) {
-  const notes = prep?.notes || {}, checks = prep?.checks || {};
+  const notes = prep?.notes || {}, checks = prep?.checks || {}, ready = prep?.ready || {};
   const newest = (a, b) => b.score - a.score || (a.entry.id < b.entry.id ? 1 : -1);
   const top = (list) => list.sort(newest).slice(0, LIMITS.prepareEvidence).map(({ entry, score }) => ({ entry: entryWire(entry), score }));
   const shows = entries.map((e) => ({ e, seen: finder.seen(e), words: new Set(mainWords([e.text, (e.tags || []).join(" "), e.project, (e.skills || []).join(" ")].filter(Boolean).join("\n"))) }));
@@ -51,7 +52,7 @@ function make(job, prep, { entries, finder }) {
     }
     themes.push({ id: `duty:${hash(line.toLowerCase(), 12)}`, kind: "duty", title: line, question: `Tell me about your experience with this: "${line}"`, evidence: top(found) });
   }
-  for (const t of themes) t.note = typeof notes[t.id] === "string" ? notes[t.id] : "";
+  for (const t of themes) { t.note = typeof notes[t.id] === "string" ? notes[t.id] : ""; t.ready = ready[t.id] === true; }
   const gaps = themes.filter((t) => !t.evidence.length).map((t) => t.id), covered = themes.length - gaps.length;
   const list = [
     gaps.length ? ["gaps", `Think of an answer for each of the ${gaps.length === 1 ? "one theme" : `${gaps.length} themes`} your log does not cover.`] : null,
@@ -61,8 +62,9 @@ function make(job, prep, { entries, finder }) {
     job.url ? ["link", "Open the posting again and check that nothing changed."] : null,
     ["notes", "Read your notes once more before the call."],
   ].filter(Boolean);
-  return { job: { id: job.id, title: job.title, company: job.company || "", status: job.status || "saved", hasText: !!job.text }, themes, gaps,
-    checklist: list.map(([id, text]) => ({ id, text, done: checks[id] === true })), note: typeof notes.general === "string" ? notes.general : "" };
+  const checklist = list.map(([id, text]) => ({ id, text, done: checks[id] === true }));
+  return { date: prep?.date || "", days: daysOf(prep?.date, themes, checklist, today()), job: { id: job.id, title: job.title, company: job.company || "", status: job.status || "saved", hasText: !!job.text }, themes, gaps,
+    checklist, note: typeof notes.general === "string" ? notes.general : "" };
 }
 
 const jobOf = async ({ db, sub }, jobId) => {
@@ -84,6 +86,12 @@ export async function prepareNote(ctx, body) {
   const job = await jobOf(ctx, f.jobId);
   const prep = (await get(db, sub, `PREP#${job.id}`)) || {};
   const notes = { ...(prep.notes || {}) }, checks = { ...(prep.checks || {}) };
+  if (f.date !== undefined) return { prepare: make(job, await patch(db, sub, `PREP#${job.id}`, { date: f.date }), await gather(ctx)) };
+  if (f.ready !== undefined) {
+    const ready = { ...(prep.ready || {}) };
+    if (f.ready && Object.keys(ready).length < LIMITS.prepNotes) ready[f.themeId] = true; else delete ready[f.themeId];
+    return { prepare: make(job, await patch(db, sub, `PREP#${job.id}`, { ready }), await gather(ctx)) };
+  }
   if (f.check) { if (f.done) checks[f.check] = true; else delete checks[f.check]; }
   else if (f.note) {
     if (!Object.hasOwn(notes, f.themeId) && Object.keys(notes).length >= LIMITS.prepNotes) throw new Refused(`You can keep up to ${LIMITS.prepNotes} notes for one job.`);

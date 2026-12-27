@@ -74,8 +74,8 @@ can change them without a deploy.
   storage. Counted in rows that delete themselves (the pattern the welcome-email cap already uses).
 - **Per minute:** a request rate per person and per network address at the edge (AWS WAF rate rules;
   a few dollars a month, switched on when sign-in ships).
-- **Chats:** the newest 5 per person on the free plan. Saving a sixth deletes the oldest in the same
-  write, so there is never a backlog to sweep.
+- **Chats** (built, see `docs/ask.md`): 5, 30 or 200 kept, by plan. A new one over that lets the oldest go,
+  and an unused one deletes itself, so there is never a backlog to sweep.
 - **Clean-up that needs no code:** DynamoDB time-to-live for counters, codes and expired chats; S3
   lifecycle rules for unfinished uploads and for the files of deleted accounts.
 - **Clean-up jobs (scheduled Lambdas):** remove accounts that never confirmed their email, finish
