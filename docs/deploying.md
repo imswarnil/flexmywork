@@ -11,7 +11,7 @@ CloudFront. There are two environments.
 | CloudFront | `E6A7N09RR3B5J` | `E3NYV6QR2SS78M` |
 | Search engines | blocked (`noindex`, `Disallow: /`) | welcome |
 | App | https://staging-app.flexmywork.com, from the same branch | https://app.flexmywork.com, by hand |
-| API | its own, with empty tables, once `infra/create-staging-api.sh` has run. Until then forms report that the service is not reachable | `/api/*` goes to the `flexmywork-subscribe` Lambda |
+| API | its own functions and tables (`flexmywork-staging-*`) | `/api/*` goes to the `flexmywork-subscribe` Lambda |
 
 ## How a change travels
 
@@ -46,10 +46,10 @@ Staging has its own data. Everything has the live name with `staging-` in it (`f
 the live tables. It cannot send email, and its rights name nothing that is live. Sign-in uses the same accounts through a client of its own, so a
 sign-in made on staging opens nothing on the live app.
 
-1. `infra/create-staging-app.sh`: the address of the app's staging (done).
-2. `AWS_PROFILE=<administrator profile> infra/create-staging-api.sh`: roles, functions and paths. An administrator, because it makes roles.
-3. `infra/environments.sh`: `APP_MODE=live` and the `APP_CLIENT` the script printed. Until then the app on staging shows the made-up person.
-4. After a change in `services/api` or `services/app`: `scripts/deploy-staging-api.sh` first, and the live scripts once it looks right.
+1. `infra/create-staging-app.sh`: the address of the app's staging. Done.
+2. `infra/create-staging-api.sh`: tables, roles, functions and paths. Done. Run it again after a change to one of the role policies in `infra/`:
+   staging's roles are written from the same files.
+3. After a change in `services/api` or `services/app`: `scripts/deploy-staging-api.sh` first, and the live scripts once it looks right.
 
 Not on staging: payments, files, pictures of public pages, the Claude connector, and the admin console.
 

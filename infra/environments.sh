@@ -26,9 +26,9 @@ case "$1" in
     APP_FOLDER=/_app
     APP_DISTRIBUTION=
     APP_URL=https://staging-app.flexmywork.com
-    # After infra/create-staging-api.sh has run: APP_MODE=live, and the client id it prints
-    APP_MODE=sample
-    APP_CLIENT=
+    # its own client, from infra/create-staging-api.sh
+    APP_MODE=live
+    APP_CLIENT=2jibpk0lphmrqra8l456skqb6b
     ;;
   *) echo "usage: $0 staging|production" >&2; exit 2 ;;
 esac

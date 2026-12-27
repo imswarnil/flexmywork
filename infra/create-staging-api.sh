@@ -3,9 +3,9 @@
 # Everything has the live name with `staging-` in it: flexmywork-app is flexmywork-staging-app, and so on. The rights are
 # the same policy files as the live ones with the names changed, so staging can reach nothing that is live, and it may
 # not send email at all. The tables start empty. Nothing is ever copied from the live ones.
-#   infra/create-staging-api.sh                                         the tables and the app's client
-#   AWS_PROFILE=<administrator profile> infra/create-staging-api.sh     that, then the roles, functions and paths
-# The everyday deploy user may not make roles, on purpose: without the right it stops there and says so. Safe to run again.
+#   infra/create-staging-api.sh
+# It makes roles. A sign-in without that right stops there and says so: run it again with AWS_PROFILE=<administrator
+# profile>. Safe to run again, and needed after a change to one of the three policy files.
 # Afterwards: put APP_MODE=live and the printed APP_CLIENT in infra/environments.sh, and push to staging.
 # Later changes to the code: scripts/deploy-staging-api.sh.
 # Left out: payments, files, pictures of public pages, the Claude connector and the admin console (it has no staging).
@@ -47,6 +47,16 @@ c.update(ClientName="staging-app", CallbackURLs=[url], LogoutURLs=[url])
 json.dump(c, open(sys.argv[2], "w"))
 PY
   CLIENT=$(aws cognito-idp create-user-pool-client --cli-input-json "file://$TMP/client.json" --query UserPoolClient.ClientId --output text)
+fi
+# its password and code pages look like the live app's: a client without a look of its own shows no page at all
+if ! aws cognito-idp describe-managed-login-branding-by-client --user-pool-id "$POOL" --client-id "$CLIENT" >/dev/null 2>&1; then
+  aws cognito-idp describe-managed-login-branding-by-client --user-pool-id "$POOL" --client-id 7anptoo7senphlgv70ihs3a2a8 --query ManagedLoginBranding --output json > "$TMP/look.json"
+  CLIENT="$CLIENT" POOL="$POOL" python3 - "$TMP/look.json" "$TMP/new-look.json" <<'PY'
+import json, os, sys
+b = json.load(open(sys.argv[1]))
+json.dump({"UserPoolId": os.environ["POOL"], "ClientId": os.environ["CLIENT"], "Settings": b["Settings"], "Assets": b.get("Assets", [])}, open(sys.argv[2], "w"))
+PY
+  aws cognito-idp create-managed-login-branding --cli-input-json "file://$TMP/new-look.json" --query ManagedLoginBranding.ManagedLoginBrandingId --output text >/dev/null
 fi
 echo "APP_CLIENT=$CLIENT"
 
