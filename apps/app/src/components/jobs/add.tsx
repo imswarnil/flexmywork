@@ -77,10 +77,10 @@ function JobForm({ page, link, onSaved, onCancel }: { page?: Page; link?: string
   );
 }
 
-export function AddJob({ way: start, role, onClose, onWatch, onJob }: { way: Way; role: string; onClose: () => void; onWatch: (w: Watch, said: string) => void; onJob: (job: Job) => void }) {
+export function AddJob({ way: start, link: given = '', role, onClose, onWatch, onJob }: { way: Way; /** Filled in, not read yet: the browser extension's "Save this job". */ link?: string; role: string; onClose: () => void; onWatch: (w: Watch, said: string) => void; onJob: (job: Job) => void }) {
   const jobs = useJobs();
   const [way, setWay] = useState<Way>(start);
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState(given);
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

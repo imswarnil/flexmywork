@@ -2,23 +2,17 @@
 // a large preview that says what it is for and in which order it goes. It is used in two places: where
 // resumes begin (home.tsx), and in a window over a resume that is open, where taking a template changes the
 // look, and the order of the sections only when the person asks for it.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 import { Icon } from '@/components/icon';
 import { PAPERS, arranged, designFor, inOrder, plain, takeTemplate, type Doc, type ThemeId } from '@/data/resume-doc';
 import { FIELDS, STAGES, THEMES, pagesSaid, templatesFor, themeOf, type Field, type Stage, type Theme } from '@/data/resume-templates';
 
-import { Btn, IconBtn, Thumb, useVars, useWidth } from './parts';
+import { Btn, IconBtn, Thumb, useWidth } from './parts';
 import { Sheet } from './sheet';
+import { Window } from './window';
 
 const MM = 96 / 25.4;
-/** A window over the page. The browser keeps the keyboard inside it, and Escape closes it. */
-function Window({ label, onClose, children, className = '' }: { label: string; onClose: () => void; children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDialogElement>(null), vars = useVars();
-  useEffect(() => { const el = ref.current; if (el && !el.open) el.showModal(); return () => el?.close(); }, []);
-  return <dialog ref={ref} className={`ed-window ${className}`} style={vars} aria-label={label} onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}><div className="ed-window-in">{children}</div></dialog>;
-}
-
 const Facts = ({ t }: { t: Theme }) => <span className="ed-facts"><span>{pagesSaid(t)}</span><span>{t.columns === 1 ? 'One column' : 'Two columns'}</span>{t.plain && <span className="is-plain"><Icon name="check" size={11} color="var(--ed-ok)" />Reads best in applicant systems</span>}</span>;
 
 type Props = {

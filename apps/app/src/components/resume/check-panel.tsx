@@ -3,12 +3,13 @@ import { useState } from 'react';
 
 import { Icon } from '@/components/icon';
 import type { CheckItem, Strength } from '@/data/resume-advice';
-import type { Sel } from '@/data/resume-doc';
+import type { Doc, Sel } from '@/data/resume-doc';
 
-import { Part } from './parts';
+import { Btn, Part } from './parts';
+import { Reader } from './reader';
 
-export function CheckPanel({ strong, goTo }: { strong: Strength; goTo: (sel: Sel) => void }) {
-  const left = strong.checks.filter((c) => !c.ok).sort((a, b) => b.weight - a.weight), fine = strong.checks.filter((c) => c.ok);
+export function CheckPanel({ doc, strong, goTo }: { doc: Doc; strong: Strength; goTo: (sel: Sel) => void }) {
+  const left = strong.checks.filter((c) => !c.ok).sort((a, b) => b.weight - a.weight), fine = strong.checks.filter((c) => c.ok), [reading, setReading] = useState(false);
   return (
     <>
       <Part>
@@ -16,6 +17,8 @@ export function CheckPanel({ strong, goTo }: { strong: Strength; goTo: (sel: Sel
         <div className="ed-meter" role="img" aria-label={`${strong.score} of 100`}><i style={{ width: `${strong.score}%` }} /></div>
         {left.length === 0 && <p className="ed-note">Every check passes. Read it aloud once before you send it.</p>}
       </Part>
+      <Part title="What a program reads" note="Applicant systems see only the words. Look at yours the way they do."><div><Btn small icon="cpu" onPress={() => setReading(true)}>Show me</Btn></div></Part>
+      {reading && <Reader doc={doc} onClose={() => setReading(false)} />}
       {left.length > 0 && <Part title="To put right">{left.map((c) => <CheckRow key={c.id} c={c} goTo={goTo} />)}</Part>}
       {fine.length > 0 && <Part title="Fine already"><ul className="ed-fine">{fine.map((c) => <li key={c.id}><Icon name="check" size={14} color="#1fa59c" />{c.title}</li>)}</ul></Part>}
     </>

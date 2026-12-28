@@ -10,16 +10,16 @@ import { useRoom, useRoomSide } from '@/components/frame/use-side';
 import { adviseAll, strength } from '@/data/resume-advice';
 import { PAPERS, isBlock, type Doc, type Sel } from '@/data/resume-doc';
 import { pagesFor } from '@/data/resume-layout';
-import { addAfter, addAt, makeWidget, type Widget } from '@/data/resume-widgets';
+import { addAfter, addAt, makeWidget } from '@/data/resume-widgets';
 
-import { AddPanel } from './add-panel';
+import { AddPanel, type AddWidget } from './add-panel';
 import { CheckPanel } from './check-panel';
 import { DesignPanel } from './design-panel';
 import { DetailsPanel } from './details-panel';
 import { pagesWord, useFit } from './fit';
 import { Gone, useGone } from './gone';
 import { LayoutPanel } from './layout-panel';
-import { LogPanel } from './log-panel';
+import { LogAll, LogPanel } from './log-panel';
 import { Overlay, firstPlace } from './overlay';
 import { Btn, IconBtn, Menu, useVars, useWidth } from './parts';
 import { PrintLayer, printNow, saveText, saveWord } from './print';
@@ -50,7 +50,7 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
   const wantFocus = useCallback((id: string, at: number | 'end' = 'end') => { want.current = { id, at }; }, []);
   const takeFocus = useCallback(() => { const f = want.current; want.current = null; return f; }, []);
   const edit = useMemo<SheetEdit>(() => ({ change, sel, select, wantFocus, takeFocus }), [change, sel, wantFocus, takeFocus]);
-  const most = pagesFor(doc.design), long = most > 0 && printed.pages > most, fit = useFit(doc, printed.pages, change);
+  const most = pagesFor(doc.design), long = most > 0 && printed.pages > most, fit = useFit(doc, printed, change);
   const advice = useMemo(() => adviseAll(doc), [doc]), strong = useMemo(() => strength(doc, printed.pages, most), [doc, printed.pages, most]);
 
   const paper = PAPERS[doc.design.paper], wide = Math.max(0.4, Math.min(1.18, (width - (width < 760 ? 116 : 176)) / (paper.w * MM))), scale = zoom ?? (width ? wide : 1);
@@ -78,11 +78,11 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
   }, [store]);
 
   const makeFit = (goal: number) => { flushEdits(); fit.start(goal); };
-  /** Puts a widget where it was let go, or after the section the person is in. */
-  const add = (w: Widget, at?: { list: string; beforeId: string | null }, last?: boolean) => {
+  /** Puts a widget where it was let go, after the section that was asked for (null: at the end), or after the one the person is in. */
+  const add: AddWidget = (w, at, after) => {
     const now = fresh(), s = makeWidget(w, now, source);
     if (!isBlock(s.kind)) wantFocus(firstPlace(s));
-    change((d) => { if (at) addAt(d, s, at.list, at.beforeId); else addAfter(d, s, last || !sel || sel.sec === 'header' ? null : sel.sec); });
+    change((d) => { if (at) addAt(d, s, at.list, at.beforeId); else addAfter(d, s, after !== undefined ? after : !sel || sel.sec === 'header' ? null : sel.sec); });
     select({ sec: s.id });
     setTimeout(() => paperBox.current?.querySelector(`[data-sec="${s.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
   };
@@ -118,12 +118,13 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
             <div className="ed-panel-in" key={inner?.show ?? panel} data-sort-scroll="">
               {inner?.show === 'log' ? <LogPanel key={inner.item} doc={doc} source={source} target={inner} edit={edit} />
                 : inner ? <AddPanel doc={doc} source={source} add={add} />
+                  : panel === 'log' ? <LogAll doc={doc} source={source} edit={edit} />
                   : panel === 'sections' ? <SectionsPanel doc={doc} source={source} act={{ change, goTo, gone: removed }} sel={sel} toDetails={() => setPanel('details')} toAdd={() => setInner({ show: 'add' })} />
-                    : panel === 'layout' ? <LayoutPanel doc={doc} change={change} pages={printed.pages} fit={{ note: fit.note, start: makeFit }} />
+                    : panel === 'layout' ? <LayoutPanel doc={doc} change={change} pages={printed.pages} fit={{ ...fit, start: makeFit }} />
                       : panel === 'design' ? <DesignPanel doc={doc} change={change} />
                         : panel === 'details' ? <DetailsPanel doc={doc} source={source} change={change} gone={removed} />
-                          : panel === 'tailor' ? <TailorPanel key={doc.id} doc={doc} source={source} isLive={live} change={change} add={(d) => { store.add(d); open(d.id); }} />
-                            : <CheckPanel strong={strong} goTo={goTo} />}
+                          : panel === 'tailor' ? <TailorPanel key={doc.id} doc={doc} source={source} isLive={live} change={change} goTo={goTo} drag add={(d) => { store.add(d); open(d.id); }} />
+                            : <CheckPanel doc={doc} strong={strong} goTo={goTo} />}
             </div>
           </aside>
         )}
@@ -134,7 +135,7 @@ export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; 
             {Array.from({ length: shown - 1 }, (_, i) => <div className="ed-break" key={i} style={{ top: (i + 1) * paper.h * MM * scale }}><span>Page {i + 2}</span></div>)}
             <Overlay paper={paperBox} canvas={canvas} doc={doc} source={source} edit={edit} advice={advice} gone={removed} openLog={(sec, item) => { setInner({ show: 'log', sec, item }); setPanel('sections'); }} logCount={(id) => { const it = doc.sections.flatMap((s) => s.items).find((i) => i.id === id); return it ? freshFor(doc, it, source).length : 0; }} />
           </div>
-          <div className="ed-under"><Menu label="Add a section" className="ed-add" width={270} button={<><Icon name="plus" size={14} tone="soft" /><span>Add a section</span></>}>{(close) => <WidgetMenu pick={(w) => { add(w, undefined, true); close(); }} />}</Menu></div>
+          <div className="ed-under"><Menu label="Add a section" className="ed-add" width={270} button={<><Icon name="plus" size={14} tone="soft" /><span>Add a section</span></>}>{(close) => <WidgetMenu pick={(w) => { add(w, undefined, null); close(); }} />}</Menu></div>
         </div>
         <Gone what={gone} undo={undo} />
         <div className="ed-pill">

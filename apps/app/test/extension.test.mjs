@@ -64,7 +64,8 @@ test('each field gets what it asks for', () => {
   const at = (label, type = 'text', more = {}) => matchField({ type, label, ...more }).key;
   for (const [label, key] of [['First Name *', 'firstName'], ['Given name', 'firstName'], ['Surname', 'lastName'], ['Full name', 'fullName'], ['Name', 'fullName'], ['Your name', 'fullName'], ['Email address', 'email'], ['E-mail', 'email'], ['Mobile number', 'phone'], ['LinkedIn Profile URL', 'linkedin'],
     ['GitHub URL', 'github'], ['Portfolio / personal website', 'website'], ['Current location', 'location'], ['City', 'city'], ['Country', 'country'], ['What is your notice period?', 'notice'], ['How soon can you join?', 'notice'], ['Current CTC', 'payNow'], ['Expected CTC', 'payWanted'], ['What are your salary expectations?', 'payWanted'],
-    ['Expected annual salary', 'payWanted'], ['Desired compensation', 'payWanted'], ['Are you willing to relocate?', 'relocate'], ['Do you have the right to work in the UK?', 'permission']]) assert.equal(at(label), key, label);
+    ['Expected annual salary', 'payWanted'], ['Desired compensation', 'payWanted'], ['Are you willing to relocate?', 'relocate'], ['Do you have the right to work in the UK?', 'permission'],
+    ['Current company name', 'nowCompany'], ['Who is your current or previous employer?*', 'nowCompany'], ['What is your current or previous job title?*', 'nowTitle'], ['Github profile', 'github']]) assert.equal(at(label), key, label);
   assert.equal(at('Resume/CV', 'file'), 'file'); assert.equal(at('Cover letter', 'file'), undefined);
   assert.equal(at('', 'text', { name: 'job_application[first_name]' }), 'firstName'); assert.equal(at('', 'text', { autocomplete: 'section-a family-name' }), 'lastName');
 });
@@ -73,12 +74,14 @@ test('what is not sure, private or a consent is left alone', () => {
   const why = (label, type = 'text', more = {}) => matchField({ type, label, ...more }).why;
   for (const l of ['Gender', 'Race / Ethnicity', 'Are you Hispanic or Latino?', 'Disability status', 'Veteran status', 'Have you ever been convicted of a felony?', 'Date of birth', 'Passport number', 'Pronouns', 'PAN card number', 'Password']) assert.equal(why(l), 'sensitive', l);
   assert.equal(why('Anything', 'text', { name: 'candidate[gender]' }), 'sensitive');
-  for (const l of ['Name of your referrer', 'Reference email', 'Emergency contact phone', 'Current company name', 'Hiring manager name', 'University name', 'Middle name', 'How did you hear about us?', 'Tell us about a time you emailed a customer who was unhappy with the name we gave a product in their own country']) assert.equal(why(l), 'unknown', l);
+  for (const l of ['Name of your referrer', 'Reference email', 'Emergency contact phone', 'Why are you leaving your current company?', 'Company', 'Hiring manager name', 'University name', 'Middle name', 'How did you hear about us?', 'Tell us about a time you emailed a customer who was unhappy with the name we gave a product in their own country']) assert.equal(why(l), 'unknown', l);
   assert.equal(why('I agree to the privacy policy', 'text'), 'consent'); assert.equal(why('Password', 'password'), 'type'); assert.equal(why('I agree', 'checkbox'), 'type'); assert.equal(why('Enter the captcha'), 'off');
-  for (const l of ['Do you need relocation assistance?', 'Will you require sponsorship?']) assert.equal(why(l, 'select'), 'unknown', l);
+  for (const l of ['Do you need relocation assistance?', 'Will you require sponsorship?', 'Will you require us to sponsor you for a work permit?']) assert.equal(why(l, 'select'), 'unknown', l);
   assert.equal(why('Are you authorized to work in India?', 'select'), 'unknown');
   assert.equal(why('Are you open to relocation?', 'radio'), 'unknown');
   assert.equal(why('If located in the US, in what city and state do you reside?'), 'unknown');
+  assert.equal(why('Share 2 to 3 of your open-source contributions with links (GitHub pull requests are fine)', 'textarea'), 'unknown');
+  assert.equal(why('Will you now or in the future require us to sponsor you for a work visa?'), 'unknown');
   assert.equal(why('Autofill from resume. Upload your resume here', 'file'), 'off');
 });
 

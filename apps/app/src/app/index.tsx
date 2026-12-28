@@ -6,9 +6,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PromotedCard } from '@/components/boost/promoted';
 import { CompletionCard } from '@/components/completion';
+import { FirstSteps, useFirstSteps } from '@/components/first-steps';
 import type { IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
 import { Composer, EntryRow, Heat } from '@/components/log';
+import { LogHelpers } from '@/components/log/helpers';
 import { Skeleton } from '@/components/skeleton';
 import { Button, Divider, More, Notice, Panel, Row, Screen, Split, Stat, T, Tile } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -78,6 +80,7 @@ export default function Home() {
   const router = useRouter();
   const { entries, profile, loading, more, failed, error, reload } = useStore();
   const glance = useGlance();
+  const steps = useFirstSteps(glance);
   const days = dated(entries);
   const today = days.filter((e) => e.daysAgo === 0).length;
   const week = days.filter((e) => e.daysAgo < 7).length;
@@ -99,10 +102,12 @@ export default function Home() {
         side={<>
           <Panel icon="calendar" title="Last 12 weeks" note="Each square is a day."><Heat /></Panel>
           {glance && <NextJob glance={glance} />}
-          <CompletionCard compact />
+          {!steps && <CompletionCard compact />}
           <PromotedCard />
         </>}>
         <Composer />
+        <LogHelpers />
+        {steps && <FirstSteps state={steps} />}
         <NeedsYou glance={glance} />
         <Panel icon="clock" title="Latest entries" action={<Link href="/log"><More>Open the log</More></Link>}>
           {entries.length === 0 && <T tone="soft">Nothing yet. Write your first entry above.</T>}

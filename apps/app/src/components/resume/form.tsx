@@ -11,10 +11,13 @@ import { Spacing } from '@/constants/theme';
 import { adviseLine } from '@/data/resume-advice';
 import { KINDS, LEVELS, bullet, fromEntry, hasLabel, isBlock, isProject, item as newItem, linesAt, moveSection, plain, shapeOf, showDate, stepEl, toYm, traceDay, type Bullet, type Doc, type Item, type Sec, type Sel } from '@/data/resume-doc';
 import { layoutOf } from '@/data/resume-layout';
-import { WIDGETS, WIDGET_GROUPS, addAfter, makeWidget, type Widget } from '@/data/resume-widgets';
+import { WIDGETS, WIDGET_GROUPS, addAfter, addAt, makeWidget, type Widget } from '@/data/resume-widgets';
+import { linesToImprove } from '@/data/resume-fit';
+import { useWriter } from '@/data/writer';
 import { useTheme } from '@/hooks/use-theme';
 
 import { HAS_PAGE, PhoneAdd, PhoneLook, PhonePanel, PhonePrint, WholePage, printNow, saveText, saveWord } from './index';
+import { JobLines } from './job-lines';
 import { freshFor } from './related';
 import { savedLine } from './saved';
 import type { Resumes } from './use-resumes';
@@ -23,11 +26,11 @@ const TABS = ['Write', 'Arrange', 'Look', 'Check'] as const;
 type Change = (fn: (d: Doc) => void, key?: string) => void;
 
 export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; open: (id: string) => void }) {
-  const doc = r.doc as Doc, { store, state, live, source } = r, change = store.change, saved = savedLine(live, state), theme = useTheme();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Write'), [shown, setShown] = useState<string | null>('header'), [page, setPage] = useState(false), [adding, setAdding] = useState(false), [pages, setPages] = useState(1), [log, setLog] = useState<{ sec: string; item: string } | null>(null);
-  const add = (w: Widget) => { const s = makeWidget(w, doc, source); change((d) => addAfter(d, s, shown && shown !== 'header' ? shown : null)); setShown(s.id); setAdding(false); setTab('Write'); setTimeout(() => globalThis.document?.getElementById(`section-${s.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); };
+  const doc = r.doc as Doc, { store, state, live, source } = r, change = store.change, saved = savedLine(live, state), theme = useTheme(), { on: writing } = useWriter();
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Write'), [shown, setShown] = useState<string | null>('header'), [page, setPage] = useState(false), [adding, setAdding] = useState(false), [long, setLong] = useState({ pages: 1, over: 0 }), pages = long.pages, [better, setBetter] = useState<{ sec: string; item: string } | null>(null), [log, setLog] = useState<{ sec: string; item: string } | null>(null);
+  const add = (w: Widget, at?: { list: string; beforeId: string | null }, after?: string | null) => { const s = makeWidget(w, doc, source); change((d) => { if (at) addAt(d, s, at.list, at.beforeId); else addAfter(d, s, after !== undefined ? after : shown && shown !== 'header' ? shown : null); }); setShown(s.id); setAdding(false); setTab('Write'); setTimeout(() => globalThis.document?.getElementById(`section-${s.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); };
   const goTo = (sel: Sel) => { setTab('Write'); setShown(sel.sec); };
-  const panel = { r, pages, open, goTo, toAdd: () => setAdding(true), toDetails: () => goTo({ sec: 'header' }) };
+  const panel = { r, long, open, goTo, toAdd: () => setAdding(true), toDetails: () => goTo({ sec: 'header' }) };
   const target = log && doc.sections.find((s) => s.id === log.sec)?.items.find((i) => i.id === log.item);
   return (
     <Screen title={doc.name} lede={`${saved.text}. ${pages} ${pages === 1 ? 'page' : 'pages'}.`} action={(
@@ -49,7 +52,7 @@ export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; op
               <Row><Button quiet icon="plus" onPress={() => change((d) => { d.header.contact.push(bullet()); })}>Add a contact line</Button></Row>
             </>}
           </Fold>
-          {doc.sections.map((s) => <View key={s.id} nativeID={`section-${s.id}`}><Section s={s} doc={doc} change={change} on={shown === s.id} toggle={() => setShown(shown === s.id ? null : s.id)} fresh={(it) => freshFor(doc, it, source).length} openLog={(item) => setLog({ sec: s.id, item })} /></View>)}
+          {doc.sections.map((s) => <View key={s.id} nativeID={`section-${s.id}`}><Section s={s} doc={doc} change={change} on={shown === s.id} toggle={() => setShown(shown === s.id ? null : s.id)} fresh={(it) => freshFor(doc, it, source).length} openLog={(item) => setLog({ sec: s.id, item })} improve={writing ? (item) => setBetter({ sec: s.id, item }) : undefined} /></View>)}
           <Row><Button quiet icon="plus" onPress={() => setAdding(true)}>Add a section</Button></Row>
         </>
       )}
@@ -75,8 +78,9 @@ export function FormEditor({ r, home, open }: { r: Resumes; home: () => void; op
           {target && !freshFor(doc, target, source).length && <T size="sm" tone="soft">Everything in your log for this one is on the page.</T>}
         </View>
       </Slide>
+      {better && <JobLines doc={doc} at={better} change={change} close={() => setBetter(null)} />}
       {PhoneLook && !page && !adding && <PhoneLook onPress={() => setPage(true)} pages={pages} />}
-      {PhonePrint && <PhonePrint doc={doc} onPages={setPages} />}
+      {PhonePrint && <PhonePrint doc={doc} onPages={setLong} />}
     </Screen>
   );
 }
@@ -93,7 +97,7 @@ function Fold({ title, note, icon, on, toggle, children, off, tools }: { title: 
   );
 }
 
-function Section({ s, doc, change, on, toggle, fresh, openLog }: { s: Sec; doc: Doc; change: Change; on: boolean; toggle: () => void; fresh: (it: Item) => number; openLog: (item: string) => void }) {
+function Section({ s, doc, change, on, toggle, fresh, openLog, improve }: { improve?: (item: string) => void; s: Sec; doc: Doc; change: Change; on: boolean; toggle: () => void; fresh: (it: Item) => number; openLog: (item: string) => void }) {
   const info = KINDS[s.kind], shape = shapeOf(s), mine = (d: Doc) => d.sections.find((x) => x.id === s.id);
   const [item, setItem] = useState<string | null>(null);
   const note = s.items.length ? s.items.map((i) => plain(i.org) || plain(i.title)).filter(Boolean).join(', ') : plain(s.text) || s.bullets.map((b) => plain(b.text)).filter(Boolean).join(', ');
@@ -121,7 +125,7 @@ function Section({ s, doc, change, on, toggle, fresh, openLog }: { s: Sec; doc: 
               <Field label={info.ph.title} value={it.title} onChangeText={set('title')} /><Field label={info.ph.org} value={it.org} onChangeText={set('org')} /><Field label="Place" value={it.place} onChangeText={set('place')} />
               <Row style={styles.line}><Field box={styles.flex} label="Start" value={showDate(it.start, 'short')} onChangeText={set('start')} onBlur={done('start')} placeholder="May 2023" /><Field box={styles.flex} label="End" value={it.end ? showDate(it.end, 'short') : ''} onChangeText={set('end')} onBlur={done('end')} placeholder="Present" /></Row>
               <Lines all={it.bullets} at={{ sec: s.id, item: it.id }} change={change} ended={!!it.end} advise={s.kind === 'experience' || isProject(s.kind)} />
-              <Row><Button quiet icon="plus" onPress={() => change((d) => { linesAt(d, s.id, it.id)?.push(bullet()); })}>Add a line</Button>{n > 0 && <Button quiet icon="book-open" onPress={() => openLog(it.id)}>{`From your log (${n})`}</Button>}</Row>
+              <Row><Button quiet icon="plus" onPress={() => change((d) => { linesAt(d, s.id, it.id)?.push(bullet()); })}>Add a line</Button>{n > 0 && <Button quiet icon="book-open" onPress={() => openLog(it.id)}>{`From your log (${n})`}</Button>}{improve && linesToImprove(it).length > 0 && <Button quiet icon="feather" onPress={() => improve(it.id)}>Improve these lines</Button>}</Row>
               {isProject(s.kind) && <><Field label="Tools used" value={it.tech ?? ''} onChangeText={set('tech')} /><Field label="Link" value={it.link ?? ''} onChangeText={set('link')} /></>}
               {s.items.length > 1 && <Row><Button quiet danger icon="trash-2" onPress={() => change((d) => { const x = mine(d); if (x) x.items = x.items.filter((i) => i.id !== it.id); })}>Remove this one</Button></Row>}
             </>}

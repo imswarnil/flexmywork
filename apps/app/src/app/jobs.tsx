@@ -31,12 +31,22 @@ function DetailsSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
 const VIEWS = ['Openings', 'Find', 'Applications', 'Companies'] as const;
 
+/** The address of a page the person wants to save, from our browser extension. It is only filled in: they press to have it read. */
+function linkGiven() {
+  try {
+    const link = new URLSearchParams(location.hash.slice(1)).get('link') ?? '';
+    if (link) history.replaceState(history.state, '', location.pathname + location.search);
+    return /^https:\/\/[^\s]{4,1500}$/.test(link) ? link : '';
+  } catch { return ''; }
+}
+
 export default function Jobs() {
   const jobsApi = useJobs(), more = useMore(), { profile } = useStore();
   const params = useLocalSearchParams<{ job?: string; add?: string }>();
   const [view, setView] = useView(VIEWS);
   const watches = useLoad(() => more.watches()), jobs = useLoad(() => jobsApi.list()), fits = useLoad(() => jobsApi.fits());
   const [adding, setAdding] = useState<Way | null>(params.add === 'link' ? 'By link' : params.add === 'company' ? 'Follow a company' : null);
+  const [given] = useState(linkGiven);
   const [open, setOpen] = useState(params.job ?? '');
   const [said, setSaid] = useState('');
   const [applying, setApplying] = useState('');
@@ -65,7 +75,7 @@ export default function Jobs() {
       </>}
       {target && <ApplySheet key={target.id} job={target} next={waiting[0]} onChange={putJob} onNext={(j) => setApplying(j.id)} onClose={() => setApplying('')} />}
       {details && <DetailsSheet onClose={() => setDetails(false)} onSaved={() => { setDetails(false); setSaid('Your application details are saved.'); }} />}
-      {adding && <AddJob way={adding} role={role} onClose={() => setAdding(null)}
+      {adding && <AddJob way={adding} link={given} role={role} onClose={() => setAdding(null)}
         onWatch={(w, line) => { putWatch(w); setAdding(null); setView(w.findings.length ? 'Openings' : 'Companies'); setSaid(line); }}
         onJob={(job) => { putJob(job); setAdding(null); setView('Applications'); setOpen(job.id); }} />}
     </Screen>

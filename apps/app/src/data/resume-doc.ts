@@ -50,8 +50,8 @@ export type SectionKind = (typeof SECTION_KINDS)[number];
 export type Column = 'main' | 'side';
 export type TitleStyle = 'theme' | 'caps' | 'plain' | 'rule' | 'band' | 'none';
 export type Spacing = 'tight' | 'normal' | 'loose';
-/** What one section does differently from the rest of the page. Anything left out follows the layout. `logos` puts the logo beside each skill, or the icon beside each company. */
-export type SecStyle = { title?: TitleStyle; space?: Spacing; dates?: boolean; compact?: boolean; logos?: boolean };
+/** What one section does differently from the rest of the page. Anything left out follows the layout. `logos` puts the logo beside each skill, or the icon beside each company. `grid` sets the entries two beside each other. */
+export type SecStyle = { title?: TitleStyle; space?: Spacing; dates?: boolean; compact?: boolean; logos?: boolean; grid?: boolean };
 /** `text` is for a summary or custom text, `items` for jobs, projects and degrees, `bullets` for lists.
  *  `variant` picks between the shapes a kind can take (skills as tags, groups or bars). `size` is the
  *  height of a spacer, in points. */
@@ -238,7 +238,7 @@ const said = (text: string | undefined) => !!text && plain(text).trim() !== '';
 // ---- The kinds of section ----
 
 /** How the lines of a section are drawn. */
-export type ListShape = 'lines' | 'tags' | 'groups' | 'bars' | 'words' | 'rows' | 'links' | 'tiles' | 'facts' | 'by';
+export type ListShape = 'lines' | 'tags' | 'groups' | 'bars' | 'words' | 'rows' | 'links' | 'tiles' | 'facts' | 'strip' | 'by';
 export type KindGroup = 'Basics' | 'Work' | 'Proof' | 'About you' | 'Blocks';
 /** `ph` are the short prompts shown where a person is about to type. They are never printed. */
 export type KindInfo = {
@@ -253,7 +253,7 @@ export const KINDS: Record<SectionKind, KindInfo> = {
   side: { title: 'Side projects', says: 'What you built on your own', icon: 'coffee', group: 'Work', items: true, ph: { title: 'Project', org: 'Your part' } },
   opensource: { title: 'Open source', says: 'Code you gave away', icon: 'git-branch', group: 'Work', items: true, ph: { title: 'Project or library', org: 'Maintainer, or contributor' } },
   volunteering: { title: 'Volunteering', says: 'Unpaid work that counts', icon: 'heart', group: 'Work', items: true, ph: { title: 'What you did', org: 'Who for' } },
-  skills: { title: 'Skills', says: 'As names, in groups, or with levels', icon: 'zap', group: 'Basics', side: true, list: 'tags', variants: [{ id: 'tags', label: 'Tags', list: 'tags' }, { id: 'groups', label: 'Groups', list: 'groups' }, { id: 'words', label: 'Levels in words', list: 'words' }, { id: 'bars', label: 'Levels as bars', list: 'bars' }], ph: {  } },
+  skills: { title: 'Skills', says: 'As names, in groups, or with levels', icon: 'zap', group: 'Basics', side: true, list: 'tags', variants: [{ id: 'tags', label: 'Tags', list: 'tags' }, { id: 'groups', label: 'Groups', list: 'groups' }, { id: 'words', label: 'Levels in words', list: 'words' }, { id: 'years', label: 'With years', list: 'rows' }, { id: 'bars', label: 'Levels as bars', list: 'bars' }], ph: {  } },
   education: { title: 'Education', says: 'Degrees and courses', icon: 'book', group: 'Basics', side: true, items: true, ph: { title: 'Degree or course', org: 'School' } },
   certificates: { title: 'Certificates', says: 'Certificates and training', icon: 'check-circle', group: 'Proof', side: true, list: 'lines', ph: {  } },
   awards: { title: 'Awards', says: 'What you were recognised for', icon: 'award', group: 'Proof', items: true, ph: { title: 'Award', org: 'Who gave it' } },
@@ -265,7 +265,7 @@ export const KINDS: Record<SectionKind, KindInfo> = {
   links: { title: 'Links', says: 'Where to find your work', icon: 'link', group: 'About you', side: true, list: 'links', ph: {  } },
   references: { title: 'References', says: 'On request, or named', icon: 'users', group: 'About you', side: true, text: true, ph: { text: 'Who may be asked and how to reach them, or that you give names on request.' } },
   custom: { title: 'Text block', says: 'Anything else, in your words', icon: 'type', group: 'Blocks', text: true, list: 'lines', ph: { text: 'Write here.' } },
-  facts: { title: 'At a glance', says: 'Short facts in two columns', icon: 'grid', group: 'Blocks', list: 'facts', ph: {  } },
+  facts: { title: 'At a glance', says: 'Short facts in two columns', icon: 'grid', group: 'Blocks', list: 'facts', variants: [{ id: 'columns', label: 'Two columns', list: 'facts' }, { id: 'line', label: 'On one line', list: 'strip' }], ph: {  } },
   quote: { title: 'Quote', says: 'What someone wrote about your work', icon: 'message-square', group: 'Blocks', text: true, list: 'by', ph: { text: 'Their words, exactly as they wrote them.' } },
   timeline: { title: 'Timeline', says: 'Dates down the side, a step each', icon: 'git-commit', group: 'Work', items: true, ph: { title: 'What happened', org: 'Where' } },
   divider: { title: 'Divider', says: 'A fine line across the column', icon: 'minus', group: 'Blocks', ph: {} },
@@ -284,7 +284,7 @@ export function shapeOf(s: Pick<Sec, 'kind' | 'variant'>): ListShape | null {
   return k.variants?.find((v) => v.id === s.variant)?.list ?? k.list ?? null;
 }
 /** Shapes whose rows have a second piece of text. */
-export const hasLabel = (shape: ListShape | null) => shape === 'groups' || shape === 'rows' || shape === 'links' || shape === 'tiles' || shape === 'facts';
+export const hasLabel = (shape: ListShape | null) => shape === 'groups' || shape === 'rows' || shape === 'links' || shape === 'tiles' || shape === 'facts' || shape === 'strip';
 /** Kinds whose entries can carry the tools used and a link. */
 export const isProject = (kind: SectionKind) => kind === 'projects' || kind === 'side' || kind === 'opensource';
 export const TITLE_STYLES: { id: TitleStyle; label: string }[] = [{ id: 'theme', label: 'As the layout' }, { id: 'caps', label: 'Capitals' }, { id: 'plain', label: 'Plain' }, { id: 'rule', label: 'Ruled' }, { id: 'band', label: 'Band' }, { id: 'none', label: 'No title' }];
@@ -296,9 +296,11 @@ export const bullet = (text = '', from?: Bullet['from']): Bullet => ({ id: newId
 export const section = (kind: SectionKind, title = TITLES[kind]): Sec => ({ id: newId('s'), kind, title, column: KINDS[kind].side ? 'side' : 'main', text: '', items: [], bullets: [] });
 export const item = (part: Partial<Item> = {}): Item => ({ id: newId('i'), title: '', org: '', place: '', start: '', end: '', bullets: [], ...part });
 const bulletSaid = (b: Bullet) => !b.hidden && (said(b.text) || said(b.label));
+/** Whether one row of a section prints. On one line, the name of a fact without its answer says nothing, so it waits for the answer. */
+export const rowSaid = (shape: ListShape | null, b: Bullet) => bulletSaid(b) && (shape !== 'strip' || said(b.text));
 export const itemSaid = (i: Item) => !i.hidden && (said(i.title) || said(i.org) || i.bullets.some(bulletSaid));
 /** True when a section has nothing to print. A divider and a spacer always print. */
-export const isEmpty = (s: Sec) => !isBlock(s.kind) && !said(s.text) && !s.bullets.some(bulletSaid) && !s.items.some(itemSaid);
+export const isEmpty = (s: Sec) => !isBlock(s.kind) && !said(s.text) && !s.bullets.some((b) => rowSaid(shapeOf(s), b)) && !s.items.some(itemSaid);
 
 /** A log entry as a line: the person's own words, with where they came from. */
 export const fromEntry = (e: SrcEntry): Bullet => bullet(e.text, { id: e.id, date: e.date });
@@ -358,26 +360,6 @@ export function makeSection(kind: SectionKind, source: Source): Sec {
   else if (kind === 'spacer') s.size = 18;
   else if (KINDS[kind].items) s.items = one();
   return s;
-}
-
-/** Numbers the person already typed on this resume, with the line each one stands in. A metric tile is
- *  only ever filled from these, or typed by hand. */
-export function numbersIn(doc: Doc): { number: string; line: string }[] {
-  const out: { number: string; line: string }[] = [], seen = new Set<string>();
-  const NUM = /(?:[$€£₹]\s?)?\d[\d,.]*\s?(?:%|ms|s\b|x\b|k\b|m\b|min\b|hours?\b|days?\b|weeks?\b|million\b|thousand\b|teams?\b|people\b|users\b|customers\b|rows\b)?/gi;
-  for (const s of doc.sections) {
-    if (s.kind === 'achievements') continue;
-    for (const b of [...s.items.flatMap((i) => i.bullets), ...s.bullets]) {
-      const line = plain(b.text).trim();
-      for (const m of line.matchAll(NUM)) {
-        const number = m[0].trim();
-        if (number.length < 2 || /^(19|20)\d\d$/.test(number) || seen.has(`${number}|${line}`)) continue;
-        seen.add(`${number}|${line}`);
-        out.push({ number, line });
-      }
-    }
-  }
-  return out.slice(0, 24);
 }
 
 // ---- Starting points ----
@@ -491,6 +473,13 @@ export function moveBullet(doc: Doc, id: string, toSec: string, toItem: string |
   const [one] = home.splice(home.findIndex((b) => b.id === id), 1);
   putIn(to, one, beforeId);
 }
+/** Puts a line that is not on the page yet before `beforeId`, or at the end of that list. Places that were still empty are used up. */
+export function placeLine(doc: Doc, line: Bullet, sec: string, itemId: string | null, beforeId: string | null) {
+  const list = linesAt(doc, sec, itemId);
+  if (!list) return;
+  putIn(list, line, beforeId);
+  list.splice(0, list.length, ...list.filter((b) => b === line || b.hidden || said(b.text) || said(b.label)));
+}
 /** One step up or down among the sections that share its column (or among all of them). */
 export function stepSection(doc: Doc, id: string, by: -1 | 1, twoColumns: boolean) {
   const sec = doc.sections.find((s) => s.id === id);
@@ -590,9 +579,10 @@ export function toText(doc: Doc): string {
         if (p(it.link)) out.push(`  ${p(it.link)}`);
       });
     }
-    const rows = s.bullets.filter(bulletSaid);
+    const rows = s.bullets.filter((b) => rowSaid(shape, b));
     if (!shape || !rows.length) continue;
     if (shape === 'tags') out.push(rows.map((b) => p(b.text)).join(', '));
+    else if (shape === 'strip') out.push(rows.map((b) => [p(b.label), p(b.text)].filter(Boolean).join(': ')).join(' | '));
     else if (shape === 'groups') for (const b of rows) out.push([p(b.label), p(b.text)].filter(Boolean).join(': '));
     else if (shape === 'bars' || shape === 'words') for (const b of rows) out.push(`- ${p(b.text)}${b.level ? ` (${LEVELS[b.level - 1]})` : ''}`);
     else if (shape === 'by') for (const b of rows) out.push(p(b.text));

@@ -12,7 +12,7 @@ import './resume.css';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 
 import { initials } from '@/components/ui';
-import { KINDS, LEVELS, PAPERS, bullet, detailShown, fontsOf, isBlock, isEmpty, isProject, item as newItem, itemSaid, joint, linesAt, plain, runs, safeUrl, shapeOf, showDate, themeOf, toYm, type Bullet, type Column, type Design, type Doc, type Item, type ListShape, type Sec, type Sel } from '@/data/resume-doc';
+import { KINDS, LEVELS, PAPERS, bullet, detailShown, fontsOf, isBlock, isEmpty, isProject, item as newItem, itemSaid, joint, linesAt, plain, rowSaid, runs, safeUrl, shapeOf, showDate, themeOf, toYm, type Bullet, type Column, type Design, type Doc, type Item, type ListShape, type Sec, type Sel } from '@/data/resume-doc';
 import { detailInfo, retype, tidyDetail } from '@/data/resume-details';
 import { columnWidth, headerOf, headingOf, isMark, layoutOf, logosFit, photoOf } from '@/data/resume-layout';
 import { readable } from '@/data/resume-templates';
@@ -138,9 +138,13 @@ function Edit({ can, id, value, on, prompt, className = '', multiline, bare, dre
 
 const PROMPT: Record<ListShape, [string, string]> = {
   lines: ['What did you do, and what came of it?', ''], tags: ['Skill', ''], groups: ['Skill, skill, skill', 'Group'], bars: ['Skill', ''], words: ['Skill', ''], by: ['Who said it, and what they do', ''], rows: ['Language', 'How well'],
-  links: ['yoursite.example', 'Name'], tiles: ['Number', 'What it counts'], facts: ['Answer', 'Fact'],
+  links: ['yoursite.example', 'Name'], tiles: ['Number', 'What it counts'], facts: ['Answer', 'Fact'], strip: ['Answer', 'Fact'],
 };
-const promptOf = (s: Sec | null, shape: ListShape) => (s?.kind === 'certificates' ? 'Certificate, who gave it, year' : s?.kind === 'interests' ? 'Interest' : s?.kind === 'achievements' && shape === 'lines' ? 'What you are proud of, in one line' : PROMPT[shape][0]);
+const promptOf = (s: Sec | null, shape: ListShape) => (s?.kind === 'certificates' ? 'Certificate, who gave it, year' : s?.kind === 'interests' ? 'Interest' : s?.kind === 'achievements' && shape === 'lines' ? 'What you are proud of, in one line' : s?.kind === 'skills' ? (shape === 'groups' ? PROMPT.groups[0] : 'Skill') : PROMPT[shape][0]);
+const labelPrompt = (s: Sec | null, shape: ListShape) => (s?.kind === 'skills' && shape === 'rows' ? '5 years' : PROMPT[shape][1] || 'Name');
+/** Where a line of the log may be dropped: under a job or a project, and in lists of plain lines about work. */
+const takesLine = (s: Sec, it: Item | null, shape: ListShape) => shape === 'lines' && (it ? TAKES.has(s.kind) : s.kind === 'custom' || s.kind === 'achievements');
+const TAKES = new Set<Sec['kind']>(['experience', 'projects', 'side', 'opensource', 'volunteering', 'timeline']);
 
 /** How wide the column of dates is when it stands on its own, by how the dates are written. */
 const DATE_ROOM: Record<Design['dates'], string> = { year: '7em', numbers: '10em', short: '11.6em', long: '11.6em' };
@@ -200,7 +204,7 @@ export function Sheet({ doc, design = doc.design, edit, thumb, only, onMeasure }
       // Enter on an empty last line leaves the list.
       if (!before && !after && last && it) { change((d) => { const { all, at } = mine(d); if (at >= 0 && all.length > 1) all.splice(at, 1); }); return; }
       const next = bullet(after);
-      focus(shape === 'groups' || shape === 'facts' ? `${next.id}:l` : next.id, 0);
+      focus(shape === 'groups' || shape === 'facts' || shape === 'strip' ? `${next.id}:l` : next.id, 0);
       change((d) => { const { all, at } = mine(d); if (at < 0) return; all[at].text = before; all.splice(at + 1, 0, next); });
     };
     const back = (text: string) => {
@@ -215,20 +219,21 @@ export function Sheet({ doc, design = doc.design, edit, thumb, only, onMeasure }
       const add = lines.map((l) => bullet(l));
       change((d) => { const { all, at } = mine(d); if (at < 0) return; const rest = [...add]; if (before || !plain(all[at].text).trim()) { const head = rest.shift(); all[at].text = `${before}${before ? ' ' : ''}${head?.text ?? ''}`; if (head && add.length) focus(add.length > 1 ? add[add.length - 1].id : b.id); } if (after && rest.length) rest[rest.length - 1].text += ` ${after}`; all.splice(at + 1, 0, ...rest); });
     };
-    if (b.hidden || (!can && !plain(b.text).trim() && !plain(b.label ?? '').trim())) return null;
+    if (b.hidden || (!can && !rowSaid(shape, b))) return null;
     const text = <Edit can={can} id={b.id} value={b.text} on={set('text')} prompt={promptOf(s, shape)} enter={enter} back={back} paste={paste} dress={logos && shape === 'groups'} className="rz-v" />;
     const src = logos && shape !== 'groups' ? skillLogo(b.text, b.logo) : '', logo = src && <img className="rz-logo" src={src} alt="" draggable={false} />;
-    const label = <Edit can={can} id={`${b.id}:l`} value={b.label ?? ''} on={set('label')} prompt={PROMPT[shape][1] || 'Name'} className="rz-l" />;
-    const cls = { lines: 'rz-b', tags: 'rz-tag', groups: 'rz-group', bars: 'rz-skill', words: 'rz-word', by: 'rz-by', rows: 'rz-row', links: 'rz-link', tiles: 'rz-tile', facts: 'rz-fact' }[shape];
+    const label = <Edit can={can} id={`${b.id}:l`} value={b.label ?? ''} on={set('label')} prompt={labelPrompt(s, shape)} className="rz-l" />;
+    const cls = { lines: 'rz-b', tags: 'rz-tag', groups: 'rz-group', bars: 'rz-skill', words: 'rz-word', by: 'rz-by', rows: 'rz-row', links: 'rz-link', tiles: 'rz-tile', facts: 'rz-fact', strip: 'rz-bit' }[shape];
     const link = shape === 'links' && !can ? safeUrl(plain(b.text)) : '';
-    const empty = can && !plain(b.text).trim() && !plain(b.label ?? '').trim();
+    const empty = can && !rowSaid(shape, b);
     return (
-      <li key={b.id} className={`${cls}${picked === b.id ? ' is-on' : ''}${empty ? ' is-empty' : ''}${b.date !== undefined && shape === 'lines' ? ' has-date' : ''}`} data-keep={shape === 'tags' || shape === 'tiles' || shape === 'facts' ? undefined : ''}
+      <li key={b.id} className={`${cls}${picked === b.id ? ' is-on' : ''}${empty ? ' is-empty' : ''}${b.date !== undefined && shape === 'lines' ? ' has-date' : ''}`} data-keep={shape === 'tags' || shape === 'tiles' || shape === 'facts' || shape === 'strip' || (it && s?.style?.grid) ? undefined : ''}
         {...(can ? { ...sortRow(group, b.id), 'data-line': b.id, 'data-el': b.id } : {})}>
         {shape === 'groups' && <>{label}{(can || (plain(b.label ?? '').trim() && plain(b.text).trim())) && <span className="rz-sep">: </span>}{text}</>}
         {shape === 'facts' && <>{label}{text}</>}
         {shape === 'links' && <>{label}{link ? <a className="rz-v" href={link}>{plain(b.text)}</a> : text}</>}
-        {(shape === 'rows' || shape === 'tiles') && <>{text}{label}</>}
+        {shape === 'strip' && <>{label}{(can || plain(b.label ?? '').trim()) && <span className="rz-sep">: </span>}{text}{!last && <span className="rz-sep"> | </span>}</>}
+        {(shape === 'rows' || shape === 'tiles') && <>{logo ? <span className="rz-with">{logo}{text}</span> : text}{label}</>}
         {(shape === 'lines' || shape === 'by') && text}
         {shape === 'tags' && <>{logo}{text}{!last && <span className="rz-sep">, </span>}</>}
         {shape === 'words' && <>
@@ -250,16 +255,16 @@ export function Sheet({ doc, design = doc.design, edit, thumb, only, onMeasure }
     );
   };
   const list = (s: Sec, it: Item | null, all: Bullet[], shape: ListShape) => {
-    const shown = all.filter((b) => !b.hidden && (can || plain(b.text).trim() || plain(b.label ?? '').trim()));
+    const shown = all.filter((b) => !b.hidden && (can || rowSaid(shape, b)));
     if (!shown.length && !(can && it)) return null;
-    const wrap = shape === 'tags' || shape === 'tiles' || shape === 'facts', group = shape === 'lines' ? 'lines' : `${shape}:${s.id}`;
-    const cls = { lines: 'rz-bullets', tags: 'rz-tags', groups: 'rz-groups', bars: 'rz-skills', words: 'rz-words', by: 'rz-bys', rows: 'rz-rows', links: 'rz-links', tiles: 'rz-tiles', facts: 'rz-facts' }[shape];
-    return <ul className={`${cls}${shape === 'tags' && s.kind === 'skills' && !it && logosOn(s) ? ' has-logos' : ''}`} data-keep={wrap ? '' : undefined} {...(can ? sortList(group, `${s.id}|${it?.id ?? ''}`, { wrap }) : {})}>{shown.map((b, n) => row(s, it, b, shape, n === shown.length - 1))}</ul>;
+    const wrap = shape === 'tags' || shape === 'tiles' || shape === 'facts' || shape === 'strip', group = shape === 'lines' ? 'lines' : `${shape}:${s.id}`;
+    const cls = { lines: 'rz-bullets', tags: 'rz-tags', groups: 'rz-groups', bars: 'rz-skills', words: 'rz-words', by: 'rz-bys', rows: 'rz-rows', links: 'rz-links', tiles: 'rz-tiles', facts: 'rz-facts', strip: 'rz-strip' }[shape];
+    return <ul className={`${cls}${shape === 'tags' && s.kind === 'skills' && !it && logosOn(s) ? ' has-logos' : ''}`} data-keep={wrap && !s.style?.grid ? '' : undefined} {...(can ? sortList(group, `${s.id}|${it?.id ?? ''}`, { wrap, accepts: takesLine(s, it, shape) ? 'line' : undefined }) : {})}>{shown.map((b, n) => row(s, it, b, shape, n === shown.length - 1))}</ul>;
   };
 
   // ---- A job, a project, a degree ----
   const entry = (s: Sec, it: Item) => {
-    const info = KINDS[s.kind], dates = s.style?.dates !== false;
+    const info = KINDS[s.kind], dates = s.style?.dates !== false, grid = !!s.style?.grid;
     if (it.hidden || (!can && !itemSaid(it))) return null;
     const has = (t?: string) => !!plain(t ?? '').trim();
     const field = (key: 'title' | 'org' | 'place' | 'tech' | 'link', code: string, prompt: string, cls: string, extra?: Partial<EditProps>) => (
@@ -284,7 +289,7 @@ export function Sheet({ doc, design = doc.design, edit, thumb, only, onMeasure }
     const extra = isProject(s.kind) && (can || has(it.tech) || has(it.link));
     // Company over title is for jobs and schools. A project or an award is known by its own name.
     // Dates in a column of their own need the whole width: beside another column they go back over the text.
-    const how = s.kind === 'timeline' ? 'left' : (theme.head === 'org' && !['experience', 'education', 'volunteering'].includes(s.kind)) || (theme.head === 'left' && two) ? 'stack' : theme.head;
+    const how = s.kind === 'timeline' ? 'left' : grid ? 'stack' : (theme.head === 'org' && !['experience', 'education', 'volunteering'].includes(s.kind)) || (theme.head === 'left' && two) ? 'stack' : theme.head;
     // The order here is the order a reader hears them, so it follows how each look sets them.
     const head = {
       stack: <>{Title}{When}{Org}{Place}</>,
@@ -292,13 +297,13 @@ export function Sheet({ doc, design = doc.design, edit, thumb, only, onMeasure }
       line: <><span className="rz-ihl">{Title}{comma(has(it.title) && has(it.org), it.title)}{Org}{comma(has(it.place) && (has(it.org) || has(it.title)), it.org || it.title)}{Place}</span>{When}</>,
       left: <>{When}<span className="rz-ihl">{Title}{comma(has(it.title) && has(it.org), it.title)}{Org}{comma(has(it.place) && (has(it.org) || has(it.title)), it.org || it.title)}{Place}</span></>,
     }[how];
-    const keep = it.bullets.some((b) => !b.hidden && (can || has(b.text))) || (extra && (has(it.tech) || has(it.link))) ? 'next' : '', top = <div className={`rz-ih rz-ih-${how}`} data-keep={mark ? undefined : keep}>{head}</div>;
+    const keep = it.bullets.some((b) => !b.hidden && (can || has(b.text))) || (extra && (has(it.tech) || has(it.link))) ? 'next' : '', held = grid ? undefined : keep, top = <div className={`rz-ih rz-ih-${how}`} data-keep={mark ? undefined : held}>{head}</div>;
     return (
       <li key={it.id} className={`rz-item${sel?.item === it.id ? ' is-on' : ''}${!itemSaid(it) ? ' is-empty' : ''}`} {...(can ? { ...sortRow('items', it.id), 'data-item': it.id, 'data-el': it.id } : {})}>
-        {mark ? <div className="rz-marked" data-keep={keep}>{mark}{top}</div> : top}
+        {mark ? <div className="rz-marked" data-keep={held}>{mark}{top}</div> : top}
         {list(s, it, it.bullets, 'lines')}
         {extra && (
-          <p className="rz-more" data-keep="">
+          <p className="rz-more" data-keep={grid ? undefined : ''}>
             {field('tech', 'k', 'Tools used', 'rz-tech')}
             {(can || (has(it.tech) && has(it.link))) && <span className={`rz-sep${has(it.tech) && has(it.link) ? '' : ' is-blank'}`}> | </span>}
             {href ? <a className="rz-url" href={href}>{plain(it.link ?? '')}</a> : field('link', 'u', 'Link', 'rz-url')}
@@ -323,7 +328,7 @@ export function Sheet({ doc, design = doc.design, edit, thumb, only, onMeasure }
         {st.title !== 'none' && (can || plain(s.title).trim()) && <h2 className="rz-h" data-keep="next"><Edit can={can} id={`${s.id}:t`} value={s.title} on={(text) => change((d) => { const x = sec(d, s.id); if (x) x.title = text; }, `t:${s.id}:t`)} prompt="Section name" /></h2>}
         <div className="rz-sb">
           {textOn && <p className="rz-p" data-keep=""><Edit can={can} multiline id={`${s.id}:x`} value={s.text} on={(text) => change((d) => { const x = sec(d, s.id); if (x) x.text = text; }, `t:${s.id}:x`)} prompt={info.ph.text ?? 'Write here.'} /></p>}
-          {info.items && (s.items.some((i) => !i.hidden) || can) && <ul className="rz-items" {...(can ? sortList('items', s.id) : {})}>{s.items.map((it) => entry(s, it))}</ul>}
+          {info.items && (s.items.some((i) => !i.hidden) || can) && <ul className={`rz-items${st.grid ? ' is-grid' : ''}`} data-keep={st.grid ? '' : undefined} {...(can ? sortList('items', s.id, { wrap: st.grid }) : {})}>{s.items.map((it) => entry(s, it))}</ul>}
           {shape && list(s, null, s.bullets, shape)}
           {can && ((info.items && !s.items.some((i) => !i.hidden)) || (shape && !lines && !textOn)) && <button type="button" className="rz-first" contentEditable={false} onClick={addFirst}>Add the first one</button>}
         </div>

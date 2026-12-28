@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { SeePro } from '@/components/billing/see-pro';
 import { FirstTime, Spent, useWriting } from '@/components/writer/improve';
-import { bullet, linesAt, plain, section, type Bullet, type Doc, type ForJob, type SrcEntry } from '@/data/resume-doc';
+import { bullet, linesAt, plain, section, type Bullet, type Doc, type ForJob, type Item, type SrcEntry } from '@/data/resume-doc';
 import { fitBody } from '@/data/resume-fit';
 import { saidYes, useWriter } from '@/data/writer';
 import { track } from '@/lib/analytics';
@@ -15,6 +15,8 @@ import { flushEdits } from './sheet';
 type Change = (fn: (doc: Doc) => void, key?: string) => void;
 const every = (d: Doc) => d.sections.flatMap((s) => [...s.bullets, ...s.items.flatMap((i) => i.bullets)]);
 export const setLine = (d: Doc, id: string, text: string) => { const l = every(d).find((b) => b.id === id); if (l) l.text = text; };
+/** Several lines at once: one step to undo. */
+export const setLines = (d: Doc, all: { id: string; text: string }[]) => all.forEach((l) => setLine(d, l.id, l.text));
 export const setSummary = (d: Doc, text: string) => { let s = d.sections.find((x) => x.kind === 'summary'); if (!s) { s = section('summary'); d.sections.unshift(s); } s.hidden = false; s.text = text; };
 
 function One({ was, text, use, done }: { was?: string; text: string; use: () => void; done: boolean }) {
@@ -27,13 +29,13 @@ function One({ was, text, use, done }: { was?: string; text: string; use: () => 
   );
 }
 
-export function FitToJob({ doc, job, entries, where, change }: { doc: Doc; job: ForJob; /** Entries that show what the job asks for and are not on the page. */ entries: SrcEntry[]; where: (id: string) => { sec: string; item: string } | null; change: Change }) {
+export function FitToJob({ doc, job, closed, entries, where, change }: { doc: Doc; job: ForJob; /** What belongs to a confidential company is never sent. */ closed: (i: Item) => boolean; /** Entries that show what the job asks for and are not on the page. */ entries: SrcEntry[]; where: (id: string) => { sec: string; item: string } | null; change: Change }) {
   const { on, costs } = useWriter(), { out, busy, problem, run } = useWriting('tailor');
   const [ok, setOk] = useState(saidYes), [first, setFirst] = useState(false), [taken, setTaken] = useState<string[]>([]), [old, setOld] = useState<Record<string, string>>({});
   if (!on) return null;
   const go = () => {
     flushEdits();
-    const body = fitBody(doc, job, entries.map((e) => e.id));
+    const body = fitBody(doc, job, entries.map((e) => e.id), closed);
     setOld(Object.fromEntries(body.lines.map((l) => [l.id, l.text]))); setTaken([]);
     run(body);
   };

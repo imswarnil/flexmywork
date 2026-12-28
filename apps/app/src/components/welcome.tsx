@@ -1,5 +1,5 @@
-// The first run. A new account (no name, no entries) gets three short steps: who you are, a first
-// entry, and, if you have one, a resume to fill the rest from. Every step can be skipped, and it is
+// The first run. A new account (no name, no entries) gets four short steps: who you are, a first entry (and what became
+// of it), a time to write the next one, and, if you have one, a resume to fill the rest from. Every step can be skipped, and it is
 // shown once: this browser remembers that this account has seen it. Never shown to a guest.
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -13,11 +13,15 @@ import { track } from '@/lib/analytics';
 import { useLive, useSession } from '@/lib/session';
 
 import { Flexa } from './flexa';
+import { RemindForm } from './log/remind';
 import { Button, Field, Pill, Row, T, Warn } from './ui';
 
-const STEPS = ['name', 'entry', 'resume'] as const;
+const STEPS = ['name', 'entry', 'habit', 'resume'] as const;
 type Step = (typeof STEPS)[number];
 const KINDS: Kind[] = ['shipped', 'learned', 'helped'];
+/** For the person who does not know what to write: each begins a sentence of theirs. We never finish it. */
+const STARTS = ['Finished ', 'Fixed ', 'Helped ', 'Found out ', 'Decided '];
+const TITLE: Record<Step, string> = { name: 'Welcome. Who are you?', entry: 'Write your first entry.', habit: 'When will you write the next one?', resume: 'Have a resume already?' };
 const keyOf = (id: string) => `fmw-welcomed:${id}`;
 const seen = (id: string) => { try { return localStorage.getItem(keyOf(id)) === '1'; } catch { return true; } };
 const keep = (id: string) => { try { localStorage.setItem(keyOf(id), '1'); } catch { /* shown again next time */ } };
@@ -59,8 +63,8 @@ export function Welcome() {
             <Row gap={Spacing.three} style={styles.head}>
               <Flexa mood={step === 'entry' ? 'joy' : 'happy'} size={72} />
               <View style={styles.flex}>
-                <T size="xl" bold accessibilityRole="header">{step === 'name' ? 'Welcome. Who are you?' : step === 'entry' ? 'Write your first entry.' : 'Have a resume already?'}</T>
-                <T size="sm" tone="soft">{step === 'name' ? 'Your name heads every resume. The rest can wait, and you can change all of it later.' : step === 'entry' ? 'One thing you did at work, today or lately. A line is enough. Everything else is built from lines like it.' : 'We can read it here in your browser and fill in your companies, projects and skills. You tick what to keep.'}</T>
+                <T size="xl" bold accessibilityRole="header">{TITLE[step]}</T>
+                <T size="sm" tone="soft">{step === 'name' ? 'Your name heads every resume. The rest can wait, and you can change all of it later.' : step === 'entry' ? 'One thing you did at work, today or lately. A line is enough. Everything else is built from lines like it.' : step === 'habit' ? 'People stop because they forget, not because it is hard. Pick a moment you already have.' : 'We can read it here in your browser and fill in your companies, projects and skills. You tick what to keep.'}</T>
               </View>
             </Row>
             {step === 'name' && <>
@@ -69,14 +73,20 @@ export function Welcome() {
               <Field label="The role you want next (optional)" value={f.targetRole} onChangeText={(targetRole) => set({ targetRole })} maxLength={120} placeholder="Like: Staff engineer" hint="Your plan aims at it. Nobody else sees it." />
             </>}
             {step === 'entry' && <>
+              <Row gap={6} accessibilityLabel="A way to begin">{STARTS.map((s) => <Pill key={s} onPress={() => { if (!f.text.trim() || STARTS.includes(f.text)) set({ text: s }); }}>{`${s.trim()}...`}</Pill>)}</Row>
               <Row>{KINDS.map((k) => <Pill key={k} dot={KIND[k].color} selected={f.kind === k} onPress={() => set({ kind: k })}>{KIND[k].label}</Pill>)}</Row>
               <Field label="What you did" tall value={f.text} onChangeText={(text) => set({ text })} maxLength={2000} autoFocus placeholder="Like: Fixed the slow report page. It now loads in under a second." hint="Leave out passwords, keys and anything you may not share." />
             </>}
+            {step === 'habit' && <>
+              {entries.length > 0 && <View style={[styles.made, { backgroundColor: theme.sunken }]}><T size="sm" tone="soft">Kept. This is how it reads on a resume, and it always leads back to today:</T><T>{`•  ${entries[0].text}`}</T></View>}
+              <RemindForm />
+            </>}
             {problem && <Warn>{problem}</Warn>}
             <Row style={styles.between}>
-              <Button quiet onPress={() => { track('welcome_skipped', { at: step }); after(); }} disabled={busy}>{step === 'resume' ? 'Not now' : 'Skip this step'}</Button>
+              <Button quiet onPress={() => { track('welcome_skipped', { at: step }); after(); }} disabled={busy}>{step === 'resume' || step === 'habit' ? 'Not now' : 'Skip this step'}</Button>
               {step === 'name' && <Button iconAfter="arrow-right" disabled={busy || !f.name.trim()} onPress={() => done(() => saveProfile({ name: f.name.trim(), headline: f.headline.trim(), targetRole: f.targetRole.trim() }))}>{busy ? 'Saving.' : 'Save and go on'}</Button>}
               {step === 'entry' && <Button iconAfter="arrow-right" disabled={busy || f.text.trim().length < 3} onPress={() => done(() => add(f.text.trim(), f.kind, []))}>{busy ? 'Saving.' : 'Save my first entry'}</Button>}
+              {step === 'habit' && <Button iconAfter="arrow-right" onPress={() => { track('welcome_step_done', { step }); after(); }}>Go on</Button>}
               {step === 'resume' && <Button icon="file-text" onPress={() => { track('welcome_step_done', { step }); go(null); router.navigate('/import'); }}>Import a resume</Button>}
             </Row>
           </View>
@@ -94,5 +104,6 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 520, borderWidth: 1, borderRadius: 22, padding: Spacing.four, gap: Spacing.three },
   between: { justifyContent: 'space-between', gap: Spacing.two },
   head: { flexWrap: 'nowrap', alignItems: 'center' },
+  made: { borderRadius: 14, padding: Spacing.three, gap: 6 },
   dot: { width: 22, height: 6, borderRadius: 3 },
 });

@@ -197,7 +197,7 @@ export function Check({ done, children }: { done: boolean; children: ReactNode }
   const theme = useTheme();
   return (
     <Row style={styles.check} gap={Spacing.two + 2}>
-      <View style={[styles.box, { borderColor: done ? Brand.teal : theme.line, backgroundColor: done ? Brand.teal : 'transparent' }]}>{done && <Icon name="check" size={12} color="#fff" />}</View>
+      <View style={[styles.box, { borderColor: done ? Brand.teal : theme.faint, backgroundColor: done ? Brand.teal : 'transparent' }]}>{done && <Icon name="check" size={12} color="#fff" />}</View>
       <T size="sm" tone={done ? 'soft' : 'text'} style={styles.flex}>{children}</T>
     </Row>
   );

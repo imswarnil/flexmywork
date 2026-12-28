@@ -35,10 +35,10 @@ export const ENTRIES: Entry[] = [
 // Where the person has worked, each with its industry and its projects. A confidential company is
 // never named outside the log: resumes and AI answers use `alias` instead.
 export const WORK = [
-  { name: 'Quillmate Logistics', industry: 'Logistics', role: 'Senior Software Engineer', years: '05/2026 to now', place: 'Lisbon', confidential: false, alias: 'a logistics software company', projects: ['Postgres 16 migration', 'Tracking API', 'Dispatch console', 'On-call and reliability'] },
-  { name: 'Fernhollow Health', industry: 'Health', role: 'Software Engineer', years: '07/2022 to 04/2026', place: 'Pune', confidential: false, alias: 'a health software company', projects: ['Booking service', 'Faster booking page', 'Design system'] },
-  { name: 'Mossgate Systems', industry: 'IT Services', role: 'Software Engineer', years: '08/2021 to 06/2022', place: 'Pune', confidential: false, alias: 'an IT services firm', projects: ['Billing rewrite'] },
-  { name: 'Bluekettle Studio', industry: 'IT Services', role: 'Junior Software Engineer', years: '03/2018 to 08/2021', place: 'Pune', confidential: false, alias: 'a small software studio', projects: ['Retail order portal', 'Telecom self-care app'] },
+  { name: 'Quillmate Logistics', industry: 'Logistics', role: 'Senior Software Engineer', years: 'May 2026 to now', place: 'Lisbon', confidential: false, alias: 'a logistics software company', projects: ['Postgres 16 migration', 'Tracking API', 'Dispatch console', 'On-call and reliability'] },
+  { name: 'Fernhollow Health', industry: 'Health', role: 'Software Engineer', years: 'Jul 2022 to Apr 2026', place: 'Pune', confidential: false, alias: 'a health software company', projects: ['Booking service', 'Faster booking page', 'Design system'] },
+  { name: 'Mossgate Systems', industry: 'IT Services', role: 'Software Engineer', years: 'Aug 2021 to Jun 2022', place: 'Pune', confidential: false, alias: 'an IT services firm', projects: ['Billing rewrite'] },
+  { name: 'Bluekettle Studio', industry: 'IT Services', role: 'Junior Software Engineer', years: 'Mar 2018 to Aug 2021', place: 'Pune', confidential: false, alias: 'a small software studio', projects: ['Retail order portal', 'Telecom self-care app'] },
   { name: 'Personal', industry: 'Learning and side projects', role: '', years: '', place: '', confidential: false, alias: '', projects: ['Pagewatch', 'Queue Notes', 'Learning'] },
 ];
 export const INDUSTRIES = ['Logistics', 'Health', 'IT Services', 'Software', 'Telecom', 'Banking', 'Retail', 'Other'];

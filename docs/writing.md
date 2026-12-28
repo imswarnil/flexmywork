@@ -33,6 +33,9 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 | `roadmap` | Fit it to me, on a new career plan | heavy | 16 |
 | `tailor` | Suggest changes, for one job | heavy | 17 |
 
+"Improve these lines" on a resume is the `line` job once for each line of one job, at most eight, one after the other (`components/writer/improve-lines.tsx`).
+Each answer is checked against its own line only, and the person ticks what to take. What stands under a confidential company is never sent.
+
 One text goes to the light model. What has to weigh many things against each other goes to the heavy one. **Both are Claude Haiku 4.5 for now**:
 AWS does not offer this account the newer models and answers "not available for this account" (seen on 28 December 2026 for Haiku 5.5, Sonnet 5 and
 Sonnet 5.6; asking for them goes through AWS). The rows for Haiku 5.5, about a tenth of the price, and Sonnet 5.6 wait in the note at the

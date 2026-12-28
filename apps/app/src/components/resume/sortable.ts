@@ -162,8 +162,10 @@ export function startDrag(e: ReactPointer<HTMLElement>, group: string, onMove: M
 
 /** Drags something that is not on the page yet. It lands between the rows of the nearest list that
  *  accepts it (`accepts`), or, with `onto`, on the nearest row marked `data-onto` with that word.
+ *  With `within`, the things that match it are lit up under the pointer, and only a list inside that one is a place to land.
+ *  A finger drags it by moving sideways first: up and down still scrolls the panel (`touch-action: pan-y` in the CSS).
  *  `onDrop` gets null when it was let go over the page with no such place on it. */
-export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; label: string; onto?: boolean; onDrop: (at: Drop | null) => void }) {
+export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; label: string; onto?: boolean; within?: string; onDrop: (at: Drop | null) => void }) {
   if (e.button !== 0) return;
   const root = document.querySelector<HTMLElement>('[data-drop-root]');
   const stage = root?.closest<HTMLElement>('[data-sort-scroll]') ?? root;
@@ -183,7 +185,8 @@ export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; l
   const scroll = nudger(() => { if (last) move(last); });
   const move = (ev: PointerEvent) => {
     last = ev;
-    if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+    const dx = Math.abs(ev.clientX - startX), dy = Math.abs(ev.clientY - startY);
+    if (!moved && (Math.hypot(dx, dy) < 5 || (ev.pointerType === 'touch' && dy > dx))) return;
     if (!moved) { moved = true; document.body.classList.add('is-sorting'); document.body.appendChild(ghost); document.body.appendChild(line); }
     ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY + 10}px)`;
     const s = stage.getBoundingClientRect();
@@ -201,7 +204,10 @@ export function dragNew(e: ReactPointer<HTMLElement>, opts: { accepts: string; l
       if (hit) target = { list: hit.closest<HTMLElement>('[data-sort-list]')?.dataset.sortList ?? '', group: '', beforeId: null, onto: hit.dataset.sortId ?? '' };
       return;
     }
-    const place = locate(Array.from(root.querySelectorAll<HTMLElement>(`[data-sort-list][data-accepts~="${opts.accepts}"]`)), ev.clientX, ev.clientY);
+    const lists = Array.from(root.querySelectorAll<HTMLElement>(`[data-sort-list][data-accepts~="${opts.accepts}"]`));
+    const holder = opts.within ? Array.from(root.querySelectorAll<HTMLElement>(opts.within)).find((el) => away(el.getBoundingClientRect(), ev.clientX, ev.clientY) === 0) ?? null : null, inside = holder ? lists.filter((l) => holder.contains(l)) : [];
+    const place = locate(inside.length ? inside : lists, ev.clientX, ev.clientY);
+    if (opts.within) light(place?.list.closest<HTMLElement>(opts.within) ?? null);
     if (!place) return;
     line.style.cssText = place.line;
     target = { list: place.list.dataset.sortList ?? '', group: place.list.dataset.sortGroup ?? '', beforeId: place.before?.dataset.sortId ?? null };

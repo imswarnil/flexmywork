@@ -1,6 +1,7 @@
 // Bringing in a resume. For a signed-in person: `POST /import-read` proposes, `POST /import-save` saves
 // what they confirmed, `POST /import-undo` takes it back (services/app/API.md). For a guest the same two
 // files of rules run here in the browser, so nothing is sent and nothing is kept.
+import { toYm } from './resume-doc';
 import { api } from '@/lib/api';
 
 import type { Education, Profile } from './repo';
@@ -49,7 +50,7 @@ export const importApi = {
 
 /** What the review compares with and picks from: what this person has saved already. */
 export type Saved = { companies: { id: string; name: string; role: string; start: string; end: string }[]; projects: { id: string; name: string }[]; skills: string[] };
-const month = (s: string) => { const m = /^(\d{2})\/(\d{4})$/.exec(s.trim()); return m ? `${m[2]}-${m[1]}` : /^\d{4}$/.test(s.trim()) ? s.trim() : ''; };
+const month = toYm;
 /** The made-up person's work, in the same shape. */
 export const SAMPLE_SAVED: Saved = {
   companies: WORK.filter((w) => w.role).map((w, i) => { const [a = '', b = ''] = w.years.split(' to '); return { id: `c${i}`, name: w.name, role: w.role, start: month(a), end: month(b) }; }),

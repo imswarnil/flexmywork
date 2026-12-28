@@ -140,3 +140,57 @@ export function matchJob(job: { text: string; asks?: string[] }, doc: Doc, entri
   out.percent = n ? Math.round((out.covered.length / n) * 100) : 0;
   return out;
 }
+
+/** Where a word of the job stands on the page: once for each section or job, top to bottom. `shown` is a line, a job or the summary;
+ *  a name in a list of skills only says it. */
+export type Place = { at: Sel; name: string; shown: boolean };
+export function placesOf(doc: Doc, term: string): Place[] {
+  const out: Place[] = [], says = (...all: (string | undefined)[]) => speaksOf(all.map(bare).join('\n'), term);
+  if (says(doc.header.title)) out.push({ at: { sec: 'header' }, name: 'the top', shown: true });
+  for (const s of seen(doc.sections)) {
+    const name = bare(s.title) || 'a section';
+    if (says(s.text)) out.push({ at: { sec: s.id }, name, shown: true });
+    for (const i of seen(s.items)) {
+      const line = seen(i.bullets).find((b) => says(b.text));
+      if (line || says(i.title, i.org, i.tech)) out.push({ at: { sec: s.id, item: i.id, ...(line && { line: line.id }) }, name: (s.kind === 'projects' || s.kind === 'side' || s.kind === 'opensource' ? bare(i.title) || bare(i.org) : bare(i.org) || bare(i.title)) || name, shown: true });
+    }
+    const row = seen(s.bullets).find((b) => says(b.text, b.label));
+    if (row) out.push({ at: { sec: s.id, line: row.id }, name, shown: s.kind !== 'skills' && s.kind !== 'interests' });
+  }
+  return out;
+}
+
+// ---- What could go when it is too long ----
+export type Spare = { at: Sel; what: string; why: string };
+const EXTRA: Partial<Record<Sec['kind'], string>> = { references: 'People ask for these later', interests: 'Rarely read', quote: 'Nice to have' };
+/** What is missed the least, first: sections few people read, then lines of the oldest jobs, those without a figure before those with one.
+ *  Every job keeps a line, and the two latest keep three. Nothing is hidden here: the person picks. */
+export function couldGo(doc: Doc, most = 8): Spare[] {
+  const out: Spare[] = seen(doc.sections).flatMap((s) => (EXTRA[s.kind] && (bare(s.text) || seen(s.bullets).some((b) => bare(b.text))) ? [{ at: { sec: s.id }, what: bare(s.title) || 'A section', why: EXTRA[s.kind]! }] : []));
+  const year = (i: Item) => (over(i) ? i.end : '9999');
+  const jobs = seen(doc.sections).filter((s) => WORKED.has(s.kind)).flatMap((s) => seen(s.items).map((i) => ({ s, i, lines: seen(i.bullets).filter((b) => bare(b.text)) }))).sort((a, b) => (year(a.i) === year(b.i) ? (a.i.start < b.i.start ? -1 : 1) : year(a.i) < year(b.i) ? -1 : 1));
+  jobs.forEach(({ s, i, lines }, n) => {
+    const keep = n >= jobs.length - 2 ? 3 : 1, plainOnes = lines.filter((b) => !/\d/.test(b.text)).reverse(), rest = lines.filter((b) => /\d/.test(b.text)).reverse();
+    for (const b of [...plainOnes, ...rest].slice(0, Math.max(0, lines.length - keep))) out.push({ at: { sec: s.id, item: i.id, line: b.id }, what: bare(b.text), why: `${bare(i.org) || bare(i.title) || 'An older job'}${/\d/.test(b.text) ? '' : ', no figure in it'}` });
+  });
+  return out.slice(0, most);
+}
+
+// ---- What an applicant system finds first ----
+export type Found = { what: string; says: string; ok: boolean };
+const USUAL = /^(?:(?:work |professional )?(?:experience|history)|employment(?: history)?|education(?: and training)?|(?:key |core |technical )?skills|summary|profile|projects|certificates|certifications|languages)$/i;
+/** The few things every such program looks for, read from the resume the way it would: contact, jobs with dates, headings it knows. */
+export function readBy(doc: Doc): Found[] {
+  const contact = seen(doc.header.contact).map((c) => bare(c.text)).filter(Boolean), mail = contact.find((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)), phone = contact.find((c) => /^[+()\d][\d\s()-]{6,}$/.test(c));
+  const shown = seen(doc.sections).filter((s) => bare(s.text) || seen(s.items).some((i) => bare(i.title) || bare(i.org)) || seen(s.bullets).some((b) => bare(b.text)));
+  const jobs = shown.filter((s) => s.kind === 'experience').flatMap((s) => seen(s.items).filter((i) => bare(i.title) || bare(i.org))), dated = jobs.filter((i) => /^\d{4}/.test(i.start)), skills = shown.filter((s) => s.kind === 'skills').flatMap((s) => seen(s.bullets).flatMap((b) => bare(b.text).split(','))).filter((t) => t.trim()).length;
+  const odd = shown.filter((s) => ['experience', 'education', 'skills'].includes(s.kind) && (s.style?.title === 'none' || !USUAL.test(bare(s.title))));
+  return [
+    { what: 'Name', ok: !!bare(doc.header.name), says: bare(doc.header.name) || 'Not there. Add it at the top.' },
+    { what: 'Email', ok: !!mail, says: mail ?? 'Not found. Most forms fill it in from here.' },
+    { what: 'Phone', ok: !!phone, says: phone ?? 'Not found. Fine if you prefer email.' },
+    { what: 'Jobs', ok: jobs.length > 0 && dated.length === jobs.length, says: !jobs.length ? 'None found.' : dated.length === jobs.length ? `${jobs.length}, all with dates` : `${jobs.length}, and ${jobs.length - dated.length} without a start date it can read` },
+    { what: 'Skills', ok: skills > 0, says: skills ? count(skills, 'skill') : 'None found.' },
+    { what: 'Headings', ok: !odd.length, says: odd.length ? `"${bare(odd[0].title) || 'No heading'}" may not be known. ${odd[0].kind === 'experience' ? '"Experience"' : odd[0].kind === 'education' ? '"Education"' : '"Skills"'} is.` : 'All of them are usual ones' },
+  ];
+}
