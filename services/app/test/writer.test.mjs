@@ -137,9 +137,9 @@ test("a letter claims only what entries show, and nothing the job asks for", asy
 test("the story of a project: only its own entries, each part stands on something, a guess is dropped, questions stay", async () => {
   give("plus");
   const p = (await post("project", { name: "Checkout", problem: "Orders were lost at night" })).project;
-  const a = (await post("entry", { text: "Moved the checkout to a queue, errors fell from 40 to 3 a day", projectId: p.id })).entry;
+  const a = (await post("entry", { text: "Moved the checkout to a queue, errors fell from 40 to 3 a day", date: "2026-12-01", projectId: p.id })).entry;
   assert.match((await write({ task: "story", id: p.id })).error, /at least two entries/); assert.equal(sent.length, 0);
-  await post("entry", { text: "Added a retry button for failed orders", projectId: p.id }); await post("entry", { text: "Painted the office" }); await post("entry", { text: "Told the board about the lawsuit", projectId: p.id, private: true });
+  await post("entry", { text: "Added a retry button for failed orders", date: "2026-12-02", projectId: p.id }); await post("entry", { text: "Painted the office" }); await post("entry", { text: "Told the board about the lawsuit", projectId: p.id, private: true });
   says = { problem: { text: "Orders were lost at night.", from: ["P"] }, did: [{ text: "Moved the checkout to a queue.", from: ["E1"] }, { text: "Rewrote it in Rust.", from: ["E1"] }, { text: "Slept.", from: [] }], features: [{ text: "Failed orders can be tried again", from: ["E2"] }],
     outcome: { text: "Errors fell from 40 to 3 a day.", from: ["E1"] }, learned: { text: "", from: [] }, ask: ["How many people lost an order?", "Was it 500 people?", "Tell me more"] };
   const r = await write({ task: "story", id: p.id });
