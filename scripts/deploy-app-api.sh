@@ -32,4 +32,11 @@ done
 # "That did not work" and everything else works.
 # Files are off until infra/create-app-files.sh has made the bucket and set FILES_BUCKET (run it after
 # infra/create-app-api.sh and this script); until then the file routes answer "not switched on".
+# The model the code asks for must be one the function's role may use, or every suggestion fails with "no answer".
+ALLOWED=$(aws iam get-role-policy --role-name flexmywork-app-api-role --policy-name app-api --query PolicyDocument --output json 2>/dev/null || true)
+for ID in $(cd "$ROOT/services/app" && node -e 'import("./src/model.mjs").then((m) => console.log([...new Set(Object.values(m.MODELS).map((x) => x.id))].join("\n")))'); do
+  if [ -z "$ALLOWED" ]; then echo "    could not read what the role may use, so $ID is not checked"
+  elif [[ "$ALLOWED" == *"inference-profile/$ID\""* ]]; then echo "    model allowed: $ID"
+  else echo "!!  AWS does not let the function use $ID yet. An administrator runs infra/create-app-api.sh" >&2; fi
+done
 echo "==> Done"

@@ -32,7 +32,7 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 One text goes to the light model. What has to weigh many things against each other goes to the heavy one. **Both are Claude Haiku 4.5 for now**:
 AWS does not offer this account the newer models and answers "not available for this account" (seen on 28 December 2026 for Haiku 5.5, Sonnet 5 and
 Sonnet 5.6; asking for them goes through AWS). The rows for Haiku 5.5, about a tenth of the price, and Sonnet 5.6 wait in the note at the
-top of `model.mjs`. When the heavy model is another one and is away, the light one answers in its place, never the other way round.
+top of `model.mjs`. `scripts/deploy-app-api.sh` says so when the code asks for a model the function's role may not use. When the heavy model is another one and is away, the light one answers in its place, never the other way round.
 Both are asked through Bedrock's India addresses, so a request is answered in Mumbai or Hyderabad.
 
 ## What may leave
