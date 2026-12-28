@@ -1,6 +1,6 @@
 // Prepare for the next interview. At the top: which one, when, and the one thing to do now, which is often a practice
-// interview. Under it six small parts, one open at a time. Questions come from the posting and a short fixed list, answers
-// from the person's own log and projects, and every number is a count of what is there.
+// interview. Under it six small parts, one open at a time. Questions are written for the job when the person
+// asks, else they come from the posting and a short fixed list; answers come from the person's own log and projects, and every number is a count of what is there.
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,6 +14,7 @@ import { Hero } from '@/components/prepare/hero';
 import type { SaveNote } from '@/components/prepare/note';
 import { Parts } from '@/components/prepare/parts';
 import { Questions } from '@/components/prepare/questions';
+import { WriteQuestions } from '@/components/prepare/write-questions';
 import { Role } from '@/components/prepare/role';
 import { Start } from '@/components/prepare/start';
 import { Stories } from '@/components/prepare/stories';
@@ -40,7 +41,7 @@ function One({ job, onPosting }: { job: PrepJob; onPosting: () => void }) {
   useEffect(() => { if (themes >= 0) track('prepare_opened', { themes, gaps }); }, [job.id, themes, gaps]);
   if (!p) return loading ? <Notice loading shape="page">Reading the job and your log.</Notice> : <Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} />;
 
-  const today = localDay(), questions = questionsOf(p), stories = storiesOf(work.projects, entries, p.themes, p.stories), done = questions.filter((q) => q.ready).length;
+  const today = localDay(), questions = questionsOf(p, open ?? ''), stories = storiesOf(work.projects, entries, p.themes, p.stories), done = questions.filter((q) => q.ready).length;
   const practised = side.data?.practised ?? 0, next = nextThing(p, practised, today), asks = linesOf(p.ask).length, n = p.date ? daysTo(p.date, today) : null;
   const save: SaveNote = async (themeId, note) => { try { setData(await more.prepareNote({ jobId: job.id, themeId, note })); track('prepare_note_saved', { general: themeId === 'general' }); return null; } catch (e) { return lineOf(e); } };
   const change = async (body: { themeId?: string; ready?: boolean; date?: string; check?: string; done?: boolean }) => { setProblem(null); try { setData(await more.prepareNote({ jobId: job.id, ...body })); if (body.check) track('prepare_check_changed', { done: body.done === true }); } catch (e) { setProblem(lineOf(e)); } };
@@ -56,6 +57,7 @@ function One({ job, onPosting }: { job: PrepJob; onPosting: () => void }) {
         onGo={() => { if (next.go === 'practice') practise(); else if (next.id) question(next.id); else setPart(next.part); }} />
       {problem && <Warn>{problem}</Warn>}
       <Parts open={part} notes={notes} onOpen={setPart} />
+      {part === 'Questions' && <WriteQuestions jobId={job.id} hasText={p.job.hasText} had={!!p.written?.length} onWritten={(next) => { setData(next); setOpen(null); }} />}
       {part === 'Questions' && <Questions list={questions} job={p.job} open={open ?? questions.find((q) => !q.ready)?.id ?? ''} onOpen={setOpen} onSave={save} onReady={(themeId, ready) => { setOpen(themeId); change({ themeId, ready }); }} />}
       {part === 'Your stories' && <Stories list={stories} />}
       {part === 'The role' && <Role prep={p} url={side.data?.url ?? ''} onSave={save} onQuestion={question} onText={onPosting} />}

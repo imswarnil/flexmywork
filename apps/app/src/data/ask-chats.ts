@@ -14,7 +14,7 @@ import { CHATS, type Kind } from './sample';
 
 /** `goesAt` is the day it is deleted when nobody uses it. `over`: it is one too many for the plan, and that day is fixed. */
 export type Chat = { id: string; title: string; count: number; createdAt: string; updatedAt: string; goesAt: string; over: boolean };
-export type Message = { id: string; q: string; at: string; filter: AskFilter; text: string; mode: 'meaning' | 'words'; total: number; /** Entries, by id. One that is not in `entries` was removed since. */ sources: string[] };
+export type Message = { id: string; q: string; at: string; filter: AskFilter; text: string; mode: 'meaning' | 'words'; total: number; /** Entries, by id. One that is not in `entries` was removed since. */ sources: string[]; /** The answer in words, each line with the entries it stands on. Only when it was asked for. */ lines?: { text: string; from: string[] }[] };
 export type Source = { id: string; date: string; dateFrom?: string; dateTo?: string; text: string; kind: Kind; tags: string[]; private: boolean; project: string; company: string };
 export type ChatLimits = { chats: number; messages: number; days: number };
 export type FollowUp = { label: string; filter: AskFilter };
@@ -22,13 +22,13 @@ export type FollowUp = { label: string; filter: AskFilter };
 export type ChatList = { chats: Chat[]; limits: ChatLimits; next: { id: string; title: string } | null };
 /** A page of a chat, oldest question first. `next` asks for the page before it. */
 export type ChatPage = { chat: Chat; messages: Message[]; entries: Source[]; next: string | null; limits: ChatLimits };
-export type Answered = { chat: Chat; message: Message; entries: Source[]; followUps: FollowUp[]; gone: { id: string; title: string }[]; limits: ChatLimits };
+export type Answered = { chat: Chat; message: Message; entries: Source[]; followUps: FollowUp[]; gone: { id: string; title: string }[]; limits: ChatLimits; /** What writing it took, or why there are no words. */ writing?: { credits?: number; left?: number; no?: string } };
 
 export interface Chats {
   list(): Promise<ChatList>;
   open(id: string, before?: string): Promise<ChatPage>;
   /** Without `id` it is the first question of a new chat. */
-  ask(q: string, how: { id?: string; filter?: AskFilter }): Promise<Answered>;
+  ask(q: string, how: { id?: string; filter?: AskFilter; /** Also answer in words, which takes credits. */ write?: boolean }): Promise<Answered>;
   rename(id: string, title: string): Promise<Chat>;
   remove(id: string): Promise<void>;
   removeAll(): Promise<void>;
@@ -42,7 +42,7 @@ async function finish(path: string, body: object) {
 const live: Chats = {
   list: () => api.get<ChatList>('/chats'),
   open: (id, before) => api.get<ChatPage>(`/chat?id=${encodeURIComponent(id)}${before ? `&before=${encodeURIComponent(before)}` : ''}`),
-  ask: (q, { id, filter }) => api.post<Answered>('/chat-ask', { ...filter, q, id }),
+  ask: (q, { id, filter, write }) => api.post<Answered>('/chat-ask', { ...filter, q, id, write }),
   rename: async (id, title) => (await api.post<{ chat: Chat }>('/chat-rename', { id, title })).chat,
   remove: (id) => finish('/chat-remove', { id }),
   removeAll: () => finish('/chats-remove', { all: true }),

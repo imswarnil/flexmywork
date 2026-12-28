@@ -84,11 +84,11 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
   const next = PARTS[PARTS.indexOf(part) + 1];
   const leave = () => (JSON.stringify(f) === start || saving ? onCancel() : setAsking(true));
   const there: Record<Part, boolean> = { Basics: !!f.name.trim(), Problem: !!f.problem.trim(), Process: tidy(f.did).length > 0, Features: f.features.some((x) => x.text.trim()), Outcome: !!f.outcome.trim() || f.results.length > 0, 'Links and tools': f.tech.length > 0 || f.links.some((l) => l.url.trim()), Pictures: f.pictures.length > 0 };
-  /** One longer text with its question and "Improve" under it. */
+  /** One longer text with its question, and "Improve" at the top right. */
   const words = (key: 'about' | 'problem' | 'outcome' | 'learned', label: string, placeholder: string, max: number, hint?: string): ReactNode => (
     <View style={styles.words}>
-      <Field label={label} tall value={f[key]} onChangeText={(v) => set({ [key]: v })} maxLength={max} placeholder={placeholder} hint={hint} />
-      <Improve back task="project" text={f[key]} body={{ ...place, field: key }} onUse={(v) => set({ [key]: v.slice(0, max) })} />
+      <Field label={label} tall value={f[key]} onChangeText={(v) => set({ [key]: v })} maxLength={max} placeholder={placeholder} hint={hint}
+        tools={<Improve back task="project" text={f[key]} body={{ ...place, field: key }} onUse={(v) => set({ [key]: v.slice(0, max) })} />} />
     </View>
   );
   const foot = (

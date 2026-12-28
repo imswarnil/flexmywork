@@ -48,9 +48,10 @@ export type Prepare = {
   note: string;
   /** Asked in nearly every interview, whatever the job. */ common: { id: string; question: string; note: string; ready: boolean }[];
   /** What they want to ask, one to a line. */ ask: string; /** How it went, once it was. */ after: string;
+  /** Written for this job from its posting and the log, when the person asked for them. */ written?: { id: string; question: string; why: string; tip: string; evidence: { entry: Entry; score: number }[]; note: string; ready: boolean }[];
   /** Projects built with something the posting names. */ stories?: { id: string; skills: string[] }[];
 };
-type WirePrepare = Omit<Prepare, 'themes'> & { themes: (Omit<Prepare['themes'][number], 'evidence'> & { evidence: { entry: WireEntry; score: number }[] })[] };
+type WirePrepare = Omit<Prepare, 'themes' | 'written'> & { written?: (Omit<NonNullable<Prepare['written']>[number], 'evidence'> & { evidence: { entry: WireEntry; score: number }[] })[]; themes: (Omit<Prepare['themes'][number], 'evidence'> & { evidence: { entry: WireEntry; score: number }[] })[] };
 
 export type Notification = { id: string; kind: string; title: string; body: string; screen: string; ref: string; read: boolean; createdAt: string };
 export type Message = { id: string; at: string; from: 'person' | 'team'; text: string };
@@ -78,6 +79,8 @@ export interface More {
   /** The day of each interview that has one, by job. */
   prepDates(): Promise<Record<string, string>>;
   prepare(jobId: string): Promise<Prepare>;
+  /** Asks for questions written for this job. It takes credits. */
+  prepareQuestions(jobId: string): Promise<{ prepare: Prepare; credits: number; left: number }>;
   prepareNote(body: { jobId: string; themeId?: string; note?: string; ready?: boolean; date?: string; check?: string; done?: boolean }): Promise<Prepare>;
 
   notifications(): Promise<{ notifications: Notification[]; unread: number }>;
@@ -88,7 +91,8 @@ export interface More {
 }
 
 const given = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
-const prep = (p: WirePrepare): Prepare => ({ ...p, themes: p.themes.map((t) => ({ ...t, evidence: (t.evidence ?? []).map((e) => ({ entry: fromWire(e.entry), score: e.score })) })) });
+const proof = (list?: { entry: WireEntry; score: number }[]) => (list ?? []).map((e) => ({ entry: fromWire(e.entry), score: e.score }));
+const prep = (p: WirePrepare): Prepare => ({ ...p, written: (p.written ?? []).map((q) => ({ ...q, evidence: proof(q.evidence) })), themes: p.themes.map((t) => ({ ...t, evidence: proof(t.evidence) })) });
 
 export const liveMore: More = {
   docs: async () => { const out = await api.get<{ folders?: Folder[]; docs?: Doc[] }>('/docs'); return { folders: out.folders ?? [], docs: out.docs ?? [] }; },
@@ -110,6 +114,7 @@ export const liveMore: More = {
   prepJobs: async () => (await live.jobs()).map((j) => ({ id: j.id, title: j.title, company: j.company, status: j.status, hasText: j.hasText, resumeId: j.resumeId || undefined })),
   prepDates: async () => (await api.get<{ dates?: Record<string, string> }>('/prep-dates')).dates ?? {},
   prepare: async (jobId) => prep((await api.get<{ prepare: WirePrepare }>(`/prepare?jobId=${encodeURIComponent(jobId)}`)).prepare),
+  prepareQuestions: async (jobId) => { const out = await api.post<{ prepare: WirePrepare; credits: number; left: number }>('/prepare-questions', { jobId }); return { ...out, prepare: prep(out.prepare) }; },
   prepareNote: async (body) => prep((await api.post<{ prepare: WirePrepare }>('/prepare-note', given(body))).prepare),
 
   notifications: async () => { const out = await api.get<{ notifications?: Notification[]; unread?: number }>('/notifications'); return { notifications: out.notifications ?? [], unread: out.unread ?? 0 }; },
@@ -247,6 +252,7 @@ export function makeSampleMore(): More {
     prepJobs: async () => prepJobs,
     prepDates: async () => Object.fromEntries([...notes].filter(([k, v]) => k.endsWith('|date') && v).map(([k, v]) => [k.split('|')[0], v])),
     prepare: async (jobId) => prepare(jobId),
+    prepareQuestions: async () => { throw new Error('Sign in to have questions written for a job.'); },
     prepareNote: async (b) => {
       if (b.date !== undefined) notes.set(`${b.jobId}|date`, b.date);
       else if (b.ready !== undefined) { const k = `${b.jobId}|ready|${b.themeId}`; if (b.ready) ticks.add(k); else ticks.delete(k); }

@@ -14,7 +14,7 @@ import { isOn, PART_NAME, type Site, type SitePart } from './site';
 import type { SiteDesk } from './use-site';
 
 const KINDS = ['YAML', 'JSON'] as const;
-/** Sections that are switched off under Choose. A file cannot switch those on: what is public is decided there. */
+/** Sections that are switched off in Content. A file cannot switch those on: what is public is decided there. */
 const offIn = (site: Site) => site.order.filter((p) => !isOn(site, p));
 const chosenOff = (site: Site) => site.order.filter((p) => !isOn({ ...site, design: {} }, p));
 
@@ -34,10 +34,10 @@ export function FileRoom({ desk }: { desk: SiteDesk }) {
   const use = () => {
     if (!look) return;
     const off = chosenOff(site), wants = off.filter((p) => look.design.sections?.[p]?.show !== false && written(text, p));
-    // hidden twice is hidden once: switching it on under Choose is then enough
+    // hidden twice is hidden once: switching it on in Content is then enough
     change((s) => ({ ...s, ...look, design: off.reduce((d, p) => without(d, p, 'show'), look.design) }));
     setTyped(null);
-    setSaid(wants.length ? `Your page looks like this now. Still not shown, because they are off under Choose: ${wants.map((p) => PART_NAME[p].toLowerCase()).join(', ')}.` : 'Your page looks like this now.');
+    setSaid(wants.length ? `Your page looks like this now. Still not shown, because they are off in Content: ${wants.map((p) => PART_NAME[p].toLowerCase()).join(', ')}.` : 'Your page looks like this now.');
   };
   const take = async ([file]: File[]) => {
     setSaid(null);
@@ -47,7 +47,7 @@ export function FileRoom({ desk }: { desk: SiteDesk }) {
   return (
     <Card>
       <Label>The look, as a file</Label>
-      <T size="sm" tone="soft">Everything you chose under Theme, Style and Layout, as text. Change a word and see it. Keep the file, or hand it to someone who likes your page: nothing about you is in it.</T>
+      <T size="sm" tone="soft">Everything you chose in the designer, as text. Change a word and see it. Keep the file, or hand it to someone who likes your page: nothing about you is in it.</T>
       <Segmented options={KINDS} value={kind} onChange={(k) => { if (look && changed) setTyped(writeLook(look, k === 'JSON', site.order.filter((p) => look.design.sections?.[p]?.show === false))); else if (!changed) setTyped(null); setKind(k); }} />
       <CodeBox label="Site file" value={text} bad={problems.map((p) => p.line)} worth={notes.map((p) => p.line)} go={go} onChange={(v) => { setTyped(v); setSaid(null); }} />
       <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>

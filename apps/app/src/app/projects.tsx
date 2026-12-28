@@ -12,6 +12,8 @@ import { ProjectCard } from '@/components/projects/card';
 import { ProjectEditor } from '@/components/projects/editor';
 import { PromotedCard } from '@/components/boost/promoted';
 import { ProjectIdeas } from '@/components/projects/ideas';
+import { LogIdeas } from '@/components/projects/log-ideas';
+import { IntoProjects } from '@/components/companies/into-projects';
 import { ProjectPage } from '@/components/projects/page';
 import { Button, Notice, Row, Screen, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -60,6 +62,8 @@ export default function Projects() {
           {list.length === 0 && <Notice icon="filter" title="Nothing matches that." action={<Button quiet onPress={clear}>Show every project</Button>} />}
           <View style={styles.grid}>{list.map((p) => <ProjectCard key={p.id} project={p} company={company(p.companyId)} entries={filedUnder(entries, p).length} onOpen={() => openOne(p.id)} />)}</View>
         </>}
+      {!adding && !work.loading && !work.failed && <IntoProjects />}
+      {!adding && !work.loading && !work.failed && <LogIdeas onStarted={(id) => router.setParams({ project: id, view: 'plan', add: undefined, company: undefined })} />}
       {!adding && !work.loading && !work.failed && <ProjectIdeas onStarted={(id) => router.setParams({ project: id, view: 'plan', add: undefined, company: undefined })} />}
       {!adding && !work.loading && <PromotedCard />}
     </Screen>

@@ -65,7 +65,7 @@ self-host, paid hosted version.
   Created once with `infra/create-app-api.sh`, published with `scripts/deploy-app-api.sh`.
   It also holds companies, projects, skills, saved jobs, an imported resume, search and export; every route is in
   `services/app/API.md`. The app asks for a page's reads in one call (`POST read`, up to 12): add new reads there, not as extra calls. It reads one public page when a person pastes a job link, and the open job list of six hiring systems for the companies a person follows (`src/boards.mjs`). Only openings that fit are kept: `src/match.mjs`,
-  fixed rules. Lists are read again when the app is opened (`watch-refresh`), never by a timer. Career plans are goals with a `situation`: steps in `src/journey-steps.mjs`, shared with the app. `src/fetch.mjs`: https only, public
+  fixed rules. Lists are read again when the app is opened (`watch-refresh`), never by a timer. Searching by role (`src/find.mjs`) asks only lists whose terms allow it: show the source and leave its link as it is. Career plans are goals with a `situation`: steps in `src/journey-steps.mjs`, shared with the app. `src/fetch.mjs`: https only, public
   addresses only, checked again on every redirect; do not loosen it. Entries get an embedding from one Bedrock model
   when that is switched on (`src/embed.mjs`); private entries and confidential companies are never sent. Counts of
   routes used go to CloudWatch (`Flexmywork/App`), names only. Settings: `scripts/set-app-key.sh`.
@@ -77,10 +77,12 @@ self-host, paid hosted version.
   `infra/publish-rewrite.sh`. The app's preview is `p/preview.html`. No inline code or styles there, and what a person wrote is only ever set as text.
 - The look of a public page is data: the choices and checks are in `services/app/src/sitefile.mjs`, drawn by `apps/app/public/p/design.js`, `layout.css` and `themes/`.
   Read `docs/site-file.md` before adding one. The resume journey, layouts and widgets: `apps/app/src/components/resume/`, `src/data/resume-{layout,widgets}.ts`.
+- The full-page designer of a public page is `apps/app/src/components/website/designer/`: it draws over the real `p/preview.html` and adds one style sheet, `apps/app/public/designer/canvas.css`
+  (raise its `?v=` in `canvas.web.tsx` when it changes). Nothing of it may reach the published files; a test checks.
 - The Website page saves a draft (`draft: true`): a public page changes only when it is published again, though what is made private leaves it at once. Visits are counted by name
   (`services/app/src/sitestats.mjs`, sent by `apps/app/public/p/p.js`): numbers about nobody. A new name needs its words in `apps/app/src/components/website/visitors-names.ts`; change `privacy.astro` if more is counted.
 - The chat of public pages (`services/app/src/{siteask,sitechat,sitemedia}.mjs`, table `flexmywork-sitechat`): answers are quotes from the
-  published page only; a stranger's message goes to a door the function can put into and never read. Published pictures are cleaned copies
+  published page only, sometimes with a sentence written from those quotes above them (`sitewords.mjs`); a stranger's message goes to a door the function can put into and never read. Published pictures are cleaned copies
   in a bucket of their own (`infra/create-site-media.sh`), never the private one.
 - Pay (`services/app/src/{pay,pay-text}.mjs`, app page `/pay`, `apps/app/src/data/pay{,-math}.ts`): the most private rows there are, for the person alone (`SECURITY.md`, "Pay"). What roles
   are paid comes only from `packages/shared/pay-data.json`, made by `scripts/pay-data.mjs` from published sources; never write a figure by hand, estimate one or convert a currency.
@@ -97,7 +99,7 @@ self-host, paid hosted version.
   Bedrock, off without `WRITER`. Every job is a row in `writer-tasks.mjs` with its own prompt, model size and caps. Only by a press, never saved by itself, never private or confidential things, pay,
   strengths or interviews. Credits always count. Keep the checks for made-up figures and names.
 - Prepare (`apps/app/src/app/prepare.tsx`, `components/prepare/`): opens on the next interview with one thing to do (`data/prepare-next.ts`). Practice interview (`/interview`,
-  `services/app/src/interview.mjs`, rules in `interview-words.mjs`): Flexa asks, fixed rules count, never a score or a model. Text only, private always: keep `INTERVIEW#` out of `mcp/gate.mjs`. Questions are read aloud only
+  `services/app/src/interview.mjs`, rules in `interview-words.mjs`): Flexa asks, fixed rules count, never a score. Questions may be written for the job by `prepare-questions` (a model); the person's answers never go to one. Text only, private always: keep `INTERVIEW#` out of `mcp/gate.mjs`. Questions are read aloud only
   with a voice on the device (`lib/voice.ts`). They go after a while like chats do.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
 - Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind

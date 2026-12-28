@@ -232,11 +232,11 @@ export function Toggle({ on, onChange, children, icon }: { on: boolean; onChange
 
 /** A text box with a small label above it. `tall` makes it a box for several lines. `hint` is one
  *  line under the box that says what the field is used for. `id` lets a link open the page at it. */
-export function Field({ label, tall, style, box, hint, id, ...rest }: TextInputProps & { label?: string; tall?: boolean; box?: StyleProp<ViewStyle>; hint?: string; id?: string }) {
+export function Field({ label, tall, style, box, hint, id, tools, ...rest }: TextInputProps & { label?: string; tall?: boolean; box?: StyleProp<ViewStyle>; hint?: string; id?: string; /** At the top right, over the box: "Improve". */ tools?: ReactNode }) {
   const theme = useTheme();
   return (
     <View style={[styles.field, box]}>
-      {label && <T size="sm" style={styles.fieldLabel}>{label}</T>}
+      {tools ? <View style={styles.fieldHead}><T size="sm" style={[styles.fieldLabel, styles.fieldGrow]}>{label ?? ''}</T>{tools}</View> : label && <T size="sm" style={styles.fieldLabel}>{label}</T>}
       <TextInput nativeID={id} accessibilityLabel={label} accessibilityHint={hint} multiline={tall} placeholderTextColor={theme.textSecondary} {...rest}
         style={[styles.input, tall && styles.inputTall, { borderColor: theme.edge, color: theme.text, backgroundColor: theme.raised }, style]} />
       {hint && <T size="xs" tone="soft">{hint}</T>}
@@ -264,6 +264,8 @@ const styles = StyleSheet.create({
   down: { transform: [{ translateY: 0.5 }] },
   segText: { fontWeight: 500 },
   fieldLabel: { fontWeight: 500 },
+  fieldHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 28 },
+  fieldGrow: { flex: 1, minWidth: 0 },
   statGrow: { flexGrow: 1, flexBasis: 150, alignSelf: 'stretch' },
   scroll: { flex: 1 },
   page: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.six, alignItems: 'center' },

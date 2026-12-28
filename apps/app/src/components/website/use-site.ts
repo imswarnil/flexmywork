@@ -90,22 +90,24 @@ export function useSite(parts: Parts) {
 
   const keep = (one: Site) => { const now = live ? one : { ...one, changed: one.published && !same(choicesOf(one), guestLive) }; if (!live) guestSite = now; setSite(now); };
   const sweep = (keepId: string) => { for (const id of left.current.splice(0)) if (id !== keepId) next.removeFile(id).catch(() => {}); };
-  const change = (fn: (site: Site) => Site) => {
+  const change = (fn: (site: Site) => Site, /** Saved at once, for what only the API can show. */ now = false) => {
     const one = fn(site);
     keep(one);
     if (!live) return;
     waiting.current = one;
     setSaving(true);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => { void flushNow.current(); }, 700);
+    timer.current = setTimeout(() => { void flushNow.current(); }, now ? 0 : 700);
   };
   const look = trial ?? lookOf(site), made = live ? page : buildSample(site, parts, media);
   return {
     live, site, can, state, failed, error, busy, saving,
-    page: made ? hide({ ...made, ...look }, look.design) : null,
+    page: made ? hide({ ...made, ...look }, { ...site, design: look.design }) : null,
     setTrial,
     retry: () => { setState('loading'); setTries((n) => n + 1); },
     change,
+    /** The page made again, after something it is made from was changed elsewhere (the profile). */
+    fresh: (): Promise<boolean> => (live ? inTurn(() => siteApi.load()) : Promise.resolve(true)),
     /** Something was changed that the public page does not show. */
     waits: site.published && (!!site.changed || saving),
     /** Everything back to what the public page shows. Null when nothing waits. */

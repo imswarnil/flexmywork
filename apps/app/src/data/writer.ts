@@ -9,7 +9,7 @@ import { useLive } from '@/lib/session';
 
 import type { Basis, Draft } from './journey';
 
-export type Task = 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards';
+export type Task = 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal';
 export type How = 'clear' | 'short' | 'fix';
 /** One thing said, and the entries it stands on. */
 export type Said = { text: string; from: string[] };
@@ -20,7 +20,13 @@ type Answers = {
   review: { lines: { text: string; from: string[] }[]; read: number; of: number }; letter: { text: string; from: string[] };
   story: { problem: Said | null; outcome: Said | null; learned: Said | null; did: Said[]; features: Said[]; ask: string[]; read: number; of: number };
   cards: { cards: { title: string; why: string; done: string; size: 'small' | 'medium' | 'large' | '' }[] };
+  questions: { questions: { q: string; why: string; tip: string; from: string[] }[] }; ideas: { ideas: LogIdea[] }; group: { projects: Group[]; read: number; of: number };
+  goal: { title: string; why: string; steps: string[] };
 };
+/** A project that could be next. `from` are the entries it grew out of. */
+export type LogIdea = { name: string; about: string; why: string; uses: string[]; first: string[]; from: string[] };
+/** Entries that belong together: `projectId` is '' for a project that is not there yet. */
+export type Group = { name: string; about: string; projectId: string; companyId: string; entries: { id: string; date: string; text: string }[] };
 export type Given<T extends Task> = Answers[T] & { credits: number; left: number };
 type State = { on: boolean; left: number; max: number; costs: Partial<Record<Task, number>> };
 
@@ -41,6 +47,9 @@ export function useWriter(): State {
   return live ? now : OFF;
 }
 
+/** After another call used credits too: what is left now. */
+export const spent = (left?: number) => { if (typeof left === 'number') set({ ...state, left }); };
+
 const kept = new Map<string, unknown>();
 export async function write<T extends Task>(task: T, body: object): Promise<Given<T>> {
   const key = JSON.stringify([task, body]), had = kept.get(key) as Given<T> | undefined;
@@ -52,6 +61,11 @@ export async function write<T extends Task>(task: T, body: object): Promise<Give
   set({ ...state, left: out.left });
   return out;
 }
+
+const WORDS = 'fmw-ask-words';
+/** Should a chat with the log also answer in words? Yes, once the person has read where their text goes, until they switch it off. */
+export const askWords = () => { try { return state.on && saidYes() && localStorage.getItem(WORDS) !== '0'; } catch { return false; } };
+export const setAskWords = (on: boolean) => { try { localStorage.setItem(WORDS, on ? '1' : '0'); } catch { /* it is asked for again next time */ } };
 
 const SEEN = 'fmw-writing-ok';
 /** Did this person read, on this device, where their text goes? Asked once, before the first time. */

@@ -83,7 +83,7 @@ export default function ImportPage() {
   if (done) return (
     <Screen title="Import a resume" lede={done.import ? 'Done. You can change any of it like everything else you write.' : ''}>
       <Result title={done.title} lines={done.lines} guest={!isLive} failed={failed} again={again} undoing={!!busy} undo={done.import && !busy ? () => undo(done.import!) : undefined}
-        open={done.import ? [{ icon: 'edit-3', label: 'Open your log', go: () => router.navigate('/log') }, { icon: 'file-text', label: 'Build a resume from it', go: () => router.navigate('/resume') }] : !isLive ? [{ icon: 'arrow-left', label: 'Back to the review', go: () => { setDone(null); setStep(4); } }] : [{ icon: 'edit-3', label: 'Open your log', go: () => router.navigate('/log') }]} />
+        open={done.import ? [{ icon: 'edit-3', label: 'Open your log', go: () => router.navigate('/log') }, { icon: 'layers', label: 'Put entries into projects', go: () => router.navigate('/projects') }, { icon: 'file-text', label: 'Build a resume from it', go: () => router.navigate('/resume') }] : !isLive ? [{ icon: 'arrow-left', label: 'Back to the review', go: () => { setDone(null); setStep(4); } }] : [{ icon: 'edit-3', label: 'Open your log', go: () => router.navigate('/log') }]} />
     </Screen>
   );
   if (!p || !final || !body) return (

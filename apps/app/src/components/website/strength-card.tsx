@@ -1,4 +1,4 @@
-// The checklist on the Content tab: what is there already, and what would make the page stronger, each with a way to do it.
+// The checklist on the Page tab: what is there already, and what would make the page stronger, each with a way to do it.
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -26,7 +26,7 @@ export function StrengthCard({ desk, parts, onTab }: { desk: SiteDesk; parts: Pa
         <View key={t.id} style={[styles.tip, { borderColor: theme.line }]}>
           <View style={[styles.mark, { borderColor: t.done ? Brand.teal : theme.edge, backgroundColor: t.done ? Brand.teal : 'transparent' }]}>{t.done && <Icon name="check" size={12} color="#fff" />}</View>
           <View style={styles.flex}><T size="sm" bold={!t.done} tone={t.done ? 'soft' : 'text'}>{t.say}</T>{!t.done && <T size="xs" tone="soft">{t.why}</T>}</View>
-          {!t.done && 'to' in t.go && t.go.to === 'content' ? <T size="xs" tone="soft">Below, here</T> : !t.done && <Button quiet onPress={() => { if ('to' in t.go) onTab(t.go.to); else router.navigate(t.go.href as Href); }}>{t.act}</Button>}
+          {!t.done && <Button quiet onPress={() => { if ('to' in t.go) onTab(t.go.to); else router.navigate(t.go.href as Href); }}>{t.act}</Button>}
         </View>
       ))}
       {(open.length > FIRST || done.length > 0) && <Row><T size="sm" bold accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} style={styles.link}>{all ? 'Show less' : 'Show the whole list'}</T></Row>}

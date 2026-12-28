@@ -11,6 +11,9 @@ import { LOG_SKILLS, OPENINGS } from './sample';
 
 export type JobFit = { id: string; have: string[]; missing: string[]; /** Null when its text names no skill we know. */ percent: number | null };
 export type JobDraft = Partial<Omit<Job, 'hasText' | 'createdAt' | 'updatedAt'>>;
+/** An opening of a public job list. `from` names the list, and `url` leads there. */
+export type Found = { title: string; company: string; place: string; url: string; from: string; posted: string; /** The posting itself, kept with the job when it is saved. */ text: string; score: number; matched: string[]; have: string[]; missing: string[] };
+export type FoundList = { jobs: Found[]; read: { name: string; site: string; ok: boolean }[] };
 export interface Jobs {
   list(): Promise<Job[]>;
   one(id: string): Promise<Job>;
@@ -18,9 +21,11 @@ export interface Jobs {
   remove(id: string): Promise<void>;
   read(url: string): Promise<Page>;
   fits(): Promise<JobFit[]>;
+  find(titles: string[], country: string): Promise<FoundList>;
 }
 const liveJobs: Jobs = { list: live.jobs, one: live.job, save: live.saveJob, remove: live.removeJob, read: live.readLink,
-  fits: async () => (await api.get<{ fits?: JobFit[] }>('/jobs-fit')).fits ?? [] };
+  fits: async () => (await api.get<{ fits?: JobFit[] }>('/jobs-fit')).fits ?? [],
+  find: (titles, country) => api.post<FoundList>('/jobs-find', { titles, country }) };
 
 const now = () => new Date().toISOString();
 function makeSample(status: { id: string; status: string }[]): Jobs {
@@ -40,6 +45,7 @@ function makeSample(status: { id: string; status: string }[]): Jobs {
     },
     remove: async (id) => { jobs = jobs.filter((j) => j.id !== id); },
     read: async () => { throw new Error('A guest cannot read pages. Paste the text of the job instead.'); },
+    find: async () => { throw new Error('Sign in to search the job lists.'); },
     fits: async () => jobs.map((j) => { const have = j.requirements.filter((r) => LOG_SKILLS[r]); return { id: j.id, have, missing: j.requirements.filter((r) => !LOG_SKILLS[r]), percent: j.requirements.length ? Math.round((have.length / j.requirements.length) * 100) : null }; }),
   };
 }
@@ -51,7 +57,7 @@ export function useJobs(): Jobs {
     if (isLive) return liveJobs;
     // the same jobs Prepare shows a guest, made when first asked for
     const it = async () => (sample ??= makeSample(await more.prepJobs()));
-    return { list: async () => (await it()).list(), one: async (id) => (await it()).one(id), save: async (d) => (await it()).save(d), remove: async (id) => (await it()).remove(id), read: async (u) => (await it()).read(u), fits: async () => (await it()).fits() };
+    return { list: async () => (await it()).list(), one: async (id) => (await it()).one(id), save: async (d) => (await it()).save(d), remove: async (id) => (await it()).remove(id), read: async (u) => (await it()).read(u), find: async (t, c) => (await it()).find(t, c), fits: async () => (await it()).fits() };
   }, [isLive, more]);
 }
 

@@ -21,6 +21,7 @@
 //   - Pictures and the resume are copies too, in their own public bucket (sitemedia.mjs), only the ones picked.
 // What is never on a page: a private entry, an entry of a confidential company, the name of a confidential
 // company or of its projects, its pictures or links, an email address, an id.
+import { writerOn } from "./model.mjs";
 import { GetCommand, PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
 import { limitFor } from "./plan-gate.mjs";
 import { LIMITS } from "./limits.mjs";
@@ -196,7 +197,7 @@ async function preview(ctx, site) {
   return build(ctx, site, { media, have });
 }
 /** `can` says what is switched on for everyone: the app offers only that. */
-const can = () => ({ pictures: !!mediaBucket(), chat: !!process.env.SITECHAT_KEY, mail: process.env.SITECHAT_MAIL === "on" });
+const can = () => ({ pictures: !!mediaBucket(), chat: !!process.env.SITECHAT_KEY, mail: process.env.SITECHAT_MAIL === "on", words: writerOn() });
 const answer = async (ctx, row, page) => { const site = siteWire(row); return { site, preview: page || await preview(ctx, site), can: can(), ...(site.changed ? { live: choicesOf(publicSite(row)) } : {}) }; };
 
 export async function siteRead(ctx) {

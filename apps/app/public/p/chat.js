@@ -1,7 +1,8 @@
 // The chat on a public page: "Ask about <name>", "Write to <name>", and a talk opened by its private link.
 // Loaded by p.js when it is first opened. It covers the page (a window like the others, window.js), with one column down
 // the middle and the place to write at the bottom. It keeps nothing in the browser.
-//   - Answers are quotes from what the person published, made by the server (services/app/src/siteask.mjs).
+//   - Answers are quotes from what the person published, made by the server (services/app/src/siteask.mjs). Above them may stand a
+//     sentence or two written from those quotes (sitewords.mjs); it says so, and the quotes are always there.
 //     The panel says where each one comes from, and says plainly when there is none.
 //   - Every text, theirs and ours, is set as text. In a message from the person of the page a plain web
 //     address becomes a link; nothing a visitor typed ever does.
@@ -157,7 +158,7 @@
       clear();
       panel.dataset.view = 'ask';
       title.textContent = 'Ask about ' + who;
-      sub.textContent = 'Answers are quotes from this page';
+      sub.textContent = 'Answers come from this page only';
       if (it.settings.write) tools.appendChild(button('Write to ' + who, 'wc-text', function () { drawWrite(''); }));
       var some = (Array.isArray(it.settings.suggest) ? it.settings.suggest : []).slice(0, 6), empty = !asked.childNodes.length;
       if (about) some = ['Tell me about ' + about].concat(some.filter(function (q) { return q !== 'Tell me about ' + about; })).slice(0, 5);
@@ -238,10 +239,12 @@
             said.appendChild(el('p', '', 'Nothing on this page answers that.'));
             if (it.settings.write) after.appendChild(button('Ask ' + who + ' this', 'wc-pass', function () { drawWrite(q); }));
           } else {
-            said.appendChild(el('p', 'wc-by', a.kind === 'prepared' ? who + ' wrote this answer beforehand:' : 'From ' + who + (/s$/i.test(who) ? '\u2019' : '\u2019s') + ' page:'));
+            var words = str(a.phrased, 700);
+            if (words) { said.appendChild(el('p', 'wc-words', words)); said.appendChild(el('p', 'wc-by', 'Written by software from these lines of the page:')); }
+            else said.appendChild(el('p', 'wc-by', a.kind === 'prepared' ? who + ' wrote this answer beforehand:' : 'From ' + who + (/s$/i.test(who) ? '\u2019' : '\u2019s') + ' page:'));
             items.forEach(function (i) { var b = quote(i); if (b) said.appendChild(b); });
             if (a.more > 0) said.appendChild(el('p', 'wc-by', 'And ' + a.more + ' more on the page.'));
-            after.appendChild(copyButton(asText(items, it.day, it.home.replace(/^https?:\/\//, '') + '/' + it.handle)));
+            after.appendChild(copyButton((words ? words + '\n\n' : '') + asText(items, it.day, it.home.replace(/^https?:\/\//, '') + '/' + it.handle)));
           }
         }
         if (after.childNodes.length) said.appendChild(after);

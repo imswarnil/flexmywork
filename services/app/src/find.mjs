@@ -3,6 +3,7 @@
 // the app keeps to them: say where a job came from, and send people to the link as it was given. Only the words of the role and the country go there,
 // never who is asking. This is not the whole internet, and the page says which lists were read. LinkedIn, Naukri and Indeed do not allow it.
 // What comes back is scored by match.mjs, the same fixed rules as the lists of companies a person follows. Nothing is kept until they save one.
+// The posting's text goes along, so that a saved job can be prepared for: these lists do not let a server read their pages.
 import { LIMITS } from "./limits.mjs";
 import { Refused, findFields } from "./check.mjs";
 import { bump } from "./store.mjs";
@@ -59,7 +60,7 @@ export async function jobsFind(ctx, body) {
     if (seen.has(key) || (here && x.where.length && !x.where.some((w) => w.toLowerCase().includes(here)))) return false;
     seen.add(key);
     return true;
-  }).map((x) => { const s = score(x, want, { finder: me.finder, mine: me.mine, from: LIMITS.findMatch, company: x.company }); return { title: x.title, company: x.company, place: x.place, url: x.url, from: x.from, posted: x.posted, ...s }; })
-    .filter((x) => x.match).sort((a, b) => b.score - a.score || (a.posted < b.posted ? 1 : -1)).slice(0, LIMITS.findShown).map(({ match: _m, ...x }) => x);
+  }).map((x) => { const s = score(x, want, { finder: me.finder, mine: me.mine, from: LIMITS.findMatch, company: x.company }); return { title: x.title, company: x.company, place: x.place, url: x.url, from: x.from, posted: x.posted, text: x.text, ...s }; })
+    .filter((x) => x.match).sort((a, b) => b.score - a.score || b.have.length - a.have.length || (a.posted < b.posted ? 1 : -1)).slice(0, LIMITS.findShown).map(({ match: _m, ...x }) => x);
   return { jobs, titles, read: SOURCES.map((s) => ({ name: s.name, site: s.site, ok: answers.some((a) => a.name === s.name && a.list) })) };
 }

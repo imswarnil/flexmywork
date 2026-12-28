@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChats, type Chat, type ChatLimits, type FollowUp, type Message, type Source } from '@/data/ask-chats';
 import type { AskFilter } from '@/data/next';
 import { lineOf, useLoad } from '@/data/use-load';
+import { askWords, spent } from '@/data/writer';
 import { track } from '@/lib/analytics';
 
 type Open = { chat: Chat; messages: Message[]; entries: Map<string, Source>; next: string | null; followUps: FollowUp[] };
@@ -47,13 +48,15 @@ export function useAsk() {
     const from = id;
     setAsking({ q: clean, filter }); setProblem(null); setSaid('');
     try {
-      const out = await chats.ask(clean, { id: from || undefined, filter });
+      const out = await chats.ask(clean, { id: from || undefined, filter, write: askWords() || undefined });
+      spent(out.writing?.left);
       track('ask_sent', { results: out.message.total, mode: out.message.mode, with_filter: Object.values(filter).some(Boolean) });
       reload();
       if (now.current.id !== from) return true;   // another chat was opened meanwhile: this one is in the list
       now.current.open = out.chat.id;
       setOpen((o) => { const was = from && o?.chat.id === from ? o : null; return { chat: out.chat, messages: [...(was?.messages ?? []), out.message], entries: both(was?.entries ?? new Map(), out.entries), next: was?.next ?? null, followUps: out.followUps }; });
       setLimits(out.limits);
+      if (out.writing?.no) setSaid(`${out.writing.no} The entries are here all the same.`);
       if (out.gone.length) setSaid(`To make room, the oldest chat was deleted: ${out.gone.map((c) => c.title).join(', ')}.`);
       setAsking(null);
       if (!from) router.setParams({ chat: out.chat.id });

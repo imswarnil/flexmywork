@@ -35,7 +35,7 @@ export function ProjectIdeas({ onStarted }: { onStarted: (projectId: string) => 
   const ideas = data?.ideas ?? [], shown = every ? ideas : ideas.slice(0, FIRST);
   return (
     <View style={styles.part}>
-      <View style={styles.head}><Label>Ideas for you</Label><T size="sm" tone="soft">From a fixed list, matched by simple rules to your log, your skills and the jobs you saved.</T></View>
+      <View style={styles.head}><Label>Known ideas that fit you</Label><T size="sm" tone="soft">From a fixed list, matched by simple rules to your log, your skills and the jobs you saved.</T></View>
       {problem && <Warn>{problem}</Warn>}
       {loading && !data ? <Notice loading shape="cards">Looking for ideas.</Notice>
         : !data ? <Notice error={error} onRetry={reload} />

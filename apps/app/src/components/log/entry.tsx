@@ -1,5 +1,6 @@
 // One entry of the log, the same in every view (list, timeline, calendar, cards), and changed where it
-// stands: press the words to edit them, press a chip or a tool under them for the rest.
+// stands: read as words with small pictures of its company, project and skills. The pencil opens it: then the words can be
+// changed, and everything else stands under them.
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -7,7 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { data } from '@/components/editable';
 import { IconButton } from '@/components/popover';
 import { Button, Card, Meta, Pill, Row, T, Warn } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Brand, Spacing } from '@/constants/theme';
 import { KIND, type Entry } from '@/data/sample';
 import { whenOf } from '@/data/span';
 import { useStore } from '@/data/store';
@@ -17,7 +18,9 @@ import { useLive } from '@/lib/session';
 
 import './entry.css';
 import { EntryText } from './text';
-import { Tools, Values } from './tools';
+import { Improve } from '@/components/writer/improve';
+import { Icon } from '@/components/icon';
+import { Marks, Tools, Values } from './tools';
 import { dayOf, useEdit, type Edit } from './use-edit';
 
 /** "Saved", with an undo: quiet, at the end of the first line, where it moves nothing. */
@@ -37,33 +40,36 @@ function EntryBody({ entry, when }: { entry: Entry; /** What stands before its k
   const { remove, error } = useStore();
   const edit = useEdit(entry);
   const [writing, setWriting] = useState(false);
-  const [open, setOpen] = useState(false);   // the tools, on a touch screen
+  const [open, setOpen] = useState(false);   // being changed: the words, and everything under them
   const [asking, setAsking] = useState<'no' | 'yes' | 'busy' | 'failed'>('no');
   const note = edit.note;
   const drop = async () => { setAsking('busy'); if (!(await remove(entry.id))) setAsking('failed'); };
+  const editing = (on: boolean) => { setOpen(on); setWriting(on); if (!on) setAsking('no'); };
   return (
-    <View {...data({ entry: '1' })} style={styles.body}>
+    <View {...data({ entry: open ? 'open' : 'shut' })} style={styles.body}>
       <View style={styles.head}>
         <Meta>{[when, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Meta>
         {entry.sensitive && <Pill icon="lock">Private</Pill>}
+        {!open && <Marks entry={entry} />}
         <View style={styles.grow} />
         <Said edit={edit} />
-        <View {...data({ pencil: '1' })} style={styles.pencil}><IconButton size={32} icon={open ? 'check' : 'edit-2'} label={open ? 'Done with this entry' : 'Change this entry'} onPress={() => { setOpen(!open); setWriting(!open); }} /></View>
+        <View {...data({ pencil: '1' })} style={styles.pencil}><IconButton size={32} icon={open ? 'check' : 'edit-2'} label={open ? 'Done with this entry' : 'Change this entry'} onPress={() => editing(!open)} /></View>
+        {!entry.sensitive && <Improve task="entry" text={entry.text} body={{ id: entry.id }} onUse={(text) => edit.save({ text })} face={<View style={styles.feather}><Icon name="feather" size={15} color={Brand.orange} />{open && <T size="xs" bold>Improve</T>}</View>} />}
       </View>
-      <EntryText entry={entry} edit={edit} open={writing} onOpen={setWriting} />
+      <EntryText entry={entry} edit={edit} open={writing} can={open} onOpen={setWriting} />
       {note?.state === 'failed' && (
         <Warn>
           <View style={styles.failed}>
             <T size="sm">{note.why} {note.change.text !== undefined ? 'It is not saved. What you typed is kept here.' : 'That change is not saved.'}</T>
-            <Row><Button quiet icon="refresh-cw" onPress={() => edit.save(note.change)}>Try again</Button>{note.change.text !== undefined && <Button quiet icon="edit-2" onPress={() => setWriting(true)}>Change it</Button>}<Button quiet onPress={edit.forget}>Leave it as it was</Button></Row>
+            <Row><Button quiet icon="refresh-cw" onPress={() => edit.save(note.change)}>Try again</Button>{note.change.text !== undefined && <Button quiet icon="edit-2" onPress={() => editing(true)}>Change it</Button>}<Button quiet onPress={edit.forget}>Leave it as it was</Button></Row>
           </View>
         </Warn>
       )}
-      <Values entry={entry} edit={edit} />
+      {open && <Values entry={entry} edit={edit} />}
       {entry.gif && <Image source={{ uri: entry.gif }} style={styles.gif} contentFit="cover" alt="The GIF on this entry" />}
-      {asking === 'no'
-        ? <Tools entry={entry} edit={edit} open={open} today={dayOf(0)} day={entry.span ? '' : dayOf(entry.daysAgo)} onRemove={() => setAsking('yes')} />
-        : <Row><T size="sm">{asking === 'failed' ? error ?? 'We could not remove it.' : 'Remove this entry for good?'}</T><Button danger disabled={asking === 'busy'} onPress={drop}>{asking === 'busy' ? 'One moment' : 'Remove'}</Button><Button quiet onPress={() => setAsking('no')}>Keep</Button></Row>}
+      {open && (asking === 'no'
+        ? <Tools entry={entry} edit={edit} today={dayOf(0)} day={entry.span ? '' : dayOf(entry.daysAgo)} onRemove={() => setAsking('yes')} />
+        : <Row><T size="sm">{asking === 'failed' ? error ?? 'We could not remove it.' : 'Remove this entry for good?'}</T><Button danger disabled={asking === 'busy'} onPress={drop}>{asking === 'busy' ? 'One moment' : 'Remove'}</Button><Button quiet onPress={() => setAsking('no')}>Keep</Button></Row>)}
     </View>
   );
 }
@@ -112,6 +118,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   said: { flexWrap: 'nowrap' },
   pencil: { marginVertical: -4 },
+  feather: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 28, minHeight: 28, justifyContent: 'center', paddingHorizontal: 5 },
   failed: { gap: Spacing.two },
   gif: { width: 200, maxWidth: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
   card: { flexGrow: 1, flexBasis: 300, maxWidth: 480, overflow: 'hidden', paddingTop: Spacing.three + 6 },

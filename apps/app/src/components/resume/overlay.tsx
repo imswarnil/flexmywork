@@ -93,6 +93,9 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
 
   const lineAt = (at: Sel) => linesAt(doc, at.sec, at.item)?.find((b) => b.id === at.line), wordsAt = (at: Sel) => lineAt(at)?.text ?? '';
   const canBetter = writing && !!sel?.line && enough(plain(wordsAt(sel)));
+  // "Improve" stands at the top right of the line or summary under the pointer, else of the line being written
+  const overOf = over && over.kind !== 'item' ? selOf(over) : null, onSummary = over?.kind === 'sec' && doc.sections.find((s) => s.id === over.id)?.kind === 'summary';
+  const feather = !writing ? null : over && (onSummary || (over.kind === 'line' && overOf && enough(plain(wordsAt(overOf))))) ? { of: overOf!, top: over.top, left: over.left + over.width } : canBetter && here.line ? { of: sel!, top: here.line.top, left: here.line.left + here.line.width } : null;
   const name = over ? { sec: 'section', item: 'entry', line: 'line' }[over.kind] : '';
   const mine = sel?.line ? advice.get(sel.line) ?? [] : [], item = sel?.item ? doc.sections.find((s) => s.id === sel.sec)?.items.find((i) => i.id === sel.item) : undefined;
   const works = sel ? ['experience', 'projects', 'side', 'opensource', 'volunteering'].includes(doc.sections.find((s) => s.id === sel.sec)?.kind ?? '') : false, n = item ? logCount(item.id) : 0;
@@ -113,8 +116,11 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
         <div className="ov-side ov-hold" style={{ top: here.item.top - 4, left: pageW + 10 }}>
           <button type="button" title="Add a line" aria-label="Add a line" onMouseDown={(e) => e.preventDefault()} onClick={newLine}><Icon name="plus" size={16} /></button>
           <button type="button" title={n ? `${n} more in your log for this one` : 'Lines from your log'} aria-label={`Lines from your log${n ? `, ${n} for this one` : ''}`} onClick={() => openLog(sel!.sec, sel!.item!)}><Icon name="book-open" size={15} />{n > 0 && <b>{n > 9 ? '9+' : n}</b>}</button>
-          {canBetter && <button type="button" title="Improve this line" aria-label="Improve this line" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { const at = rectOf(e.currentTarget); flushEdits(); setBetter({ at, of: sel! }); }}><Icon name="feather" size={15} /></button>}
         </div>
+      )}
+      {feather && (
+        <button type="button" className="ov-better ov-hold" style={{ top: feather.top - 4, left: feather.left + 4 }} title={feather.of.line ? 'Improve this line' : 'Write it from my resume'} aria-label={feather.of.line ? 'Improve this line' : 'Write the summary from my resume'} onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => { const at = rectOf(e.currentTarget); flushEdits(); setBetter({ at, of: feather.of }); }}><Icon name="feather" size={14} color="#ff5a1f" /></button>
       )}
       {here.line && mine.length > 0 && (
         <button type="button" className="ov-tip ov-hold" style={{ top: here.line.top - 3, left: pageW + (close ? 50 : 10) }} title={mine.map((a) => a.say).join('. ')} aria-label={`${mine.length} ${mine.length === 1 ? 'suggestion' : 'suggestions'} for this line`} onMouseDown={(e) => e.preventDefault()} onClick={(e) => setTips(rectOf(e.currentTarget))}>{mine.length}</button>

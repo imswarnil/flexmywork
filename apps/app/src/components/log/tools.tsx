@@ -1,17 +1,16 @@
 // The small things under an entry. `Values` are what it has: company, project, skills, tags, links; press
-// one to change it. `Tools` are the ways to add or change each of them, without leaving the list.
+// one to change it. `Tools` are the ways to add or change each of them, without leaving the list. Both show while an entry is being
+// changed; before that `Marks` shows the same things as small pictures, each with its name on hover.
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
-import { data } from '@/components/editable';
 import { Icon, type IconName } from '@/components/icon';
 import { CompanyMark, ProjectMark, companyOptions, projectOptions } from '@/components/marks';
 import { PickerList, type Option } from '@/components/picker';
 import { Drop, IconButton, MenuItem } from '@/components/popover';
 import { useSkillOptions } from '@/components/projects/fields';
 import { SkillIcon } from '@/components/skill-icon';
-import { Improve } from '@/components/writer/improve';
 import { Button, Field, Row, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useWorkData } from '@/data/next';
@@ -118,14 +117,30 @@ export function Values(props: Props) {
   );
 }
 
-export function Tools({ open, today, onRemove, ...props }: Props & { open: boolean; today: string; /** Its day, as 2027-01-01. '' for one that has none (read from a resume). */ onRemove: () => void } & { day: string }) {
+const MOST_MARKS = 6;
+/** What an entry has, as pictures only. */
+export function Marks({ entry }: { entry: Entry }) {
+  const work = useWorkData(), skills = useSkillOptions(entry.skills), place = placeOf(entry, work.companies, work.projects), mine = entry.skills ?? [], links = linksOf(entry);
+  const one = (key: string, name: string, face: ReactNode) => <View key={key} accessible accessibilityLabel={name} role="img" {...({ title: name } as object)}>{face}</View>;
+  const more = [...mine.slice(MOST_MARKS), ...entry.tags.map((t) => `#${t}`), ...links.map(host)];
+  return (
+    <View style={styles.marks}>
+      {place.company && one('c', place.company.name, <CompanyMark name={place.company.name} icon={place.company.icon} size={18} />)}
+      {place.project && one('p', place.project.name, <ProjectMark project={place.project} size={18} />)}
+      {!!place.typed && one('w', place.typed, <Icon name="folder" size={15} tone="soft" />)}
+      {mine.slice(0, MOST_MARKS).map((k) => one(`s${k}`, k, <SkillIcon name={k} icon={skills.find((o) => o.id === k)?.icon} size={17} />))}
+      {more.length > 0 && one('m', more.join(', '), <T size="xs" tone="soft">+{more.length}</T>)}
+    </View>
+  );
+}
+
+export function Tools({ today, onRemove, ...props }: Props & { today: string; /** Its day, as 2027-01-01. '' for one that has none (read from a resume). */ onRemove: () => void } & { day: string }) {
   const { entry, day } = props;
   const { menu, place, save } = useMenus(props);
   const live = useLive();
   const tool = (what: What, icon: IconName, words: string, hint: string, lead?: ReactNode, width = 300) => <Drop bare scroll={what === 'gif' || what === 'kind'} width={width} hint={hint} label={<Chip plain icon={icon} lead={lead}>{words}</Chip>} menu={menu[what]} style={styles.drop} />;
   return (
-    <View {...data({ tools: open ? 'open' : 'shut' })} style={styles.tools} accessibilityLabel="Change this entry" role="group">
-      {!entry.sensitive && <View {...data({ always: '1' })}><Improve task="entry" text={entry.text} body={{ id: entry.id }} onUse={(text) => save({ text })} /></View>}
+    <View style={styles.tools} accessibilityLabel="Change this entry" role="group">
       {tool('kind', 'circle', KIND[entry.kind].label, `Kind: ${KIND[entry.kind].label}. Press to change it.`, <View style={[styles.dot, { backgroundColor: KIND[entry.kind].color }]} />, 190)}
       {/* The company and the project, once set, are changed by pressing their own chip above. */}
       {!place.company && !place.project && tool('company', 'briefcase', 'Company', 'Set the company')}
@@ -143,6 +158,7 @@ export function Tools({ open, today, onRemove, ...props }: Props & { open: boole
 
 const styles = StyleSheet.create({
   drop: { maxWidth: '100%' },
+  marks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 7, minHeight: 26, paddingHorizontal: 7, maxWidth: 260 },
   words: { flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },

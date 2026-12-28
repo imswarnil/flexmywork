@@ -1,0 +1,11 @@
+/* Only for the designer in the app (components/website/designer/canvas.web.tsx), which adds this file to the preview it shows.
+   A published page never asks for it. Change the ?v= there when this changes. */
+.ws a, .ws button, .ws-opens { cursor: default; }
+.ws .ws-nav ul a, .ws .ws-me { cursor: pointer; }
+.ws-opens:hover .ws-over { text-decoration-color: transparent; }
+.ws-opens:hover .ws-cover img { scale: 1; }
+.ws img { -webkit-user-drag: none; }
+.ws [data-write] { cursor: text; border-radius: 4px; }
+.ws [data-write]:not([contenteditable]):hover { outline: 2px dashed color-mix(in srgb, currentColor 55%, transparent); outline-offset: 6px; }
+.ws [contenteditable] { outline: 2px solid #ff5a1f; outline-offset: 6px; min-width: 2ch; caret-color: currentColor; }
+.ws [contenteditable]:empty::before { content: '\200b'; }
