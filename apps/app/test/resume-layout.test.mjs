@@ -69,7 +69,7 @@ test("a widget lands empty, or with what the person saved, and never with words 
   for (const w of W.WIDGETS) {
     assert.ok(W.WIDGET_GROUPS.includes(w.group) && w.says && !/[—–]|\bAI\b/.test(w.says + w.name), w.id);
     const s = W.makeWidget(w, doc, nobody);
-    assert.deepEqual(words(s), [], w.id);
+    assert.deepEqual(words(s), w.labels ?? [], w.id);
     assert.equal(D.isEmpty(s), !D.isBlock(s.kind), w.id);
     if (w.variant) assert.equal(s.variant, w.variant);
   }

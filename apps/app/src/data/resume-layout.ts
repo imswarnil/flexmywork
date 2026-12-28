@@ -74,6 +74,18 @@ export const LENGTHS: { id: Pages; label: string; says: string }[] = [
 /** How many pages the resume is meant to fill at most: what the person chose, else what the template is for. 0 is as many as it needs. */
 export const pagesFor = (d: Pick<Design, 'theme' | 'pages'>): Pages => (d.pages === 0 || d.pages === 1 || d.pages === 2 ? d.pages : themeOf(d.theme).pages);
 
+/** One step tighter, or null when there is nothing left to take that still reads well: never under 9 pt, 12 mm and a line height of 1.25. */
+export function tighter(g: Pick<Design, 'gap' | 'line' | 'margin' | 'size'>): Partial<Design> | null {
+  if (g.gap > 11) return { gap: g.gap - 1 };
+  if (g.line > 1.34) return { line: Math.round((g.line - 0.02) * 100) / 100 };
+  if (g.margin > 14) return { margin: g.margin - 1 };
+  if (g.size > 9.5) return { size: g.size - 0.5 };
+  if (g.line > 1.26) return { line: Math.round((g.line - 0.02) * 100) / 100 };
+  if (g.margin > 12) return { margin: g.margin - 1 };
+  if (g.size > 9) return { size: 9 };
+  return g.gap > 8 ? { gap: g.gap - 1 } : null;
+}
+
 // ---- The photo: a small JPEG kept inside the resume itself ----
 
 /** The longest a photo may be, as text. The server holds it to the same (services/app/src/limits.mjs). */

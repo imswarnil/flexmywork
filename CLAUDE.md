@@ -102,6 +102,10 @@ self-host, paid hosted version.
   `services/app/src/interview.mjs`, rules in `interview-words.mjs`): Flexa asks, fixed rules count, never a score. Questions may be written for the job by `prepare-questions` (a model); the person's answers never go to one. Text only, private always: keep `INTERVIEW#` out of `mcp/gate.mjs`. Questions are read aloud only
   with a voice on the device (`lib/voice.ts`). They go after a while like chats do.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
+- Keeping a log going: `apps/app/src/components/log/helpers.tsx` (several days at once, `data/catch-up.ts`, fixed rules; the week as a note, no model; a reminder in the person's own calendar, `data/remind.ts`, we send nothing), the first run
+  (`welcome.tsx`) and "Your first week" on Home (`first-steps.tsx`). First steps are counted once in a person's life (`firstStep` in `services/app/src/usage.mjs`, a `FIRST#` row of theirs): the console gets a name and a number, never who.
+- The app can be put on a home screen (`apps/app/public/manifest.json`, linked by `scripts/deploy-app.sh`). Do not add `app/+html.tsx`: this Expo version then leaves the scripts out. No offline copy, on purpose.
+- Site pages that explain: `/guides` (texts in `apps/web/src/data/guides.ts`), `/extension` and `/connect`. No figures without a source.
 - Payments (`services/billing/`, read `docs/payments.md`): its own Lambda (`flexmywork-billing`), **Dodo Payments, test mode only**, behind
   `app.flexmywork.com/api/billing/*`, live without a key, so nobody can pay (`infra/create-billing.sh`, then `scripts/set-dodo-keys.sh`). Three plans: Free, Plus, Pro (kept as `free`, `plus`, `premium`). Prices and the shown limits: `packages/shared/pricing.json`.
   Enforced limits: `services/app/src/plan-limits.mjs`, only while `PLAN_LIMITS` is `on`. `test/cost.test.mjs` fails when Plus or Pro used in full, credits included, would leave less than 60% of its price.

@@ -1,16 +1,15 @@
 // The Layout panel: where things stand. Columns, the top of the page, the paper and the room on it, as drawings
 // to choose from. A choice shows on the page at once, and no word is ever lost by it.
 import { Icon } from '@/components/icon';
-import { KINDS, LIMITS, PAPERS, designFor, themeOf, type Design, type Doc, type Paper } from '@/data/resume-doc';
+import { couldGo } from '@/data/resume-advice';
+import { KINDS, LIMITS, PAPERS, designFor, hideEl, themeOf, type Design, type Doc, type Paper } from '@/data/resume-doc';
 import { HEADERS, PLANS, SPLIT, headerOf, layoutOf, pagesFor, takeColumns, type Pages } from '@/data/resume-layout';
 
-import { pagesWord } from './fit';
+import { pagesWord, type Fit } from './fit';
 import { Btn, Part, Seg, Slider } from './parts';
 import { ColumnsPicture, HeaderPicture, LengthPicture } from './pictures';
 
 type Change = (fn: (doc: Doc) => void, key?: string) => void;
-/** Making it fit, and what came of it. */
-export type Fit = { note: string; start: (goal: number) => void };
 const LONG: { pages: Pages; label: string }[] = [{ pages: 1, label: 'One page' }, { pages: 2, label: 'Two pages' }, { pages: 0, label: 'Any length' }];
 
 export function LayoutPanel({ doc, change, pages, fit }: { doc: Doc; change: Change; pages: number; fit: Fit }) {
@@ -37,6 +36,7 @@ export function LayoutPanel({ doc, change, pages, fit }: { doc: Doc; change: Cha
         </div>
         <p className={over ? 'ed-warn' : 'ed-note'} role="status">{fit.note || (over ? `It is ${pagesWord(pages)} now, over the ${pagesWord(most)} you want.` : `It is ${pagesWord(pages)} now.`)}</p>
         {pages > 1 && <div><Btn small icon="minimize-2" onPress={() => fit.start(over ? most : 1)}>{over ? `Make it fit ${pagesWord(most)}` : 'Make it one page'}</Btn></div>}
+        {fit.short && <Shorter doc={doc} change={change} />}
         <Seg label="Paper" options={(Object.keys(PAPERS) as Paper[]).map((id) => ({ id, label: PAPERS[id].label }))} value={g.paper} onChange={(paper) => set('paper', { paper })} />
       </Part>
       <Part title="Room on the page">
@@ -45,5 +45,17 @@ export function LayoutPanel({ doc, change, pages, fit }: { doc: Doc; change: Cha
         <button type="button" className="ed-link" onClick={() => { const { gap, margin } = designFor(g.theme); set('room', { gap, margin }); }}>Back to how {themeOf(g.theme).name} has it</button>
       </Part>
     </>
+  );
+}
+
+/** What is missed the least, to hide one by one. Nothing is lost: it stays in the list of sections. */
+function Shorter({ doc, change }: { doc: Doc; change: Change }) {
+  const all = couldGo(doc);
+  return (
+    <div className="ed-spare">
+      <b>{all.length ? 'What could go' : 'Nothing we would drop'}</b>
+      <p className="ed-note">{all.length ? 'Read each one first. Hidden parts stay in Sections, so you can show them again.' : 'Every job is down to its best lines. Allow one more page, or cut words on the page.'}</p>
+      {all.map((s) => <div key={s.at.line ?? s.at.sec}><span><span>{s.what}</span><small>{s.why}</small></span><Btn small icon="eye-off" label={`Hide: ${s.what}`} onPress={() => change((d) => hideEl(d, s.at))}>Hide</Btn></div>)}
+    </div>
   );
 }

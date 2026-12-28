@@ -21,5 +21,5 @@ export async function saveWord(_doc: Doc) {}
 export const PhonePanel: ComponentType<PhoneProps> | null = null;
 export const PhoneAdd: ComponentType<{ r: Resumes; add: (w: Widget) => void }> | null = null;
 export const PhoneLook: ComponentType<{ onPress: () => void; pages: number }> | null = null;
-export const PhonePrint: ComponentType<{ doc: Doc; onPages: (n: number) => void }> | null = null;
+export const PhonePrint: ComponentType<{ doc: Doc; onPages: (m: { pages: number; over: number }) => void }> | null = null;
 export const WholePage: ComponentType<{ doc: Doc }> | null = null;

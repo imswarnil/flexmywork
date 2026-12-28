@@ -2,6 +2,7 @@
 // then lists of links). Written from the same data as the pages: see lib/llms.ts.
 import type { APIRoute } from 'astro';
 import { ABOUT, WHO, STATUS, PRICING, REPO, EMAIL } from '../data/faq';
+import { guides } from '../data/guides';
 import { SITE, text, postLinks, CITE } from '../lib/llms';
 
 export const GET: APIRoute = async () => text(`
@@ -21,7 +22,12 @@ export const GET: APIRoute = async () => text(`
 - [Roadmap](${SITE}/roadmap): what is being built for launch and what comes after
 - [Changelog](${SITE}/changelog): what has shipped, newest first
 
+## Guides
+${guides.map((g) => `- [${g.heading.replace(/\.$/, '')}](${SITE}/guides/${g.slug}): ${g.description}`).join('\n')}
+
 ## Connect an assistant or build with it
+- [Claude and Flexmywork](${SITE}/connect): what it does, how to add it, what it may see
+- [Browser extension](${SITE}/extension): saves a job and fills in the form; the person sends it
 - [How to connect](https://app.flexmywork.com/llms.txt): the app's own page for assistants, with every address
 - MCP server: https://app.flexmywork.com/api/mcp (sign-in with OAuth; for people with an account, and accounts open on 1 January 2027)
 - [REST API](https://app.flexmywork.com/api/v1/openapi.json): the description, as OpenAPI

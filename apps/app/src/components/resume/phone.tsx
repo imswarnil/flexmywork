@@ -6,9 +6,8 @@ import { createPortal } from 'react-dom';
 import { strength } from '@/data/resume-advice';
 import { PAPERS, type Doc, type Sel } from '@/data/resume-doc';
 import { pagesFor } from '@/data/resume-layout';
-import type { Widget } from '@/data/resume-widgets';
 
-import { AddPanel } from './add-panel';
+import { AddPanel, type AddWidget } from './add-panel';
 import { CheckPanel } from './check-panel';
 import { DesignPanel } from './design-panel';
 import { DetailsPanel } from './details-panel';
@@ -29,12 +28,12 @@ export function WholePage({ doc }: { doc: Doc }) {
   return <div className="ed-whole" ref={ref} style={{ '--ed-paper-h': `${pages * paper.h * MM * scale}px`, '--ed-zoom': scale, '--ed-w': `${paper.w}mm` } as CSSProperties}>{width > 0 && <div className="ed-paper-in"><Sheet doc={doc} onMeasure={(m) => setPages(m.pages)} /></div>}</div>;
 }
 /** The copy that prints, and how many pages it is. */
-export function PhonePrint({ doc, onPages }: { doc: Doc; onPages: (n: number) => void }) { return <PrintLayer doc={doc} onMeasure={(m: Measure) => onPages(m.pages)} />; }
+export function PhonePrint({ doc, onPages }: { doc: Doc; onPages: (m: Measure) => void }) { return <PrintLayer doc={doc} onMeasure={onPages} />; }
 
 export type PhoneTab = 'details' | 'arrange' | 'look' | 'check';
-export type PhoneProps = { r: Resumes; which: PhoneTab; pages: number; open: (id: string) => void; goTo: (sel: Sel) => void; toAdd: () => void; toDetails: () => void };
-export function PhonePanel({ r, which, pages, open, goTo, toAdd, toDetails }: PhoneProps) {
-  const doc = r.doc as Doc, vars = useVars(), { change, undo } = r.store, fit = useFit(doc, pages, change), most = pagesFor(doc.design), gone = useGone(r);
+export type PhoneProps = { r: Resumes; which: PhoneTab; long: { pages: number; over: number }; open: (id: string) => void; goTo: (sel: Sel) => void; toAdd: () => void; toDetails: () => void };
+export function PhonePanel({ r, which, long, open, goTo, toAdd, toDetails }: PhoneProps) {
+  const doc = r.doc as Doc, vars = useVars(), { change, undo } = r.store, pages = long.pages, fit = useFit(doc, long, change), most = pagesFor(doc.design), gone = useGone(r);
   const strong = useMemo(() => strength(doc, pages, most), [doc, pages, most]);
   return (
     <div className={`ed-phone${which === 'details' ? ' is-bare' : ''}`} style={vars}>
@@ -42,12 +41,12 @@ export function PhonePanel({ r, which, pages, open, goTo, toAdd, toDetails }: Ph
       {which === 'details' && <DetailsPanel doc={doc} source={r.source} change={change} gone={gone.say} />}
       {which === 'arrange' && <SectionsPanel doc={doc} source={r.source} act={{ change, goTo, gone: gone.say }} sel={null} toAdd={toAdd} toDetails={toDetails} />}
       {which === 'look' && <><DesignPanel doc={doc} change={change} /><LayoutPanel doc={doc} change={change} pages={pages} fit={fit} /></>}
-      {which === 'check' && <><CheckPanel strong={strong} goTo={goTo} /><div className="ed-phone-next"><TailorPanel key={doc.id} doc={doc} source={r.source} isLive={r.live} change={change} add={(d) => { r.store.add(d); open(d.id); }} /></div></>}
+      {which === 'check' && <><CheckPanel doc={doc} strong={strong} goTo={goTo} /><div className="ed-phone-next"><TailorPanel key={doc.id} doc={doc} source={r.source} isLive={r.live} change={change} goTo={goTo} add={(d) => { r.store.add(d); open(d.id); }} /></div></>}
     </div>
   );
 }
 /** The gallery of sections, for the sheet it opens in. */
-export function PhoneAdd({ r, add }: { r: Resumes; add: (w: Widget) => void }) {
+export function PhoneAdd({ r, add }: { r: Resumes; add: AddWidget }) {
   return <div className="ed-phone is-bare is-tall" style={useVars()}><AddPanel doc={r.doc as Doc} source={r.source} add={add} large={false} /></div>;
 }
 /** Always a press away while the form is filled in. It hangs on the window itself, as the form scrolls in a box of its own. */

@@ -1,21 +1,32 @@
 // What can be added, each as a small picture of itself: drawn with the person's own words when there are some,
-// in the look the resume has now. Hover or focus shows it large; a press, a tap or a drag puts it on the page.
+// in the look the resume has now. Hover or focus shows it large; a press puts it where the list above says, a drag
+// with the mouse or a finger puts it anywhere on the page.
 import './add.css';
 
 import { useDeferredValue, useMemo, useState } from 'react';
 
 import { isEmpty, type Doc, type Source } from '@/data/resume-doc';
+import { layoutOf } from '@/data/resume-layout';
 import { WIDGETS, WIDGET_GROUPS, makeWidget, type Widget } from '@/data/resume-widgets';
 
 import { rectOf, type Spot } from './parts';
 import { SectionPicture } from './section-picture';
+import { nameOf } from './sections-panel';
 import { dragNew } from './sortable';
 import { pictureOf } from './stand-ins';
 
-export type AddWidget = (w: Widget, at?: { list: string; beforeId: string | null }) => void;
+/** `at` is a place on the page. `after` is the section to stand after, or null for the end. With neither it goes after the one in use. */
+export type AddWidget = (w: Widget, at?: { list: string; beforeId: string | null }, after?: string | null) => void;
 
 export function AddPanel({ doc, source, add, large = true }: { doc: Doc; source: Source; add: AddWidget; /** The large picture beside the panel. A phone has no room for it. */ large?: boolean }) {
-  const shown = useDeferredValue(doc), [near, setNear] = useState<{ w: Widget; at: Spot } | null>(null), [q, setQ] = useState('');
+  const shown = useDeferredValue(doc), [near, setNear] = useState<{ w: Widget; at: Spot } | null>(null), [q, setQ] = useState(''), [place, setPlace] = useState('here');
+  const seen = doc.sections.filter((s) => !s.hidden), where = place === 'here' || place === 'top' || place === 'end' || seen.some((s) => s.id === place) ? place : 'here';
+  const press = (w: Widget) => {
+    setNear(null);
+    if (where === 'here') add(w);
+    else if (where === 'top') { const list = layoutOf(doc.design).two ? 'main' : 'all'; add(w, { list, beforeId: seen.find((s) => list === 'all' || s.column === 'main')?.id ?? null }); }
+    else add(w, undefined, where === 'end' ? null : where);
+  };
   // The pictures follow the look and the person's saved words, not every letter typed on the page.
   const design = shown.design, bare = useMemo<Doc>(() => ({ id: 'picture', name: '', updatedAt: 0, v: 3, design, header: { name: '', title: '', contact: [] }, sections: [] }), [design]);
   const pictures = useMemo(() => new Map(WIDGETS.map((w) => [w.id, pictureOf(w, bare, source)])), [bare, source]);
@@ -24,7 +35,14 @@ export function AddPanel({ doc, source, add, large = true }: { doc: Doc; source:
   return (
     <div className="ad" onPointerLeave={() => setNear(null)}>
       <input className="ed-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a section" aria-label="Find a section" />
-      <p className="ed-note">{large ? 'Press one to add it after the section you are in, or drag it onto the page.' : 'Press one to add it.'}</p>
+      {large && <p className="ed-note">Drag one onto the page, or press it to put it here:</p>}
+      <label className="ed-pick ad-place"><span>{large ? 'Place' : 'Put it'}</span>
+        <select value={where} onChange={(e) => setPlace(e.target.value)}>
+          <option value="here">{large ? 'After the section you are in' : 'After the section that is open'}</option><option value="top">At the top</option>
+          {seen.map((s) => <option key={s.id} value={s.id}>After {nameOf(s)}</option>)}
+          <option value="end">At the end</option>
+        </select>
+      </label>
       {WIDGET_GROUPS.map((g) => {
         const mine = all.filter((w) => w.group === g);
         return mine.length > 0 && (
@@ -32,9 +50,9 @@ export function AddPanel({ doc, source, add, large = true }: { doc: Doc; source:
             <h3>{g}</h3>
             <div>
               {mine.map((w) => (
-                <button type="button" key={w.id} aria-label={`Add ${w.name}. ${w.says}`} onClick={() => { setNear(null); add(w); }}
+                <button type="button" key={w.id} aria-label={`Add ${w.name}. ${w.says}`} onClick={() => press(w)}
                   onPointerEnter={(e) => { if (e.pointerType === 'mouse') look(w, e.currentTarget); }} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) look(w, e.currentTarget); }} onBlur={() => setNear(null)}
-                  onPointerDown={(e) => { if (large && e.pointerType === 'mouse') dragNew(e, { accepts: 'section', label: w.name, onDrop: (at) => { if (at) add(w, at); } }); }}>
+                  onPointerDown={(e) => { if (large) dragNew(e, { accepts: 'section', label: w.name, onDrop: (at) => { if (at) add(w, at); } }); }}>
                   <span className="ad-paper"><SectionPicture doc={bare} sec={pictures.get(w.id)!.sec} wide={78} /></span><b>{w.name}</b>
                 </button>
               ))}

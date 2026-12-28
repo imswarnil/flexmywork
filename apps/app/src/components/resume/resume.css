@@ -111,6 +111,12 @@
 .rz-bar { display: inline-flex; gap: 3px; flex: none; } .rz-bar i, .rz-bar button { width: 1.1em; height: 0.36em; border: 0; padding: 0; border-radius: 2px; background: var(--rz-hair); } .rz-bar .is-full { background: var(--rz-accent); } .rz-bar button { cursor: pointer; }
 .rz-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8em, 1fr)); gap: 0.8em; } .rz-tiles > li { display: flex; flex-direction: column; border-left: 2px solid var(--rz-accent); padding-left: 0.7em; } .rz-tiles .rz-v { font: 700 1.35em/1.2 var(--rz-head); } .rz-tiles .rz-l { color: var(--rz-soft); font-size: 0.93em; }
 .rz-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4em 2em; } .rz-facts > li { display: flex; flex-direction: column; } .rz-facts .rz-l { color: var(--rz-soft); font-size: 0.9em; } .rz-side .rz-facts { grid-template-columns: 1fr; }
+/* Facts on one line, set as running text so a program reads "Notice period: one month" and not two loose words */
+.rz-strip > li { display: inline; } .rz-strip .rz-l { font-weight: 600; color: #14161a; } .rz-strip .rz-sep { white-space: pre-wrap; } .rz-strip > li > .rz-sep:last-child { color: #a4a9b2; }
+.rz-k-skills .rz-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); column-gap: 2em; }
+/* Projects two beside each other. The whole grid stays on one page (sheet.tsx). A narrow column has room for one. */
+.rz .rz-items.is-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9em 1.8em; align-items: start; } .rz .rz-items.is-grid > .rz-item { margin-top: 0; padding-top: 0; border-top: 0; }
+.rz .is-grid .rz-ih-stack { column-gap: 0.8em; } .rz :is(.rz-side, .rz-side-equal .rz-main) .rz-items.is-grid { grid-template-columns: minmax(0, 1fr); }
 .rz-rule { height: 1px; background: var(--rz-hair); }
 .rz-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); column-gap: 2em; } .rz-words .rz-v { font-weight: 600; } .rz-level { color: var(--rz-soft); }
 .rz-k-quote .rz-sb { border-left: 2pt solid var(--rz-accent); padding: 0.1em 0 0.1em 1.1em; } .rz-k-quote .rz-p { font-family: var(--rz-head); font-size: 1.12em; line-height: 1.4; color: #14161a; } .rz-by { margin-top: 0.3em; color: var(--rz-soft); }
@@ -248,15 +254,17 @@
 .rz-editing .rz-edit:hover { background: rgba(20, 22, 26, 0.045); }
 .rz-editing .rz-edit:focus { background: rgba(255, 90, 31, 0.07); box-shadow: 0 0 0 2px rgba(255, 90, 31, 0.07); }
 .rz-editing .is-blank, .rz-editing li.is-empty:not(.rz-item), .rz-contact.is-bare { display: none; }
-.rz-editing :is(.rz-item.is-on, .rz-item.is-empty, .rz-sec.is-bare, .rz-header.is-on, .rz-details.is-on, li.is-on, .rz-h, .rz-name) .is-blank { display: inline; }
+.rz-editing :is(.rz-item.is-on, .rz-item.is-empty, .rz-sec.is-bare, .rz-header.is-on, .rz-details.is-on, li.is-on, .rz-h, .rz-name, .rz-tiles > li, .rz-k-skills .rz-rows > li) .is-blank { display: inline; }
 .rz-editing :is(.rz-item.is-on, .rz-sec.is-bare, .rz-item.is-empty) li.is-empty, .rz-editing .rz-sec.is-on li.is-empty { display: revert; } .rz-editing .rz-bullets > li.is-on.is-empty { display: block !important; }
-.rz-editing :is(.rz-item.is-on, .rz-sec.is-bare, .rz-item.is-empty, .rz-sec.is-on) .rz-bullets > li.is-empty { display: block; } .rz-editing .rz-sec:is(.is-on, .is-bare) .rz-tags > li.is-empty { display: inline; }
+.rz-editing :is(.rz-item.is-on, .rz-sec.is-bare, .rz-item.is-empty, .rz-sec.is-on) .rz-bullets > li.is-empty { display: block; } .rz-editing .rz-sec:is(.is-on, .is-bare) :is(.rz-tags, .rz-strip) > li.is-empty { display: inline; }
 .rz-editing .rz-sec:is(.is-on, .is-bare) :is(.rz-tiles, .rz-facts, .rz-skills, .rz-rows) > li.is-empty { display: flex; }
 .rz-editing .rz-sec.is-on .rz-sb > ul > li.is-empty .is-blank { display: inline; } .rz-editing :is(.rz-header, .rz-details).is-on .rz-contact { display: flex; } .rz-editing :is(.rz-header, .rz-details).is-on .rz-contact li.is-empty { display: inline-flex; }
+.rz-editing .rz-sec:not(.is-on, .is-bare) .rz-strip > li:not(.is-empty, :has(~ li:not(.is-empty))) > .rz-sep:last-child { display: none; }
 .rz-edit.is-blank::before { content: attr(data-prompt); color: #a7abb3; font-weight: 400; font-style: normal; }
 .rz-pick { margin-left: 0.6em; padding: 0; border: 0; border-bottom: 1px dotted #a7abb3; background: none; color: var(--rz-soft); font: inherit; cursor: pointer; } .rz-pick.is-none { color: #8b8f98; }
 .rz-first { border: 1px dashed #b9bec7; border-radius: 8px; background: none; color: #565c67; font: 500 13px/1 ui-sans-serif, system-ui, sans-serif; padding: 8px 12px; cursor: pointer; } .rz-hint { border: 1px dashed #c4c8d0; border-radius: 8px; padding: 14px !important; color: #7a808b; font: 500 13px/1.3 ui-sans-serif, system-ui, sans-serif !important; text-align: center; }
 .rz-editing .rz-space { background: repeating-linear-gradient(135deg, #f3f4f6 0 6px, transparent 6px 12px); }
+.rz .rz-item.is-target { border-radius: 4px; box-shadow: 0 0 0 5px rgba(255, 90, 31, 0.1), 0 0 0 6.5px rgba(255, 90, 31, 0.55); }
 .rz .is-dragging { opacity: 0.35; position: relative; z-index: 5; }
 
 /* ---- Printing: only the page. The copy that prints is kept off screen (print.tsx). ---- */

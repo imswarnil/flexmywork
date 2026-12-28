@@ -11,10 +11,12 @@ import type { Advice } from '@/data/resume-advice';
 import { KINDS, bullet, isBlock, linesAt, moveBullet, moveItem, moveSection, placeSection, plain, safeUrl, type Column, type Doc, type SectionKind, type Sel, type Source } from '@/data/resume-doc';
 import { layoutOf } from '@/data/resume-layout';
 import { makeWidget, type Widget } from '@/data/resume-widgets';
-import { wordsOfResume } from '@/data/resume-fit';
+import { closedTo, linesToImprove, wordsOfResume } from '@/data/resume-fit';
 import { useWriter } from '@/data/writer';
 
 import { ElMenu } from './el-menu';
+import { FigurePicks } from './figure-picks';
+import { JobLines } from './job-lines';
 import { setLine, setSummary } from './suggest';
 import { rectOf, type Spot } from './parts';
 import { flushEdits, type SheetEdit } from './sheet';
@@ -35,8 +37,8 @@ const kindOf = (el: HTMLElement): Over['kind'] => (el.dataset.line ? 'line' : el
 export const firstPlace = (s: { id: string; text: string; items: { id: string }[]; bullets: { id: string }[]; kind: SectionKind }) => (s.items[0] ? `${s.items[0].id}:t` : KINDS[s.kind].text ? `${s.id}:x` : s.bullets[0]?.id ?? `${s.id}:t`);
 
 export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLog, logCount }: { gone: (what: string) => void; paper: RefObject<HTMLDivElement | null>; canvas: RefObject<HTMLDivElement | null>; doc: Doc; source: Source; edit: SheetEdit; advice: Map<string, Advice[]>; openLog: (sec: string, item: string) => void; logCount: (item: string) => number }) {
-  const [over, setOver] = useState<Over | null>(null), [gap, setGap] = useState<Gap | null>(null), [here, setHere] = useState<{ item: Box | null; line: Box | null }>({ item: null, line: null });
-  const [menu, setMenu] = useState<{ at: Spot; of: Over } | null>(null), [adding, setAdding] = useState<{ at: Spot; gap: Gap } | null>(null), [tips, setTips] = useState<Spot | null>(null), [better, setBetter] = useState<{ at: Spot; of: Sel } | null>(null);
+  const [over, setOver] = useState<Over | null>(null), [gap, setGap] = useState<Gap | null>(null), [here, setHere] = useState<{ sec: Box | null; item: Box | null; line: Box | null }>({ sec: null, item: null, line: null });
+  const [menu, setMenu] = useState<{ at: Spot; of: Over } | null>(null), [adding, setAdding] = useState<{ at: Spot; gap: Gap } | null>(null), [tips, setTips] = useState<Spot | null>(null), [job, setJob] = useState<Sel | null>(null), [figures, setFigures] = useState<{ at: Spot; sec: string } | null>(null), [better, setBetter] = useState<{ at: Spot; of: Sel } | null>(null);
   const { on: writing } = useWriter();
   const layout = layoutOf(doc.design), two = layout.two, { change, sel, select, wantFocus } = edit;
   const busy = useRef(false);
@@ -71,7 +73,7 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
   // After every draw: where the picked job and line stand now, and the one under the pointer.
   useLayoutEffect(() => {
     const fresh = () => {
-      const item = findOn(paper.current, sel?.item), line = findOn(paper.current, sel?.line), next = { item: item && placeOn(paper.current!, item), line: line && placeOn(paper.current!, line) };
+      const sec = sel && !sel.item ? findOn(paper.current, sel.sec) : null, item = findOn(paper.current, sel?.item), line = findOn(paper.current, sel?.line), next = { sec: sec && placeOn(paper.current!, sec), item: item && placeOn(paper.current!, item), line: line && placeOn(paper.current!, line) };
       setHere((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
       setOver((was) => { if (!was) return was; const el = findOn(paper.current, was.id); if (!el) return null; const b = placeOn(paper.current!, el); return b.top === was.top && b.height === was.height && b.left === was.left ? was : { ...was, ...b }; });
     };
@@ -79,7 +81,7 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
     const watch = new ResizeObserver(fresh);
     if (paper.current) watch.observe(paper.current);
     return () => watch.disconnect();
-  }, [doc, sel?.item, sel?.line, paper]);
+  }, [doc, sel, paper]);
 
   const moving: Move = (id, list, before) => change((d) => {
     const kind = over?.kind;
@@ -92,6 +94,8 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
   const newLine = () => { if (!sel?.item) return; const b = bullet(); wantFocus(b.id); change((d) => { linesAt(d, sel.sec, sel.item)?.push(b); }); };
 
   const lineAt = (at: Sel) => linesAt(doc, at.sec, at.item)?.find((b) => b.id === at.line), wordsAt = (at: Sel) => lineAt(at)?.text ?? '';
+  /** Whose line it is, so that nothing of a confidential company is sent. */
+  const refOf = (at: Sel) => { const ref = doc.sections.find((s) => s.id === at.sec)?.items.find((i) => i.id === at.item)?.ref; return ref && { [ref.kind === 'company' ? 'companyId' : 'projectId']: ref.id }; };
   const canBetter = writing && !!sel?.line && enough(plain(wordsAt(sel)));
   // "Improve" stands at the top right of the line or summary under the pointer, else of the line being written
   const overOf = over && over.kind !== 'item' ? selOf(over) : null, onSummary = over?.kind === 'sec' && doc.sections.find((s) => s.id === over.id)?.kind === 'summary';
@@ -99,6 +103,7 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
   const name = over ? { sec: 'section', item: 'entry', line: 'line' }[over.kind] : '';
   const mine = sel?.line ? advice.get(sel.line) ?? [] : [], item = sel?.item ? doc.sections.find((s) => s.id === sel.sec)?.items.find((i) => i.id === sel.item) : undefined;
   const works = sel ? ['experience', 'projects', 'side', 'opensource', 'volunteering'].includes(doc.sections.find((s) => s.id === sel.sec)?.kind ?? '') : false, n = item ? logCount(item.id) : 0;
+  const results = !!sel && doc.sections.find((s) => s.id === sel.sec)?.kind === 'achievements';
   const pageW = paper.current?.offsetWidth ?? 0, close = here.item && here.line && Math.abs(here.line.top - here.item.top) < 78;
   return (
     <div className="ov">
@@ -116,6 +121,12 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
         <div className="ov-side ov-hold" style={{ top: here.item.top - 4, left: pageW + 10 }}>
           <button type="button" title="Add a line" aria-label="Add a line" onMouseDown={(e) => e.preventDefault()} onClick={newLine}><Icon name="plus" size={16} /></button>
           <button type="button" title={n ? `${n} more in your log for this one` : 'Lines from your log'} aria-label={`Lines from your log${n ? `, ${n} for this one` : ''}`} onClick={() => openLog(sel!.sec, sel!.item!)}><Icon name="book-open" size={15} />{n > 0 && <b>{n > 9 ? '9+' : n}</b>}</button>
+          {writing && linesToImprove(item).length > 0 && <button type="button" title="Improve these lines" aria-label="Improve these lines" onMouseDown={(e) => e.preventDefault()} onClick={() => { flushEdits(); setJob({ sec: sel!.sec, item: sel!.item }); }}><Icon name="feather" size={15} color="#ff5a1f" /></button>}
+        </div>
+      )}
+      {here.sec && results && (
+        <div className="ov-side ov-hold" style={{ top: here.sec.top, left: pageW + 10 }}>
+          <button type="button" title="Numbers you wrote" aria-label="Numbers you wrote" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { const at = rectOf(e.currentTarget); flushEdits(); setFigures({ at, sec: sel!.sec }); }}><Icon name="hash" size={15} /></button>
         </div>
       )}
       {feather && (
@@ -129,9 +140,11 @@ export function Overlay({ paper, canvas, doc, source, edit, advice, gone, openLo
         <div className="ov-tips">{mine.map((a) => <div key={a.id}><b>{a.say}</b><span>{a.how}</span>{a.fix && <button type="button" className="ed-btn is-small" onClick={() => { const s = sel!; change((d) => { const l = linesAt(d, s.sec, s.item)?.find((b) => b.id === s.line); if (l) l.text = a.fix!; }); setTips(null); }}>Take it out</button>}</div>)}</div>
       </Popover>
       <Popover at={adding?.at ?? null} onClose={() => { setAdding(null); setGap(null); }} width={270}><WidgetMenu pick={add} /></Popover>
-      <Popover at={menu?.at ?? null} onClose={() => setMenu(null)} width={250}>{menu && <ElMenu doc={doc} of={selOf(menu.of)} act={{ change, gone, improve: writing ? () => setBetter({ at: menu.at, of: selOf(menu.of) }) : undefined }} close={() => { setMenu(null); setOver(null); }} />}</Popover>
-      <Popover at={better?.at ?? null} onClose={() => setBetter(null)} width={400}>{better && <ImprovePanel key={better.of.line ?? 'summary'} task={better.of.line ? 'line' : 'summary'} text={better.of.line ? plain(wordsAt(better.of)) : wordsOfResume(doc)} body={better.of.line ? { id: lineAt(better.of)?.from?.id } : { role: doc.job?.title || plain(doc.header.title ?? '') }}
+      <Popover at={menu?.at ?? null} onClose={() => setMenu(null)} width={250}>{menu && <ElMenu doc={doc} of={selOf(menu.of)} act={{ change, gone, improve: writing ? () => { const of = selOf(menu.of); if (menu.of.kind === 'item') setJob(of); else setBetter({ at: menu.at, of }); } : undefined }} close={() => { setMenu(null); setOver(null); }} />}</Popover>
+      <Popover at={better?.at ?? null} onClose={() => setBetter(null)} width={400}>{better && <ImprovePanel key={better.of.line ?? 'summary'} task={better.of.line ? 'line' : 'summary'} text={better.of.line ? plain(wordsAt(better.of)) : wordsOfResume(doc, closedTo(source))} body={better.of.line ? { id: lineAt(better.of)?.from?.id, ...refOf(better.of) } : { role: doc.job?.title || plain(doc.header.title ?? '') }}
         onUse={(text) => change((d) => { if (better.of.line) setLine(d, better.of.line, text); else setSummary(d, text); })} close={() => setBetter(null)} />}</Popover>
+      <Popover at={figures?.at ?? null} onClose={() => setFigures(null)} width={360}>{figures && <FigurePicks doc={doc} source={source} sec={figures.sec} put={(add, place) => { setFigures(null); setTimeout(() => { wantFocus(place); change(add); }, 60); }} />}</Popover>
+      {job && <JobLines doc={doc} at={job} change={change} close={() => setJob(null)} />}
       <Format paper={paper} />
     </div>
   );

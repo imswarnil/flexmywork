@@ -7,14 +7,15 @@ import { IconButton, Sheet } from '@/components/popover';
 import { Select } from '@/components/picker';
 import { Button, Card, Done, Label, Notice, Outside, Row, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { canFill, filledRows, fillsAlone, missingFields, packetOf, suggested, useApplying, type Apply, type PacketFile } from '@/data/apply';
+import { canFill, filledRows, fillsAlone, missingFields, packetOf, suggested, useApplying, workNow, type Apply, type PacketFile } from '@/data/apply';
 import { useJobs } from '@/data/jobs';
 import type { Job } from '@/data/live';
 import { useStore } from '@/data/store';
 import { lineOf, useLoad } from '@/data/use-load';
+import { useWork } from '@/data/work';
 import { track } from '@/lib/analytics';
 import { config } from '@/lib/config';
-import { handOver, useExtension, useReport } from '@/lib/extension';
+import { handOver, takesWork, useExtension, useReport } from '@/lib/extension';
 import { useLive, useSession } from '@/lib/session';
 
 import { ApplyDetails } from './details';
@@ -43,7 +44,7 @@ function CopyRows({ rows }: { rows: { label: string; value: string }[] }) {
 
 /** `next` is the saved job after this one, for going through them one by one. */
 export function ApplySheet({ job, next, onChange, onNext, onClose }: { job: Job; next?: Job; onChange: (job: Job) => void; onNext: (job: Job) => void; onClose: () => void }) {
-  const api = useApplying(), jobs = useJobs(), live = useLive(), { profile } = useStore(), email = useSession().user?.email ?? '', ext = useExtension(), installed = ext === 'yes', report = useReport();
+  const api = useApplying(), jobs = useJobs(), live = useLive(), { profile } = useStore(), { companies } = useWork(), email = useSession().user?.email ?? '', ext = useExtension(), installed = ext === 'yes', report = useReport();
   const { data, setData, error, reload } = useLoad(async () => { const [apply, resumes, pdfs] = await Promise.all([api.read(), api.resumes(), api.pdfs().catch(() => [])]); return { apply, resumes, pdfs }; });
   const [step, setStep] = useState<'ready' | 'edit' | 'away' | 'sent'>('ready');
   const [picked, setPicked] = useState<string | null>(null);   // a resume's id, or "pdf:" and a file's
@@ -65,7 +66,7 @@ export function ApplySheet({ job, next, onChange, onNext, onClose }: { job: Job;
     if (!fills && job.url) { if (web) window.open(job.url, '_blank', 'noopener,noreferrer'); else Linking.openURL(job.url).catch(() => {}); }
     return guard(async () => {
       if (using && !pdf && using !== job.resumeId) onChange(await jobs.save({ id: job.id, resumeId: using }));
-      const took = fills && (await handOver(packetOf(job, details, await fileNow())));
+      const took = fills && (await handOver(packetOf(job, details, await fileNow(), takesWork() ? workNow(companies) : {})));
       setFilled(took);
       if (fills && !took) setProblem('The extension did not take it. Open the posting and copy your details from here.');
       track('apply_started', { with: took ? 'extension' : 'copy', file: pdf ? 'pdf' : using ? 'word' : 'none' });

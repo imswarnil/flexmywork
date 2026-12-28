@@ -148,8 +148,13 @@ export type Events = {
   profile_saved: { fields: number };
   avatar_changed: { on: boolean };
   welcome_shown: undefined;
-  welcome_step_done: { step: 'name' | 'entry' | 'resume' };
-  welcome_skipped: { at: 'name' | 'entry' | 'resume' };
+  welcome_step_done: { step: 'name' | 'entry' | 'habit' | 'resume' };
+  // Keeping it going: that it was used, never what was written or when the reminder rings.
+  caught_up: { entries: number };
+  reminder_made: { calendar: 'google' | 'file' };
+  week_copied: undefined;
+  first_steps: { action: 'opened' | 'away' };
+  welcome_skipped: { at: 'name' | 'entry' | 'habit' | 'resume' };
   welcome_finished: undefined;
 };
 export type EventName = keyof Events;

@@ -75,6 +75,9 @@ ${await postLinks()}
 
 ## More pages
 - Pricing: ${SITE}/pricing
+- Guides: ${SITE}/guides
+- Claude and Flexmywork: ${SITE}/connect
+- Browser extension: ${SITE}/extension
 - Roadmap: ${SITE}/roadmap
 - Changelog: ${SITE}/changelog
 - Leaderboard: ${SITE}/leaderboard

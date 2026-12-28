@@ -7,6 +7,8 @@ type Said = { from?: string; kind?: string; ok?: boolean; version?: string; stat
 /** How it went on the company's page, in numbers: `press` means that the person has to press the extension's button there. */
 export type Report = { state: 'press' | 'filled'; filled: number; left: number };
 const OLDEST = [1, 1];   // before this one it opened many forms and filled in nothing
+let minor = 0;           // of the one that answered: 1.3 also takes where the person works now
+export const takesWork = () => minor >= 1003;
 const browser = Platform.OS === 'web' && typeof window !== 'undefined';
 const tell = (data: object) => window.postMessage({ to: 'fmw-extension', ...data }, window.location.origin);
 function hear(fn: (m: Said) => void) {
@@ -20,7 +22,7 @@ export function useExtension(): 'no' | 'old' | 'yes' {
   const [here, setHere] = useState<'no' | 'old' | 'yes'>('no');
   useEffect(() => {
     if (!browser) return;
-    const stop = hear((m) => { if (m.kind !== 'here') return; const [a = 0, b = 0] = String(m.version).split('.').map(Number); setHere(a > OLDEST[0] || (a === OLDEST[0] && b >= OLDEST[1]) ? 'yes' : 'old'); });
+    const stop = hear((m) => { if (m.kind !== 'here') return; const [a = 0, b = 0] = String(m.version).split('.').map(Number); minor = a * 1000 + b; setHere(a > OLDEST[0] || (a === OLDEST[0] && b >= OLDEST[1]) ? 'yes' : 'old'); });
     const ask = () => tell({ kind: 'hello' });
     ask(); window.addEventListener('focus', ask);
     return () => { stop(); window.removeEventListener('focus', ask); };

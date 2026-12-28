@@ -20,7 +20,7 @@ mock.method(CloudWatchClient.prototype, "send", async (cmd) => {
     if (state === "empty") return { MetricDataResults: i.MetricDataQueries.map((q) => ({ Id: q.Id, Timestamps: [], Values: [] })) };
     return { MetricDataResults: i.MetricDataQueries.map((q) => {
       const m = q.MetricStat.Metric, route = m.Dimensions.find((d) => d.Name === "Route")?.Value;
-      const v = m.MetricName === "SignInSuccesses" ? [4, 6] : m.MetricName === "ActivePeople" ? [2, 3] : route === "entries" ? [30, 12] : route === "search" ? [5, 0] : [1, 1];
+      const v = m.MetricName === "SignInSuccesses" ? [4, 6] : m.MetricName === "ActivePeople" ? [2, 3] : m.MetricName === "FirstStep" ? [m.Dimensions[0].Value === "entry" ? 3 : 0, 1] : route === "entries" ? [30, 12] : route === "search" ? [5, 0] : [1, 1];
       return { Id: q.Id, Timestamps: [ago(2), ago(0)], Values: v };
     }) };
   }
@@ -36,6 +36,7 @@ test("sign-ins, people active and calls per feature, a number for each of thirty
   assert.deepEqual([sum(d.signins), sum(d.active)], [10, 5]);
   assert.deepEqual([d.signins.at(-1), d.signins.at(-3), d.signins.at(-2)], [{ day: iso(ago(0)), n: 6 }, { day: iso(ago(2)), n: 4 }, { day: iso(ago(1)), n: 0 }]);
   assert.deepEqual(d.features.map((f) => [f.route, sum(f.perDay)]), [["entries", 42], ["mcp", 2], ["search", 5]]);
+  assert.deepEqual(d.steps.map((s) => [s.step, s.n]), [["entry", 4], ["again", 1], ["resume-in", 1], ["resume", 1], ["job", 1], ["website", 1]]);
   assert.ok(!d.text.includes("someone") && !d.text.includes("script"), "a series about a person, or with a strange name, is left out");
 });
 
@@ -44,7 +45,7 @@ test("it asks for the app's own sign-ins and for sums per day, nothing wider", a
   const signin = queries.find((q) => q.MetricStat.Metric.MetricName === "SignInSuccesses").MetricStat;
   assert.deepEqual([signin.Metric.Namespace, signin.Stat, signin.Period], ["AWS/Cognito", "Sum", 86400]);
   assert.deepEqual(signin.Metric.Dimensions, [{ Name: "UserPool", Value: "ap-south-1_UdlcFcDxy" }, { Name: "UserPoolClient", Value: "7anptoo7senphlgv70ihs3a2a8" }]);
-  assert.ok(queries.filter((q) => q.MetricStat.Metric.Namespace === "Flexmywork/App").every((q) => ["Calls", "ActivePeople"].includes(q.MetricStat.Metric.MetricName) && q.MetricStat.Metric.Dimensions.every((x) => x.Name === "Route")));
+  assert.ok(queries.filter((q) => q.MetricStat.Metric.Namespace === "Flexmywork/App").every((q) => ["Calls", "ActivePeople", "FirstStep"].includes(q.MetricStat.Metric.MetricName) && q.MetricStat.Metric.Dimensions.every((x) => ["Route", "Step"].includes(x.Name))));
   assert.ok(asked.filter((a) => a.name === "ListMetricsCommand").every((a) => a.Namespace === "Flexmywork/App" && a.MetricName === "Calls"));
 });
 

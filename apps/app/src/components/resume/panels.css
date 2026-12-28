@@ -33,3 +33,18 @@
 .ed-fit small { color: var(--ed-ok); font-size: 13px; }
 .ed-fit.is-done { background: var(--ed-sel); }
 .ed-fit-head { font-size: 13px; margin-top: 4px; }
+/* An entry of the log that can be dragged to its place on the page. A finger drags it sideways, up and down still scrolls. */
+.ed-entry.is-drag { margin: 0 -8px; padding: 9px 8px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-touch-callout: none; } .ed-entry.is-drag:hover { background: var(--ed-sel); }
+/* What could go, and where a word of the job stands */
+.ed-spare { display: flex; flex-direction: column; gap: 4px; } .ed-spare > b { font-size: 14.5px; font-weight: 600; }
+.ed-spare > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--ed-line); font-size: 14.5px; line-height: 1.4; } .ed-spare > div > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; } .ed-spare .ed-btn { flex: none; }
+.ed-spare small, .ed-where small { color: var(--ed-soft); font-size: 13px; line-height: 1.4; }
+.ed-where { display: flex; align-items: flex-start; gap: 9px; width: 100%; margin: 0; border: 0; border-radius: 8px; padding: 7px 8px; background: none; text-align: left; font-size: 14.5px; line-height: 1.4; } .ed-where:hover { background: var(--ed-sel); } .ed-where > :first-child { flex: none; margin-top: 3px; } .ed-where > span { display: flex; flex-direction: column; min-width: 0; } .ed-where b { font-weight: 600; } .ed .ed-where:disabled { opacity: 1; }
+/* Numbers the person wrote */
+.fp { display: flex; flex-direction: column; gap: 2px; padding: 10px; color: var(--ed-text); font: 400 14.5px/1.4 var(--font-text, sans-serif); } .ed-body .fp, .ed-phone .fp { padding: 10px 0 0; } .fp > b { font-weight: 600; } .fp > p { margin: 0 0 6px; color: var(--ed-soft); font-size: 13px; }
+.fp button { display: grid; grid-template-columns: minmax(4.6em, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; margin: 0; border: 0; border-top: 1px solid var(--ed-line); padding: 9px 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .fp button:hover { background: var(--ed-sel); } .fp button:focus-visible { outline: 2px solid var(--ed-orange, #ff5a1f); outline-offset: -2px; }
+.fp strong { max-width: 8.5em; font-weight: 600; font-variant-numeric: tabular-nums; } .fp button > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 13px; } .fp small { display: block; color: var(--ed-soft); font-size: 13px; }
+/* What a program reads */
+.ed-window.rd { width: min(680px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 40px); overflow-y: auto; } .rd > .ed-window-in { display: flex; flex-direction: column; gap: 14px; height: auto; padding: 20px 24px 24px; }
+.rd :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .rd footer { justify-content: flex-end; } .rd ul { display: flex; flex-direction: column; gap: 6px; } .rd li { display: grid; grid-template-columns: 16px 5.5em minmax(0, 1fr); align-items: baseline; gap: 8px; color: var(--ed-ok); overflow-wrap: anywhere; } .rd li.is-low { color: var(--ed-warn); } .rd li > :is(b, span) { color: var(--ed-text); } .rd li b { font-weight: 600; } .rd li > :first-child { align-self: center; }
+.rd pre { max-height: 44vh; margin: 0; overflow: auto; border: 1px solid var(--ed-line); border-radius: var(--ed-control); padding: 14px 16px; background: var(--ed-sel); font: 400 13px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

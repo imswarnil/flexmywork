@@ -1,0 +1,23 @@
+---
+import Page from '../../layouts/Page.astro';
+import { guides, type Guide } from '../../data/guides';
+import '../../styles/guides.css';
+export const getStaticPaths = () => guides.map((g) => ({ params: { slug: g.slug }, props: { g } }));
+const { g } = Astro.props as { g: Guide };
+const path = `/guides/${g.slug}`;
+const ld = [{ '@type': 'Article', '@id': `https://flexmywork.com${path}#article`, headline: g.title, description: g.description, dateModified: g.updated, datePublished: g.updated, inLanguage: 'en', mainEntityOfPage: { '@id': `https://flexmywork.com${path}#webpage` }, author: { '@id': 'https://flexmywork.com/#organization' }, publisher: { '@id': 'https://flexmywork.com/#organization' } }];
+---
+<Page icon={g.icon} title={g.title} description={g.description} path={path} heading={g.heading} lede={g.lede} toc crumbs={[['Home', '/'], ['Guides', '/guides'], [g.heading.replace(/\.$/, ''), path]]} ogType="article" published={g.updated} modified={g.updated} ld={ld}>
+  {g.parts.map((s) => (
+    <>
+      <h2>{s.h}</h2>
+      {s.p?.map((t) => <p>{t}</p>)}
+      {s.list && <ul>{s.list.map((t) => <li>{t}</li>)}</ul>}
+      {s.copy && <div class="copy"><pre>{s.copy}</pre><button type="button" data-copy>Copy</button></div>}
+    </>
+  ))}
+  <h2>Or let the log do it</h2>
+  <p>Flexmywork is a place to write that one line a day. It remembers, and builds resumes, review notes and answers from your own entries. It never invents. It opens on 1 January 2027. <a href="/">Join the list</a>.</p>
+  <p>More: {guides.filter((x) => x.slug !== g.slug).map((x, i) => <>{i > 0 && ', '}<a href={`/guides/${x.slug}`}>{x.heading.replace(/\.$/, '')}</a></>)}.</p>
+</Page>
+<script src="../../scripts/copy.ts"></script>

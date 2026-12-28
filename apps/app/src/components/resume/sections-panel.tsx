@@ -8,10 +8,11 @@ import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/icon';
 import { Popover } from '@/components/popover';
 import { detailInfo } from '@/data/resume-details';
-import { KINDS, bullet, detailShown, hasBullets, isBlock, item as newItem, linesAt, moveBullet, moveItem, moveSection, plain, removeEl, shapeOf, type Bullet, type Column, type Doc, type Item, type Sec, type Sel, type Source } from '@/data/resume-doc';
+import { KINDS, bullet, detailShown, hasBullets, isBlock, isProject, item as newItem, linesAt, moveBullet, moveItem, moveSection, plain, removeEl, shapeOf, type Bullet, type Column, type Doc, type Item, type Sec, type Sel, type Source } from '@/data/resume-doc';
 import { layoutOf, logosFit } from '@/data/resume-layout';
 
 import { ElMenu } from './el-menu';
+import { FigurePicks } from './figure-picks';
 import { LogoPicker } from './logo-picker';
 import { showMarks } from './marks';
 import { Btn, IconBtn, Switch, rectOf, type Spot } from './parts';
@@ -122,6 +123,8 @@ function Inside({ s, doc, source, act }: { s: Sec; doc: Doc; source: Source; act
     <div className="ol-in">
       {info.variants && <label className="ed-pick"><span>Show as</span><select value={s.variant ?? info.variants[0].id} onChange={(e) => change((d) => { const x = mine(d); if (x) x.variant = e.target.value; })}>{info.variants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>}
       {info.items && <Switch on={s.style?.dates !== false} onChange={(dates) => change((d) => { const x = mine(d); if (x) x.style = { ...x.style, dates }; })}>Dates</Switch>}
+      {(isProject(s.kind) || !!s.style?.grid) && <Switch on={!!s.style?.grid} onChange={(grid) => change((d) => { const x = mine(d); if (x) x.style = { ...x.style, grid }; })}>Two beside each other</Switch>}
+      {s.kind === 'achievements' && <FigurePicks doc={doc} source={source} sec={s.id} put={(add) => change(add)} />}
       {(skills || has) && <Switch on={logos} onChange={(v) => void showMarks(doc, s.id, v, source, change)}>{skills ? 'Logos beside the skills' : s.kind === 'experience' ? 'Company icons' : 'Small icons'}</Switch>}
       {logos && !fits && <PlainNote doc={doc} change={change} what={skills ? 'logos' : 'icons'} />}
       {info.items && <ul className="ol-items" {...sortList('o-items', s.id, { lane: true })}>{s.items.map((i) => <ItemRow key={i.id} i={i} s={s} move={items} act={act} />)}</ul>}

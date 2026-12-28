@@ -15,12 +15,14 @@
   const words = (v) => String(v || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_[\]./:*()?!,"-]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
   const AUTO = { 'given-name': 'firstName', 'family-name': 'lastName', name: 'fullName', email: 'email', tel: 'phone', 'tel-national': 'phone', 'address-level2': 'city', 'country-name': 'country', country: 'country' };
   const RULES = [
+    ['nowCompany', /^(who is |what is |what s )?(your )?(the )?(name of )?(your )?(current|present|most recent|latest)( or (previous|most recent|last))? (company|employer|organi[sz]ation)( name)?$/],
+    ['nowTitle', /^(what is |what s )?(your )?(current|present|most recent|latest)( or (previous|most recent|last))? (job title|title|role|position|designation)$/],
     ['linkedin', /\blinked ?in\b/], ['github', /\bgit ?hub\b/],
     ['payNow', /\b(current|present|existing|last)\b.*\b(ctc|salary|compensation|pay|package)\b/],
     ['payWanted', /\b(ctc|salary|compensation|pay|remuneration|package)\b.*\b(expect\w*|desired|requirements?|wanted|target)\b|\b(expect\w*|desired|target)\b.*\b(ctc|salary|compensation|pay|remuneration|package)\b/],
     ['notice', /\bnotice period\b|\b(how soon|when)\b.*\b(start|join)\b|\bearliest (start|joining)\b|\bavailability to (start|join)\b/],
     ['relocate', /\b(willing|open|able|happy|ready)\b.*\brelocat\w*\b(?!.*\b(help|assist\w*|support|package)\b)/],
-    ['permission', /\b(work (permit|authori[sz]ation|visa)|right to work|visa status|authori[sz]ed to work)\b/],
+    ['permission', /^(?!.*\bsponsor)(?=.*\S).*\b(work (permit|authori[sz]ation|visa)|right to work|visa status|authori[sz]ed to work)\b/],
     ['email', /\be ?mail\b/], ['phone', /\b(phone|mobile|telephone|cell|whatsapp)\b/],
     ['firstName', /\b(first|given|fore) ?names?\b/], ['lastName', /\b(last|family|sur) ?names?\b/],
     ['fullName', /^(your |candidate |applicant |legal )?(full |legal |complete )?name( required)?$|\bfull (legal )?name\b|^first (and|&) last name\b/],
@@ -58,6 +60,7 @@
       if (!said) continue;
       for (const [key, re] of RULES) if (re.test(said)) {
         if (PLAIN.includes(key) && (said.length > SHORT || /^if\b/.test(said) || (OTHERS.test(said) && key !== 'website'))) return { why: 'unknown' };
+        if (['linkedin', 'github'].includes(key) && said.length > 60) return { why: 'unknown' };   // a question about their work there, not the address
         // yes or no to one country says nothing about another: only a saved answer to that question picks from a list
         if (key === 'permission' && type === 'select') return { why: 'unknown' };
         return { key };

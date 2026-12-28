@@ -1,9 +1,11 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { IconName } from '@/components/icon';
 import { OneEntry } from '@/components/ask/one-entry';
 import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
+import { LogHelpers } from '@/components/log/helpers';
 import { FromResume } from '@/components/log-resume';
 import { Calendar, Timeline } from '@/components/log-views';
 import { Button, Card, Label, Notice, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
@@ -28,6 +30,7 @@ export default function Log() {
   const VIEWS: readonly (typeof ALL_VIEWS)[number][] = live ? LIVE_VIEWS : ALL_VIEWS;
   const { entries, compose, loading, more, loadMore, failed, error, reload } = useStore();
   const narrow = useWindowDimensions().width < 720;
+  const write = useLocalSearchParams<{ write?: string }>().write ? 1 : 0;   // "Write an entry" from the home screen of a phone
   const [view, setShown] = useState<ViewName>('List');
   // The view last used is remembered on this device. Read after the first paint.
   useEffect(() => {
@@ -65,7 +68,7 @@ export default function Log() {
           </Card>
         </>}>
         <OneEntry />
-        {view !== 'Calendar' && <Composer focusOn={compose} />}
+        {view !== 'Calendar' && <><Composer focusOn={compose + write} /><LogHelpers /></>}
         <Row>
           <Pill selected={!kind} onPress={() => setKind(null)}>Everything</Pill>
           {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(kind === k ? null : k)}>{KIND[k].label}</Pill>)}

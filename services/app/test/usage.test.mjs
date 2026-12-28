@@ -12,8 +12,9 @@ test("a successful call writes one line CloudWatch can read, with the route and 
     assert.equal((await call("POST", "/api/entry", { text: "Private words about Acme", tags: ["secret-tag"] })).status, 200);
     assert.equal((await call("GET", "/api/me")).status, 200);
   });
-  assert.equal(lines.length, 3);
-  const [activeLine, entry, me] = lines;
+  assert.equal(lines.length, 4);
+  const [activeLine, first, entry, me] = lines;
+  assert.deepEqual([first.Step, first.FirstStep, Object.keys(first).sort()], ["entry", 1, ["FirstStep", "Step", "_aws"]]);
   assert.deepEqual(activeLine._aws.CloudWatchMetrics, [{ Namespace: "Flexmywork/App", Dimensions: [[]], Metrics: [{ Name: "ActivePeople", Unit: "Count" }] }]);
   assert.deepEqual(Object.keys(activeLine).sort(), ["ActivePeople", "_aws"]);
   assert.deepEqual(entry._aws.CloudWatchMetrics, [{ Namespace: "Flexmywork/App", Dimensions: [["Route"]], Metrics: [{ Name: "Calls", Unit: "Count" }] }]);
@@ -21,6 +22,17 @@ test("a successful call writes one line CloudWatch can read, with the route and 
   assert.ok(Math.abs(entry._aws.Timestamp - Date.now()) < 5000);
   const all = JSON.stringify(lines);
   for (const leak of [ADA, "Private", "Acme", "secret-tag", "USER#"]) assert.ok(!all.includes(leak), leak);
+});
+
+test("a first step is counted once in a person's life, and coming back on another day is the next one", async () => {
+  const steps = async (run) => (await measured(run)).filter((l) => l.Step).map((l) => l.Step), write = () => call("POST", "/api/entry", { text: "One more line" });
+  assert.deepEqual(await steps(write), [], "the first was counted above");
+  const { firstStep } = await import(`../src/usage.mjs?again=${Date.now()}`);   // its memory is empty, the rows are not
+  assert.deepEqual(await steps(() => firstStep(fakeTable(ADA), ADA, "entry")), [], "the same day");
+  rows.get(`USER#${ADA}|FIRST#entry`).day = "2026-01-01";
+  const later = await import(`../src/usage.mjs?later=${Date.now()}`);
+  assert.deepEqual(await steps(async () => { for (let i = 0; i < 3; i++) await later.firstStep(fakeTable(ADA), ADA, "entry"); }), ["again"]);
+  assert.deepEqual(await steps(async () => { for (const r of ["job", "job", "profile", "constructor"]) await later.firstStep(fakeTable(ADA), ADA, r); }), ["job"]);
 });
 
 test("a person is counted once a day, and a call that fails is not counted at all", async () => {

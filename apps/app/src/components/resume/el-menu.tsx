@@ -3,6 +3,7 @@
 import { MenuItem, MenuLabel } from '@/components/popover';
 import { enough } from '@/components/writer/improve';
 import { KINDS, canStep, duplicateEl, hideEl, linesAt, moveSection, plain, removeEl, stepEl, type Doc, type Sec, type Sel } from '@/data/resume-doc';
+import { linesToImprove } from '@/data/resume-fit';
 import { layoutOf } from '@/data/resume-layout';
 
 import { flushEdits } from './sheet';
@@ -16,7 +17,7 @@ export type MenuDo = {
   gone?: (what: string) => void;
   /** Only where a name can be typed in place. */
   rename?: () => void;
-  /** Better words for this line, or a summary from the resume. Only where a suggestion can be shown. */
+  /** Better words for this line or for all of a job, or a summary from the resume. Only where a suggestion can be shown. */
   improve?: () => void;
 };
 export function ElMenu({ doc, of, act, close }: { doc: Doc; of: Sel; act: MenuDo; close: () => void }) {
@@ -27,9 +28,10 @@ export function ElMenu({ doc, of, act, close }: { doc: Doc; of: Sel; act: MenuDo
   const show = run((d) => { const x = of.line ? linesAt(d, of.sec, of.item)?.find((b) => b.id === of.line) : of.item ? inDoc(d, of.sec)?.items.find((i) => i.id === of.item) : inDoc(d, of.sec); if (x) x.hidden = false; });
   const kind = whole && s ? KINDS[s.kind] : undefined, other = s?.column === 'side' ? 'main' : 'side';
   const line = of.line ? linesAt(doc, of.sec, of.item)?.find((b) => b.id === of.line) : undefined, summary = whole && s?.kind === 'summary';
+  const lines = !!of.item && !of.line && linesToImprove(s?.items.find((i) => i.id === of.item)).length > 0;
   return (
     <>
-      {act.improve && (summary || (line && enough(plain(line.text)))) && <MenuItem icon="feather" onPress={() => { flushEdits(); close(); act.improve!(); }}>{summary ? 'Write it from my resume' : 'Improve this line'}</MenuItem>}
+      {act.improve && (summary || (line && enough(plain(line.text))) || lines) && <MenuItem icon="feather" onPress={() => { flushEdits(); close(); act.improve!(); }}>{summary ? 'Write it from my resume' : lines ? 'Improve these lines' : 'Improve this line'}</MenuItem>}
       {whole && act.rename && <MenuItem icon="edit-2" onPress={() => { close(); act.rename!(); }}>Rename</MenuItem>}
       {canStep(doc, of, -1, two) && <MenuItem icon="arrow-up" onPress={run((d) => stepEl(d, of, -1, two))}>Move up</MenuItem>}
       {canStep(doc, of, 1, two) && <MenuItem icon="arrow-down" onPress={run((d) => stepEl(d, of, 1, two))}>Move down</MenuItem>}

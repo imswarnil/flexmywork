@@ -1,0 +1,14 @@
+/* The guides, and the two pages that say how to add something (/extension, /connect). */
+.guides { display: grid; gap: 1rem; list-style: none; padding: 0; }
+@media (min-width: 760px) { .guides { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.guides a { display: grid; align-content: start; gap: 1rem; height: 100%; padding: 1.4rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); transition: border-color 0.2s, translate 0.2s; }
+.guides a:hover { border-color: var(--accent); translate: 0 -2px; }
+.guides .ic { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.8rem; background: var(--ink); color: var(--accent); }
+.guides strong { display: block; font-size: 1.15rem; line-height: 1.3; }
+.guides small { display: block; margin-top: 0.4rem; font-size: 0.98rem; color: var(--soft); }
+.copy { position: relative; }
+.copy pre { overflow-x: auto; padding: 1.1rem 5.5rem 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); color: var(--ink); font-family: var(--font-mono); font-size: 0.88rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.copy button { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.35rem 0.8rem; border-radius: 99rem; background: var(--ink); color: #fff; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.copy button:hover { background: var(--accent); }
+.prose .get { display: inline-block; padding: 0.75rem 1.4rem; border-radius: 99rem; background: var(--ink); color: #fff; font-weight: 600; text-decoration: none; }
+.prose .get:hover { background: var(--accent); }

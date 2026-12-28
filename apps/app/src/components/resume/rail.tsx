@@ -4,6 +4,7 @@ import { Icon, type IconName } from '@/components/icon';
 
 export const PANELS = [
   { id: 'sections', label: 'Sections', icon: 'list' },
+  { id: 'log', label: 'Your log', icon: 'book-open' },
   { id: 'layout', label: 'Layout', icon: 'layout' },
   { id: 'design', label: 'Design', icon: 'droplet' },
   { id: 'details', label: 'Details', icon: 'user' },

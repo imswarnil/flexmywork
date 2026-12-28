@@ -3,9 +3,11 @@
 // words, or in the ones we suggest when they ask for that (suggest.tsx); a skill is added only when they say they have it. The version is kept under the job's name.
 import { useEffect, useMemo, useState } from 'react';
 
+import { Icon } from '@/components/icon';
 import { live, type Job } from '@/data/live';
-import { matchJob, type Term } from '@/data/resume-advice';
-import { bullet, fromEntry, section, versionFor, type Doc, type ForJob, type Source } from '@/data/resume-doc';
+import { matchJob, placesOf, type Term } from '@/data/resume-advice';
+import { bullet, fromEntry, section, versionFor, type Doc, type ForJob, type Sel, type Source } from '@/data/resume-doc';
+import { closedTo } from '@/data/resume-fit';
 import { OPENINGS } from '@/data/sample';
 import { messageOf } from '@/lib/api';
 
@@ -16,10 +18,10 @@ import { homeFor } from './related';
 
 type Change = (fn: (doc: Doc) => void, key?: string) => void;
 
-export function TailorPanel({ doc, source, isLive, change, add }: { doc: Doc; source: Source; isLive: boolean; change: Change; add: (doc: Doc) => void }) {
+export function TailorPanel({ doc, source, isLive, change, add, goTo, drag }: { doc: Doc; source: Source; isLive: boolean; change: Change; add: (doc: Doc) => void; goTo: (sel: Sel) => void; /** The page is beside it, so an entry can be dragged there. */ drag?: boolean }) {
   const [job, setJob] = useState<ForJob | null>(doc.job ?? null);
   if (!job) return <PickJob isLive={isLive} pick={setJob} />;
-  return <Against doc={doc} source={source} job={job} change={change} other={() => setJob(null)} own={doc.job?.title === job.title && doc.job?.company === job.company} make={() => add(versionFor(doc, job))} />;
+  return <Against doc={doc} source={source} job={job} change={change} goTo={goTo} drag={drag} other={() => setJob(null)} own={doc.job?.title === job.title && doc.job?.company === job.company} make={() => add(versionFor(doc, job))} />;
 }
 
 function PickJob({ isLive, pick }: { isLive: boolean; pick: (j: ForJob) => void }) {
@@ -56,7 +58,7 @@ function PickJob({ isLive, pick }: { isLive: boolean; pick: (j: ForJob) => void 
   );
 }
 
-function Against({ doc, source, job, change, other, own, make }: { doc: Doc; source: Source; job: ForJob; change: Change; other: () => void; own: boolean; make: () => void }) {
+function Against({ doc, source, job, change, goTo, drag, other, own, make }: { goTo: (sel: Sel) => void; drag?: boolean; doc: Doc; source: Source; job: ForJob; change: Change; other: () => void; own: boolean; make: () => void }) {
   const m = useMemo(() => matchJob(job, doc, source.entries, source.skills), [job, doc, source]);
   const where = (id: string) => { const at = homeFor(doc, id, source), it = at && doc.sections.find((s) => s.id === at.sec)?.items.find((i) => i.id === at.item); return { at, name: it ? it.org || it.title : '' }; };
   const support = [...new Map(m.support.flatMap((t) => t.entries).map((e) => [e.id, e])).values()];
@@ -69,13 +71,13 @@ function Against({ doc, source, job, change, other, own, make }: { doc: Doc; sou
         <p className="ed-note">{m.covered.length} of {m.covered.length + m.support.length + m.missing.length} things it asks for are on your resume.</p>
         {own ? <p className="ed-note">This version is kept for this job.</p> : <Btn small main icon="copy" onPress={make}>Make a version for this job</Btn>}
       </Part>
-      <FitToJob key={job.title + job.company} doc={doc} job={job} entries={support} where={(id) => where(id).at ?? null} change={change} />
+      <FitToJob key={job.title + job.company} doc={doc} closed={closedTo(source)} job={job} entries={support} where={(id) => where(id).at ?? null} change={change} />
       {m.support.length > 0 && (
         <Part title="You could add" note="Your log or your skills speak of these.">
           {said(m.support).map((t) => { const s = t as (typeof m.support)[number]; return (
             <div className="ed-term" key={s.term}>
               <header><b>{s.term}</b>{(s.known || s.entries.length > 0) && <button type="button" className="ed-link" onClick={() => skill(s)}>Add to skills</button>}</header>
-              {s.entries.map((e) => { const w = where(e.id); return <EntryLine key={e.id} e={e} on={false} under={w.name && `goes to ${w.name}`} add={() => w.at && change((d) => { d.sections.find((x) => x.id === w.at!.sec)?.items.find((i) => i.id === w.at!.item)?.bullets.push(fromEntry(e)); })} />; })}
+              {s.entries.map((e) => { const w = where(e.id); return <EntryLine key={e.id} e={e} on={false} drop={drag ? change : undefined} under={w.name && `goes to ${w.name}`} add={() => w.at && change((d) => { d.sections.find((x) => x.id === w.at!.sec)?.items.find((i) => i.id === w.at!.item)?.bullets.push(fromEntry(e)); })} />; })}
             </div>
           ); })}
         </Part>
@@ -85,7 +87,18 @@ function Against({ doc, source, job, change, other, own, make }: { doc: Doc; sou
           <div className="ed-chips">{said(m.missing).map((t) => <Btn small key={t.term} icon="plus" label={`I have ${t.term}, add it to my skills`} onPress={() => skill(t)}>{t.term}</Btn>)}</div>
         </Part>
       )}
-      {m.covered.length > 0 && <Part title="Covered"><div className="ed-chips">{said(m.covered).map((t) => <span className="ed-ok" key={t.term}>{t.term}</span>)}</div></Part>}
+      {m.covered.length > 0 && <Part title="On your resume" note="Press one to go to where it stands.">{said(m.covered).map((t) => <Stands key={t.term} term={t.term} doc={doc} goTo={goTo} />)}</Part>}
     </>
+  );
+}
+
+/** Where a word of the job stands. One that is only named in a list is said so: a line that shows it is what gets believed. */
+function Stands({ term, doc, goTo }: { term: string; doc: Doc; goTo: (sel: Sel) => void }) {
+  const [n, setN] = useState(0), all = placesOf(doc, term), names = [...new Set(all.map((p) => p.name))], shown = all.some((p) => p.shown);
+  return (
+    <button type="button" className="ed-where" disabled={!all.length} onClick={() => { goTo(all[n % all.length].at); setN(n + 1); }}>
+      <Icon name={shown ? 'check' : 'minus'} size={14} color={shown ? 'var(--ed-ok)' : 'var(--ed-soft)'} />
+      <span><b>{term}</b><small>{!names.length ? 'In your words' : shown ? names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '') : `Only named under ${names[0]}. A line that shows it says more.`}</small></span>
+    </button>
   );
 }

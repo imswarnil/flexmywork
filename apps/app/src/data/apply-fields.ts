@@ -25,9 +25,14 @@ export const filledRows = (a: Apply) => [...TEXTS.filter((k) => a[k]).map((k) =>
 export const missingFields = (a: Apply) => TEXTS.filter((k) => !a[k]).map((k) => FIELD[k].label);
 
 export type PacketFile = { name: string; type: string; data: string };
+/** Where the person works now, from their companies: one without an end, and never one that is confidential. */
+export function workNow(companies: { name: string; role: string; start: string; end: string; confidential: boolean }[]) {
+  const c = companies.filter((x) => x.role && x.start && !x.end && !x.confidential).sort((a, b) => (a.start < b.start ? 1 : -1))[0];
+  return c && !companies.some((x) => x.confidential && x.start && !x.end) ? { nowCompany: c.name.slice(0, 120), nowTitle: c.role.slice(0, 120) } : {};
+}
 /** For one job, once. The extension checks every part of it again (apps/extension/packet.js). */
-export function packetOf(job: { title: string; company: string; url: string }, a: Apply, file: PacketFile | null) {
-  return { v: 1, url: job.url, title: job.title.slice(0, 200), company: job.company.slice(0, 200), fields: Object.fromEntries(TEXTS.filter((k) => a[k]).map((k) => [k, a[k]])), answers: a.answers.map(({ q, a: said }) => ({ q, a: said })), file };
+export function packetOf(job: { title: string; company: string; url: string }, a: Apply, file: PacketFile | null, now: { nowCompany?: string; nowTitle?: string } = {}) {
+  return { v: 1, url: job.url, title: job.title.slice(0, 200), company: job.company.slice(0, 200), fields: { ...Object.fromEntries(TEXTS.filter((k) => a[k]).map((k) => [k, a[k]])), ...now }, answers: a.answers.map(({ q, a: said }) => ({ q, a: said })), file };
 }
 export const canFill = (url: string) => /^https:\/\/[^/]+/i.test(url);
 /** The hiring systems whose forms fill in by themselves. On any other page the person presses the extension's button. The same list as

@@ -59,7 +59,7 @@ import { makeFetchPage, makeFetchDocument, makeFetchBoard, makeFetchHead, makeFe
 import * as log from "./log.mjs";
 import * as people from "./people.mjs";
 import * as work from "./work.mjs";
-import { active, called } from "./usage.mjs";
+import { active, called, firstStep } from "./usage.mjs";
 import { mcp } from "./mcp.mjs";
 import { oauthApi, resourceDoc, serverDoc } from "./oauth-api.mjs";
 import { rest } from "./rest.mjs";
@@ -260,6 +260,7 @@ export const makeHandler = ({ jwks, tableFor = scope.tableFor, publicTable = sco
     if (method === "GET" && route === "me") await person.opened(ctx, out);
     if (method === "POST") await site.refresh(ctx, route, input);   // a published page follows what it was made from
     if (method === "POST") await listings.follow(ctx, route);          // and so does the project board
+    if (method === "POST") await firstStep(db, sub, route);
     called(`${method} ${route}`);
     return json(200, { ok: true, ...out });
   } catch (err) {

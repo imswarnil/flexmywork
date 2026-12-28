@@ -1,0 +1,39 @@
+---
+// How to get the browser extension while it is not in the Chrome Web Store: a zip made from apps/extension by scripts/deploy-app.sh.
+import Page from '../layouts/Page.astro';
+import '../styles/guides.css';
+---
+<Page icon="check" title="Flexmywork Apply: save jobs and fill in application forms" description="A small Chrome extension that saves the job you are looking at and fills in the application form with your own details. You read it and send it yourself." path="/extension" heading="Save a job. Fill in the form." lede="A small Chrome extension for people with a Flexmywork account. It types what you would type. You read it, and you press send." toc>
+  <h2>What it does</h2>
+  <ul>
+    <li><strong>Saves a job</strong> from the page you are on. Press its button, then "Save this job".</li>
+    <li><strong>Fills in the form</strong> when you press Apply on a saved job: your name, contact details, links, notice period, the resume you chose and the answers you saved.</li>
+    <li><strong>Shows what is left</strong>, with the needed ones first, so nothing is missed.</li>
+  </ul>
+  <p>It works by itself on Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Recruitee. On a company's own page, open the form and press the extension's button.</p>
+  <h2>What it never does</h2>
+  <ul>
+    <li>It never sends an application or presses a button of a page.</li>
+    <li>It never answers questions about gender, race, health, religion, age or the like, even if you ask it to.</li>
+    <li>It does not watch the pages you visit. It looks at a page only when you press its button, or on the one job page you came to from Apply.</li>
+    <li>It forgets your details as soon as the form is filled in, or after half an hour.</li>
+  </ul>
+  <h2>Add it to Chrome</h2>
+  <p>It is not in the Chrome Web Store yet, so for now you add it by hand. It takes about a minute, in Chrome, Edge, Brave or Arc on a computer.</p>
+  <p><a class="get" href="https://app.flexmywork.com/flexmywork-apply.zip" download>Download the extension</a></p>
+  <ol>
+    <li>Open the file you downloaded, so that it becomes a folder. Keep the folder: Chrome reads from it.</li>
+    <li>Open <code>chrome://extensions</code> and switch on <strong>Developer mode</strong> at the top right.</li>
+    <li>Press <strong>Load unpacked</strong> and choose the folder.</li>
+    <li>Press the puzzle piece beside the address bar and pin <strong>Flexmywork Apply</strong>.</li>
+  </ol>
+  <p>Then open <a href="https://app.flexmywork.com/jobs">Jobs</a> in Flexmywork, pick one and press Apply.</p>
+  <h2>If it does not fill in</h2>
+  <ul>
+    <li>Some pages show the form only after you press their own Apply button. Press it, and the form is filled in when it opens.</li>
+    <li>On a company's own page, press the extension's button once the form is open.</li>
+    <li>Lists that a page draws by itself have to be picked by you. The extension shows what you saved, ready to copy.</li>
+    <li>After downloading a new version, put it in the same folder, press the round arrow on its card in <code>chrome://extensions</code>, and load the Flexmywork page again.</li>
+  </ul>
+  <p>The code is public: <a href="https://github.com/imswarnil/flexmywork/tree/main/apps/extension">read it on GitHub</a>.</p>
+</Page>

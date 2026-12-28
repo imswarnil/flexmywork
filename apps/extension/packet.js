@@ -4,7 +4,7 @@
   const FMW = (globalThis.FMW ??= {});
   const KEEP_MS = 30 * 60 * 1000;             // a packet nobody used is dropped after this
   const FILE_MAX = 5 * 1024 * 1024;
-  const TEXTS = { firstName: 80, lastName: 80, fullName: 170, email: 160, phone: 40, city: 80, country: 80, location: 170, linkedin: 300, github: 300, website: 300, notice: 80, payNow: 80, payWanted: 80, permission: 200, relocate: 120 };
+  const TEXTS = { firstName: 80, lastName: 80, fullName: 170, email: 160, phone: 40, city: 80, country: 80, location: 170, linkedin: 300, github: 300, website: 300, notice: 80, payNow: 80, payWanted: 80, permission: 200, relocate: 120, nowCompany: 120, nowTitle: 120 };
   const TYPES = { 'application/pdf': 'pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx' };
   // The hiring systems we know: host -> how a posting's address becomes the address of its form.
   const add = (re, end) => (u) => { if (re.test(u.pathname) && !u.pathname.endsWith(end)) u.pathname = `${u.pathname.replace(/\/+$/, '')}${end}`; };

@@ -5,7 +5,7 @@
 // for ones every computer has. Logos, icons and the photo stay out of it: the words beside them are all there.
 import { strToU8, zipSync } from 'fflate';
 
-import { LEVELS, PAPERS, detailShown, isBlock, isEmpty, itemSaid, joint, pairing, plain, runs, safeUrl, shapeOf, showDate, showRange, themeOf, type Bullet, type Doc, type Item, type Sec } from '@/data/resume-doc';
+import { LEVELS, PAPERS, detailShown, isBlock, isEmpty, itemSaid, joint, pairing, plain, rowSaid, runs, safeUrl, shapeOf, showDate, showRange, themeOf, type Bullet, type Doc, type Item, type Sec } from '@/data/resume-doc';
 import { headerOf, headingOf } from '@/data/resume-layout';
 import { readable } from '@/data/resume-templates';
 
@@ -51,11 +51,12 @@ export function docxOf(doc: Doc): Uint8Array {
     if (s.hidden || isEmpty(s)) return '';
     if (s.kind === 'divider') return para('', undefined, '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="CFD3DA"/></w:pBdr>');
     if (s.kind === 'spacer') return para('', undefined, `<w:spacing w:before="0" w:after="0" w:line="${Math.round((s.size ?? 18) * 20)}" w:lineRule="exact"/>`);
-    const out: string[] = [], shape = shapeOf(s), rows = s.bullets.filter((b) => !b.hidden && (said(b.text) || said(b.label)));
+    const out: string[] = [], shape = shapeOf(s), rows = s.bullets.filter((b) => rowSaid(shape, b));
     if (s.style?.title !== 'none' && said(s.title)) out.push(para(text(s.title), 'Heading1'));
     for (const t of said(s.text) ? s.text.trim().split(/\n{2,}/) : []) out.push(para(text(t), s.kind === 'quote' ? 'Quote' : undefined));
     for (const it of s.items) if (itemSaid(it)) out.push(entry(s, it));
     if (rows.length && shape === 'tags') out.push(para(rows.map((b) => text(b.text)).join(run(', '))));
+    else if (rows.length && shape === 'strip') out.push(para(rows.map((b) => (said(b.label) ? `${text(b.label, { b: true })}${run(': ', { b: true })}${text(b.text)}` : text(b.text))).join(run(' | ', { soft: true }))));
     else if (rows.length && shape) for (const b of rows) {
       const label = said(b.label) ? text(b.label, { b: true }) : '';
       if (shape === 'groups' || shape === 'facts') out.push(para(label ? `${label}${run(': ', { b: true })}${text(b.text)}` : text(b.text)));

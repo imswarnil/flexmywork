@@ -14,6 +14,8 @@ p { margin: 14px 0 0; }
 ol { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: step; }
 li { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; counter-increment: step; }
 li::before { content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 7px; background: var(--sunken); font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+#save { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+#save .soft { margin: 0; overflow-wrap: anywhere; }
 .card { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .card p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .card strong { display: block; line-height: 1.35; }

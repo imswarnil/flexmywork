@@ -29,11 +29,17 @@ const WORDS: Partial<Record<SectionKind, Partial<Pick<Sec, 'title' | 'text' | 'i
   references: { text: 'Names on request.' },
   facts: { bullets: list(['Based in', 'Your city'], ['Notice', 'One month'], ['Work', 'Hybrid'], ['Languages', 'Two']) },
 };
+/** Widgets that share a kind with another but need words of their own. */
+const BY_WIDGET: Record<string, Partial<Pick<Sec, 'items' | 'bullets'>>> = {
+  'skill-years': { bullets: list(['8 years', 'Planning'], ['5 years', 'Spreadsheets'], ['2 years', 'Public speaking']) },
+  terms: { bullets: list(['Notice period', 'One month'], ['Work permit', 'Not needed'], ['Place of work', 'Hybrid']) },
+  'project-grid': { items: [it('A project', 'Your part in it', '2024-02', '2024-09', { bullets: list(LINE) }), it('Another project', 'Your part in it', '2023-01', '2023-08', { bullets: list(LINE) })] },
+};
 const GROUPS = list(['Everyday', 'Spreadsheets, Writing'], ['Learning', 'Design, Data']);
 
 /** The section as it would look: with the person's own words when we have some for it, else with made-up ones. */
 export function pictureOf(w: Widget, doc: Doc, source: Source): { sec: Sec; yours: boolean } {
   const made = makeWidget(w, { ...doc, sections: [] }, source);
   if (isBlock(made.kind) || !isEmpty(made)) return { sec: { ...made, items: made.items.slice(0, 2).map((i) => ({ ...i, bullets: i.bullets.slice(0, 2) })), bullets: made.bullets.slice(0, 8) }, yours: true };
-  return { sec: { ...made, ...WORDS[w.kind], ...(w.variant === 'groups' && { bullets: GROUPS }), ...(w.title ? { title: w.title } : {}) }, yours: false };
+  return { sec: { ...made, ...WORDS[w.kind], ...BY_WIDGET[w.id], ...(w.variant === 'groups' && { bullets: GROUPS }), ...(w.title ? { title: w.title } : {}) }, yours: false };
 }
