@@ -15,13 +15,14 @@ import { ID } from "./store.mjs";
 import { Refused, TASK_SIZES, looksSecret } from "./check.mjs";
 import { holdsMark } from "./redact.mjs";
 import { planDraft } from "./journey.mjs";
-import { AVOID, madeUp, plainer, sameWords } from "./writer-words.mjs";
+import { AVOID, madeUp, noGuess, plainer, sameWords } from "./writer-words.mjs";
 import { tokensOf } from "./model.mjs";
 
 const RULES = `You help people write about their own work. You edit; you do not invent.
 
 What you may say
 - Use only what the material says. Never add a fact, figure, result, reason, tool, name or feeling. If something is missing, leave it out and do not hint at it.
+- What was wrong is not how it was solved. Say how only when the material says how.
 - Keep every number, name, date and technical word exactly as written.
 - Stand-ins such as "Company A" or "Client 1" are names. Keep them as they are.
 
@@ -77,9 +78,9 @@ function oneText({ ask, max, roomier = 1.15 }) {
     const voice = how === "fix" ? "" : await tools.voice();
     return {
       most: Math.ceil(tokensOf(text) * 1.6) + 80,   // room for what one text can become, so a short one sets little aside
-      user: join(part("how this person writes, for the sound only and not for facts", voice), part("text", masked), `${ask} ${HOW[how]} Write at most ${most} words. If it is already good, give it back unchanged. Answer with the text alone: no title, no quotation marks, no comment.`),
+      user: join(part("how this person writes, for the sound only and not for facts", voice), part("text", masked), `${ask} ${HOW[how]} Write at most ${most} words. A cause stays a cause: "slow because of X" is not "fixed by changing X". If it is already good, give it back unchanged. Answer with the text alone: no title, no quotation marks, no comment.`),
       read(answer) {
-        const out = tools.show(plainer(answer.replace(/^["'\s]+|["'\s]+$/g, ""), `${text}\n${voice}`)).slice(0, max);
+        const out = noGuess(tools.show(plainer(answer.replace(/^["'\s]+|["'\s]+$/g, ""), `${text}\n${voice}`)), text).slice(0, max);
         if (!out || holdsMark(out) || madeUp(out, text) || out.split(/\s+/).length > most * 1.5 + 4) return null;
         return { text: out, same: sameWords(out, text) && out.length === text.length };
       },
@@ -129,7 +130,7 @@ Answer with JSON alone: {"summary":"","lines":[{"id":"L1","text":""}],"add":[{"i
     read(answer) {
       const out = jsonIn(answer);
       if (!out) return null;
-      const good = (text, source) => { const said = typeof text === "string" ? tools.show(plainer(text.replace(/\s+/g, " ").trim(), `${source}\n${voice}`)).slice(0, 400) : ""; return said && !holdsMark(said) && !madeUp(said, source, body.job?.text || "") ? said : ""; };
+      const good = (text, source) => { const said = typeof text === "string" ? noGuess(tools.show(plainer(text.replace(/\s+/g, " ").trim(), `${source}\n${voice}`)), source).slice(0, 400) : ""; return said && !holdsMark(said) && !madeUp(said, source, body.job?.text || "") ? said : ""; };
       const pick = (list, known) => { const seen = new Set(); return listIn(list).flatMap((x) => { const k = known.find((y) => y.as === x.id), text = k && !seen.has(k.id) && good(x.text, k.source ?? k.text); if (!text || sameWords(text, k.text)) return []; seen.add(k.id); return [{ id: k.id, text }]; }); };
       const said = { summary: good(out.summary, all), lines: pick(out.lines, lines).slice(0, 8), add: pick(out.add, pool).slice(0, 4) };
       return said.summary || said.lines.length || said.add.length ? said : null;
@@ -240,7 +241,7 @@ function oldestFirst(list) {
 /** Sentences that each name the entries they stand on. One that names none, or says more than they do, is dropped. */
 const standing = (tools, out, list, voice, most, foreign) => listIn(out).slice(0, most).flatMap((x) => {
   const from = list.filter((e) => Array.isArray(x.from) && x.from.includes(e.as)), source = from.map((e) => `${e.date} ${e.text}`).join("\n");
-  const text = typeof x.text === "string" ? tools.show(plainer(x.text.replace(/\s+/g, " ").trim(), `${source}\n${voice}`)).slice(0, 500) : "";
+  const text = typeof x.text === "string" ? noGuess(tools.show(plainer(x.text.replace(/\s+/g, " ").trim(), `${source}\n${voice}`)), source).slice(0, 500) : "";
   return from.length && text && !holdsMark(text) && !madeUp(text, source, foreign) ? [{ text, from: from.map((e) => e.id) }] : [];
 });
 

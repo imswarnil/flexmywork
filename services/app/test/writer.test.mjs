@@ -8,7 +8,7 @@ import { forgetPlans } from "../src/plan-gate.mjs";
 import { MODELS, makeModel, priceOf, tokensOf } from "../src/model.mjs";
 import { creditsFor, mostOf } from "../src/writer.mjs";
 import { RULES, TASKS, within } from "../src/writer-tasks.mjs";
-import { madeUp, plainer, voiceOf } from "../src/writer-words.mjs";
+import { madeUp, noGuess, plainer, voiceOf } from "../src/writer-words.mjs";
 import { ADA, AWS_KEY, BOB, bob, caller, fakeFiles, fakePublic, fakeTable, jwks, logged, plans, rows, sitechat } from "./fake.mjs";
 
 let says = "", sent = [], fails = null, usage = { input_tokens: 900, output_tokens: 60 }, stop = "end_turn";
@@ -59,6 +59,15 @@ test("plain words: dashes and machine words go, a person's own stay", () => {
   assert.equal(madeUp("Moved 1,200 rows in PostgreSQL", "rows: 1200, postgresql"), "");
   assert.equal(madeUp("Fixed it. Then wrote tests.\nMade notes.", "fixed it, wrote tests, notes"), "");
   assert.equal(madeUp("Built the kubernetes setup", "built the setup", "You know Kubernetes well"), "kubernetes");
+});
+
+test("how it was done is said only when the person said it", async () => {
+  const slow = "it was slow like 3 sec becuase of too many querys, now 1 sec";
+  assert.equal(noGuess("Fixed the login page. Reduced load time from 3 seconds to 1 second by optimizing database queries.", slow), "Fixed the login page. Reduced load time from 3 seconds to 1 second.");
+  assert.equal(noGuess("Cut it to 1.5 s by carefully rewriting 2.5 loops, then told the team.", slow), "Cut it to 1.5 s, then told the team.");
+  for (const [t, s] of [["Cut errors by moving the job to a queue.", "moved job to queue, less errors"], ["Done by morning.", "done"], ["Refunded by hand.", "refund by hand"], ["Sped it up by caching the list.", "cache the list, faster"]]) assert.equal(noGuess(t, s), t);
+  says = "Fixed the login page. It took 3 sec and takes 1 sec now by reducing queries.";
+  assert.equal((await write({ task: "entry", text: `fixed the login page, ${slow}` })).text, "Fixed the login page. It took 3 sec and takes 1 sec now.");
 });
 
 test("a private entry, a confidential company and a key are never sent; hidden names come back as they were", async () => {
@@ -128,9 +137,9 @@ test("a letter claims only what entries show, and nothing the job asks for", asy
 test("the story of a project: only its own entries, each part stands on something, a guess is dropped, questions stay", async () => {
   give("plus");
   const p = (await post("project", { name: "Checkout", problem: "Orders were lost at night" })).project;
-  const a = (await post("entry", { text: "Moved the checkout to a queue, errors fell from 40 to 3 a day", projectId: p.id })).entry;
+  const a = (await post("entry", { text: "Moved the checkout to a queue, errors fell from 40 to 3 a day", date: "2026-12-01", projectId: p.id })).entry;
   assert.match((await write({ task: "story", id: p.id })).error, /at least two entries/); assert.equal(sent.length, 0);
-  await post("entry", { text: "Added a retry button for failed orders", projectId: p.id }); await post("entry", { text: "Painted the office" }); await post("entry", { text: "Told the board about the lawsuit", projectId: p.id, private: true });
+  await post("entry", { text: "Added a retry button for failed orders", date: "2026-12-02", projectId: p.id }); await post("entry", { text: "Painted the office" }); await post("entry", { text: "Told the board about the lawsuit", projectId: p.id, private: true });
   says = { problem: { text: "Orders were lost at night.", from: ["P"] }, did: [{ text: "Moved the checkout to a queue.", from: ["E1"] }, { text: "Rewrote it in Rust.", from: ["E1"] }, { text: "Slept.", from: [] }], features: [{ text: "Failed orders can be tried again", from: ["E2"] }],
     outcome: { text: "Errors fell from 40 to 3 a day.", from: ["E1"] }, learned: { text: "", from: [] }, ask: ["How many people lost an order?", "Was it 500 people?", "Tell me more"] };
   const r = await write({ task: "story", id: p.id });

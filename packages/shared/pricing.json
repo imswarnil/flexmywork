@@ -1,7 +1,7 @@
 {
   "about": "The one place where our prices are written. The site and the app read them here. They are only shown: what a person pays is the price of the product in the Dodo dashboard, so change both. The limits are enforced by services/app/src/plan-limits.mjs, and a test there fails when the two differ. Credits are for help with writing (services/app/src/writer.mjs): set creditsOpen to true when it is switched on. When the paid plans can be bought, set open to true.",
   "open": false,
-  "creditsOpen": false,
+  "creditsOpen": true,
   "prices": {
     "plus": { "monthly": { "usd": 5, "inr": 299 }, "yearly": { "usd": 48, "inr": 2899 } },
     "pro": { "monthly": { "usd": 10, "inr": 599 }, "yearly": { "usd": 96, "inr": 5799 } }
