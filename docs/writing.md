@@ -46,6 +46,7 @@ Rules check every suggestion, whatever the model says:
 - a figure or a name that is not in the source: thrown away
 - for a job application: a word of the job that the person's own line does not show: thrown away
 - a line or a sentence that names no entry or line we sent: thrown away
+- "by doing this", when the source does not say that is how it was done: cut out
 - dashes used as commas and the words machines like: replaced with plain ones, unless the person writes that way too
 
 The rules catch figures and names. They cannot catch every untrue sentence, so a suggestion is always shown beside the original and

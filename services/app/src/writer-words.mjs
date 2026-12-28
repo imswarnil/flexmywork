@@ -1,6 +1,7 @@
 // What makes a suggestion sound like the person and hold nothing they did not say. Pure rules, no model:
 //   voiceOf    how they write, from their own entries
 //   plainer    takes out dashes and the words machines like, unless the person uses them too
+//   noGuess    cuts "by doing this" when nobody said that is how it was done
 //   madeUp     finds a figure or a name in a suggestion that is not in what it was made from
 const words = (t) => t.toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
 
@@ -49,6 +50,18 @@ export function madeUp(text, source, foreign = "") {
   for (const n of namesIn(text)) if (!low.includes(n)) return n;
   if (foreign) { const theirs = namesIn(foreign); for (const w of words(text)) if (w.length > 1 && theirs.has(w) && !low.includes(w)) return w; }
   return "";
+}
+
+/**
+ * Takes out how something was done when the source does not say it: "3 s to 1 s by optimizing the queries", from an entry that
+ * only says there were too many queries. The verb has to be one of the source's, in any form; the clause goes up to the next stop.
+ */
+export function noGuess(text, source) {
+  const said = words(source);
+  return text.replace(/,?\s+(?:by|through|via)\s+(?:\p{L}+ly\s+)?(\p{L}{2,}ing)\b(?:[^.,;:!?\n]|[.,](?=\p{N}))*/giu, (all, verb) => {
+    const stem = verb.toLowerCase().slice(0, -3).slice(0, 4);
+    return /^(morn|even|noth|everyth|someth|anyth|spr)ing$/i.test(verb) || said.some((w) => w.startsWith(stem)) ? all : "";
+  });
 }
 
 /** How a person writes: three short entries of their own to go by, and what can be counted. Newest first in, already without hidden names. */

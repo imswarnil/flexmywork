@@ -8,7 +8,7 @@ import { forgetPlans } from "../src/plan-gate.mjs";
 import { MODELS, makeModel, priceOf, tokensOf } from "../src/model.mjs";
 import { creditsFor, mostOf } from "../src/writer.mjs";
 import { RULES, TASKS, within } from "../src/writer-tasks.mjs";
-import { madeUp, plainer, voiceOf } from "../src/writer-words.mjs";
+import { madeUp, noGuess, plainer, voiceOf } from "../src/writer-words.mjs";
 import { ADA, AWS_KEY, BOB, bob, caller, fakeFiles, fakePublic, fakeTable, jwks, logged, plans, rows, sitechat } from "./fake.mjs";
 
 let says = "", sent = [], fails = null, usage = { input_tokens: 900, output_tokens: 60 }, stop = "end_turn";
@@ -59,6 +59,15 @@ test("plain words: dashes and machine words go, a person's own stay", () => {
   assert.equal(madeUp("Moved 1,200 rows in PostgreSQL", "rows: 1200, postgresql"), "");
   assert.equal(madeUp("Fixed it. Then wrote tests.\nMade notes.", "fixed it, wrote tests, notes"), "");
   assert.equal(madeUp("Built the kubernetes setup", "built the setup", "You know Kubernetes well"), "kubernetes");
+});
+
+test("how it was done is said only when the person said it", async () => {
+  const slow = "it was slow like 3 sec becuase of too many querys, now 1 sec";
+  assert.equal(noGuess("Fixed the login page. Reduced load time from 3 seconds to 1 second by optimizing database queries.", slow), "Fixed the login page. Reduced load time from 3 seconds to 1 second.");
+  assert.equal(noGuess("Cut it to 1.5 s by carefully rewriting 2.5 loops, then told the team.", slow), "Cut it to 1.5 s, then told the team.");
+  for (const [t, s] of [["Cut errors by moving the job to a queue.", "moved job to queue, less errors"], ["Done by morning.", "done"], ["Refunded by hand.", "refund by hand"], ["Sped it up by caching the list.", "cache the list, faster"]]) assert.equal(noGuess(t, s), t);
+  says = "Fixed the login page. It took 3 sec and takes 1 sec now by reducing queries.";
+  assert.equal((await write({ task: "entry", text: `fixed the login page, ${slow}` })).text, "Fixed the login page. It took 3 sec and takes 1 sec now.");
 });
 
 test("a private entry, a confidential company and a key are never sent; hidden names come back as they were", async () => {
