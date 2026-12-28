@@ -1,0 +1,30 @@
+---
+// What the connector is and how to add it. The page in the app (/connect) has the button and the switches.
+import Page from '../layouts/Page.astro';
+import '../styles/guides.css';
+---
+<Page icon="chat" title="Connect Claude to your work log with Flexmywork" description="Log work and ask about it from a chat with Claude. One address to add, one sign-in, and you choose what Claude may read. Private entries stay out." path="/connect" heading="Your work log, in Claude." lede="Say what you did in a chat, and it is in your log. Ask what you did, and the answer comes from your own dated entries." toc>
+  <h2>Things to say</h2>
+  <ul>
+    <li>"Log that I fixed the login page today."</li>
+    <li>"What did I ship this month?"</li>
+    <li>"Write notes for my review from my log."</li>
+    <li>"Which of my projects fit this job?"</li>
+  </ul>
+  <h2>Add it</h2>
+  <p>You need a Flexmywork account and Claude on the web, on your computer or on your phone. In Claude, open Customize, then Connectors, press Add and choose a custom connector. Paste this address:</p>
+  <div class="copy"><pre>https://app.flexmywork.com/api/mcp</pre><button type="button" data-copy>Copy</button></div>
+  <p>Press Connect, sign in to Flexmywork and press Allow. On a Team or Enterprise plan an owner adds it first. In Claude Code, run this once and then type <code>/mcp</code>:</p>
+  <div class="copy"><pre>claude mcp add --transport http flexmywork https://app.flexmywork.com/api/mcp</pre><button type="button" data-copy>Copy</button></div>
+  <h2>What Claude may see</h2>
+  <ul>
+    <li>Only the parts you leave switched on: log, projects, skills, jobs, goals, resumes.</li>
+    <li>Entries marked private stay out. Names of confidential companies are replaced with a stand-in before anything leaves.</li>
+    <li>Never your documents, your pay, your strengths, your practice interviews, your password or your billing.</li>
+    <li>You can let it read only. It can take back an entry it added in the last 24 hours, and no other.</li>
+  </ul>
+  <p>What Claude receives is kept by Anthropic under your own Claude account and its settings. You can end the connection at any time, in Flexmywork under Connections or in Claude.</p>
+  <h2>Other tools</h2>
+  <p>The same address works for any assistant that speaks the Model Context Protocol and signs in with OAuth. There is a REST API too, with keys you make yourself. <a href="https://github.com/imswarnil/flexmywork/blob/main/docs/integrations.md">How to build with it</a>.</p>
+</Page>
+<script src="../scripts/copy.ts"></script>

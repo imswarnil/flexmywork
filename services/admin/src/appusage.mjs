@@ -8,6 +8,8 @@ import { APP_CLIENT } from "../../api/src/token.mjs";
 const POOL = process.env.POOL_ID || "ap-south-1_UdlcFcDxy";
 const CLIENT = process.env.APP_CLIENT_ID || APP_CLIENT;
 const NS = "Flexmywork/App";
+/** The first steps of a person, in the order they are shown (services/app/src/usage.mjs, STEPS). Each counts once in a person's life. */
+const STEPS = ["entry", "again", "resume-in", "resume", "job", "website"];
 const RANGES = [7, 14, 30, 90], MAX_ROUTES = 40, ROUTE_RE = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,59}$/;
 
 const watch = new CloudWatchClient({});
@@ -48,9 +50,9 @@ export async function appUsage(q) {
     soft("sign-in metrics", async () => (await read([stat("signins", "AWS/Cognito", "SignInSuccesses", { UserPool: POOL, UserPoolClient: CLIENT })]))("signins")),
     soft("app metrics", async () => {
       const list = await routes();
-      const of = await read([stat("active", NS, "ActivePeople", {}), ...list.map((r, i) => stat(`r${i}`, NS, "Calls", { Route: r }))]);
-      return { active: of("active"), features: list.map((route, i) => ({ route, perDay: of(`r${i}`) })) };
+      const of = await read([stat("active", NS, "ActivePeople", {}), ...list.map((r, i) => stat(`r${i}`, NS, "Calls", { Route: r })), ...STEPS.map((s, i) => stat(`s${i}`, NS, "FirstStep", { Step: s }))]);
+      return { steps: STEPS.map((step, i) => ({ step, n: of(`s${i}`).reduce((a, x) => a + x.n, 0) })), active: of("active"), features: list.map((route, i) => ({ route, perDay: of(`r${i}`) })) };
     }),
   ]);
-  return json(200, { ok: true, days: DAYS, signins, active: app && app.active, features: app && app.features });
+  return json(200, { ok: true, days: DAYS, signins, active: app && app.active, features: app && app.features, steps: app && app.steps });
 }

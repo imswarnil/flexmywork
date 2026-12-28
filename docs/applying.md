@@ -33,6 +33,8 @@ Plain files, no build step, no code from anywhere else. What each does:
 | `match.js` | Decides by fixed rules which detail a field asks for. When it is not sure, the field stays empty. |
 | `page.js`, `fill.js` | Fill the fields you can see, mark them, and list the ones left for you. |
 
+- **Save this job**: on any page, its small window offers to save the job. The app opens with the page's address filled in, and the person presses there to have it read. The address goes behind the `#`, which is not sent to a server.
+- Where you work now (company and title) comes from Companies: the one with a start and no end. Never from a confidential one.
 - It works by itself on Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Recruitee. On a company's own careers page, press its button in the toolbar, then **Fill in this page**.
 - Many companies have Greenhouse send a posting on to their own site. We open the form alone, which stays on Greenhouse (`formOf` in `packet.js`).
 - It fills in only on the exact address of the job's posting, and on a shared address only for the same company. A page can read whatever is typed into it, so this matters.
@@ -43,6 +45,11 @@ Plain files, no build step, no code from anywhere else. What each does:
 - It never presses a button of the page. A test fails if code that could is added.
 - Once the form is filled the details are gone from it. A form that loads a new page for each step gets only its first page filled in.
 - Lists a page draws itself, with no real list behind them, are left to you.
+
+### Getting it
+
+People get it from `flexmywork.com/extension`: the steps, and a zip that `scripts/deploy-app.sh` makes from this folder and puts at `app.flexmywork.com/flexmywork-apply.zip`.
+Once it is in the Chrome Web Store, set `EXPO_PUBLIC_EXTENSION_URL` and change that page.
 
 ### Trying it
 

@@ -8,8 +8,10 @@ is a remote MCP server at one address:
 https://app.flexmywork.com/api/mcp
 ```
 
-**Status.** The code for our own sign-in is written and tested. It is switched on with `infra/create-oauth.sh` (see "Switching it
-on"). Until that has run nobody can connect. The first real connection from Claude is still to be made.
+**Status.** Live. Checked from outside on 28 December 2026: the discovery documents, the 401 that says where to sign in, registering a
+client, and the page that asks the person, opened with Claude's own published client. The steps after Allow (code, tokens, refreshing,
+every tool) run in the tests; the first connection by a real account is made when somebody presses Allow. What it does, in plain words
+for everyone: `flexmywork.com/connect`.
 
 The same sign-in opens a small REST API and serves other tools: `docs/integrations.md`.
 

@@ -1,0 +1,13 @@
+---
+import Page from '../../layouts/Page.astro';
+import PageIcon from '../../components/PageIcon.astro';
+import { guides } from '../../data/guides';
+import '../../styles/guides.css';
+---
+<Page icon="folder" title="Guides: keep a work log, a brag document, a self-review" description="Short guides with templates to copy: how to keep a brag document, a one-minute daily work log, and how to write a self-review from what you really did." path="/guides" kicker="Guides" heading="Guides to remembering your work." lede="Short, with templates to copy. They help with or without Flexmywork." wide>
+  <ul class="guides">
+    {guides.map((g) => (
+      <li><a href={`/guides/${g.slug}`}><span class="ic"><PageIcon name={g.icon} size={22} /></span><span><strong>{g.heading.replace(/\.$/, '')}</strong><small>{g.lede}</small></span></a></li>
+    ))}
+  </ul>
+</Page>
