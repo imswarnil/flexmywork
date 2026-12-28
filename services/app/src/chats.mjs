@@ -22,13 +22,15 @@ import { chatLimits, needsMore } from "./plan-gate.mjs";
 import { chatSpare } from "./plan-limits.mjs";
 import { wire as entryWire, work } from "./log.mjs";
 import { answer, retrieve } from "./recall.mjs";
+import { write } from "./writer.mjs";
+import { writerOn } from "./model.mjs";
 
 const GONE = "That chat is no longer here.", DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000), rowsOf = (id) => `CHATMSG#${id}#`;
 const alive = (c) => !!c && c.expiresAt > now();
 const idOf = (body) => { if (typeof body?.id !== "string" || !ID.test(body.id)) throw new Refused(GONE, 400); return body.id; };
 const chatWire = (c) => ({ id: c.id, title: c.title, count: c.count, createdAt: c.createdAt, updatedAt: c.updatedAt, goesAt: new Date(c.expiresAt * 1000).toISOString(), over: c.over === true });
-const messageWire = (m) => ({ id: m.id, q: m.q, at: m.at, filter: m.filter || {}, text: m.text, mode: m.mode, total: m.total, sources: m.sources || [] });
+const messageWire = (m) => ({ id: m.id, q: m.q, at: m.at, filter: m.filter || {}, text: m.text, mode: m.mode, total: m.total, sources: m.sources || [], ...(m.lines?.length ? { lines: m.lines } : {}) });
 const limitsWire = (lim) => ({ chats: lim.chats, messages: lim.messages, days: lim.days });
 async function inBatches(list, run) { for (let i = 0; i < list.length; i += LIMITS.chatRowsAtOnce) await Promise.all(list.slice(i, i + LIMITS.chatRowsAtOnce).map(run)); }
 
@@ -102,6 +104,16 @@ export async function chatRead(ctx, { id, before }) {
 }
 
 const full = (lim) => (lim.plan ? needsMore("chatMessages", lim.plan) : new Refused(`This chat has ${lim.messages} questions, which is as long as one gets. Start a new chat to go on.`));
+/**
+ * The answer in words, from the entries that were found and nothing else (writer-tasks.mjs, `answer`). It takes credits. A question is
+ * never refused for it: without credits, or when nothing true came back, the entries are the answer, and `writing.no` says why.
+ */
+async function inWords(ctx, q, before, passages) {
+  if (!writerOn() || !passages.some((p) => p.mayLeave) || q.trim().split(/\s+/).length < 3) return {};
+  try { const out = await write(ctx, { task: "answer", q, before, entries: passages.map((p) => p.id) }); return { lines: out.lines, writing: { credits: out.credits, left: out.left } }; }
+  catch (err) { if (err instanceof Refused) return { writing: { no: err.message } }; throw err; }
+}
+
 /** One question, in a chat (`id`) or as the first of a new one. */
 export async function chatAsk(ctx, body) {
   const { db, sub } = ctx, f = chatFields(body), found = await settled(ctx), { lim } = found;
@@ -111,11 +123,11 @@ export async function chatAsk(ctx, body) {
   const history = chat ? (await all(db, sub, rowsOf(chat.id), LIMITS.chatHistory)).reverse().map((m) => ({ q: m.q, at: m.at, text: m.text })) : [];
 
   const got = await retrieve({ question: f.q, history, filter: f.filter }, ctx);
-  // No model answers here: a person can ask for the answer "in a few words" beside it (writer-tasks.mjs, `answer`), which takes a credit.
   const said = await answer({ question: f.q, history, ...got }, ctx);
+  const written = body.write === true && got.passages.length ? await inWords(ctx, f.q, history.at(-1)?.q, got.passages) : {};
 
   const at = new Date().toISOString(), goes = now() + lim.days * DAY, rowsUntil = goes + chatSpare(lim.days) * DAY;
-  const message = { id: newId(at), q: f.q, at, filter: Object.keys(f.filter).length ? f.filter : undefined, text: said.text, mode: got.mode, total: got.total, sources: said.sources };
+  const message = { id: newId(at), q: f.q, at, filter: Object.keys(f.filter).length ? f.filter : undefined, text: said.text, mode: got.mode, total: got.total, sources: said.sources, lines: written.lines };
   let gone = [];
   if (!chat) {
     chat = { id: newId(at), title: f.q.split("\n")[0].slice(0, LIMITS.chatTitle).trim(), count: 1, over: false, days: lim.days, expiresAt: goes, rowsUntil, rev: 1, createdAt: at, updatedAt: at };
@@ -136,7 +148,7 @@ export async function chatAsk(ctx, body) {
     if (!saved) { await del(db, sub, sk); throw alive(chat) && chat.count >= lim.messages ? full(lim) : new Refused(GONE, 400); }
     chat = saved;
   }
-  return { chat: chatWire(chat), message: messageWire(message), entries: await entriesOf(ctx, message.sources), followUps: got.followUps, gone: gone.map((c) => ({ id: c.id, title: c.title })), limits: limitsWire(lim) };
+  return { chat: chatWire(chat), message: messageWire(message), entries: await entriesOf(ctx, message.sources), followUps: got.followUps, writing: written.writing, gone: gone.map((c) => ({ id: c.id, title: c.title })), limits: limitsWire(lim) };
 }
 
 export async function chatRename({ db, sub }, body) {

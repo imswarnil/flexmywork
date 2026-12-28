@@ -574,6 +574,7 @@ function siteChat(v) {
   const out = {};
   if (v.ask !== undefined) out.ask = yesNo(v.ask, "Questions");
   if (v.write !== undefined) out.write = yesNo(v.write, "Messages");
+  if (v.words !== undefined) out.words = yesNo(v.words, "Answers in words");
   if (v.use !== undefined) {
     if (!Array.isArray(v.use) || !v.use.every((x) => USES.includes(x))) throw new Refused("What the answers may use: a list of sections.");
     out.use = [...new Set(v.use)];
@@ -624,10 +625,17 @@ export function watchFields(body, { create }) {
   return guard(create ? out : some(out));
 }
 
+/** A search for openings: up to three roles, and a country. */
+export function findFields(body) {
+  const titles = list(body.titles ?? [], LIMITS.findTitles, LIMITS.watchTitle, "Roles"), country = oneLine(body.country ?? "", LIMITS.place, "The country");
+  if (titles.some((t) => !/\p{L}{2}/u.test(t))) throw new Refused("Write the role in words, like Revenue Operations Manager.");
+  return guard({ titles, country });
+}
+
 // ---- Interview preparation: the person's own notes ----
 export const CHECKS = ["gaps", "stories", "company", "questions", "link", "notes"];
 // a note belongs to a theme of the posting, to one of the questions every interview has (prepare-words.mjs), or to the job itself
-const THEME = /^(?:general|ask|after|about:(?:self|why|wrong|leave)|skill:[0-9a-f]{16}|duty:[0-9a-f]{12})$/;
+const THEME = /^(?:general|ask|after|about:(?:self|why|wrong|leave)|skill:[0-9a-f]{16}|asked:[0-9a-f]{12}|duty:[0-9a-f]{12})$/;
 export function prepFields(body) {
   if (typeof body.jobId !== "string" || !ID.test(body.jobId)) throw new Refused("That job is no longer here.", 400);
   if (body.check !== undefined) {

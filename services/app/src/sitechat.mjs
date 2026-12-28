@@ -28,6 +28,7 @@ import { ID, newId, today, bump } from "./store.mjs";
 import { SITECHAT_TABLE as TABLE, keyOf, dropKey } from "./scope.mjs";
 import { publicRow } from "./site.mjs";
 import { answer, subjectOf } from "./siteask.mjs";
+import { inWords } from "./sitewords.mjs";
 import { WHO, dayOf, daysBefore, sourceOf, tidy, totals } from "./sitestats.mjs";
 import { note } from "./notes.mjs";
 import { supportWrite } from "./support.mjs";
@@ -154,9 +155,9 @@ async function ask({ own, event, deps }, body) {
     const about = subjectOf(row.page, row.chat, q, said), id = about.slug && Object.hasOwn(row.opens || {}, about.slug) ? row.opens[about.slug] : "", as = whoIs(body);
     await add(own, row.sub, [`topic#${about.topic}`, ...(id ? [`about#${id}`] : []), ...about.skills.map((s) => `skill#${s.slice(0, 60)}`), ...(said.kind === "none" ? ["none"] : []), ...(as ? [`asker#${as}`] : [])]);
   } catch (err) { console.error("site count error", err?.name || "error"); }
-  // The one place where a model could one day put the quotes into a sentence. Nothing is passed in today, and
-  // whatever is, it is given only the question and the quotes: never the page, the row or the person's log.
-  const phrased = deps?.phrase && said.kind === "quotes" ? await deps.phrase(q, said.items) : undefined;
+  // The quotes in a sentence or two (sitewords.mjs), which is given the question and the quotes and nothing else. Counted by the month on
+  // its own, because that holds also while the limits of the plans are off: a model costs money.
+  const phrased = said.kind === "quotes" && row.chat.words !== false && (await count(own, monthKey(row.sub), "words", row.chat.most || PLANS.free.siteQuestions, 40)) ? await inWords({ own, deps }, q, said.items, String(row.page.name || "").split(/\s+/)[0]) : "";
   return { answer: phrased ? { ...said, phrased } : said, write: row.chat.write === true };
 }
 /** A question nobody could answer, kept once with how often it was asked, and never who asked. */

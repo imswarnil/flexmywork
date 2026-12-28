@@ -62,13 +62,14 @@ const ASK_PROJECT = [(n) => `Walk me through ${n}. What was the problem, and wha
  * `count` questions, in the order they are asked: { id, type: story | about | closing, q, from, themeId?, skill?, backing: [entry ids] }.
  * What the person cannot answer yet comes before what they marked as ready.
  */
-export function ask({ job, themes = [], resume = { jobs: [], lines: [] }, profile = {}, projects = [], recent = [], kind = "mixed", count = 8, seed = "" }) {
+export function ask({ job, written = [], themes = [], resume = { jobs: [], lines: [] }, profile = {}, projects = [], recent = [], kind = "mixed", count = 8, seed = "" }) {
   const mix = (list, salt) => shuffled(list, `${seed} ${salt}`), pick = (list, i) => list[i % list.length], turn = shuffled([0, 1, 2], seed)[0];
   const at = job.company ? ` at ${job.company}` : "", ids = (t) => t.evidence.map((e) => e.entry.id);
   const opening = [{ type: "about", q: "Tell me about yourself. Start with what you do now.", from: "Asked in nearly every interview" }];
   const closing = [{ type: "closing", q: `That is all from me. What would you like to ask${job.company ? ` about ${job.company}` : ""}?`, from: "Asked in nearly every interview" }];
   const asked = mix(themes, "themes").sort((a, b) => Number(a.ready) - Number(b.ready));
   const skills = asked.filter((t) => t.kind === "skill").map((t, i) => ({ type: "story", q: pick(ASK_SKILL, i + turn)(t.title), from: "From the posting", themeId: t.id, skill: t.title, backing: ids(t) }));
+  const tailored = mix(written, "written").map((x) => ({ type: /^(why|what (?:draws|interests|attracts))\b/i.test(x.q) ? "about" : "story", q: x.q, from: "Written for this job", backing: x.from || [] }));
   const duties = asked.filter((t) => t.kind !== "skill").map((t) => ({ type: "story", q: `The posting says: "${short(t.title, 200)}" What have you done like that?`, from: "From the posting", themeId: t.id, backing: ids(t) }));
   const lines = mix(resume.lines, "lines").map((l, i) => ({ type: "story", q: pick(ASK_LINE, i + turn)(short(l.text, 220)), from: l.at ? `From your resume, ${short(l.at, 60)}` : "From your resume", backing: l.entryId ? [l.entryId] : [] }));
   const built = mix(projects, "projects").map((p, i) => ({ type: "story", q: pick(ASK_PROJECT, i + turn)(p.name), from: "From your projects", backing: p.entries || [] }));
@@ -79,7 +80,7 @@ export function ask({ job, themes = [], resume = { jobs: [], lines: [] }, profil
   const common = mix(COMMON, "common").map(([type, q]) => ({ type, q, from: "Asked in many interviews" }));
 
   // Which piles are drawn from, one each in turn until there are enough.
-  const piles = kind === "technical" ? [skills, lines, duties, built] : kind === "about" ? [why, common.filter((c) => c.type === "about"), common.filter((c) => c.type === "story"), lately] : [skills, lines, why, duties, common, built, lately];
+  const piles = kind === "technical" ? [tailored, skills, lines, duties, built] : kind === "about" ? [why, common.filter((c) => c.type === "about"), common.filter((c) => c.type === "story"), lately] : [tailored, lines, tailored.slice(1).length ? [] : skills, why, duties, common, built, lately];
   const first = kind === "technical" ? [] : opening, room = Math.max(0, count - first.length - 1), body = [];
   for (let i = 0; body.length < room && piles.some((p) => p[i]); i += 1) for (const p of piles) if (p[i] && body.length < room) body.push(p[i]);
   for (const c of common) if (body.length < room && !body.includes(c)) body.push(c);   // a posting with nothing in it

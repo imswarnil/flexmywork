@@ -109,7 +109,7 @@ test("a full chat: say so and point to a new one", async () => {
   row(chat.id).count = PLANS.free.chatMessages;
   const no = await ask("one more", { id: chat.id });
   assert.deepEqual([no.status, no.code, no.limit, no.more], [422, "plan", "chatMessages", { plus: PLANS.plus.chatMessages, pro: PLANS.pro.chatMessages }]);
-  assert.match(no.error, /The free plan has 20 questions in one chat\..*Start a new chat to go on\./);
+  assert.match(no.error, /The free plan has 10 questions in one chat\..*Start a new chat to go on\./);
   assert.equal(turns(chat.id).length, 1);
   give("premium"); assert.equal((await ask("one more", { id: chat.id })).status, 200);
   row(chat.id).count = PLANS.pro.chatMessages;
@@ -123,11 +123,11 @@ test("at the plan's number a new chat lets the oldest go, and the list says whic
   const made = [];
   for (let i = 0; i < PLANS.free.chats; i += 1) { made.push((await ask(`chat ${i}`)).chat); aged(made[i].id, 10 - i); }
   const before = await list();
-  assert.deepEqual([before.chats.length, before.next, before.limits], [5, { id: made[0].id, title: "chat 0" }, { chats: 5, messages: 20, days: 30 }]);
+  assert.deepEqual([before.chats.length, before.next, before.limits], [3, { id: made[0].id, title: "chat 0" }, { chats: 3, messages: 10, days: 30 }]);
   const r = await ask("one more");
   assert.deepEqual(r.gone, [{ id: made[0].id, title: "chat 0" }]);
   assert.equal(rowsOf(ADA, `CHATMSG#${made[0].id}`).length, 0);
-  assert.deepEqual((await list()).chats.map((c) => c.title), ["one more", "chat 4", "chat 3", "chat 2", "chat 1"]);
+  assert.deepEqual((await list()).chats.map((c) => c.title), ["one more", "chat 2", "chat 1"]);
 });
 
 test("a smaller plan gives the oldest ones a date 30 days on, a larger one takes it off, and the log is untouched", async () => {
@@ -137,16 +137,16 @@ test("a smaller plan gives the oldest ones a date 30 days on, a larger one takes
   for (let i = 0; i < 8; i += 1) { made.push((await ask(`chat ${i}`)).chat.id); aged(made[i], 100 - i); }
   give("free");
   const after = (await list()).chats, going = after.filter((c) => c.over), near = (at, days) => Math.abs(Date.parse(at) / 1000 - now() - days * DAY) < 60;
-  assert.deepEqual([after.length, going.map((c) => c.title)], [8, ["chat 2", "chat 1", "chat 0"]]);
+  assert.deepEqual([after.length, going.map((c) => c.title)], [8, ["chat 4", "chat 3", "chat 2", "chat 1", "chat 0"]]);
   assert.ok(after.every((c) => near(c.goesAt, 30)), "also those within the number get 30 days when the plan keeps an unused one for less time");
   for (const id of made) { const until = turns(id)[0].expiresAt; assert.ok(until >= row(id).expiresAt && until <= row(id).expiresAt + 7 * DAY, "the questions follow"); }
   const dates = made.map((id) => row(id).expiresAt);
   await list(); assert.deepEqual(made.map((id) => row(id).expiresAt), dates, "looking again does not move the date");
 
   const r = await ask("a new one");
-  assert.deepEqual([r.gone.map((c) => c.title), (await list()).chats.length], [["chat 3"], 8], "the promised dates are kept: only the one pushed out goes");
+  assert.deepEqual([r.gone.map((c) => c.title), (await list()).chats.length], [["chat 5"], 8], "the promised dates are kept: only the one pushed out goes");
   assert.equal((await ask("used again", { id: made[0] })).chat.over, false, "using one brings it back");
-  assert.equal((await list()).chats.filter((c) => c.over).length, 3);
+  assert.equal((await list()).chats.filter((c) => c.over).length, 5);
 
   give("premium");
   await call("GET", "/api/billing");   // opening Plan and billing is enough

@@ -1,7 +1,7 @@
 // Getting ready for an interview for one saved job. The themes are the job's own words (the skills it
 // names and its requirement lines); under each are the person's own log entries that answer it, found by
 // shared words; a theme with none is a gap. The questions are fixed forms around the job's words, and the
-// checklist is a fixed list. No model is asked and nothing is made up.
+// checklist is a fixed list. A model is asked only when the person presses for questions written for the job (`prepareQuestions`).
 import { createHash } from "node:crypto";
 import { LIMITS } from "./limits.mjs";
 import { Refused, prepFields } from "./check.mjs";
@@ -9,6 +9,7 @@ import { ID, all, get, patch, bump, today } from "./store.mjs";
 import { wire as entryWire } from "./log.mjs";
 import { projectWire } from "./wires.mjs";
 import { asksOf, gather, jobWords } from "./plan.mjs";
+import { write } from "./writer.mjs";
 import { daysOf } from "./prepare-days.mjs";
 import { COMMON, mainWords } from "./prepare-words.mjs";
 
@@ -54,7 +55,10 @@ export function make(job, prep, { entries, projects = [], finder }) {
     }
     themes.push({ id: `duty:${hash(line.toLowerCase(), 12)}`, kind: "duty", title: line, question: `Tell me about your experience with this: "${line}"`, evidence: top(found) });
   }
-  for (const t of themes) { t.note = typeof notes[t.id] === "string" ? notes[t.id] : ""; t.ready = ready[t.id] === true; }
+  // written for this job and this log by the help with writing, when the person asked for it: they come before the ones made by rule
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const written = (prep?.written || []).map((x) => ({ id: `asked:${hash(x.q.toLowerCase(), 12)}`, question: x.q, why: x.why || "", tip: x.tip || "", evidence: (x.from || []).flatMap((id) => (byId.has(id) ? [{ entry: entryWire(byId.get(id)), score: 1 }] : [])) }));
+  for (const t of [...themes, ...written]) { t.note = typeof notes[t.id] === "string" ? notes[t.id] : ""; t.ready = ready[t.id] === true; }
   const gaps = themes.filter((t) => !t.evidence.length).map((t) => t.id), covered = themes.length - gaps.length;
   const list = [
     gaps.length ? ["gaps", `Think of an answer for each of the ${gaps.length === 1 ? "one theme" : `${gaps.length} themes`} your log does not cover.`] : null,
@@ -66,7 +70,7 @@ export function make(job, prep, { entries, projects = [], finder }) {
   ].filter(Boolean);
   const checklist = list.map(([id, text]) => ({ id, text, done: checks[id] === true }));
   return { date: prep?.date || "", days: daysOf(prep?.date, themes, checklist, today()), job: { id: job.id, title: job.title, company: job.company || "", status: job.status || "saved", hasText: !!job.text }, themes, gaps,
-    checklist, stories: stories(job, projects, finder), note: typeof notes.general === "string" ? notes.general : "",
+    written, checklist, stories: stories(job, projects, finder), note: typeof notes.general === "string" ? notes.general : "",
     common: COMMON.map((c) => ({ ...c, note: notes[c.id] || "", ready: ready[c.id] === true })), ask: notes.ask || "", after: notes.after || "" };
 }
 
@@ -81,6 +85,13 @@ export async function prepareRead(ctx, { jobId } = {}) {
   if (!(await bump(ctx.db, ctx.sub, "searches", LIMITS.searchesPerDay))) throw new Refused(`That is ${LIMITS.searchesPerDay} searches today, which is the limit. Search again tomorrow.`, 429);
   const [data, prep] = await Promise.all([gather(ctx), get(ctx.db, ctx.sub, `PREP#${job.id}`)]);
   return { prepare: make(job, prep, data) };
+}
+
+/** Questions for this job, written from its posting and the log (writer-tasks.mjs, `questions`). They take the place of the ones before; notes stay. */
+export async function prepareQuestions(ctx, body) {
+  const job = await jobOf(ctx, body.jobId), out = await write(ctx, { task: "questions", job: { title: job.title, company: job.company || "", text: job.text || (job.requirements || []).join("\n") } });
+  const saved = await patch(ctx.db, ctx.sub, `PREP#${job.id}`, { written: out.questions });
+  return { prepare: make(job, saved, await gather(ctx)), credits: out.credits, left: out.left };
 }
 
 /** The days of the interviews that have one, so that the page can open on the next: { jobId: "2027-01-05" }. */

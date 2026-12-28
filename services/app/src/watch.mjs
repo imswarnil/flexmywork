@@ -68,7 +68,7 @@ export async function readOpenings(deps, url, step = 0) {
 }
 
 /** What the person wants and can show: read once for all the lists of one visit. */
-async function self({ db, sub }) {
+export async function self({ db, sub }) {
   const [profile = {}, companies, skills, projects, entries] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "SKILL#"), all(db, sub, "PROJECT#"), all(db, sub, "ENTRY#", LIMITS.searchScan)]);
   const finder = skillFinder(skills, projects), mine = new Set(skills.filter((s) => !s.wantToLearn).map((s) => finder.keyOf(s.name)));
   for (const e of entries) for (const [key] of finder.seen(e)) mine.add(key);

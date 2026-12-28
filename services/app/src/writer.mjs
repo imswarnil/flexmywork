@@ -12,7 +12,7 @@ import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { LIMITS } from "./limits.mjs";
 import { Refused } from "./check.mjs";
 import { SITECHAT_TABLE } from "./scope.mjs";
-import { bump, get, page, today } from "./store.mjs";
+import { all, bump, get, page, today } from "./store.mjs";
 import { mayLeave, work } from "./log.mjs";
 import { redactor } from "./redact.mjs";
 import { settingsWire } from "./mcp/settings.mjs";
@@ -49,8 +49,15 @@ export function toolsFor(ctx) {
     /** The newest rows that may leave and have a day, for jobs that choose among them. */
     async log() {
       const [{ items }, { w }] = await Promise.all([page(db, sub, "ENTRY#", { limit: LIMITS.writerLog }), known()]);
-      return items.filter((r) => r.date && r.text && mayLeave(r, w)).map((r) => ({ id: r.id, date: r.date, text: r.text, projectId: r.projectId || "", project: r.project || "" }));
+      return items.filter((r) => r.date && r.text && mayLeave(r, w)).map((r) => ({ id: r.id, date: r.date, text: r.text, projectId: r.projectId || "", project: r.project || "", companyId: r.companyId || "" }));
     },
+    /** Who they are, for jobs that look ahead: what they want, can do and are learning, and the jobs they saved. Never pay, strengths or notes. */
+    async me() {
+      const [profile, skills, jobs, { w }] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "SKILL#", LIMITS.skills), all(db, sub, "JOB#", 20), known()]);
+      return { role: profile?.targetRole || "", skills: skills.filter((s) => !s.wantToLearn).map((s) => s.name), learning: skills.filter((s) => s.wantToLearn).map((s) => s.name), asked: jobs.filter((j) => j.status !== "closed").map((j) => j.title), projects: w.projects.filter((p) => mayLeave({ projectId: p.id }, w)).map((p) => p.name) };
+    },
+    /** Their projects that may be named. */
+    async projects() { const { w } = await known(); return w.projects.filter((p) => mayLeave({ projectId: p.id }, w)).map((p) => ({ id: p.id, name: p.name, companyId: p.companyId || "" })); },
     /** One project as it is kept, and refused like any text of it when it belongs to a confidential company. */
     async project(id) {
       const row = isId(id) ? await get(db, sub, `PROJECT#${id}`) : null;
@@ -68,7 +75,7 @@ export function toolsFor(ctx) {
 
 // ---- The whole product's day ----
 const dayMost = () => { const n = Number(process.env.WRITER_DAY); return Number.isInteger(n) && n > 0 ? n : LIMITS.writerDay; };
-async function countAll(ctx, n, max) {
+export async function countAll(ctx, n, max = dayMost()) {
   try {
     await ctx.own().send(new UpdateCommand({ TableName: SITECHAT_TABLE, Key: { pk: "SEEN#writer", sk: today() }, UpdateExpression: "SET expiresAt = if_not_exists(expiresAt, :x) ADD #c :n",
       ...(max ? { ConditionExpression: "attribute_not_exists(#c) OR #c < :max" } : {}), ExpressionAttributeNames: { "#c": "credits" }, ExpressionAttributeValues: { ":n": n, ":x": Math.floor(Date.now() / 1000) + 2 * 86400, ...(max ? { ":max": max } : {}) } }));
@@ -95,7 +102,7 @@ export async function write(ctx, body) {
   await takeCredits(ctx, most);
   let used = 0;
   try {
-    if (!(await countAll(ctx, most, dayMost()))) throw new Refused("Help with writing is resting until tomorrow. Nothing was used.", 429);
+    if (!(await countAll(ctx, most))) throw new Refused("Help with writing is resting until tomorrow. Nothing was used.", 429);
     const said = await ctx.deps.model({ size: task.size, system: RULES, user, most: longest, ms: task.ms });
     const out = said.text === null ? null : read(said.text);
     measure("Written", { Task: body.task, Result: out ? "good" : said.text === null ? "none" : "unusable" });
@@ -114,6 +121,6 @@ export async function write(ctx, body) {
     if (!used) await giveBack(ctx, most).catch(() => {});
     throw err;
   } finally {
-    if (used && used < most) await countAll(ctx, used - most).catch(() => {});
+    if (used && used < most) await countAll(ctx, used - most, 0).catch(() => {});
   }
 }

@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CREDIT_USD, PLANS, chatSpare } from "../src/plan-limits.mjs";
 import { LIMITS } from "../src/limits.mjs";
-import { mostOf } from "../src/writer.mjs";
+import { creditsFor, mostOf } from "../src/writer.mjs";
+import { priceOf } from "../src/model.mjs";
+import { WORDS } from "../src/sitewords.mjs";
 import { TASKS } from "../src/writer-tasks.mjs";
 
 const { prices } = JSON.parse(readFileSync(new URL("../../../packages/shared/pricing.json", import.meta.url), "utf8"));
@@ -30,6 +32,7 @@ export function most(plan) {
     // each search reads the whole log: the app's and a tool's come out of one number a day, and a tool's other calls are taken to be as dear
     + Math.max(p.claudeCalls, LIMITS.searchesPerDay) * DAYS * call({ seconds: 0.6, reads: (LIMITS.searchScan * 1024) / 8192, writes: 2 })
     + p.siteQuestions * call({ reads: 40 }) + p.siteQuestions * AWS.email
+    + p.siteQuestions * creditsFor(priceOf(WORDS.size, WORDS.sent, WORDS.most)) * CREDIT_USD   // each answered in words (sitewords.mjs)
     + p.pagesRead * call({ seconds: 6, writes: 4 })                                                // a slow page each time
     // every credit, each as a call of its own that waits for the model, and the answers we could not use and paid for ourselves
     + p.credits * (CREDIT_USD + call({ seconds: 3, reads: 60, writes: 6 })) + LIMITS.writerMisses * Math.max(...Object.keys(TASKS).map(mostOf)) * CREDIT_USD

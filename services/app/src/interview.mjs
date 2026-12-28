@@ -5,6 +5,7 @@
 // in the connector (mcp/gate.mjs names what is), on a public page or in a resume. Entries are kept by id and never copied.
 //
 // What is asked, asked further and said about an answer is interview-words.mjs: fixed rules, nothing written by a model.
+// The questions may have been written for the job by a model before (prepare.mjs, `written`). What a person answers here never goes to one.
 // `compose` and `further` below are the two places where one could go. It must get only what may leave us: no private
 // entry and nothing of a confidential company (`mayLeave` and `hide` in log.mjs, the way `outbound` in recall.mjs does it).
 //
@@ -25,7 +26,7 @@ const idOf = (v) => { if (typeof v?.id !== "string" || !ID.test(v.id)) throw new
 const meta = (r) => ({ id: r.id, job: r.job, resume: r.resume || null, kind: r.kind, count: r.questions.length, createdAt: r.createdAt, goesAt: new Date(r.expiresAt * 1000).toISOString() });
 const newest = (a, b) => (a.id < b.id ? 1 : -1);
 
-const compose = (from) => ask(from);
+const compose = (from) => ask(from);   // the ones written for the job come in as `written`
 const further = (question, answer) => again(question, answer);
 
 /** One question with its answer and what was in it. `entries` are those behind the questions, as they are today. */
@@ -68,7 +69,7 @@ export async function interviewStart(ctx, body) {
   const [data, prep, resume, before, lim] = await Promise.all([gather(ctx), get(db, sub, `PREP#${job.id}`), resumeFor(ctx, job, f.resumeId), all(db, sub, "INTERVIEW#"), chatLimits(ctx)]);
   const at = new Date().toISOString(), id = newId(at), latest = [...data.entries].sort(newest);
   const questions = compose({
-    job: { title: job.title, company: job.company || "" }, themes: make(job, prep, data).themes, resume: resume ? readResume(resume.doc) : undefined, profile: { targetRole: data.profile?.targetRole || "" },
+    job: { title: job.title, company: job.company || "" }, themes: make(job, prep, data).themes, written: prep?.written || [], resume: resume ? readResume(resume.doc) : undefined, profile: { targetRole: data.profile?.targetRole || "" },
     projects: data.projects.map((p) => ({ name: p.name, entries: latest.filter((e) => e.projectId === p.id).slice(0, 3).map((e) => e.id) })).filter((p) => p.entries.length),
     recent: latest.filter((e) => e.kind === "shipped").slice(0, 3).map((e) => e.id), kind: f.kind, count: f.count, seed: id,
   });

@@ -7,8 +7,8 @@
     "pro": { "monthly": { "usd": 10, "inr": 599 }, "yearly": { "usd": 96, "inr": 5799 } }
   },
   "limits": {
-    "free": { "resumes": 1, "imports": 1, "fileMB": 10, "dreamRoles": 1, "pagesRead": 10, "siteQuestions": 5, "claudeCalls": 5, "chats": 5, "chatMessages": 20, "chatDays": 30, "credits": 40 },
-    "plus": { "resumes": 3, "imports": 2, "fileMB": 100, "dreamRoles": 3, "pagesRead": 40, "siteQuestions": 50, "claudeCalls": 25, "chats": 30, "chatMessages": 60, "chatDays": 180, "credits": 400 },
-    "pro": { "resumes": 10, "imports": 5, "fileMB": 500, "dreamRoles": 10, "pagesRead": 150, "siteQuestions": 150, "claudeCalls": 100, "chats": 200, "chatMessages": 200, "chatDays": 365, "credits": 1000 }
+    "free": { "resumes": 1, "imports": 1, "fileMB": 10, "dreamRoles": 1, "pagesRead": 5, "siteQuestions": 5, "claudeCalls": 5, "chats": 3, "chatMessages": 10, "chatDays": 30, "credits": 20 },
+    "plus": { "resumes": 3, "imports": 2, "fileMB": 100, "dreamRoles": 3, "pagesRead": 40, "siteQuestions": 40, "claudeCalls": 25, "chats": 30, "chatMessages": 60, "chatDays": 180, "credits": 330 },
+    "pro": { "resumes": 10, "imports": 5, "fileMB": 500, "dreamRoles": 10, "pagesRead": 150, "siteQuestions": 100, "claudeCalls": 100, "chats": 200, "chatMessages": 200, "chatDays": 365, "credits": 800 }
   }
 }
