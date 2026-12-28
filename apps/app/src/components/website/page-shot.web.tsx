@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import './website.css';
 import type { PublicPage } from './site';
+import { usePageFrame } from './use-page-frame';
 
 const WIDE = 1200;
-export function PageShot({ page }: { page: PublicPage }) {
+export function PageShot({ page, big }: { page: PublicPage; /** As wide as the page it stands on, not a small one in a gallery. */ big?: boolean }) {
   const box = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
-  const [near, setNear] = useState(false), [ready, setReady] = useState(0), [width, setWidth] = useState(0);
+  const [near, setNear] = useState(false), [width, setWidth] = useState(0);
   useEffect(() => {
     if (!box.current) return;
     const seen = new IntersectionObserver((all) => { if (all.some((one) => one.isIntersecting)) { setNear(true); seen.disconnect(); } }, { rootMargin: '160px' });
@@ -17,15 +18,9 @@ export function PageShot({ page }: { page: PublicPage }) {
     seen.observe(box.current); size.observe(box.current);
     return () => { seen.disconnect(); size.disconnect(); };
   }, []);
-  useEffect(() => {
-    const hear = (e: MessageEvent) => { if (e.origin === location.origin && frame.current && e.source === frame.current.contentWindow && e.data?.fmw === 'ready') setReady((n) => n + 1); };
-    window.addEventListener('message', hear);
-    return () => window.removeEventListener('message', hear);
-  }, []);
-  const text = JSON.stringify(page);
-  useEffect(() => { if (ready) frame.current?.contentWindow?.postMessage({ fmw: 'page', page: JSON.parse(text), chat: null }, location.origin); }, [ready, text]);
+  usePageFrame(frame, page, null);
   return (
-    <div ref={box} className="site-shot" style={{ '--scale': (width || 180) / WIDE } as React.CSSProperties} aria-hidden="true">
+    <div ref={box} className={big ? 'site-shot is-big' : 'site-shot'} style={{ '--scale': (width || 180) / WIDE } as React.CSSProperties} aria-hidden="true">
       {near && <iframe ref={frame} src="/p/preview.html" title="" tabIndex={-1} />}
     </div>
   );

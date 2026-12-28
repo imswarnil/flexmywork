@@ -31,7 +31,7 @@ export type Sections = {
   /** File ids of the project pictures that may be copied to the public place. */ pictures: { show: boolean; items: string[]; /** File id to what it shows. */ alts?: Record<string, string> }; resume: { show: boolean; fileId: string };
 };
 export type Prepared = { q: string; a: string };
-export type ChatSettings = { ask: boolean; write: boolean; use: SiteUse[]; answers: Prepared[] };
+export type ChatSettings = { ask: boolean; write: boolean; /** Say an answer in a sentence or two, above the lines it stands on. */ words?: boolean; use: SiteUse[]; answers: Prepared[] };
 export type Site = {
   handle: string; published: boolean; publishedAt: string; theme: SiteTheme; font: SiteFont; accent: SiteAccent; order: SitePart[]; design: Design;
   /** Search engines may list the page. */ find: boolean;
@@ -52,7 +52,7 @@ export type PublicPage = {
   publishedAt: string;
 };
 /** What is switched on for everyone. */
-export type Can = { pictures: boolean; chat: boolean; mail: boolean };
+export type Can = { pictures: boolean; chat: boolean; mail: boolean; /** Help with writing is on, so answers can be said in words. */ words?: boolean };
 export const LOG_LIMIT = 30, ANSWER_LIMIT = 12, PICTURE_LIMIT = 24, CERTIFICATE_LIMIT = 20;
 /** The page is at this address with the handle after it. */
 export const HOST = 'flexmywork.com/';
@@ -81,9 +81,9 @@ export function flip(site: Site, part: SitePart, show: boolean): Site {
   const sections: Sections = part === 'education' ? { ...s, education: { show }, certificates: { ...s.certificates, show: show && s.certificates.items.length > 0 } } : { ...s, [part]: { ...s[part], show } };
   return { ...site, design, sections };
 }
-/** The page without the sections a design hides, as the API makes it: for a change the API has not answered yet. */
-export function hide(page: PublicPage, design: Design): PublicPage {
-  const off = (part: SitePart) => design.sections?.[part]?.show === false, out = { ...page };
+/** The page without the sections that are off, as the API makes it: for a change the API has not answered yet. */
+export function hide(page: PublicPage, site: Site): PublicPage {
+  const off = (part: SitePart) => !isOn(site, part), out = { ...page };
   if (off('about')) out.about = '';
   if (off('experience')) { out.projects = [...page.experience.flatMap((j) => j.projects), ...page.projects]; out.experience = []; }
   if (off('projects')) { out.projects = []; out.experience = out.experience.map((j) => ({ ...j, projects: [] })); }

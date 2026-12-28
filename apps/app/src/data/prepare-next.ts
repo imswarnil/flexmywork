@@ -17,13 +17,18 @@ export function nextJob(jobs: PrepJob[], dates: Record<string, string>, today: s
 export const PARTS = ['Questions', 'Your stories', 'The role', 'Day by day', 'Ask them', 'After'] as const;
 export type Part = (typeof PARTS)[number];
 export type Next = { what: string; why: string; act: string } & ({ go: 'practice' } | { go: 'part'; part: Part; id?: string });
-type Got = Pick<Prepare, 'date' | 'themes' | 'gaps' | 'common' | 'ask' | 'after'>;
+type Got = Pick<Prepare, 'date' | 'themes' | 'gaps' | 'common' | 'ask' | 'after' | 'written'>;
 
 export const linesOf = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
-/** Every question that is likely to come: the posting's own, the ones the log does not answer first, then the common ones. */
-export function questionsOf(p: Got) {
-  const posting = p.themes.map((t) => ({ id: t.id, question: t.question, title: t.kind === 'skill' ? t.title : t.question, from: 'posting' as const, gap: p.gaps.includes(t.id), note: t.note, ready: t.ready, evidence: t.evidence, skill: t.kind === 'skill' ? t.title : '' }));
-  return [...posting.sort((a, b) => Number(b.gap) - Number(a.gap)), ...p.common.map((c) => ({ id: c.id, question: c.question, title: c.question, from: 'common' as const, gap: false, note: c.note, ready: c.ready, evidence: [], skill: '' }))];
+/**
+ * Every question that is likely to come. The ones written for this job come first, and then the rule-made ones of the posting stay only
+ * where the person has done something with them (or `also` names one). Without written ones: the posting's own, the ones the log does not
+ * answer first. The common ones are last.
+ */
+export function questionsOf(p: Got, also = '') {
+  const written = (p.written ?? []).map((q) => ({ id: q.id, question: q.question, title: q.question, from: 'written' as const, gap: false, note: q.note, ready: q.ready, evidence: q.evidence, skill: '', why: q.why, tip: q.tip }));
+  const posting = p.themes.map((t) => ({ id: t.id, question: t.question, title: t.kind === 'skill' ? t.title : t.question, from: 'posting' as const, gap: p.gaps.includes(t.id), note: t.note, ready: t.ready, evidence: t.evidence, skill: t.kind === 'skill' ? t.title : '', why: '', tip: '' })).filter((q) => !written.length || q.note || q.ready || q.id === also);
+  return [...written, ...posting.sort((a, b) => Number(b.gap) - Number(a.gap)), ...p.common.map((c) => ({ id: c.id, question: c.question, title: c.question, from: 'common' as const, gap: false, note: c.note, ready: c.ready, evidence: [], skill: '', why: '', tip: '' }))];
 }
 export type Likely = ReturnType<typeof questionsOf>[number];
 

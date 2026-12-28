@@ -20,9 +20,9 @@ export const PLANS = {
   // pagesRead: job links and careers pages we open for them, a month. siteQuestions: asked by visitors of their
   // website, a month. claudeCalls: requests from Claude and other tools, a day. credits: help with writing, a month.
   // chats: with the log, kept at once. chatMessages: questions in one of them. chatDays: how long an unused one is kept.
-  free: { resumes: 1, imports: 1, fileBytes: 10 * MB, dreamRoles: 1, pagesRead: 10, siteQuestions: 5, claudeCalls: 5, chats: 5, chatMessages: 20, chatDays: 30, credits: 40 },
-  plus: { resumes: 3, imports: 2, fileBytes: 100 * MB, dreamRoles: 3, pagesRead: 40, siteQuestions: 50, claudeCalls: 25, chats: 30, chatMessages: 60, chatDays: 180, credits: 400 },
-  pro: { resumes: 10, imports: 5, fileBytes: 500 * MB, dreamRoles: 10, pagesRead: 150, siteQuestions: 150, claudeCalls: 100, chats: 200, chatMessages: 200, chatDays: 365, credits: 1000 },
+  free: { resumes: 1, imports: 1, fileBytes: 10 * MB, dreamRoles: 1, pagesRead: 5, siteQuestions: 5, claudeCalls: 5, chats: 3, chatMessages: 10, chatDays: 30, credits: 20 },
+  plus: { resumes: 3, imports: 2, fileBytes: 100 * MB, dreamRoles: 3, pagesRead: 40, siteQuestions: 40, claudeCalls: 25, chats: 30, chatMessages: 60, chatDays: 180, credits: 330 },
+  pro: { resumes: 10, imports: 5, fileBytes: 500 * MB, dreamRoles: 10, pagesRead: 150, siteQuestions: 100, claudeCalls: 100, chats: 200, chatMessages: 200, chatDays: 365, credits: 800 },
 };
 /** How many days old a followed company's list may be before opening the app reads it again. Each reading is one of the plan's pages. */
 export const OPENINGS_EVERY = { free: 7, plus: 3, pro: 3 };

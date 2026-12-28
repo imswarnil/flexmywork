@@ -43,7 +43,7 @@ export const LIMITS = {
   embedText: 4000,
   reindex: 25,              // entries filled by one call to reindex,
   reindexMs: 8000,          // or as many as fit in this time
-  writesPerDay: 60, heavyWritesPerDay: 10,   // help with writing: jobs a day, and of those the heavy ones. What a month may cost is the plan's credits
+  writesPerDay: 60, heavyWritesPerDay: 20,   // help with writing: jobs a day, and of those the heavy ones. What a month may cost is the plan's credits
   writerDay: 3000,          // credits a day for everybody together: US$3. The setting WRITER_DAY says another number
   writerMisses: 3,          // answers a month we could not use and paid for ourselves
   writerLog: 300,           // entries a review or a letter is chosen from
@@ -97,6 +97,7 @@ export const LIMITS = {
   watchExclude: 10, watchPlace: 120, openingText: 6000,   // characters of an opening's text looked at; none of it is kept
   watchAutoDays: 2, watchAutoAtOnce: 3,   // how old a list may be before opening the app reads it again, and how many at once
   watchChecksPerDay: 10,    // career pages read per person per day
+  findsPerDay: 20, findMatch: 40, findShown: 40, findTitles: 3,   // searches for openings by role (find.mjs)
   watchMatch: 50,           // a score from here up is a match
 
   planSteps: 12,

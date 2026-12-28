@@ -21,6 +21,7 @@
 //   - Pictures and the resume are copies too, in their own public bucket (sitemedia.mjs), only the ones picked.
 // What is never on a page: a private entry, an entry of a confidential company, the name of a confidential
 // company or of its projects, its pictures or links, an email address, an id.
+import { writerOn } from "./model.mjs";
 import { GetCommand, PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
 import { limitFor } from "./plan-gate.mjs";
 import { LIMITS } from "./limits.mjs";
@@ -43,7 +44,7 @@ const FRESH = (r) => ({ about: { show: true }, links: { show: true }, experience
   cases: { show: r.published !== true }, photo: { show: false }, cover: { show: false, fileId: "" }, pictures: { show: false, items: [] }, resume: { show: false, fileId: "" } });
 const one = (v, list) => (list.includes(v) ? v : list[0]);
 /** The chat's settings. Off until the person switches it on. */
-export const chatWire = (c = {}) => ({ ask: c.ask === true, write: c.write === true, use: Array.isArray(c.use) ? c.use.filter((x) => USES.includes(x)) : [...USES], answers: Array.isArray(c.answers) ? c.answers : [] });
+export const chatWire = (c = {}) => ({ ask: c.ask === true, write: c.write === true, words: c.words !== false, use: Array.isArray(c.use) ? c.use.filter((x) => USES.includes(x)) : [...USES], answers: Array.isArray(c.answers) ? c.answers : [] });
 /** The rest of how it looks (sitefile.mjs). Read again by the same check, so a row never holds more than this version knows. */
 function designOf(r) {
   if (!r.design) return {};
@@ -175,7 +176,7 @@ function fit(page) {
 async function talkative(ctx, site) {
   const { clean } = cleaner(await work(ctx)), c = site.chat;
   const most = await limitFor(ctx, "siteQuestions");   // questions a month on their plan, for the side that cannot read a plan (sitechat.mjs)
-  return { ask: c.ask, write: c.write, use: c.use, ...(most ? { most } : {}), answers: c.answers.map((a) => ({ q: clean(a.q), a: clean(a.a) })).filter((a) => a.q && a.a) };
+  return { ask: c.ask, write: c.write, words: c.words, use: c.use, ...(most ? { most } : {}), answers: c.answers.map((a) => ({ q: clean(a.q), a: clean(a.a) })).filter((a) => a.q && a.a) };
 }
 
 /** Writes the copy anyone may read, and puts its pictures where anyone may see them. */
@@ -196,7 +197,7 @@ async function preview(ctx, site) {
   return build(ctx, site, { media, have });
 }
 /** `can` says what is switched on for everyone: the app offers only that. */
-const can = () => ({ pictures: !!mediaBucket(), chat: !!process.env.SITECHAT_KEY, mail: process.env.SITECHAT_MAIL === "on" });
+const can = () => ({ pictures: !!mediaBucket(), chat: !!process.env.SITECHAT_KEY, mail: process.env.SITECHAT_MAIL === "on", words: writerOn() });
 const answer = async (ctx, row, page) => { const site = siteWire(row); return { site, preview: page || await preview(ctx, site), can: can(), ...(site.changed ? { live: choicesOf(publicSite(row)) } : {}) }; };
 
 export async function siteRead(ctx) {

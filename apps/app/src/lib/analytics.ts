@@ -40,8 +40,8 @@ export type Events = {
   entry_edited: undefined;
   entry_undone: undefined;
   // Help with writing: which job was asked for or taken, never a word of it.
-  writing_asked: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' };
-  writing_taken: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' };
+  writing_asked: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
+  writing_taken: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
   entry_removed: undefined;
   voice_used: undefined;
   analytics_choice: { allowed: boolean };
@@ -67,6 +67,7 @@ export type Events = {
   gif_picked: undefined;
   job_link_read: { ok: boolean };
   job_saved: undefined;
+  jobs_found: { results: number };
   job_status_changed: { status: string };
   job_removed: undefined;
   // Applying: how it went, never which job, which answer or whose details.

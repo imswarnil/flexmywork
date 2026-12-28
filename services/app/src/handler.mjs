@@ -72,6 +72,7 @@ import * as board from "./projectboard.mjs";
 import * as listings from "./listings.mjs";
 import { mediaFor as realMediaFor } from "./sitemedia.mjs";
 import * as watch from "./watch.mjs";
+import * as find from "./find.mjs";
 import * as plan from "./plan.mjs";
 import * as prepare from "./prepare.mjs";
 import * as notes from "./notes.mjs";
@@ -123,7 +124,7 @@ const WRITE = {
   doc: docs.docWrite, "doc-remove": docs.docRemove, folder: docs.folderWrite, "folder-remove": docs.folderRemove,
   site: site.siteWrite, "site-publish": site.sitePublish, "site-question-remove": sitechat.questionRemove,
   "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-refresh": watch.watchRefresh, "plan-draft": journey.planDraft, "watch-check": watch.watchCheck,
-  "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "notifications-read": notes.notificationsMark,
+  "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "prepare-questions": prepare.prepareQuestions, "jobs-find": find.jobsFind, "notifications-read": notes.notificationsMark,
   support: support.supportWrite, "support-read": support.supportMark,
   "resume-doc": rdocs.resumeDocWrite, "resume-doc-remove": rdocs.resumeDocRemove,
   "import-read": imports.importRead, "import-save": imports.importSave, "import-undo": imports.importUndo,

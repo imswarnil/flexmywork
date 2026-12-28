@@ -12,7 +12,8 @@ const SHORT = /^\/(files|file|projects|project|tasks|me|site|docs)(\?|$)/;
 const TOUCHES: Record<string, string[]> = {
   '/signal': [], '/write': ['/writer'], '/promoted-seen': [], '/search': [], '/ask': [], '/gifs': [], '/link': [], '/consent-look': [], '/import-read': [], '/file-start': [],
   '/plan-draft': [], '/notifications-read': [], '/support': [], '/support-read': [], '/talk-read': [],
-  '/chat-ask': ['/chat', '/chats'], '/chat-rename': ['/chat', '/chats'], '/chat-remove': ['/chat', '/chats'], '/chats-remove': ['/chat', '/chats'],
+  '/chat-ask': ['/chat', '/chats', '/writer'], '/chat-rename': ['/chat', '/chats'], '/chat-remove': ['/chat', '/chats'], '/chats-remove': ['/chat', '/chats'],
+  '/prepare-questions': ['/prepare', '/writer'], '/jobs-find': ['/billing'],
   '/interview-start': ['/interview', '/interviews'], '/interview-answer': ['/interview'], '/interview-remove': ['/interview', '/interviews'],
   '/resume-doc': ['/resume-doc', '/resumes', '/journeys'],
   '/pay': ['/pay', '/pay-points'], '/pay-remove': ['/pay', '/pay-points'], '/pay-next': ['/pay'], '/pay-offer': ['/pay'],

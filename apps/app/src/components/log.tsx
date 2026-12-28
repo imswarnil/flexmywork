@@ -124,12 +124,15 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
   };
   return (
     <Card>
+      <View style={styles.write}>
       <TextInput
         ref={input} value={text} onChangeText={setText} multiline
         placeholder="What did you do today? One or two lines is enough. Add #tags if you like."
         placeholderTextColor={theme.textSecondary} accessibilityLabel="New entry"
-        style={[styles.input, { color: theme.text }]}
+        style={[styles.input, styles.writeBox, { color: theme.text }]}
       />
+      {!sensitive && !warn && !voice.recording && <Improve back task="entry" text={clean} body={{ companyId, projectId }} onUse={(next) => setText([next, ...tags.map((t) => `#${t}`)].join(' '))} />}
+      </View>
       {voiceNote && <T size="xs" tone="soft">Your browser turns the speech into text, not us. In some browsers that happens on the browser maker&apos;s servers.</T>}
       {voice.problem && <Warn>{voice.problem}</Warn>}
       <Row accessibilityRole="radiogroup" accessibilityLabel="Kind of entry">
@@ -144,7 +147,6 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
           <Picker icon="award" hint="Skills this entry shows" label={skillsOn.length ? `${skillsOn.length} ${skillsOn.length === 1 ? 'skill' : 'skills'}` : 'Skills'} value={skillsOn} options={allSkills} onPick={pickSkill} onAdd={(name) => { pickSkill(name.slice(0, 40)); }} many skills empty="No skills yet. Type one to add it." />
           {live && !noGifs && <Pressable onPress={() => setGifOpen(!gifOpen)} accessibilityRole="button" accessibilityState={{ expanded: gifOpen }} accessibilityLabel={gif ? 'Change the GIF' : 'Add a GIF'} style={[styles.chip, { borderColor: gifOpen || gif ? theme.text : theme.line, backgroundColor: theme.backgroundElement }]}><Icon name="image" size={13} tone={gif ? 'text' : 'soft'} /><T size="xs" bold={!!gif}>GIF</T></Pressable>}
           <LockToggle on={sensitive} onChange={setSensitive} />
-          {!sensitive && !warn && !voice.recording && <Improve back task="entry" text={clean} body={{ companyId, projectId }} onUse={(next) => setText([next, ...tags.map((t) => `#${t}`)].join(' '))} />}
         </Row>
         <Row gap={Spacing.two} style={styles.barRight}>
           {voice.supported && !voice.recording && (
@@ -196,6 +198,8 @@ export function Heat() {
 }
 
 const styles = StyleSheet.create({
+  write: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  writeBox: { flex: 1, minWidth: 0 },
   input: { minHeight: 76, fontSize: 16, lineHeight: 23, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
   pressed: { opacity: 0.7 },
   gifChosen: { width: 120, height: 120, borderRadius: 12 },

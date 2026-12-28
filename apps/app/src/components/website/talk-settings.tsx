@@ -83,7 +83,8 @@ export function ChatStep({ desk, stats, setStats }: { desk: SiteDesk; stats: Sit
       <Card>
         <Label>Chat on your page</Label>
         <Toggle on={chat.ask} onChange={(ask) => { set({ ask }); track('website_chat_changed', { ask, write: chat.write }); }}><T bold>Visitors can ask about you</T></Toggle>
-        <T size="sm" tone="soft">Answers are quotes from your page and the answers you prepare. Nothing else in your log can be reached, and no wording is made up.</T>
+        <T size="sm" tone="soft">Answers are quotes from your page and the answers you prepare. Nothing else in your log can be reached, and the lines behind an answer always show.</T>
+        {chat.ask && can.words && <><Toggle on={chat.words !== false} onChange={(words) => set({ words })}><T bold>Say answers in a sentence or two</T></Toggle><T size="sm" tone="soft">Written from the quoted lines only, above them. Your plan has a number of these each month; after that visitors see the quotes alone.</T></>}
         <Toggle on={chat.write} onChange={(write) => { set({ write }); track('website_chat_changed', { ask: chat.ask, write }); }}><T bold>Visitors can write to you</T></Toggle>
         <T size="sm" tone="soft">Their messages come to your Inbox. They never see your email address.{can.mail ? ' When you answer, we send them a short note with a link.' : ' They come back to your answer with a private link.'}</T>
       </Card>

@@ -8,6 +8,7 @@ import { ApplySheet } from '@/components/apply/sheet';
 import { AddJob, type Way } from '@/components/jobs/add';
 import { Applications } from '@/components/jobs/applications';
 import { Companies } from '@/components/jobs/companies';
+import { FindJobs } from '@/components/jobs/find';
 import { Openings } from '@/components/jobs/openings';
 import { Sheet } from '@/components/popover';
 import { Button, Done, Notice, Screen, Segmented, useView } from '@/components/ui';
@@ -28,7 +29,7 @@ function DetailsSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   return <Sheet open onClose={onClose} title="Your application details" icon="user" width={620}><View style={panel}>{data ? <ApplyDetails start={data.apply ?? suggested(profile, email)} fresh={!data.apply} onSaved={onSaved} onCancel={onClose} /> : <Notice loading={loading} error={error} onRetry={reload}>Opening your details.</Notice>}</View></Sheet>;
 }
 
-const VIEWS = ['Openings', 'Applications', 'Companies'] as const;
+const VIEWS = ['Openings', 'Find', 'Applications', 'Companies'] as const;
 
 export default function Jobs() {
   const jobsApi = useJobs(), more = useMore(), { profile } = useStore();
@@ -58,6 +59,7 @@ export default function Jobs() {
       {said !== '' && <Done>{said}</Done>}
       {loading ? <Notice loading>Opening your jobs.</Notice> : error ? <Notice error={error} onRetry={() => { watches.reload(); jobs.reload(); }} /> : <>
         {view === 'Openings' && <Openings watches={list} jobs={all} onApply={(job) => { setSaid(''); setApplying(job.id); }} onFollow={() => setAdding('Follow a company')} onSaved={(job, note) => { putJob(job); setSaid(`${job.title} is in your applications.${note ? ` ${note}` : ''}`); }} />}
+        {view === 'Find' && <FindJobs role={profile.targetRole || ''} home={profile.place || ''} jobs={all} onApply={(job) => { setSaid(''); setApplying(job.id); }} onSaved={(job, note) => { putJob(job); setSaid(`${job.title} is in your applications.${note ? ` ${note}` : ''}`); }} />}
         {view === 'Applications' && <Applications jobs={all} fits={fits.data ?? []} icons={icons} open={open} setOpen={setOpen} onApply={setApplying} onDetails={() => setDetails(true)} onChange={putJob} onRemoved={(id) => jobs.setData(all.filter((j) => j.id !== id))} onAdd={() => setAdding('By link')} />}
         {view === 'Companies' && <Companies watches={list} checksLeft={watches.data?.checksLeft ?? 0} role={role} onChange={putWatch} onRemoved={(id) => watches.setData({ watches: list.filter((w) => w.id !== id), checksLeft: watches.data?.checksLeft ?? 0 })} onFollow={() => setAdding('Follow a company')} onOpenings={() => setView('Openings')} />}
       </>}

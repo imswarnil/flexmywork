@@ -17,6 +17,7 @@ import { spanLabel } from '@/data/span';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
+import { AsPlan } from './as-plan';
 import type { AskPage } from './use-ask';
 
 const whenOf = (s: Source) => (s.dateFrom ? spanLabel({ from: s.dateFrom, to: s.dateTo ?? '' }) : dateLabel(s.date));
@@ -52,8 +53,10 @@ function Turn({ message: m, entries }: { message: Message; entries: Map<string, 
   const theme = useTheme();
   const [copied, setCopied] = useState<'' | 'Copied' | 'Could not copy'>('');
   const found = m.sources.map((id) => entries.get(id)).filter((x): x is Source => !!x), missing = m.sources.length - found.length;
+  const words = m.lines ?? [], [shown, setShown] = useState(!words.length);
+  const days = (ids: string[]) => ids.map((one) => entries.get(one)).filter((x): x is Source => !!x).map(whenOf).join(', ');
   const copy = async () => {
-    const text = [m.text, ...found.map((s) => `${whenOf(s)}: ${s.text}`)].join('\n\n');
+    const text = [...words.map((l) => l.text), m.text, ...found.map((s) => `${whenOf(s)}: ${s.text}`)].join('\n\n');
     try { if (Platform.OS === 'web') await navigator.clipboard.writeText(text); else await Share.share({ message: text }); track('ask_copied'); setCopied('Copied'); } catch { setCopied('Could not copy'); }
     setTimeout(() => setCopied(''), 2000);
   };
@@ -61,14 +64,18 @@ function Turn({ message: m, entries }: { message: Message; entries: Map<string, 
     <View style={styles.turn}>
       <Question q={m.q} filter={m.filter} />
       <View style={styles.answer}>
-        <T selectable>{m.text}</T>
-        {found.map((s) => <SourceCard key={s.id} source={s} />)}
+        {words.length > 0 && <View style={styles.words}>{words.map((l, i) => <View key={i}><T selectable>{l.text}</T><T size="xs" tone="soft">{days(l.from)}</T></View>)}</View>}
+        {words.length > 0
+          ? <Pressable onPress={() => setShown(!shown)} accessibilityRole="button" accessibilityState={{ expanded: shown }} style={styles.copy}><Icon name={shown ? 'chevron-up' : 'chevron-down'} size={14} tone="soft" /><T size="sm" tone="soft">{shown ? 'Hide the entries' : `Show the ${found.length === 1 ? 'entry' : `${found.length} entries`} behind it`}</T></Pressable>
+          : <T selectable>{m.text}</T>}
+        {shown && found.map((s) => <SourceCard key={s.id} source={s} />)}
         {missing > 0 && <T size="sm" tone="soft">{missing === 1 ? 'One entry it showed is' : `${missing} entries it showed are`} no longer in your log.</T>}
         {found.length > 0 && <Row>
           <Pressable onPress={copy} accessibilityRole="button" accessibilityLabel="Copy this answer" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.copy, hovered && { backgroundColor: theme.backgroundSelected }]}>
             <Icon name={copied === 'Copied' ? 'check' : 'copy'} size={14} tone="soft" /><T size="xs" tone="soft" accessibilityLiveRegion="polite">{copied || 'Copy'}</T>
           </Pressable>
-          {found.some((s) => !s.private) && <ShortAnswer q={m.q} sources={found.filter((s) => !s.private)} whenOf={whenOf} />}
+          {!words.length && found.some((s) => !s.private) && <ShortAnswer q={m.q} sources={found.filter((s) => !s.private)} whenOf={whenOf} />}
+          <AsPlan q={m.q} said={words.map((l) => l.text).join(' ')} entries={found.filter((s) => !s.private).map((s) => s.id)} />
           <T size="xs" tone="soft">{m.mode === 'meaning' ? 'Found by meaning' : 'Found by words'}</T>
         </Row>}
       </View>
@@ -144,6 +151,7 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '86%', gap: 4 },
   bubble: { borderRadius: Radius.window, borderBottomRightRadius: 6, paddingVertical: 9, paddingHorizontal: Spacing.three },
   answer: { gap: Spacing.two + 2 },
+  words: { gap: Spacing.two },
   source: { borderWidth: 1, borderRadius: Radius.card, paddingVertical: 11, paddingHorizontal: 14, gap: 6 },
   about: { rowGap: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },

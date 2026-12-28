@@ -23,6 +23,7 @@ function Open({ q, job, onSave, onReady }: { q: Likely; job: Prepare['job']; onS
   const learn = async () => { setProblem(null); try { await upskill.save({ name: q.skill, reasons: [{ kind: 'job', id: job.id, label: [job.title, job.company].filter(Boolean).join(', ') }] }); setLearning(true); } catch (e) { setProblem(lineOf(e)); } };
   return (
     <View style={styles.inside}>
+      {(q.why !== '' || q.tip !== '') && <View style={styles.proof}>{q.why !== '' && <T size="sm" tone="soft">They want to find out: {q.why}</T>}{q.tip !== '' && <T size="sm">{q.tip}</T>}</View>}
       {entry && (
         <View style={styles.proof}>
           <Row style={styles.between}><T size="sm" bold>Answer with this, from your log</T>{q.evidence.length > 1 && <Pill icon="refresh-cw" onPress={() => setAt((at + 1) % q.evidence.length)}>{`Another (${at + 1} of ${q.evidence.length})`}</Pill>}</Row>

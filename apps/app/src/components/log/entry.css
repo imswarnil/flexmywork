@@ -1,21 +1,15 @@
-/* One entry of the log. Improve is always there. The other tools under it keep their room at all times and only appear when the
-   pointer or the keyboard is on the entry, so nothing moves. On a touch screen there is no pointer to
-   show them: they open from the pencil. */
+/* One entry of the log. It is read as words with small pictures. The pencil shows when the pointer or the keyboard is on it, and
+   always on a touch screen; it keeps its room, so nothing moves. Pressed, the words open and the tools stand under them. */
 [data-entry] [data-words] { cursor: text; border-radius: 6px; margin: -3px -7px; padding: 3px 7px; transition: background-color 0.12s; }
 [data-entry] [data-words]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
 [data-entry] [data-words='open'] { box-shadow: 0 0 0 1.5px currentColor; }
 
 @media (hover: hover) {
   [data-entry] [data-words='shut']:hover { background-color: rgba(128, 128, 128, 0.13); }
-  [data-entry] [data-pencil] { display: none; }
-  [data-entry] [data-tools] > :not([data-always]) { opacity: 0; transition: opacity 0.12s; }
-  [data-entry]:hover [data-tools] > *,
-  [data-entry]:focus-within [data-tools] > *,
-  [data-entry]:has([aria-expanded='true']) [data-tools] > * { opacity: 1; }
-}
-@media (hover: none) {
-  [data-entry] [data-tools='shut'] > :not([data-always]) { display: none; }
+  [data-entry='shut'] [data-pencil] { opacity: 0; transition: opacity 0.12s; }
+  [data-entry='shut']:hover [data-pencil],
+  [data-entry='shut']:focus-within [data-pencil] { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-entry] [data-words], [data-entry] [data-tools] > * { transition: none; }
+  [data-entry] [data-words], [data-entry] [data-pencil] { transition: none; }
 }

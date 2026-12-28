@@ -67,8 +67,9 @@ Routes at a glance:
 | Website | `site`, `site-handle`, `site-stats`, `public` (no sign-in) | `site`, `site-publish`, `site-question-remove` |
 | Talks from the website | `talks`, `talk` | `talk-reply`, `talk-state`, `talk-read`, `talk-remove`; no sign-in: `public-ask`, `public-write`, `public-talk`, `public-say`, `public-quiet`, `public-seen` |
 | Followed companies | `watches`, `jobs-fit` | `watch`, `watch-remove`, `watch-check`, `watch-refresh` |
+| Job lists | | `jobs-find` |
 | Roadmap | `plan` | `plan-step` |
-| Interview | `prepare` | `prepare-note` |
+| Interview | `prepare` | `prepare-note`, `prepare-questions` |
 | Notifications | `notifications` | `notifications-read` |
 | Support | `support` | `support`, `support-read` |
 | Steps of a visit | | `signal`, `forget-visitor` (no sign-in) |
@@ -755,7 +756,7 @@ published page, and removed when they leave the page, at unpublish and with the 
 ### Asking the page (no sign-in, all POST)
 Off until `SITECHAT_KEY` is set (`infra/create-sitechat-table.sh`). One request is up to 12 KB. Limits are in `src/limits.mjs`.
 - `public-ask { handle, q, as? }` → `{ ok, answer: { kind: "prepared" | "quotes" | "none", items: { kind, text, title?, when?, date?, where?, with?, slug? }[], more }, write }`.
-  Matched by `src/siteask.mjs` over the published copy and nothing else: word for word, never made up. The app's preview and try-it box run the same file.
+  Matched by `src/siteask.mjs` over the published copy and nothing else: word for word, never made up. `answer.phrased` may stand beside them: a sentence or two written from those quotes only (`src/sitewords.mjs`), off with the owner's `chat.words: false`. The app's preview and try-it box run the same file.
 - `public-write { handle, name, email, company?, as?: "recruiter" | "manager" | "other", text, website, captcha? }` → `{ ok, sent, secret, talk }`. `website` is a trap: filled in, the answer is
   `{ ok, sent }` and nothing is kept. `secret` opens the talk at `https://flexmywork.com/<handle>#talk=<secret>`; it is given once and kept only as a hash.
 - `public-talk { secret }`, `public-say { secret, text }`, `public-quiet { secret, quiet }` → `{ ok, talk: { name, handle, state: "open" | "closed", quiet, full, messages: { at, from: "person" | "visitor", text }[] } }`.
@@ -920,6 +921,16 @@ type Prepare = {
 
 ### `GET prep-dates`
 → `{ ok, dates: { [jobId]: "yyyy-mm-dd" } }`: the interviews that have a day, for opening the page on the next one.
+
+### `POST prepare-questions`
+`{ jobId }` → `{ prepare, credits, left }`. About eight questions written from the posting and the log (the `questions` job of `write`), kept in
+`prepare.written`: `[{ id: "asked:<12 hex>", question, why, tip, evidence, note, ready }]`. Asking again replaces them. Their ids work in `prepare-note`, and a
+practice interview puts them first.
+
+### `POST jobs-find`
+`{ titles?: [up to 3], country? }` → `{ jobs: [{ title, company, place, url, from, posted, text, score, matched, have, missing }], titles, read: [{ name, site, ok }] }`.
+Asks Himalayas and Jobicy (`src/find.mjs`). `url` must stay as it is and `from` must be shown: those are their terms. Without `titles` the role of the profile is
+used. Counts as one of the plan's pages read, 20 a day; the same search is remembered for an hour.
 
 ### `POST prepare-note`
 `{ jobId, themeId?, note?, check?, done? }`:
@@ -1169,6 +1180,10 @@ How it works, what is sent and what it costs: `docs/writing.md`. Off without the
 | `story` | `id` of a project with two or more entries that may leave | `problem`, `outcome`, `learned` (each `{ text, from: [id] }` or null), `did` and `features` (lists of the same), `ask: [question]`, `read`, `of`. `from` is empty for what stands on the project's own words |
 | `cards` | `id` of a project, `goal`, `cards: [title]` already on the plan | `cards: [{ title, why, done, size }]` |
 | `steps` | `title`, `why`, `steps: [text]` | `steps: [text]` |
+| `questions` | `job: { title, company, text }` | `questions: [{ q, why, tip, from: [id] }]` |
+| `ideas` | `not: [names seen before]` | `ideas: [{ name, about, why, from: [id], uses, first }]`. Needs three entries |
+| `group` | `companyId` or nothing | `projects: [{ name, about, projectId, companyId, entries }]`, `read`, `of`. Needs two entries without a project; moves nothing |
+| `goal` | `q`, `said`, `entries: [id]` | `title`, `why`, `steps: [text]` |
 | `answer` | `q`, `entries: [id]` (6) | `lines: [{ text, from: [id] }]` (none: they do not answer it), `leftOut` |
 
 422 when the text is private, confidential, or holds a key, an email address or a long number; when an answer could not be used; and

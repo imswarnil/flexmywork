@@ -20,9 +20,13 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 | `entry` | Improve: clearer, shorter, or spelling only | light | 8, mostly 1 to 3 |
 | `line`, `project` | the same, for a resume line and a project | light | 4 and 5 |
 | `steps` | Suggest steps, on a goal | light | 5 |
-| `answer` | In a few words, under an answer of Ask | light | 6 |
+| `answer` | Answers in words, in Ask | light | 6 |
 | `summary` | Write it from my resume | heavy | 8 |
 | `cards` | Suggest cards, on the plan of a project | heavy | 10 |
+| `goal` | Make it a plan, under an answer of Ask | light | 6 |
+| `questions` | Write them, on Prepare: questions for one job | heavy | 16 |
+| `ideas` | Suggest projects, on Projects | heavy | 14 |
+| `group` | Put entries into projects, on Projects and a company | heavy | 13 |
 | `letter` | Write a letter, on a saved job | heavy | 13 |
 | `review` | Sum up my work, on the Work log | heavy | 15 |
 | `story` | Write it from my log, on a project | heavy | 15 |
@@ -38,8 +42,11 @@ Both are asked through Bedrock's India addresses, so a request is answered in Mu
 ## What may leave
 Only what the job needs, and only after a press. Private entries, and everything of a confidential company, are never read for it.
 Names on the person's hide list and names of confidential companies become stand-ins and are turned back in the answer. A text
-that holds a key, an email address or a long number is refused. Pay, strengths, upskilling, practice interviews and application
+that holds a key, an email address or a long number is refused. Pay, strengths, upskilling, what was said in a practice interview and application
 details have no way in: do not add one.
+
+A visitor's question on a public page is the one thing sent without the owner's press (`sitewords.mjs`): the question and the quotes the page already
+shows, nothing from the log. The owner can switch it off (`chat.words`) and the plan caps it each month.
 
 ## What may come back
 Rules check every suggestion, whatever the model says:

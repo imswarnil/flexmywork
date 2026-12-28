@@ -1,7 +1,7 @@
 # Ask your log: how it works, and how to make it smarter
 
-The page `/ask` is a chat with a person's own work log. Today **no model writes the answer**: it is one counted line and the person's own
-entries, word for word. This page says how that works, and then walks through the steps to retrieval and a model, smallest first.
+The page `/ask` is a chat with a person's own work log. The answer is a counted line and the person's own
+entries, word for word. When the person switched on "Answers in words" (`write: true`), a few sentences stand above them, each naming its entries. This page says how that works, and then walks through the steps to retrieval and a model, smallest first.
 
 ## How it works today
 
@@ -101,9 +101,9 @@ Add to the test set, for each question, what a right answer must say. Then check
 
 Later ideas, only when the numbers ask for them: [a reranker](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank.html), a model that rewrites follow-ups, and [an answer that appears as it is written](https://docs.aws.amazon.com/lambda/latest/dg/configuration-response-streaming.html).
 
-### Already there: "In a few words"
-Under an answer, a person can ask for it in one to four sentences (the `answer` job in `docs/writing.md`). It gets the entries that were found and nothing else,
-drops every sentence that names no entry, and is not kept with the chat. It has the credits, the limits and the India-only models that step 6 needs.
+### Already there: answers in words
+With `write: true`, `chat-ask` also answers in one to four sentences (the `answer` job in `docs/writing.md`). It gets the entries that were found and nothing else,
+drops every sentence that names no entry, and is kept with the chat (`lines`). Without credits the entries come alone. It has the credits, the limits and the India-only models that step 6 needs.
 
 ## What it costs
 - **Today**: reads and writes in DynamoDB. One question reads the person's log. It counts as one of the day's 60 searches.

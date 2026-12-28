@@ -1,7 +1,8 @@
 # The site file
 
-How a person's public page looks, as one small text. Website, Look, File in the app shows it, takes changes with the
-page beside it, says what is wrong and on which line, and opens, downloads and copies it.
+How a person's public page looks, as one small text. Settings on the Website page of the app shows it, takes changes with the
+page beside it, says what is wrong and on which line, and opens, downloads and copies it. The same choices are made by hand in
+the designer (`/website?design=1`), on the page itself.
 
 **It is the look and nothing else.** No name, text, link, picture or address is in it, so it can be given to anyone.
 It holds only what is listed here. There is no HTML, CSS, script, web address or expression in it, and there will not be.
@@ -51,7 +52,7 @@ In a section:
 
 | Name | What it may be |
 |---|---|
-| `show` | `yes`, `no`. `no` leaves it out of the public page. `yes` does not show what is switched off under Choose |
+| `show` | `yes`, `no`. `no` leaves it out of the public page. `yes` does not show what is switched off in Content |
 | `width` | `normal`, `wide`, `full` |
 | `background` | `theme`, `tint`, `card`, `accent`, `contrast` |
 | `title` | `theme`, `side`, `above`, `centre`, `none` |
@@ -95,6 +96,8 @@ background is allowed, said, and moved on the page until it reads (4.5 to 1).
 - The list of what may be chosen, the two readers and the check: `services/app/src/sitefile.mjs`. The app runs the same file; the API checks what it is sent with it.
 - How it is drawn: `apps/app/public/p/design.js` (rows, colours, classes), `layout.css`, and `themes/<theme>.css`, loaded only by a page that wears it.
   A page with no design loads none of it and looks as it always did.
+- The designer: `apps/app/src/components/website/designer/`. It reaches into `preview.html` from outside, and its one style sheet for the page is
+  `apps/app/public/designer/canvas.css`; nothing of it is in `public/p/`, so a published page never has it. A new choice needs a drawing in `glyph.tsx`.
 - Names and small colours in the gallery: `apps/app/src/components/website/themes.ts`.
 - A new theme goes in all of these, and in the list above. `apps/app/test/design.test.mjs` fails when they disagree or a colour does not read;
   `services/app/test/sitefile.test.mjs` holds the hostile files. Change the `?v=` in `index.html` and `preview.html`, and `VERSION` in `model.js`.

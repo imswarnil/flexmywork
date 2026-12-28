@@ -199,14 +199,14 @@ async function steps(ctx, body, tools) {
 
 /** An answer to a question, from the entries that were found for it. Every sentence names the entries behind it. */
 async function answer(ctx, body, tools) {
-  const { text: q, masked } = own(tools, body.q, 500, "The question");
+  const { text: q, masked } = own(tools, body.q, 500, "The question"), before = line(body.before, 300);
   const ids = Array.isArray(body.entries) ? body.entries.slice(0, LIMITS.chatSources) : [], list = (await tools.entries(ids)).map((e, i) => ({ ...e, as: `E${i + 1}` }));
   if (!list.length) throw new Refused("Private entries and those of a confidential company are never sent, and there are no others here.");
   let left = 1500;
   const shown = list.flatMap((e) => { const text = within(tools.hide(e.text), Math.min(500, left)); left -= tokensOf(text); return text && left > 0 ? [`${e.as} (${e.date}): ${text}`] : []; });
   return {
-    user: join(part("question", masked), part("entries of their own work log", shown.join("\n")),
-      `Answer the question from these entries only, speaking to the person as "you", in 1 to 4 short sentences. After each, name the entries it stands on. If they do not answer it, give an empty list. Answer with JSON alone: {"lines":[{"text":"","from":["E1"]}]}`),
+    user: join(part("what they asked just before", before && !looksSecret(before) ? tools.hide(before) : ""), part("question", masked), part("entries of their own work log", shown.join("\n")),
+      `Answer the question from these entries only, speaking to the person as "you", in 1 to 4 short sentences. Say the answer first, then what shows it, and put entries about the same thing together. After each, name the entries it stands on. If they do not answer it, give an empty list. Answer with JSON alone: {"lines":[{"text":"","from":["E1"]}]}`),
     read(said) {
       const out = jsonIn(said);
       if (!out) return null;
@@ -348,6 +348,109 @@ Answer with JSON alone: {"cards":[{"title":"","why":"","done":"","size":"small"}
   };
 }
 
+const wordsIn = (text) => new Set(String(text || "").toLowerCase().match(/[\p{L}][\p{L}\d+#.]{3,}/gu) || []);
+/** Entries nearest to a text first, those with a figure a little ahead. */
+const nearest = (rows, text) => { const want = wordsIn(text), near = (r) => [...wordsIn(r.text)].filter((w) => want.has(w)).length + (/\d/.test(r.text) ? 0.5 : 0); return rows.map((r) => ({ ...r, near: near(r) })).sort((a, b) => b.near - a.near); };
+/** One short line of an answer, or "" when it is not true to `source`. */
+const lineFrom = (tools, v, source, max, voice = "") => { const t = typeof v === "string" ? noGuess(tools.show(plainer(v.replace(/\s+/g, " ").trim(), `${source}\n${voice}`)), source) : ""; return t && t.length <= max && !holdsMark(t) && !madeUp(t, source) ? t : ""; };
+// something to do may say how many: "list three postings". What somebody did may not (lineFrom)
+const COUNTS = "two three four five six seven eight nine ten";
+const cited = (list, x) => list.filter((e) => Array.isArray(x.from) && x.from.includes(e.as));
+
+/** The questions one interview is likely to bring, each with what it is for and what of their own work to answer with. */
+async function questions(ctx, body, tools) {
+  const job = jobPart(tools, body.job, 1500), posting = [body.job?.title, body.job?.company, body.job?.text].filter(Boolean).join("\n"), { list, text } = shownOf(tools, nearest(await tools.log(), posting).slice(0, 24), 1400);
+  return {
+    user: join(part("the job", job), part("entries of their work log", text),
+      `You prepare this person for an interview for this job. Think as the person who hires: what must somebody in this job be able to do, what could go wrong, and what would you doubt after reading these entries? Then write 8 questions, the most likely first.
+Mix them: 3 on the main work of the job, 2 that ask for a story of something they did, 1 on how they would handle a situation this job brings, 1 on the largest thing the job asks for that their entries do not show, 1 on why this job.
+q: the question as it is said aloud, at most 30 words. Ask one thing.
+why: what the interviewer wants to find out, at most 18 words.
+tip: what to answer with, speaking to them as "you", at most 30 words, only from the entries, with the figures as written. Leave it empty when no entry helps.
+from: the entries behind the tip.
+Name no tool, company or figure that is not in the material. Answer with JSON alone: {"questions":[{"q":"","why":"","tip":"","from":["E1"]}]}`),
+    read(said) {
+      const seen = [], all = `${posting}\n${list.map((e) => e.text).join("\n")}`;
+      const out = listIn(jsonIn(said)?.questions).slice(0, 10).flatMap((x) => {
+        const q = lineFrom(tools, x.q, `${all}\n${COUNTS}`, 300), from = cited(list, x);
+        if (!q || seen.some((s) => sameWords(s, q))) return [];
+        seen.push(q);
+        const tip = from.length ? lineFrom(tools, x.tip, from.map((e) => `${e.date} ${e.text}`).join("\n"), 300) : "";
+        return [{ q, why: lineFrom(tools, x.why, all, 200), tip, from: tip ? from.map((e) => e.id).slice(0, 3) : [] }];
+      }).slice(0, 8);
+      return out.length >= 3 ? { questions: out } : null;
+    },
+  };
+}
+
+/** Projects this person could build next, from what their log shows and where they want to go. */
+async function ideas(ctx, body, tools) {
+  const me = await tools.me(), rows = await tools.log();
+  if (rows.length < 3) throw new Refused("Ideas need at least three entries of your log that we may read. Log a little more first.");
+  const { list, text } = shownOf(tools, nearest(rows, `${me.role} ${me.skills.join(" ")}`).slice(0, 24), 1500), had = [...me.projects, ...(Array.isArray(body.not) ? body.not : []).map((n) => line(n, 100))].filter((n) => n && !looksSecret(n)).slice(0, 40);
+  const known = [me.role && `The job they want: ${me.role}`, me.skills.length && `Skills they have: ${me.skills.slice(0, 40).join(", ")}`, me.learning.length && `Learning now: ${me.learning.slice(0, 15).join(", ")}`, me.asked.length && `Jobs they saved: ${me.asked.slice(0, 10).join("; ")}`].filter(Boolean).join("\n"), source = [known, ...list.map((e) => e.text)].join("\n");
+  return {
+    user: join(part("about them", within(tools.hide(known), 600)), part("projects they have, not to be suggested again", within(safeLines(tools, had), 350)), part("entries of their work log", text),
+      `Suggest 4 projects this person could build next, to show what the job they want needs. Think first: which trouble comes back in their entries, what can they do well already, and what would somebody who hires for that job want to see?
+Each project solves one real problem for somebody, is small enough to show within a few weekends, starts from something in their entries, and can be built without data of an employer. Make the four different from each other.
+name: at most 6 words. about: what it does and for whom, at most 30 words. why: why it fits this person, speaking to them as "you" and pointing at the entries, at most 28 words. uses: up to 4 skills of theirs, spelled as in the list. first: 3 first steps, each at most 12 words and beginning with a verb. from: the entries it starts from.
+Name no company and no tool that is not in the material, give no figure that is not in it, and promise nothing. Answer with JSON alone: {"ideas":[{"name":"","about":"","why":"","uses":[""],"first":["","",""],"from":["E1"]}]}`),
+    read(said) {
+      const seen = [...had], skills = new Map([...me.skills, ...me.learning].map((s) => [s.toLowerCase(), s]));
+      const out = listIn(jsonIn(said)?.ideas).slice(0, 6).flatMap((x) => {
+        const from = cited(list, x), raw = typeof x.name === "string" ? tools.show(plainer(x.name.replace(/\s+/g, " ").trim(), source)) : "", name = raw.length <= LIMITS.projectName && !holdsMark(raw) ? raw : "", about = lineFrom(tools, x.about, `${source}\n${name}`, 300);
+        const why = from.length ? lineFrom(tools, x.why, `${source}\n${name}`, 300) : "";
+        if (!name || !about || !why || seen.some((s) => sameWords(s, name))) return [];
+        seen.push(name);
+        return [{ name, about, why, from: from.map((e) => e.id).slice(0, 4), uses: (Array.isArray(x.uses) ? x.uses : []).flatMap((s) => (typeof s === "string" && skills.has(s.toLowerCase()) ? [skills.get(s.toLowerCase())] : [])).slice(0, 4),
+          first: (Array.isArray(x.first) ? x.first : []).map((s) => lineFrom(tools, s, `${source}\n${name}\n${about}\n${COUNTS}`, LIMITS.taskTitle).replace(/\.$/, "")).filter(Boolean).slice(0, 3) }];
+      }).slice(0, 4);
+      return out.length ? { ideas: out } : null;
+    },
+  };
+}
+
+/** Entries that stand under no project, put together into projects. The person ticks which are right; nothing is moved here. */
+async function group(ctx, body, tools) {
+  const loose = (await tools.log()).filter((r) => !r.projectId && !r.project && (!body.companyId || r.companyId === body.companyId));
+  if (loose.length < 2) throw new Refused("There are fewer than two entries without a project that we may read, so there is nothing to put together.");
+  const { list, text } = shownOf(tools, loose.slice(0, 40), 2400), have = (await tools.projects()).slice(0, 30).map((p, i) => ({ ...p, as: `P${i + 1}` })), row = new Map(loose.map((r) => [r.id, r]));
+  return {
+    user: join(part("projects they have", within(safeLines(tools, have.map((p) => `${p.as}: ${p.name}`)), 400)), part("entries without a project", text),
+      `Put the entries that are about the same piece of work together, so that each group can stand as one project on a resume. A project is one thing that was built, changed or run, not a kind of work and not a skill. Leave out an entry that fits nowhere: a wrong group is worse than none. Use each entry once.
+name: what it is, at most 7 words, in their own words. about: what it was and for whom, at most 25 words. from: its entries. have: the project they already have when the entries clearly belong to it, like "P1", or "".
+Write at most 6. Name nothing that is not in the entries. Answer with JSON alone: {"projects":[{"name":"","about":"","have":"","from":["E1","E2"]}]}`),
+    read(said) {
+      const used = new Set();
+      const out = listIn(jsonIn(said)?.projects).slice(0, 8).flatMap((x) => {
+        const old = have.find((p) => p.as === x.have), free = cited(list, x).filter((e) => !used.has(e.id)), company = old ? old.companyId : row.get(free[0]?.id)?.companyId || "";
+        const from = free.filter((e) => (row.get(e.id).companyId || "") === (company || "")), source = from.map((e) => e.text).join("\n"), name = old ? old.name : lineFrom(tools, x.name, source, LIMITS.projectName).replace(/\.$/, "");
+        if (!name || !from.length || (!old && from.length < 2 && !body.companyId)) return [];
+        from.forEach((e) => used.add(e.id));
+        return [{ name, about: old ? "" : lineFrom(tools, x.about, source, 300), projectId: old?.id || "", companyId: company || "", entries: from.map((e) => ({ id: e.id, date: e.date, text: e.text })) }];
+      }).slice(0, 6);
+      return out.length ? { projects: out, read: list.length, of: loose.length } : null;
+    },
+  };
+}
+
+/** A chat turned into something to do: a goal with its steps, from the question and the entries it brought up. */
+async function goal(ctx, body, tools) {
+  const { text: q, masked } = own(tools, body.q, 500, "The question"), me = await tools.me(), list = (await tools.entries(Array.isArray(body.entries) ? body.entries.slice(0, LIMITS.chatSources) : [])).map((e, i) => ({ ...e, as: `E${i + 1}` }));
+  const said = line(body.said, 900), shown = shownOf(tools, list, 1000).text, source = [q, looksSecret(said) ? "" : said, me.role, ...list.map((e) => e.text)].join("\n");
+  return {
+    user: join(part("what they asked their work log", masked), part("the job they want", tools.hide(me.role)), part("the answer they got", looksSecret(said) ? "" : within(tools.hide(said), 260)), part("entries it stands on", shown),
+      `Turn this into one goal they can work towards, with its steps. Read what they really want from the question; the entries show where they start. Work backwards from the goal and do not make a step of what the entries show is done.
+title: the goal, something that is reached or not, at most 10 words. why: one sentence to them as "you", at most 24 words. steps: 4 to 7 in the order to do them, each one thing to finish and tick off, beginning with a verb, at most 14 words. The first takes less than an hour.
+Name no course, book, website, person or company that is not in the material, and give no figure that is not in it. Answer with JSON alone: {"title":"","why":"","steps":["",""]}`),
+    read(answer) {
+      const out = jsonIn(answer), steps = [], title = lineFrom(tools, out?.title, source, LIMITS.goalTitle).replace(/\.$/, "");
+      for (const s of Array.isArray(out?.steps) ? out.steps : []) { const t = lineFrom(tools, s, `${source}\n${COUNTS}`, LIMITS.goalStep).replace(/\.$/, ""); if (t && !steps.some((h) => sameWords(h, t))) steps.push(t); }
+      return title && steps.length >= 2 ? { title, why: lineFrom(tools, out.why, source, LIMITS.goalWhy), steps: steps.slice(0, 7) } : null;
+    },
+  };
+}
+
 const FIELD = { problem: "the problem a project solved", outcome: "what changed because of a project", about: "what a project is", learned: "what they learned in a project", did: "one thing they did in a project", me: "who they are and what they do, on their own profile" };
 export const TASKS = {
   entry: { size: "light", sent: 2400, most: 900, ms: 9000, prepare: oneText({ ask: "This is an entry of their work log.", max: LIMITS.entryText }) },
@@ -361,6 +464,10 @@ export const TASKS = {
   letter: { size: "heavy", sent: 4300, most: 1500, ms: 23000, prepare: letter },
   story: { size: "heavy", sent: 4700, most: 1700, ms: 23000, prepare: story },
   cards: { size: "heavy", sent: 3000, most: 1200, ms: 20000, prepare: cards },
+  questions: { size: "heavy", sent: 4700, most: 1900, ms: 23000, prepare: questions },
+  ideas: { size: "heavy", sent: 4300, most: 1600, ms: 23000, prepare: ideas },
+  group: { size: "heavy", sent: 4300, most: 1500, ms: 23000, prepare: group },
+  goal: { size: "light", sent: 2900, most: 500, ms: 12000, prepare: goal },
   roadmap: { size: "heavy", sent: 4200, most: 2000, ms: 23000, prepare: roadmap },
 };
 export { RULES };

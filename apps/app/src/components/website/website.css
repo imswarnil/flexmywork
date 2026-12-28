@@ -24,6 +24,10 @@ body.is-sorting iframe { pointer-events: none; }
 .site-shot { --scale: 0.15; aspect-ratio: 4 / 3; overflow: hidden; background: #e9e8e4; pointer-events: none; }
 .site-shot iframe { display: block; border: 0; width: 1200px; height: 900px; transform: scale(var(--scale)); transform-origin: 0 0; }
 
+/* The big one on the Website page itself. */
+.site-shot.is-big { aspect-ratio: 16 / 9; }
+.site-shot.is-big iframe { height: 675px; }
+
 /* One colour. */
 .site-colour { display: grid; grid-template-columns: minmax(0, 1fr) 44px 118px auto; gap: 4px 8px; align-items: center; color: var(--ink); font: 14.5px/1.4 var(--font-text); }
 .site-colour input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 9px; height: 36px; min-width: 0; width: 100%; box-sizing: border-box; }

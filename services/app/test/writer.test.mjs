@@ -220,14 +220,16 @@ test("a day has an end for one person and for everybody", async () => {
 });
 
 test("no job can cost more than was set aside for it, even with everything as long as it gets", async () => {
-  give("pro");
+  give("premium");
   const long = (n) => "word ".repeat(Math.ceil(n / 5)).slice(0, n).trim(), wide = "काम ".repeat(500).trim();
   const big = (await post("project", { name: long(95), summary: long(290), about: long(490), problem: long(990), outcome: long(990), learned: long(990), highlights: Array.from({ length: 12 }, (_, i) => `${long(280)} ${i}`), features: Array.from({ length: 12 }, (_, i) => `${long(180)} ${i}`) })).project.id;
   for (let i = 0; i < 12; i++) await post("entry", { text: `${long(240)} ${i}`, projectId: big });
   const ids = [...rows.values()].filter((r) => r.sk.startsWith("ENTRY#")).map((r) => r.id);
   const full = { entry: { text: long(1990) }, line: { text: long(590) }, project: { field: "problem", text: long(990) }, steps: { title: long(115), why: long(990), steps: Array(20).fill(long(190)) }, answer: { q: long(490), entries: ids },
     summary: { text: long(5900), role: long(110) }, tailor: { job: { title: "x", text: long(12000) }, lines: Array.from({ length: 20 }, (_, i) => ({ id: `l${i}`, text: long(390) })), entries: ids, summary: long(790) }, roadmap: { situation: "service-to-product", role: long(110), hours: 6, learn: [] }, review: { period: "year" }, letter: { job: { title: long(110), company: long(70), text: long(12000) } },
-    story: { id: big }, cards: { id: big, goal: long(290), cards: Array(30).fill(long(190)) } };
+    story: { id: big }, cards: { id: big, goal: long(290), cards: Array(30).fill(long(190)) },
+    questions: { job: { title: long(110), company: long(70), text: long(12000) } }, ideas: { not: Array(20).fill(long(95)) }, group: {}, goal: { q: long(490), said: long(890), entries: ids } };
+  for (let i = 0; i < 40; i++) await post("entry", { text: `${long(390)} ${i}` });   // under no project, for `group`
   assert.deepEqual(Object.keys(full).sort(), Object.keys(TASKS).sort());
   for (const [task, body] of Object.entries(full)) {
     sent = []; rows.delete(`USER#${ADA}|COUNT#${new Date().toISOString().slice(0, 10)}`);

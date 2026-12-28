@@ -1,4 +1,4 @@
-// An entry's words, changed where they stand. Press them and type: an unseen copy of the text gives the
+// An entry's words, changed where they stand. Once its pencil is pressed, press them and type: an unseen copy of the text gives the
 // box its size, so the page does not jump. Cmd or Ctrl with Enter saves, and so does leaving the box;
 // Escape puts it back.
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -49,11 +49,12 @@ function Box({ entry, first, edit, onClose }: { entry: Entry; first: string; edi
   );
 }
 
-export function EntryText({ entry, edit, open, onOpen }: { entry: Entry; edit: Edit; open: boolean; onOpen: (open: boolean) => void }) {
+export function EntryText({ entry, edit, open, can, onOpen }: { entry: Entry; edit: Edit; open: boolean; /** The entry is being changed: a press on the words opens them. */ can: boolean; onOpen: (open: boolean) => void }) {
   const [said, setSaid] = useState<string | null>(null);
   // What could not be saved is still here: the box opens with it.
   const lost = edit.note?.state === 'failed' ? edit.note.change.text : undefined;
   if (open) return <Box entry={entry} first={lost ?? entry.text} edit={edit} onClose={(line) => { setSaid(line ?? null); onOpen(false); }} />;
+  if (!can) return <><View style={styles.box}><T selectable>{entry.text}</T></View>{said && <T size="sm" tone="soft" accessibilityLiveRegion="polite">{said}</T>}</>;
   const start = () => {
     // Marking some words to copy them is not a wish to change them.
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.getSelection()?.toString()) return;

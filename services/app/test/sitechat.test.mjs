@@ -43,7 +43,7 @@ test("a page with the chat on", async () => {
   const fortran = (await call("GET", "/api/skills")).skills.find((s) => s.name === "Go");
   const saved = await call("POST", "/api/site", { handle: "ada-l", sections: { log: { show: true, items: [shown.id, hidden.id, quiet.id] }, skills: { show: true, items: [fortran.id] } }, chat: { ask: true, write: true, answers: [{ q: "What is your notice period?", a: "One month. Acme Freight knows." }] } });
   assert.equal(saved.status, 200);
-  assert.deepEqual(saved.can, { pictures: false, chat: true, mail: false });
+  assert.deepEqual(saved.can, { pictures: false, chat: true, mail: false, words: false });
   assert.equal((await ask("settlement")).text, JSON.stringify({ ok: false, error: "There is no page here." }), "an unpublished page answers as one that is not there");
   assert.equal((await ask("settlement")).text, (await ask("settlement", "nobody-here")).text);
   assert.equal((await write()).text, (await write({ handle: "nobody-here" })).text, "and takes no message, in the same words");

@@ -9,6 +9,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { DateField } from '@/components/date-field';
 import { FormBar, RemoveAsk, formStyles } from '@/components/forms';
 import { Icon } from '@/components/icon';
+import { IntoProjects } from '@/components/companies/into-projects';
 import { EntryRow } from '@/components/log';
 import { IndustrySelect } from '@/components/industry';
 import { CompanyMark, ProjectMark } from '@/components/marks';
@@ -150,6 +151,7 @@ function CompanyPage({ id }: { id: string }) {
           <Stat label="Projects" value={`${projects.length}`} />
           <Stat label="Entries on screen" value={`${filed.length}`} note="here and under its projects" />
         </Row>
+        <IntoProjects companyId={c.id} />
         <Card>
           <Row style={styles.between}><Label>Projects</Label><Button quiet icon="plus" onPress={() => router.navigate({ pathname: '/projects', params: { add: '1', company: c.id } })}>Add a project here</Button></Row>
           {projects.length === 0 && <T size="sm" tone="soft">No projects here yet. Entries are filed under a project, so add the first one.</T>}
@@ -205,7 +207,7 @@ export default function Companies() {
                   <Row>{c.industry !== '' && <Pill dot={Brand.teal}>{c.industry}</Pill>}<Button quiet iconAfter="arrow-right" label={`Open ${c.name}`} onPress={() => openOne(c.id)}>Open</Button></Row>
                 </Row>
                 {c.confidential && <T size="xs" tone="soft">Outside your log it is written as &quot;{publicName(c)}&quot;.</T>}
-                <Label>{n(mine.length, 'project')}</Label>
+                <Label>{mine.length ? n(mine.length, 'project') : 'No project yet. What did you build, change or run there?'}</Label>
                 <View style={styles.projects}>
                   {mine.map((p) => <ProjectRow key={p.id} project={p} entries={filedUnder(entries, p).length} onOpen={() => router.navigate({ pathname: '/projects', params: { project: p.id } })} />)}
                   <Pressable onPress={() => router.navigate({ pathname: '/projects', params: { add: '1', company: c.id } })} accessibilityRole="link" style={[styles.project, styles.add]}><Icon name="plus" size={14} tone="soft" /><T size="sm" tone="soft">Add a project</T></Pressable>
