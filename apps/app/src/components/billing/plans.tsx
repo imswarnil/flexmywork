@@ -10,7 +10,7 @@ import { lineOf } from '@/data/use-load';
 import { config } from '@/lib/config';
 
 import { Button, Card, Check, Outside, Pill, Row, Segmented, T, Warn, useWide } from '../ui';
-import { TestMark, day, leave } from './parts';
+import { TestMark, day, leave, limitShown } from './parts';
 
 const WAYS = ['Monthly', 'Yearly'] as const;
 const FOR: Record<PlanId, string> = { free: 'The whole work log, for as long as you like.', plus: 'For keeping a few resumes and roles going.', pro: 'For when you are looking, or always ready to.' };
@@ -40,7 +40,7 @@ function One({ id, billing: b, period, can, live, running, onChanged }: { id: Pl
         <Row gap={6} style={styles.price}><T size="xxl" bold>{id === 'free' ? '$0' : PRICE[id][period].big}</T>{id !== 'free' && <T tone="soft">a month</T>}</Row>
         <T size="xs" tone="soft">{id === 'free' ? 'No card needed.' : PRICE[id][period].note}</T>
       </View>
-      {b.limits.filter((l) => l[id] > 0).map((l) => <Check key={l.id} done>{line(l)}</Check>)}
+      {b.limits.filter((l) => l[id] > 0 && limitShown(l.id)).map((l) => <Check key={l.id} done>{line(l)}</Check>)}
       {offer && !look && <Button quiet={!up} onPress={() => pick(id)} disabled={busy} iconAfter="arrow-right">{busy ? 'One moment.' : word}</Button>}
       {offer && look && look.period === period && <>
         <T size="sm">{means(look, b.plan)}</T>

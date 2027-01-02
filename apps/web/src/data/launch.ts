@@ -7,6 +7,8 @@ export const APP = 'https://app.flexmywork.com';
 /** The same app with a made-up person in it: nothing is saved, and no account is needed. */
 export const GUEST = `${APP}/?guest=1`;
 export const TAG = LIVE ? 'Open now, free to start' : 'Opening soon';
+/** Parts that are built and held back. True once the app shows them: a test in apps/app compares this with `state` in its tabs.ts. */
+export const OPENED = { ask: false, interview: false, website: false, documents: false };
 /** What the first version has, and what is coming. Keep in step with `state` in apps/app/src/constants/tabs.ts. */
 export const FIRST = 'a work log that files itself under your companies, projects and skills, resumes built from it and tailored to one job, a search for openings that fit, and a connector for Claude';
 export const LATER = 'a place for documents and a website of your own';

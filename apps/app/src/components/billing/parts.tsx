@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
+import { isOpen } from '@/constants/tabs';
 import { Brand, Spacing } from '@/constants/theme';
 import { NAME, amount, portal, stay, type Billing, type Shop, type useConfirm } from '@/data/billing';
 import { lineOf } from '@/data/use-load';
@@ -67,12 +68,16 @@ export function PlanNow({ billing: b, shop, checking, onChanged }: { billing: Bi
   );
 }
 
+/** Limits of parts that are held back: they are counted on the server, and shown once the part is open. */
+const PART: Record<string, string> = { siteQuestions: '/website', chats: '/ask', chatMessages: '/ask', chatDays: '/ask' };
+export const limitShown = (id: string) => !PART[id] || isOpen(PART[id]);
+
 export function Used({ billing: b }: { billing: Billing }) {
   return (
     <Card>
       <Label>What you use</Label>
       {!b.limitsOn && <T size="sm" tone="soft">{b.creditsOpen ? 'Only credits count for now.' : 'These limits do not count yet.'} We will tell you before {b.creditsOpen ? 'the other limits' : 'they'} do.</T>}
-      {b.limits.filter((l) => (l.id !== 'credits' || b.creditsOpen) && l.id !== 'chatDays').map((l) => {
+      {b.limits.filter((l) => (l.id !== 'credits' || b.creditsOpen) && l.id !== 'chatDays' && limitShown(l.id)).map((l) => {
         const over = l.used >= l.max;
         return (
           <View key={l.id} style={styles.use}>
@@ -85,7 +90,7 @@ export function Used({ billing: b }: { billing: Billing }) {
         );
       })}
       <Divider />
-      <T size="sm" tone="soft">At a limit you cannot add one more, and that is all. What you have stays, and you can always open, change, export and remove it. Only chats with your log are different: a new one over the limit deletes the oldest, and an unused one goes after a while.</T>
+      <T size="sm" tone="soft">At a limit you cannot add one more, and that is all. What you have stays, and you can always open, change, export and remove it.{isOpen('/ask') ? ' Only chats with your log are different: a new one over the limit deletes the oldest, and an unused one goes after a while.' : ''}</T>
     </Card>
   );
 }
@@ -94,7 +99,7 @@ export function AlwaysYours() {
   return (
     <Card>
       <Label>Yours on every plan</Label>
-      {['Your whole work log, with no limit', 'Search, and asking your own log', 'Export of everything, at any time', 'Deleting your account'].map((x) => <Check key={x} done>{x}</Check>)}
+      {['Your whole work log, with no limit', isOpen('/ask') ? 'Search, and asking your own log' : 'Search in all of it', 'Export of everything, at any time', 'Deleting your account'].map((x) => <Check key={x} done>{x}</Check>)}
     </Card>
   );
 }
