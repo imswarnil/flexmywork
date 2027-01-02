@@ -40,7 +40,7 @@ import { APP, GUEST, LIVE, TAG } from '../data/launch';
     <div class="rv mt-[clamp(1rem,3vh,2.4rem)]" style="--d:.18s">
       {LIVE ? (
         <div class="flex flex-wrap justify-center gap-3">
-          <a href={APP} data-signal="open_app" class="rounded-full bg-ink px-7 py-3.5 font-semibold text-bg hover:bg-accent">Start your log, free</a>
+          <a href={APP} data-signal="app_open" class="rounded-full bg-ink px-7 py-3.5 font-semibold text-bg hover:bg-accent">Start your log, free</a>
           <a href={GUEST} data-signal="open_guest" class="rounded-full border border-line bg-card px-7 py-3.5 font-semibold text-ink hover:border-ink">Look around first</a>
         </div>
       ) : (

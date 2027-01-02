@@ -3,7 +3,8 @@
 import data from '../../../../packages/shared/launch.json';
 
 export const LIVE: boolean = data.open;
-export const APP = 'https://app.flexmywork.com';
+/** Staging leads to its own app, so a change is looked at from the homepage on, as a visitor would see it. */
+export const APP = (import.meta.env?.PUBLIC_SITE_ENV ?? 'production') === 'staging' ? 'https://staging-app.flexmywork.com' : 'https://app.flexmywork.com';
 /** The same app with a made-up person in it: nothing is saved, and no account is needed. */
 export const GUEST = `${APP}/?guest=1`;
 export const TAG = LIVE ? 'Open now, free to start' : 'Opening soon';
