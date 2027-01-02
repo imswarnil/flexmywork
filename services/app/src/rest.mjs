@@ -19,6 +19,8 @@ const FILTERS = ["q", "kind", "tag", "project", "from", "to"];
 const ROUTES = [
   { method: "GET", path: "me", tool: "get_overview", pick: only("profile", "canWrite"), says: "The person's profile, and whether this token may write." },
   { method: "GET", path: "overview", tool: "get_overview", says: "A short map of everything." },
+  { method: "GET", path: "search", tool: "search", says: "Searches the log, projects, resumes and saved jobs at once, by meaning and by words." },
+  { method: "GET", path: "evidence", tool: "get_evidence", takes: ["jobId", "perPoint"], says: "Everything a saved job asks for, each point with what proves it in the log, projects and resumes." },
   { method: "GET", path: "entries", tool: "list_entries", more: "search_log", when: FILTERS, says: "The work log, newest written first (before, limit). With q or a filter it searches instead (limit)." },
   { method: "POST", path: "entries", tool: "add_entry", says: "Adds one entry." },
   { method: "PATCH", path: "entries/{id}", tool: "update_entry", says: "Changes the fields sent on one entry." },
@@ -31,6 +33,7 @@ const ROUTES = [
   { method: "GET", path: "jobs/{id}", tool: "get_job", says: "One saved job in full." },
   { method: "GET", path: "resumes", tool: "list_resumes", says: "Resumes." },
   { method: "GET", path: "resumes/{id}", tool: "get_resume", says: "One resume as plain text." },
+  { method: "POST", path: "resumes/{id}", tool: "save_tailored_resume", says: "Saves a changed copy of a resume, for example for one job. The one it is made from stays as it is." },
 ];
 
 const reply = (statusCode, obj, more) => ({ statusCode, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff", ...more }, body: JSON.stringify(obj) });
@@ -67,7 +70,7 @@ export async function rest(event, path, { tableFor, deps }) {
     let args = {};
     if (reads) {
       args = fromQuery(query, t.input);
-      if (route.takes && Object.keys(args).length) throw new Refused("This address takes nothing after the ?.", 400);
+      if (route.takes && Object.keys(args).some((k) => !route.takes.includes(k))) throw new Refused(route.takes.length ? `This address takes: ${route.takes.join(", ")}.` : "This address takes nothing after the ?.", 400);
     } else if (method !== "DELETE") {
       args = fromBody(event);
       if (!args) return fails(400, "invalid_request", "Send a JSON object, up to 16 KB.");
@@ -92,7 +95,7 @@ export function openapi() {
   if (made) return made;
   const paths = {}, bad = { description: "What went wrong, in one plain line.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
   for (const r of ROUTES) {
-    const input = r.takes ? {} : { ...tool(r.tool).input, ...(r.more ? tool(r.more).input : {}) }, required = (tool(r.tool).required || []).filter((k) => k !== "id");
+    const input = r.takes ? only(...r.takes)(tool(r.tool).input) : { ...tool(r.tool).input, ...(r.more ? tool(r.more).input : {}) }, required = (tool(r.tool).required || []).filter((k) => k !== "id");
     const { id, ...rest } = input, path = r.path.includes("{id}");
     (paths[`/${r.path}`] ||= {})[r.method.toLowerCase()] = {
       operationId: `${r.method.toLowerCase()}_${r.path.replace("/{id}", "_one")}`, summary: r.says, security: [{ bearer: [] }, { oauth: [r.method === "GET" ? "read" : "write"] }],

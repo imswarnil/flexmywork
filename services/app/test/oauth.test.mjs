@@ -251,6 +251,20 @@ test("a client that is a public document about itself", async () => {
   }
 });
 
+test("ChatGPT, whose document would rather sign and also takes PKCE alone, and nobody else under its name", async () => {
+  const id = "https://chatgpt.com/oauth/client.json", back = "https://chatgpt.com/connector_platform_oauth_redirect";
+  const theirs = { client_id: id, client_name: "ChatGPT", redirect_uris: [back], token_endpoint_auth_method: "private_key_jwt", token_endpoint_auth_methods_supported: ["none", "private_key_jwt"], jwks_uri: "https://chatgpt.com/oauth/jwks.json" };
+  docs[id] = theirs;
+  const look = (client_id, redirect_uri) => app("POST", "/api/consent-look", ask({ client_id, redirect_uri }));
+  assert.deepEqual((await look(id, back)).client, { name: "ChatGPT", host: "chatgpt.com", kind: "other", known: false });
+  const code = (await yes({ client_id: id, redirect_uri: back })).searchParams.get("code"), t = await trade(code, { client_id: id, redirect_uri: back });
+  assert.deepEqual([t.status, t.token_type], [200, "Bearer"]);
+  assert.equal((await trade((await yes({ client_id: id, redirect_uri: back })).searchParams.get("code"), { client_id: id, redirect_uri: back, code_verifier: "x".repeat(50) })).error, "invalid_grant", "PKCE is what proves it");
+  docs["https://tool.example/gpt"] = { ...theirs, client_id: "https://tool.example/gpt", redirect_uris: ["https://tool.example/back"] };
+  assert.equal((await look("https://tool.example/gpt", "https://tool.example/back")).client.name, "tool.example", "another site is shown by its address");
+  for (const n of ["Chat GPT", "OpenAI connector", "Gemini", "GitHub Copilot"]) assert.equal((await app("POST", "/api/consent-look", ask({ client_id: (await register({ client_name: n, redirect_uris: ["https://evil.example/cb"] })).client_id, redirect_uri: "https://evil.example/cb" }))).client.name, "evil.example", n);
+});
+
 test("the document is fetched more strictly than a page: JSON, small, no redirect, public addresses", async () => {
   const get = (page, address = "93.184.216.34") => makeFetchDocument({ resolve: async () => [{ address, family: 4 }], open: async (_u, _pick, _ms, accept) => { assert.equal(accept, "application/json"); return { status: 200, headers: { "content-type": "application/json" }, body: [Buffer.from("{}")], close() {}, ...page }; } })("https://tool.example/c");
   assert.deepEqual(await get({}), { url: "https://tool.example/c", text: "{}" });

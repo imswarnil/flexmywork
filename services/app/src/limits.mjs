@@ -53,6 +53,11 @@ export const LIMITS = {
   searchScan: 3000,         // the newest entries a search looks through
   searchLimit: 50,
   searchMinCosine: 0.2,     // below this, likeness of meaning alone does not make a result
+  // one search over entries, projects and resumes for a connected assistant (memory.mjs)
+  memoryPieces: 300, memoryResumes: 3,       // pieces that carry an embedding, and how many resumes (the ones used last) are cut into them
+  memoryFill: 40, memoryAtOnce: 8, memoryMs: 3000,   // embeddings made in one search, side by side, and the time they have
+  proofPoints: 12, proofEach: 5, proofText: 300,     // what a job asks for, held against all of it in one call
+  resumeChanges: 30,        // lines one call may change, add or leave out on a copy of a resume
 
   exportChars: 4_000_000,   // bytes in one export answer (a function's answer may be 6 MB)
   exportPage: 200,          // entries read at a time for it

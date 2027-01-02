@@ -73,8 +73,10 @@ test("counted like the connector, by name only", async () => {
 
 test("the description other programs read is public and matches", async () => {
   const doc = await v1("GET", "openapi.json", { token: null });
-  assert.deepEqual([doc.status, doc.openapi, Object.keys(doc.paths).length], [200, "3.1.0", 12]);
+  assert.deepEqual([doc.status, doc.openapi, Object.keys(doc.paths).length], [200, "3.1.0", 14]);
   assert.deepEqual(doc.paths["/entries"].post.requestBody.content["application/json"].schema.required, ["text"]);
   assert.ok(doc.paths["/entries"].get.parameters.some((p) => p.name === "q") && doc.paths["/entries/{id}"].patch.parameters[0].in === "path");
+  assert.deepEqual(doc.paths["/evidence"].get.parameters.map((p) => p.name), ["jobId", "perPoint"]);
+  assert.ok(doc.paths["/resumes/{id}"].post.requestBody.content["application/json"].schema.properties.add);
   console.log = log;
 });

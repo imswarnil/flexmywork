@@ -154,6 +154,7 @@ const CALLS = () => ({
   list_projects: {}, get_project: { id: at.hub.id }, save_project: { id: at.hub.id, outcome: "Person 1 at Company A uses it daily." }, save_company: { id: at.acme.id, role: "Senior engineer for Person 1" },
   get_learning: {}, get_plan: {}, save_skill: { name: "Client 1 SDK", level: "expert" }, save_goal: { id: at.goal.id, why: "Person 1 at Client 1 asked" }, tick_step: { goalId: at.goal.id, stepId: at.goal.steps[0].id },
   list_jobs: {}, get_job: { id: at.job.id }, save_job: { id: at.job.id, notes: "Person 1 knows Client 1" }, save_dream_role: { id: at.watch.id, titles: ["Lead at Client 1"] },
+  get_evidence: { jobId: at.job.id }, search: { query: "report Go carrier Marta" }, fetch: { id: `entry:${at.first}` }, save_tailored_resume: { id: at.resume.id, jobId: at.job.id, change: [{ was: "Built Project A1", text: "Built Project A1 and fixed its carrier report", entryId: at.first }] },
   get_preparation: { jobId: at.job.id }, save_preparation: { jobId: at.job.id, themeId: "general", note: "Ask Person 1 about Client 1" }, list_resumes: {}, get_resume: { id: at.resume.id },
 });
 
@@ -166,10 +167,10 @@ test("the list of tools: true hints, clear names, and nothing beyond what was ag
     for (const r of t.inputSchema.required || []) assert.ok(r in t.inputSchema.properties, `${t.name}.${r}`);
     const writes = /^(add|update|remove|save|tick)_/.test(t.name);
     assert.deepEqual([t.annotations.readOnlyHint, t.annotations.openWorldHint], [!writes, false], t.name);
-    if (writes) assert.equal(t.annotations.destructiveHint, !["add_entry", "tick_step"].includes(t.name), t.name);
+    if (writes) assert.equal(t.annotations.destructiveHint, !["add_entry", "tick_step", "save_tailored_resume"].includes(t.name), t.name);
   }
   assert.ok(!tools.some((t) => /file|account|sign|support|publish|website|recruiter|remove_(?!entry)/.test(t.name)));
-  assert.ok(JSON.stringify(tools).length < 24000, "the list stays small enough to carry in every chat");
+  assert.ok(JSON.stringify(tools).length < 27000, "the list stays small enough to carry in every chat");
 });
 
 test("nothing leaves unreplaced: every tool, every prompt, every refusal", async () => {
@@ -267,10 +268,10 @@ test("rows that are nobody's business are not reachable by any tool, whatever it
   const db = narrowed(fakeTable(ADA), { areas: { log: true, projects: true, learning: true, jobs: true, resumes: true }, private: false });
   const { get, all, put } = await import("../src/store.mjs");
   await save("claude-settings", { money: true });
-  for (const sk of ["CLAUDE", "RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1"]) { rows.set(`USER#${ADA}|${sk}`, rows.get(`USER#${ADA}|${sk}`) || { pk: `USER#${ADA}`, sk, text: "hush" }); assert.equal(await get(db, ADA, sk), undefined, sk); }
+  for (const sk of ["CLAUDE", "RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1", "MEMO"]) { rows.set(`USER#${ADA}|${sk}`, rows.get(`USER#${ADA}|${sk}`) || { pk: `USER#${ADA}`, sk, text: "hush" }); assert.equal(await get(db, ADA, sk), undefined, sk); }
   for (const p of ["", "GRANT#", "KEY#", "CODE#", "DEVAPP#", "FILE#", "DOC#", "TALK#", "MSG#", "NOTE#", "SIGNAL#"]) assert.deepEqual(await all(db, ADA, p), [], p);
   await assert.rejects(put(db, ADA, "PROFILE", { name: "x" }), /read only/);
-  for (const sk of ["RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1"]) rows.delete(`USER#${ADA}|${sk}`);
+  for (const sk of ["RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1", "MEMO"]) rows.delete(`USER#${ADA}|${sk}`);
   await save("claude-settings", { money: false });
 });
 

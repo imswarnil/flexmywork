@@ -47,6 +47,7 @@ const longestFirst = (a, b) => b.length - a.length;
 const N = "\\p{Nd}", CUT = "[\\s().\\/-]";
 const digits = (s) => (s.match(/\p{Nd}/gu) || []).length;
 const KEEP = /\b\d{8}T\d{9}Z-[0-9a-f]{12}\b|\b(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g;   // our own ids, and days: never a phone number
+const OWN = /\d{8}T\d{9}Z-[0-9a-f]{12}(?![0-9A-Za-z])/g;   // an id of ours in an address ("project=<id>") is no key: what is left without it is judged
 export const MARK = { email: "[email hidden]", key: "[key hidden]", phone: "[phone hidden]", number: "[number hidden]", money: "[amount hidden]" };
 const EMAIL = /(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 const KEYS = [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, ...SECRETS.map((re) => new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))];
@@ -162,7 +163,7 @@ export function redactor({ companies = [], projects = [], hide = [], given = {},
     const add = (start, end, to, fixed) => out.push({ start, end, to, fixed });
     if (find) for (const m of text.matchAll(find)) { const n = nameFor(m[0]); add(m.index, m.index + m[0].length, n ? n.as : "[name hidden]", false); }
     for (const re of KEYS) for (const m of text.matchAll(re)) add(m.index, m.index + m[0].length, MARK.key, true);
-    for (const m of text.matchAll(LONG)) if (/[a-z]/.test(m[0]) && /[A-Z]/.test(m[0]) && /[0-9]/.test(m[0]) && !ID.test(m[0])) add(m.index, m.index + m[0].length, MARK.key, true);
+    for (const m of text.matchAll(LONG)) if (m[0].replace(OWN, " ").match(LONG)?.some((run) => /[a-z]/.test(run) && /[A-Z]/.test(run) && /[0-9]/.test(run))) add(m.index, m.index + m[0].length, MARK.key, true);
     for (const m of text.matchAll(EMAIL)) add(m.index, m.index + m[0].length, MARK.email, true);
     for (const [re, says] of NUMBERS) for (const m of text.matchAll(re)) {
       const end = m.index + m[0].length;

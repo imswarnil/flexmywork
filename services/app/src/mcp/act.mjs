@@ -10,7 +10,7 @@ export async function allowedFor(base, who) {
   const all = await readNames(base);
   return who.write ? all : { ...all, settings: { ...all.settings, write: false }, readOnly: all.settings.write };
 }
-const OFF = "The person has switched this off in Flexmywork, under Connect Claude.";
+const OFF = "The person has switched this off in Flexmywork, under Connect your AI.";
 const READ_ONLY = "This connection may only read. To add or change things, connect again and allow it.";
 
 /** `{ isError, data, text, status, code }`. Throws Refused when today's requests are used up. */

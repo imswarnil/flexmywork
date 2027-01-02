@@ -52,10 +52,13 @@ const hostOf = (uri) => { const u = new URL(uri); return u.protocol === "https:"
 const TAKEN = /claude|anthropic|flex\W*my\W*work/i;
 /** Does a name borrow one the person trusts? */
 export const borrowed = (name) => TAKEN.test(name.normalize("NFKC"));
+/** Names only their own site may use: whoever calls itself ChatGPT and sends people elsewhere is shown by its address. */
+const THEIRS = [[/chat\W*gpt|open\W*ai/i, /(^|\.)(chatgpt|openai)\.com$/], [/gemini|google/i, /(^|\.)google\.com$/], [/copilot|microsoft/i, /(^|\.)(microsoft\.com|vscode\.dev)$/]];
+const pretends = (name, host) => THEIRS.some(([says, at]) => says.test(name.normalize("NFKC")) && host !== "localhost" && !at.test(host));
 /** A name a stranger chose: one line, no unseen characters, and never Claude's or ours. */
 function shown(name, host) {
   const line = typeof name === "string" ? name.normalize("NFKC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim().slice(0, LIMITS.clientName) : "";
-  return line && !borrowed(line) ? line : host === "localhost" ? "An app on this computer" : host;
+  return line && !borrowed(line) && !pretends(line, host) ? line : host === "localhost" ? "An app on this computer" : host;
 }
 
 // ---- Registered: nothing is stored ----
@@ -86,8 +89,10 @@ async function document(ctx, id) {
   if (!(await bump(ctx.db, ctx.sub, "clientDocs", LIMITS.clientDocsPerDay))) throw new Refused("Too many apps looked at today. Try again tomorrow.", 429);
   let d;
   try { d = JSON.parse((await ctx.deps.fetchDocument(id)).text); } catch { throw new Refused(NOT_READ); }
-  // It must be about itself, and a client we can serve this way: one that proves itself with PKCE alone.
-  if (!d || typeof d !== "object" || d.client_id !== id || !Array.isArray(d.redirect_uris) || d.client_secret !== undefined || !["none", undefined].includes(d.token_endpoint_auth_method)) throw new Refused(NOT_READ);
+  // It must be about itself, and a client we can serve this way: one that proves itself with PKCE alone, or says it also can. ChatGPT
+  // would rather sign its requests, and lists "none" beside it; it picks what our metadata offers.
+  const alone = d && (["none", undefined].includes(d.token_endpoint_auth_method) || (Array.isArray(d.token_endpoint_auth_methods_supported) && d.token_endpoint_auth_methods_supported.includes("none")));
+  if (!d || typeof d !== "object" || d.client_id !== id || !Array.isArray(d.redirect_uris) || d.client_secret !== undefined || !alone) throw new Refused(NOT_READ);
   const doc = { name: shown(d.client_name, u.hostname), host: u.hostname, back: d.redirect_uris.filter(goodRedirect).slice(0, 20) };
   if (kept.size >= 100) kept.clear();
   kept.set(id, { doc, until: Date.now() + 5 * 60 * 1000 });
