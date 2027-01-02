@@ -2,12 +2,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CompanyForm } from '@/components/jobs/add';
 import type { Board } from '@/components/jobs/board';
 import { dayWords, isFresh, OpeningCard, savedAs } from '@/components/jobs/opening';
 import { JobSkills } from '@/components/jobs/skills';
 import { STATUS } from '@/components/jobs/status';
-import { RemoveAsk } from '@/components/forms';
 import { Go } from '@/components/go-row';
 import { CompanyMark } from '@/components/marks';
 import { ago } from '@/components/shell';
@@ -20,6 +18,7 @@ import { useMore, type Watch } from '@/data/more';
 import { lineOf } from '@/data/use-load';
 import { track } from '@/lib/analytics';
 
+import { CompanyWindow } from './add';
 import { PlanCard } from './list';
 
 /** The skills its openings that fit name, the most often named first. */
@@ -51,16 +50,17 @@ export function DreamCompany({ watch: w, board: b, plans, onPlan, onMake, onJob,
           <Row style={styles.end}>
             {w.url !== '' && <Outside href={w.url}>Its page</Outside>}
             <Button quiet icon="refresh-cw" label={`Look at ${w.company} now`} onPress={check} disabled={!w.url || busy || b.checksLeft <= 0}>{busy ? 'Reading.' : 'Look now'}</Button>
-            <Button quiet icon="edit-2" label={`Change what we look for at ${w.company}`} onPress={() => setEdit(!edit)}>Change</Button>
+            <Button quiet icon="edit-2" label={`Change what we look for at ${w.company}`} onPress={() => setEdit(true)}>Change</Button>
           </Row>
         </View>
-        {edit ? <CompanyForm start={w} role={b.role} onCancel={() => setEdit(false)} onSaved={(next, line) => { b.putWatch(next); setEdit(false); setSaid({ ok: true, text: line }); }} /> : <Row gap={6}>
+        <Row gap={6}>
           {(w.titles.length ? w.titles : b.role ? [b.role] : []).map((t) => <Pill key={t} icon="briefcase">{t}</Pill>)}
           {w.keywords.map((k) => <Pill key={k} icon="hash">{k}</Pill>)}
           {!!w.place && <Pill icon="map-pin">{w.place}</Pill>}
           {(w.exclude ?? []).map((k) => <Pill key={k} icon="slash">not {k}</Pill>)}
-        </Row>}
-        {edit && <RemoveAsk what={w.company} note="Jobs you saved from it, and your plan, stay." onRemove={async () => { try { await more.removeWatch(w.id); track('watch_removed'); onGone(); return null; } catch (e) { return lineOf(e); } }} />}
+        </Row>
+        {edit && <CompanyWindow start={w} role={b.role} jobs={b.jobs} watches={b.watches} onClose={() => setEdit(false)} onOpen={() => setEdit(false)} onSaved={(next, line) => { b.putWatch(next); setEdit(false); setSaid({ ok: true, text: line }); }}
+          onRemove={async () => { try { await more.removeWatch(w.id); track('watch_removed'); onGone(); return null; } catch (e) { return lineOf(e); } }} />}
         {said && (said.ok ? <Done>{said.text}</Done> : <Warn>{said.text}</Warn>)}
       </Card>
       <Split sideWidth={320} side={<>

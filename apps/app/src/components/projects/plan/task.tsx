@@ -7,7 +7,7 @@ import { DateField } from '@/components/date-field';
 import { FileButton, canPickFiles } from '@/components/file-button';
 import { Choice, RemoveAsk } from '@/components/forms';
 import { Picker } from '@/components/picker';
-import { IconButton, Sheet } from '@/components/popover';
+import { Cols, IconButton, Sheet } from '@/components/popover';
 import { Button, Field, Pill, Row, T, Warn } from '@/components/ui';
 import { UploadRows, useUploads } from '@/components/upload';
 import { Radius, Spacing } from '@/constants/theme';
@@ -61,25 +61,28 @@ export function TaskSheet({ task, entries, canUpload, featured, onSave, onRemove
     if (said) setProblem(said); else onClose();
   };
   return (
-    <Sheet open onClose={onClose} title="Card" icon="clipboard" width={560} foot={<Row><Button onPress={save} disabled={saving}>{saving ? 'Saving.' : 'Save'}</Button><Button quiet onPress={onClose}>Cancel</Button></Row>}>
+    <Sheet open onClose={onClose} title="Card" icon="clipboard" width={900} foot={<Row><Button onPress={save} disabled={saving}>{saving ? 'Saving.' : 'Save'}</Button><Button quiet onPress={onClose}>Cancel</Button></Row>}>
       <View style={styles.sheet}>
         {problem && <Warn>{problem}</Warn>}
-        <Field label="What to do" value={f.title} onChangeText={(title) => set({ title })} maxLength={200} />
-        <Choice<Column> label="Where it stands" options={COLUMNS} names={(c) => COLUMN_NAME[c]} value={f.column} onChange={(c) => { if (c) set({ column: c }); }} />
-        <Field label="The problem it solves (optional)" value={f.problem} onChangeText={(v) => set({ problem: v })} maxLength={300} placeholder="Who is stuck without it" />
-        <Field label="Notes" tall value={f.note} onChangeText={(note) => set({ note })} maxLength={1000} placeholder="Think it through here" />
-        <Row gap={Spacing.three} style={styles.top}>
-          <Choice<Size> label="Size" none="Not said" options={SIZES} names={(s) => SIZE_NAME[s]} value={f.size} onChange={(size) => set({ size })} />
-          <DateField label="Due" value={f.due} onChange={(due) => set({ due })} placeholder="No day" emptyLabel="No day" box={styles.due} />
-        </Row>
-        <Pictures pictures={f.pictures} canUpload={canUpload} onChange={(pictures) => set({ pictures })} />
-        <View style={styles.part}>
-          <T size="sm">From your log</T>
-          {f.entryIds.map((id) => <Pill key={id} icon="file-text" onRemove={() => flip(id)}>{(entries.find((e) => e.id === id)?.text ?? 'An older entry').slice(0, 70)}</Pill>)}
-          <Row><Picker icon="link" hint="Entries that belong to this card" label="Link entries" many value={f.entryIds} width={360} options={entries.slice(0, 100).map((e) => ({ id: e.id, label: e.text.slice(0, 120), note: dayLabel(e.daysAgo) }))} empty="No entries yet." onPick={flip} /></Row>
-        </View>
-        {task.column === 'done' && <Row>{featured ? <Pill icon="check">On the case study</Pill> : <Button quiet icon="star" onPress={onFeature}>Put it on the case study</Button>}</Row>}
-        <RemoveAsk what="this card" onRemove={onRemove} />
+        <Cols sideWidth={340} side={<>
+          <Choice<Column> label="Where it stands" options={COLUMNS} names={(c) => COLUMN_NAME[c]} value={f.column} onChange={(c) => { if (c) set({ column: c }); }} />
+          <Row gap={Spacing.three} style={styles.top}>
+            <Choice<Size> label="Size" none="Not said" options={SIZES} names={(s) => SIZE_NAME[s]} value={f.size} onChange={(size) => set({ size })} />
+            <DateField label="Due" value={f.due} onChange={(due) => set({ due })} placeholder="No day" emptyLabel="No day" box={styles.due} />
+          </Row>
+          <View style={styles.part}>
+            <T size="sm">From your log</T>
+            {f.entryIds.map((id) => <Pill key={id} icon="file-text" onRemove={() => flip(id)}>{(entries.find((e) => e.id === id)?.text ?? 'An older entry').slice(0, 70)}</Pill>)}
+            <Row><Picker icon="link" hint="Entries that belong to this card" label="Link entries" many value={f.entryIds} width={360} options={entries.slice(0, 100).map((e) => ({ id: e.id, label: e.text.slice(0, 120), note: dayLabel(e.daysAgo) }))} empty="No entries yet." onPick={flip} /></Row>
+          </View>
+          {task.column === 'done' && <Row>{featured ? <Pill icon="check">On the case study</Pill> : <Button quiet icon="star" onPress={onFeature}>Put it on the case study</Button>}</Row>}
+          <RemoveAsk what="this card" onRemove={onRemove} />
+        </>}>
+          <Field label="What to do" value={f.title} onChangeText={(title) => set({ title })} maxLength={200} />
+          <Field label="The problem it solves (optional)" value={f.problem} onChangeText={(v) => set({ problem: v })} maxLength={300} placeholder="Who is stuck without it" />
+          <Field label="Notes" tall value={f.note} onChangeText={(note) => set({ note })} maxLength={1000} placeholder="Think it through here" />
+          <Pictures pictures={f.pictures} canUpload={canUpload} onChange={(pictures) => set({ pictures })} />
+        </Cols>
       </View>
     </Sheet>
   );

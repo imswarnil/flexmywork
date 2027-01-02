@@ -31,7 +31,7 @@ export function StrengthForm({ start, data, onSave, onClose, remove }: { start: 
     if (!said) onClose();
   };
   return (
-    <Sheet open onClose={onClose} title={start.id ? 'Change it' : work ? 'Something you work on' : 'Add a strength'} icon={work ? 'trending-up' : 'zap'} width={520}
+    <Sheet open onClose={onClose} title={start.id ? 'Change it' : work ? 'Something you work on' : 'Add a strength'} icon={work ? 'trending-up' : 'zap'} width={720}
       foot={<>{problem && <Warn>{problem}</Warn>}<Row><Button onPress={save} disabled={saving}>{saving ? 'Saving.' : 'Save'}</Button><Button quiet onPress={onClose} disabled={saving}>Cancel</Button></Row></>}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Field label={work ? 'What is harder for you?' : 'What are you good at?'} value={title} onChangeText={setTitle} maxLength={120} autoFocus={!title} placeholder={work ? 'Like: I take on too much before I ask' : 'Like: Finding why something is slow'} hint="Say it as you would say it out loud." />

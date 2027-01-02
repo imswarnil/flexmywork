@@ -1,12 +1,14 @@
 // "Your application details": what every form asks again, written once.
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { FormBar, formStyles } from '@/components/forms';
 import { IconButton } from '@/components/popover';
 import { Button, Card, Field, Label, Row, T } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { FIELD, useApplying, type Answer, type Apply, type FieldKey } from '@/data/apply';
 import { lineOf } from '@/data/use-load';
+import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
 const GROUPS: { title: string; keys: FieldKey[] }[] = [
@@ -16,7 +18,7 @@ const GROUPS: { title: string; keys: FieldKey[] }[] = [
 ];
 
 export function ApplyDetails({ start, fresh, saveLabel = 'Save', onSaved, onCancel }: { start: Apply; /** Nothing was saved yet: what is here is a suggestion. */ fresh: boolean; saveLabel?: string; onSaved: (a: Apply) => void; onCancel?: () => void }) {
-  const api = useApplying();
+  const api = useApplying(), theme = useTheme();
   const [a, setA] = useState(start);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -45,7 +47,12 @@ export function ApplyDetails({ start, fresh, saveLabel = 'Save', onSaved, onCanc
         </Card>
       ))}
       {a.answers.length < 30 && <Row><Button quiet icon="plus" onPress={() => setA({ ...a, answers: [...a.answers, { q: '', a: '' }] })}>Add an answer</Button></Row>}
-      <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={saveLabel} />
+      <View style={[styles.stay, { backgroundColor: theme.background, borderColor: theme.line }]}><FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={saveLabel} /></View>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  // stays in sight at the foot of the window while the form is scrolled
+  stay: { borderTopWidth: 1, paddingVertical: Spacing.two + 4, marginBottom: -Spacing.three, ...(Platform.OS === 'web' ? ({ position: 'sticky', bottom: 0 } as object) : {}) },
+});

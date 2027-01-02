@@ -8,8 +8,11 @@ import { data } from '@/components/editable';
 import { T, Warn } from '@/components/ui';
 import { Fonts } from '@/constants/theme';
 import { looksSensitive, type Entry } from '@/data/sample';
+import { endingsFor } from '@/data/finish';
+import { useWork } from '@/data/work';
 import { useTheme } from '@/hooks/use-theme';
 
+import { GhostWords, useFinger, useGhost, useKnown } from './ghost';
 import type { Edit } from './use-edit';
 import { retype } from './words';
 
@@ -18,6 +21,8 @@ function Box({ entry, first, edit, onClose }: { entry: Entry; first: string; edi
   const [text, setText] = useState(first);
   const over = useRef(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const { skills, companies, projects } = useWork(), finger = useFinger(), known = useKnown([...skills, ...projects, ...companies].map((x) => x.name));
+  const { ghost, onKey, onSelectionChange } = useGhost({ box: input, text, setText, known, kind: entry.kind, ahead: endingsFor(text, entry.kind)[0], off: finger || text === first });
   useEffect(() => {
     input.current?.focus();
     const el = input.current as unknown as HTMLTextAreaElement | null;
@@ -36,11 +41,11 @@ function Box({ entry, first, edit, onClose }: { entry: Entry; first: string; edi
   return (
     <>
       <View {...data({ words: 'open' })} style={styles.box}>
-        <T style={styles.ghost} aria-hidden>{text}{'​'}</T>
-        <TextInput ref={input} value={text} onChangeText={setText} onBlur={save} multiline maxLength={2000} accessibilityLabel="Change this entry" accessibilityHint="Command or Control with Enter saves, Escape cancels"
+        <T style={styles.unseen} aria-hidden>{text}<GhostWords ghost={ghost} />{'\u200b'}</T>
+        <TextInput ref={input} value={text} onChangeText={setText} onBlur={save} onSelectionChange={onSelectionChange} multiline maxLength={2000} accessibilityLabel="Change this entry" accessibilityHint="Command or Control with Enter saves, Escape cancels"
           onKeyPress={(e) => {
             const { key, metaKey, ctrlKey } = e.nativeEvent as { key: string; metaKey?: boolean; ctrlKey?: boolean };
-            if (key === 'Enter' && (metaKey || ctrlKey)) { e.preventDefault(); save(); } else if (key === 'Escape') { e.preventDefault(); cancel(); }
+            if (key === 'Enter' && (metaKey || ctrlKey)) { e.preventDefault(); save(); } else if (onKey(e)) return; else if (key === 'Escape') { e.preventDefault(); cancel(); }
           }}
           style={[styles.input, { color: theme.text }]} />
       </View>
@@ -69,7 +74,7 @@ export function EntryText({ entry, edit, open, onOpen }: { entry: Entry; edit: E
 
 const styles = StyleSheet.create({
   box: { ...({ userSelect: 'text' } as object) },
-  ghost: { opacity: 0 },
+  unseen: { ...({ color: 'transparent' } as object) },
   // Exactly where the unseen copy stands: the same letters, inside the same 3 and 7 of padding.
   input: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', paddingVertical: Platform.OS === 'web' ? 3 : 0, paddingHorizontal: Platform.OS === 'web' ? 7 : 0, margin: 0, fontSize: 16, lineHeight: 24, fontFamily: Fonts?.sans, borderWidth: 0, backgroundColor: 'transparent', overflow: 'hidden', ...({ outlineStyle: 'none', resize: 'none' } as object) },
 });

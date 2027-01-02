@@ -89,13 +89,14 @@ export function MenuLabel({ children }: { children: ReactNode }) {
 }
 
 /** A window in the middle of the page, with the page out of focus behind it. On a phone it comes up from the bottom edge. It is
- *  as tall as what is in it, up to the height of the screen, and then what is in it scrolls. `foot` always stays in sight.
+ *  wide before it is tall: what would make it long stands in two columns (`Cols`). It is never taller than 680, or than the screen with
+ *  some of the page around it; then what is in it scrolls. `foot` always stays in sight.
  *  Closes on its X, a press outside, or Escape. */
 export function Sheet({ open, ...rest }: { open: boolean; onClose: () => void; title: string; icon?: IconName; width?: number; children: ReactNode; foot?: ReactNode }) {
   useEscape(open, rest.onClose);
   return open ? <Modal transparent visible animationType="none" onRequestClose={rest.onClose}><Panel {...rest} /></Modal> : null;
 }
-function Panel({ onClose, title, icon, width = 420, children, foot }: Omit<Parameters<typeof Sheet>[0], 'open'>) {
+function Panel({ onClose, title, icon, width = 480, children, foot }: Omit<Parameters<typeof Sheet>[0], 'open'>) {
   const theme = useTheme();
   const win = useWindowDimensions();
   const phone = win.width < 560;
@@ -103,7 +104,7 @@ function Panel({ onClose, title, icon, width = 420, children, foot }: Omit<Param
     <Stage foot={phone}>
       <Shade onPress={onClose} />
       <View accessibilityViewIsModal aria-label={title} {...data({ dialog: phone ? 'foot' : '' })}
-        style={[styles.sheet, phone ? [styles.sheetPhone, { maxHeight: win.height * 0.92 }] : { width: Math.min(width, win.width - 48), maxHeight: Math.min(win.height - 48, 860) }, { backgroundColor: theme.background, boxShadow: theme.float }]}>
+        style={[styles.sheet, phone ? [styles.sheetPhone, { maxHeight: win.height * 0.92 }] : { width: Math.min(width, win.width - 48), maxHeight: Math.min(win.height - 64, 680) }, { backgroundColor: theme.background, boxShadow: theme.float }]}>
         <View style={[styles.sheetHead, { borderColor: theme.line }]}>
           {icon && <Icon name={icon} size={18} />}
           <T size="lg" bold accessibilityRole="header" style={styles.flex}>{title}</T>
@@ -114,6 +115,12 @@ function Panel({ onClose, title, icon, width = 420, children, foot }: Omit<Param
       </View>
     </Stage>
   );
+}
+
+/** Two columns in a window, one under the other where there is no room for both. `side` is the smaller one. */
+export function Cols({ children, side, sideWidth = 340 }: { children: ReactNode; side: ReactNode; sideWidth?: number }) {
+  const wide = useWindowDimensions().width >= 860;
+  return <View style={wide ? styles.cols : styles.stack}><View style={wide ? styles.main : styles.stack}>{children}</View><View style={wide ? [styles.stack, { width: sideWidth }] : styles.stack}>{side}</View></View>;
 }
 
 /** A round button that is only a picture. `label` is what a screen reader says, and the tip on hover.
@@ -144,6 +151,9 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two + 2, paddingLeft: Spacing.three, paddingRight: Spacing.two, borderBottomWidth: 1 },
   sheetBody: { flexShrink: 1, minHeight: 0 },
   sheetFoot: { borderTopWidth: 1, padding: Spacing.three, gap: Spacing.two },
+  cols: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.four },
+  main: { flex: 1, minWidth: 0, gap: Spacing.three },
+  stack: { gap: Spacing.three },
   round: { alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 1, right: 0, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, backgroundColor: Brand.orange, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 9.5, lineHeight: 12 },

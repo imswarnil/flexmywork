@@ -40,7 +40,7 @@ export function AddSkills({ data, onClose }: { data: SkillData; onClose: () => v
   };
   const count = picked.length + (text.trim() && !known(text.trim()) ? 1 : 0);
   return (
-    <Sheet open onClose={onClose} title="Add skills" icon="award" width={480}
+    <Sheet open onClose={onClose} title="Add skills" icon="award" width={760}
       foot={<>{problem && <Warn>{problem}</Warn>}<Row><Button icon="plus" onPress={save} disabled={saving || !count}>{saving ? 'Saving.' : count > 1 ? `Add ${count} skills` : 'Add skill'}</Button><Button quiet onPress={onClose} disabled={saving}>Cancel</Button></Row></>}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={styles.box}>

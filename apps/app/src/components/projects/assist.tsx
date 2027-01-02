@@ -80,7 +80,7 @@ function Writing({ project: p, onSaved, onClose, onEdit }: { project: Project; o
     </View>
   );
   return (
-    <Sheet open onClose={onClose} title="Write it from my log" icon="feather" width={640} foot={foot}>
+    <Sheet open onClose={onClose} title="Write it from my log" icon="feather" width={820} foot={foot}>
       {!ok ? <View style={styles.pad}><FirstTime onYes={() => setOk(true)}><Button quiet onPress={onClose}>Not now</Button></FirstTime></View> : (
         <View style={[styles.stack, styles.pad]} accessibilityLiveRegion="polite">
           {busy && <><T tone="soft">Reading the entries of this project. This takes about 15 seconds.</T><Notice loading shape="rows">Writing the story.</Notice></>}

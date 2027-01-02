@@ -1,51 +1,37 @@
-// The box an entry is written in. It grows with the words, and shows behind the last letter how a word or a phrase of the person's own goes on:
-// Tab or the right arrow takes it, Escape leaves it. That comes from their log on this device; nothing is sent (data/finish.ts).
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+// The box an entry is written in. It grows with the words, and shows behind the last letter how they could go on (ghost.tsx). While it is
+// empty it offers a few ways to begin.
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { T } from '@/components/ui';
+import { Pill, Row, T } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
-import { blankIn, ghostFor, knownFrom } from '@/data/finish';
-import { useStore } from '@/data/store';
+import { startsFor } from '@/data/finish';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
-export type Box = RefObject<ComponentRef<typeof TextInput> | null>;
-/** Marks a part of the text, so that the next key writes over it. Once the box shows the new words. */
-export const markIn = (box: Box, at: { from: number; to: number }) => { setTimeout(() => { const el = box.current as unknown as HTMLTextAreaElement | null; el?.focus(); el?.setSelectionRange?.(at.from, at.to); }, 30); };
-const touch = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+import { GhostWords, useFinger, useGhost, useKnown, type Box } from './ghost';
 
-type Props = { box: Box; text: string; setText: (text: string) => void; names: string[]; placeholder: string; onSave: () => void; /** No suggestions now: somebody is speaking. */ off?: boolean };
-export function SmartBox({ box, text, setText, names, placeholder, onSave, off }: Props) {
-  const theme = useTheme(), { entries } = useStore(), key = names.join('\n');
-  const known = useMemo(() => knownFrom(entries.filter((e) => !e.sensitive).map((e) => e.text), key ? key.split('\n') : []), [entries, key]);
-  const [at, setAt] = useState<{ start: number; end: number } | null>(null), [inside, setInside] = useState(false), [left, setLeft] = useState(''), [finger, setFinger] = useState(false);
-  const counted = useRef(false);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows whether this is a touch screen
-  useEffect(() => { setFinger(touch()); }, []);
-  useEffect(() => { if (!text) counted.current = false; }, [text]);
-  // the place of the cursor is told a moment after the letter, so one behind still counts as the end
-  const last = !at || (at.start === at.end && at.end >= text.length - 1), ghost = inside && !off && last && left !== text ? ghostFor(known, text) : null;
-  const take = () => { if (!ghost) return; setText(ghost.text); setAt(null); if (!counted.current) { counted.current = true; track('ghost_used'); } };
-  const key_ = (e: { nativeEvent: object; preventDefault: () => void }) => {
-    const { key: k, metaKey, ctrlKey, shiftKey } = e.nativeEvent as { key: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean };
-    if (k === 'Enter' && (metaKey || ctrlKey)) { e.preventDefault(); onSave(); return; }
-    if (ghost && !shiftKey && (k === 'Tab' || k === 'ArrowRight')) { e.preventDefault(); take(); return; }
-    if (ghost && k === 'Escape') { e.preventDefault(); setLeft(text); return; }
-    // from one blank of an ending to the next
-    const next = k === 'Tab' && !shiftKey ? blankIn(text, at?.end ?? 0) : null;
-    if (next) { e.preventDefault(); markIn(box, next); }
+/** A press on a suggestion must not take the cursor out of the box. */
+const stay = { onMouseDown: (e: Event) => e.preventDefault() } as object;
+type Props = { box: Box; text: string; setText: (text: string) => void; names: string[]; kind: string; placeholder: string; onSave: () => void; /** An ending for this very text (endings.tsx). */ ahead?: string | null; /** No suggestions now: somebody is speaking. */ off?: boolean };
+export function SmartBox({ box, text, setText, names, kind, placeholder, onSave, ahead, off }: Props) {
+  const theme = useTheme(), known = useKnown(names), finger = useFinger(), [inside, setInside] = useState(false);
+  const { ghost, take, put, onKey, onSelectionChange } = useGhost({ box, text, setText, known, kind, ahead, off: off || !inside });
+  const key = (e: { nativeEvent: object; preventDefault: () => void }) => {
+    const { key: k, metaKey, ctrlKey } = e.nativeEvent as { key: string; metaKey?: boolean; ctrlKey?: boolean };
+    if (k === 'Enter' && (metaKey || ctrlKey)) { e.preventDefault(); onSave(); } else onKey(e);
   };
   return (
     <View style={styles.wrap}>
       <View style={styles.box}>
-        <T style={[styles.letters, styles.copy]} aria-hidden><T style={styles.unseen}>{text || ' '}</T>{ghost && <T style={{ color: theme.faint }}>{ghost.rest}</T>}{ghost && !finger && Platform.OS === 'web' ? <T size="xs" style={{ color: theme.faint }}>{'  Tab'}</T> : '\u200b'}</T>
+        <T style={[styles.letters, styles.copy]} aria-hidden><T style={styles.unseen}>{text || ' '}</T><GhostWords ghost={ghost} hint={!finger && Platform.OS === 'web'} />{'\u200b'}</T>
         <TextInput ref={box} value={text} onChangeText={setText} multiline placeholder={placeholder} placeholderTextColor={theme.textSecondary} accessibilityLabel="New entry"
           accessibilityHint="Command or Control with Enter saves. Tab takes the words shown behind yours, Escape leaves them."
-          onFocus={() => setInside(true)} onBlur={() => setInside(false)} onSelectionChange={(e) => setAt(e.nativeEvent.selection)} onKeyPress={key_}
+          onFocus={() => setInside(true)} onBlur={() => setInside(false)} onSelectionChange={onSelectionChange} onKeyPress={key}
           style={[styles.letters, styles.input, { color: theme.text }]} />
       </View>
-      {ghost && finger && <Pressable {...({ onMouseDown: (e: Event) => e.preventDefault() } as object)} onPress={take} accessibilityRole="button" accessibilityLabel={`Add ${ghost.rest}`} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}><T size="sm" numberOfLines={1}>{`… ${ghost.rest.trim()}`}</T></Pressable>}
+      {ghost && finger && <Pressable {...stay} onPress={take} accessibilityRole="button" accessibilityLabel={`Add ${ghost.rest}`} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}><T size="sm" numberOfLines={1}>{`… ${ghost.rest.trim()}`}</T></Pressable>}
+      {inside && !text && !off && <View {...stay}><Row gap={6} accessibilityLabel="Ways to begin">{startsFor(known, kind).map((s) => <Pill key={s} label={`Begin with: ${s}`} onPress={() => { track('start_used'); put(/\]$/.test(s) ? s : `${s} `); }}>{s.replace(/\s*\[[^\]]+\].*$/, '')} …</Pill>)}</Row></View>}
     </View>
   );
 }

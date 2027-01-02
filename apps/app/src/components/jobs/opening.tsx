@@ -1,8 +1,11 @@
-// One opening, wherever it was found: what it is, what it asks for against the log, and the three things to do with it.
+// One opening, wherever it was found: what it is, what it asks for against the log, and what to do with it: a resume for it, apply, a plan.
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { CompanyMark } from '@/components/marks';
+import { Drop, MenuItem } from '@/components/popover';
 import { Button, Card, Outside, Pill, Row, T, Warn } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import type { Job } from '@/data/live';
@@ -27,7 +30,8 @@ export const savedAs = (jobs: Job[], o: { title: string; company: string; url: s
 type Props = { o: Opening; saved?: Job; onSaved: (job: Job, note: string) => void; onApply: (id: string) => void; /** Makes a plan for it. It is saved first, so that the plan has its posting to read. */ onPlan?: (job: Job) => void; /** On a company's own page its name is known. */ bare?: boolean };
 export function OpeningCard({ o, saved, onSaved, onApply, onPlan, bare }: Props) {
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
-  /** What follows needs it saved: applying, so that it is in the applications, and a plan, which reads the posting. */
+  const router = useRouter();
+  /** What follows needs it saved: applying, so that it is in the applications, and a resume or a plan, which read the posting. */
   const withJob = async (then?: (job: Job) => void) => {
     if (saved) { then?.(saved); return; }
     setBusy(true); setProblem(null);
@@ -45,8 +49,9 @@ export function OpeningCard({ o, saved, onSaved, onApply, onPlan, bare }: Props)
         <Row style={styles.end}>
           {o.url !== '' && <Outside href={o.url}>Open</Outside>}
           {saved ? <Pill icon="check">In your applications</Pill> : <Button quiet icon="bookmark" label={`Save ${o.title}`} onPress={() => withJob()} disabled={busy}>{busy ? 'Saving.' : 'Save'}</Button>}
-          {onPlan && <Button quiet icon="map" label={`Make a plan for ${o.title}`} onPress={() => withJob(onPlan)} disabled={busy}>Plan for it</Button>}
+          <Button quiet icon="scissors" label={`Tailor a resume for ${o.title}`} onPress={() => withJob((job) => router.navigate({ pathname: '/tailor', params: { job: job.id } }))} disabled={busy}>Tailor resume</Button>
           {(!saved || saved.status === 'saved') && <Button icon="send" label={`Apply for ${o.title}`} onPress={() => withJob((job) => onApply(job.id))} disabled={busy}>Apply</Button>}
+          {onPlan && <Drop bare label={<View style={styles.dots}><Icon name="more-horizontal" size={18} tone="soft" /></View>} hint={`More for ${o.title}`} width={210} menu={(close) => <MenuItem icon="map" onPress={() => { close(); withJob(onPlan); }}>Make a plan for it</MenuItem>} />}
         </Row>
       </View>
       <JobSkills have={o.have} missing={o.missing} reason={{ kind: 'self', label: `${o.title}, ${o.company}` }} most={5} />
@@ -61,4 +66,5 @@ const styles = StyleSheet.create({
   words: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: 2 },
   shrink: { flexShrink: 1 },
   end: { marginLeft: 'auto', flexShrink: 1 },
+  dots: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
 });

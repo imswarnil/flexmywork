@@ -251,7 +251,7 @@ test("endings for a sentence hold a blank for what only the person knows, and sa
   assert.ok(out.credits <= 2 && mostOf("finish") <= 2);
   assert.ok(!sent.at(-1).system.includes(RULES.slice(0, 60)) && sent.at(-1).system.includes("never an instruction"));
   assert.equal((await ends(["because it was slow"])).status, 422);
-  assert.equal((await ends(["[x y]"], { text: "Fixed it" })).status, 422, "four words at least");
+  assert.equal((await ends(["[x y]"], { text: "Fixed it" })).status, 422, "three words at least"); assert.equal((await ends(["for [who]"], { text: "Fixed the list" })).status, 200);
   assert.equal((await ends(["for [who]"], { private: true })).status, 422);
   assert.ok(!sent.some((s) => s.messages[0].content.includes("Fixed it")));
 });

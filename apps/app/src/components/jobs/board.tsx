@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { ApplyDetails } from '@/components/apply/details';
 import { ApplySheet } from '@/components/apply/sheet';
+import { CompanyWindow } from '@/components/dream/add';
 import { Sheet } from '@/components/popover';
 import { Done, Notice } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -23,10 +24,12 @@ const panel = { gap: Spacing.three, padding: Spacing.three + 4 };
 /** Puts one in the list, in its place or first. */
 const put = <R extends { id: string }>(all: R[], one: R) => (all.some((x) => x.id === one.id) ? all.map((x) => (x.id === one.id ? one : x)) : [one, ...all]);
 
-export function useBoard({ adding: start = null, link = '' }: { adding?: Way | null; /** From the browser extension: filled in, not read yet. */ link?: string } = {}) {
+/** What is being added: a job, one of two ways, or a company. */
+export type Adding = Way | 'Company';
+export function useBoard({ adding: start = null, link = '' }: { adding?: Adding | null; /** From the browser extension: filled in, not read yet. */ link?: string } = {}) {
   const jobsApi = useJobs(), more = useMore(), alertsApi = useAlerts(), { profile } = useStore();
   const w = useLoad(() => more.watches()), j = useLoad(() => jobsApi.list()), f = useLoad(() => jobsApi.fits()), a = useLoad(() => alertsApi.list().catch(() => ({ alerts: [] as Alert[], most: 1 })));
-  const [adding, setAdding] = useState<Way | null>(start), [applying, setApplying] = useState(''), [details, setDetails] = useState(false), [said, setSaid] = useState('');
+  const [adding, setAdding] = useState<Adding | null>(start), [applying, setApplying] = useState(''), [details, setDetails] = useState(false), [said, setSaid] = useState('');
   const watches = w.data?.watches ?? [], jobs = j.data ?? [], alerts = a.data?.alerts ?? [], checksLeft = w.data?.checksLeft ?? 0, most = a.data?.most ?? 1;
   const putJob = (job: Job) => {
     const old = jobs.find((x) => x.id === job.id);
@@ -52,7 +55,7 @@ export type Board = ReturnType<typeof useBoard>;
 function DetailsSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const api = useApplying(), { profile } = useStore(), email = useSession().user?.email ?? '';
   const { data, loading, error, reload } = useLoad(async () => ({ apply: await api.read() }));
-  return <Sheet open onClose={onClose} title="Your application details" icon="user" width={620}><View style={panel}>{data ? <ApplyDetails start={data.apply ?? suggested(profile, email)} fresh={!data.apply} onSaved={onSaved} onCancel={onClose} /> : <Notice loading={loading} error={error} onRetry={reload}>Opening your details.</Notice>}</View></Sheet>;
+  return <Sheet open onClose={onClose} title="Your application details" icon="user" width={920}><View style={panel}>{data ? <ApplyDetails start={data.apply ?? suggested(profile, email)} fresh={!data.apply} onSaved={onSaved} onCancel={onClose} /> : <Notice loading={loading} error={error} onRetry={reload}>Opening your details.</Notice>}</View></Sheet>;
 }
 
 /** What was just done, in a line. */
@@ -65,8 +68,9 @@ export function JobWindows({ board: b, onWatch, onJob }: { board: Board; onWatch
     <>
       {target && <ApplySheet key={target.id} job={target} next={waiting[0]} onChange={b.putJob} onNext={(x) => b.apply(x.id)} onClose={() => b.apply('')} />}
       {b.details && <DetailsSheet onClose={() => b.setDetails(false)} onSaved={() => { b.setDetails(false); b.setSaid('Your application details are saved.'); }} />}
-      {b.adding && <AddJob way={b.adding} link={b.link} role={b.role} onClose={() => b.setAdding(null)}
-        onWatch={(one, line) => { b.putWatch(one); b.setAdding(null); b.setSaid(line); onWatch?.(one); }}
+      {b.adding === 'Company' && <CompanyWindow role={b.role} jobs={b.jobs} watches={b.watches} onClose={() => b.setAdding(null)} onOpen={(one) => { b.setAdding(null); onWatch?.(one); }}
+        onSaved={(one, line) => { b.putWatch(one); b.setAdding(null); onWatch?.(one); b.setSaid(line); }} />}
+      {b.adding && b.adding !== 'Company' && <AddJob way={b.adding} link={b.link} onClose={() => b.setAdding(null)}
         onJob={(job) => { b.putJob(job); b.setAdding(null); b.setSaid(`${job.title} is in your applications.`); onJob?.(job); }} />}
     </>
   );

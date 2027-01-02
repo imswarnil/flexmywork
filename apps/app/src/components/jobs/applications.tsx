@@ -8,9 +8,10 @@ import { Choice, RemoveAsk } from '@/components/forms';
 import { CompanyMark } from '@/components/marks';
 import { Icon } from '@/components/icon';
 import { PageText } from '@/components/page-text';
-import { Drop, MenuItem, Sheet } from '@/components/popover';
+import { Cols, Drop, MenuItem, Sheet } from '@/components/popover';
 import { Button, Card, Field, Label, Notice, Outside, Pill, Row, T, Warn, useWide } from '@/components/ui';
 import { Letter } from '@/components/writer/long';
+import { isOpen } from '@/constants/tabs';
 import { Brand, Spacing } from '@/constants/theme';
 import { useJobs, type JobFit } from '@/data/jobs';
 import { JOB_STATUS, type Job, type JobStatus } from '@/data/live';
@@ -32,26 +33,28 @@ export function JobPanel({ job, fit, icon, onApply, onChange, onRemoved, onClose
   const save = async (patch: Partial<Job>) => { setProblem(null); try { onChange(await jobs.save({ id: job.id, ...patch })); return true; } catch (e) { setProblem(lineOf(e)); return false; } };
   const go = (to: () => void) => { onClose(); to(); };
   return (
-    <Sheet open onClose={onClose} title={job.title} icon="briefcase" width={620}>
+    <Sheet open onClose={onClose} title={job.title} icon="briefcase" width={960} foot={<>{problem && <Warn>{problem}</Warn>}<Row>{job.status === 'saved' && <Button icon="send" onPress={() => go(onApply)}>Apply</Button>}<Button quiet={job.status === 'saved'} icon="scissors" onPress={() => go(() => router.navigate({ pathname: '/tailor', params: { job: job.id } }))}>Tailor resume</Button><Button quiet icon="map" onPress={() => go(() => router.navigate({ pathname: '/dream', params: { make: '1', job: job.id } }))}>Plan for it</Button>{job.status === 'offer' && isOpen('/pay') && <Button quiet icon="credit-card" onPress={() => go(() => router.navigate({ pathname: '/pay', params: { view: 'next-package' } }))}>Compare the offer</Button>}</Row></>}>
       <View style={styles.panel}>
-        <Row gap={Spacing.three}><CompanyMark name={job.company || job.title} icon={icon} size={40} /><View style={styles.words}><T bold>{job.company || 'No company'}</T><T size="sm" tone="soft">{[job.place, `saved ${new Date(job.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}</T></View>{job.url !== '' && <Outside href={job.url}>Open the posting</Outside>}</Row>
-        <Choice label="Where it stands" options={JOB_STATUS} names={(s) => STATUS[s].label} value={job.status} onChange={(status) => { if (status && status !== job.status) save({ status }).then((ok) => { if (ok) track('job_status_changed', { status }); }); }} />
-        {!!job.appliedAt && <T size="sm" tone="soft">You applied on {new Date(job.appliedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.</T>}
-        <Row>{job.status === 'saved' && <Button icon="send" onPress={() => go(onApply)}>Apply</Button>}<Button quiet={job.status === 'saved'} icon="scissors" onPress={() => go(() => router.navigate({ pathname: '/tailor', params: { job: job.id } }))}>Tailor a resume</Button><Button quiet icon="map" onPress={() => go(() => router.navigate({ pathname: '/dream', params: { make: '1', job: job.id } }))}>Plan for it</Button><Button quiet icon="file-text" onPress={() => go(() => router.navigate({ pathname: '/resume', params: { job: job.id } }))}>Resume for it</Button>{job.status === 'offer' && <Button quiet icon="credit-card" onPress={() => go(() => router.navigate({ pathname: '/pay', params: { view: 'next-package' } }))}>Compare the offer</Button>}</Row>
-        {fit && <JobSkills have={fit.have} missing={fit.missing} most={12} reason={{ kind: 'job', id: job.id, label: [job.title, job.company].filter(Boolean).join(', ') }} />}
-        <Letter job={{ title: job.title, company: job.company, text: full.data?.text ?? '' }} />
-        <Field label="Your notes" tall value={notes} onChangeText={setNotes} maxLength={2000} placeholder="Who you spoke to, what to ask, when to follow up" />
-        {notes.trim() !== job.notes && <Row><Button quiet icon="check" onPress={() => save({ notes: notes.trim() })}>Save notes</Button></Row>}
-        {problem && <Warn>{problem}</Warn>}
-        {job.hasText ? <><Label>The posting, as saved</Label>{full.data?.text ? <PageText text={full.data.text} /> : <T size="sm" tone="soft">{full.error ?? 'Loading the text.'}</T>}</>
-          : <><Field label="The job description" tall value={text} onChangeText={setText} maxLength={12000} placeholder="Paste it here, so we can compare it with your log." />{text.trim() !== '' && <Row><Button onPress={() => save({ text: text.trim() })}>Save the text</Button></Row>}</>}
-        <RemoveAsk what="this job" onRemove={async () => { try { await jobs.remove(job.id); track('job_removed'); onRemoved(); return null; } catch (e) { return lineOf(e); } }} />
+        <Cols sideWidth={360} side={<>
+          <Field label="Your notes" tall value={notes} onChangeText={setNotes} maxLength={2000} placeholder="Who you spoke to, what to ask, when to follow up" />
+          {notes.trim() !== job.notes && <Row><Button quiet icon="check" onPress={() => save({ notes: notes.trim() })}>Save notes</Button></Row>}
+          <Letter job={{ title: job.title, company: job.company, text: full.data?.text ?? '' }} />
+          <RemoveAsk what="this job" onRemove={async () => { try { await jobs.remove(job.id); track('job_removed'); onRemoved(); return null; } catch (e) { return lineOf(e); } }} />
+        </>}>
+          <Row gap={Spacing.three}><CompanyMark name={job.company || job.title} icon={icon} size={40} /><View style={styles.words}><T bold>{job.company || 'No company'}</T><T size="sm" tone="soft">{[job.place, `saved ${new Date(job.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}</T></View>{job.url !== '' && <Outside href={job.url}>Open the posting</Outside>}</Row>
+          <Choice label="Where it stands" options={JOB_STATUS} names={(s) => STATUS[s].label} value={job.status} onChange={(status) => { if (status && status !== job.status) save({ status }).then((ok) => { if (ok) track('job_status_changed', { status }); }); }} />
+          {!!job.appliedAt && <T size="sm" tone="soft">You applied on {new Date(job.appliedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.</T>}
+          {fit && <JobSkills have={fit.have} missing={fit.missing} most={12} reason={{ kind: 'job', id: job.id, label: [job.title, job.company].filter(Boolean).join(', ') }} />}
+          {job.hasText ? <><Label>The posting, as saved</Label>{full.data?.text ? <PageText text={full.data.text} /> : <T size="sm" tone="soft">{full.error ?? 'Loading the text.'}</T>}</>
+            : <><Field label="The job description" tall value={text} onChangeText={setText} maxLength={12000} placeholder="Paste it here, so we can compare it with your log." />{text.trim() !== '' && <Row><Button onPress={() => save({ text: text.trim() })}>Save the text</Button></Row>}</>}
+        </Cols>
       </View>
     </Sheet>
   );
 }
 
 function JobCard({ job, fit, icon, onOpen, onApply, onMove }: { job: Job; fit?: JobFit; icon?: string; onOpen: () => void; onApply: () => void; onMove: (s: JobStatus) => void }) {
+  const router = useRouter(), tailor = () => router.navigate({ pathname: '/tailor', params: { job: job.id } });
   return (
     <Card style={styles.card}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${job.title}${job.company ? ` at ${job.company}` : ''}`} style={styles.cardIn}>
@@ -60,9 +63,9 @@ function JobCard({ job, fit, icon, onOpen, onApply, onMove }: { job: Job; fit?: 
       </Pressable>
       <Row style={styles.between}>
         <FitPill fit={fit} />
-        <Drop bare label={<View style={styles.dots}><Icon name="more-horizontal" size={18} tone="soft" /></View>} hint={`Move ${job.title}`} width={190} menu={(close) => JOB_STATUS.map((s) => <MenuItem key={s} selected={s === job.status} onPress={() => { close(); onMove(s); }}>{STATUS[s].label}</MenuItem>)} />
+        <Drop bare label={<View style={styles.dots}><Icon name="more-horizontal" size={18} tone="soft" /></View>} hint={`Move ${job.title}`} width={190} menu={(close) => <>{job.status !== 'saved' && <MenuItem icon="scissors" onPress={() => { close(); tailor(); }}>Tailor resume</MenuItem>}{JOB_STATUS.map((s) => <MenuItem key={s} selected={s === job.status} onPress={() => { close(); onMove(s); }}>{STATUS[s].label}</MenuItem>)}</>} />
       </Row>
-      {job.status === 'saved' && <Row><Button quiet icon="send" label={`Apply for ${job.title}`} onPress={onApply}>Apply</Button></Row>}
+      {job.status === 'saved' && <Row gap={6}><Button quiet icon="scissors" label={`Tailor a resume for ${job.title}`} onPress={tailor}>Tailor resume</Button><Button quiet icon="send" label={`Apply for ${job.title}`} onPress={onApply}>Apply</Button></Row>}
     </Card>
   );
 }

@@ -99,7 +99,7 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
     </View>
   );
   return (
-    <Sheet open onClose={leave} title={full ? full.project.name : 'Add a project'} icon="layers" width={760} foot={foot}>
+    <Sheet open onClose={leave} title={full ? full.project.name : 'Add a project'} icon="layers" width={960} foot={foot}>
       <View style={styles.stack}>
       <View accessibilityRole="tablist" style={styles.tabs}>{PARTS.map((p) => <Pill key={p} icon={there[p] ? 'check' : ICON[p]} selected={p === part} onPress={() => setPart(p)}>{p}</Pill>)}</View>
       {part === 'Basics' && (
