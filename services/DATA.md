@@ -131,6 +131,8 @@ sign-in. Secrets are kept only as SHA-256 hashes. No tool, and not the console, 
 of this refresh token and the last one), `beforeAt`, `until`, `createdAt`, `lastUsedAt` (once an hour at most), `rev`. With `own: true` it holds the tokens an app of the person got for their own data, and has the app's id.
 **`CODE#<id>`**: the one-time code, 90 seconds. The connection made from it has the same id. **`KEY#<id>`**: an API key: `name`, `write`, `h`, `end`, `until`, `lastUsedAt`.
 **`DEVAPP#<id>`**: an app the person made: `clientId`, `name`, `redirectUris`, `h`, `end`.
+**`MEMO#<hash>`**: the numbers (an embedding, packed small) of one piece of a project or a resume, for the search of connected tools. The hash is of the piece's words, so a changed
+piece gets a new row and the old one is dropped. No text is in it, and it can be thrown away at any time (`services/app/src/memory.mjs`). It has no time to live.
 A client that registers itself has no row anywhere. The day's counts are on `COUNT#<day>` (`consents`, `keys`, `devApps`, `tokens`, `clientDocs`).
 
 ## 9. Chats with the log: `flexmywork-app`, in the person's own rows, `expiresAt` as time to live

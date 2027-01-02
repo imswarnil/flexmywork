@@ -13,6 +13,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { isFresh } from '../jobs/opening';
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Nothing says what the person is after, so every opening is kept, without a score. */
+export const keepsAll = (w: Watch) => { const kept = w.findings.filter((f) => f.match); return kept.length > 0 && !w.titles.length && !w.keywords.length && kept.every((f) => !f.score); };
 /** The plans for this company, or for a job there. */
 export const plansOf = (w: Watch, plans: PlanGoal[], jobs: Job[]) => plans.filter((g) => g.watchId === w.id || jobs.some((j) => j.id === g.jobId && same(j.company, w.company)));
 
@@ -40,16 +42,16 @@ export function DreamList({ watches, plans, jobs, role, onOpen, onPlan, onAdd }:
         {plans.length > 0 && <T size="lg" bold accessibilityRole="header">Companies</T>}
         <View style={styles.grid}>
           {watches.map((w) => {
-            const fits = w.findings.filter((f) => f.match), fresh = fits.filter(isFresh).length, plan = plansOf(w, plans, jobs)[0];
+            const fits = w.findings.filter((f) => f.match), all = keepsAll(w), fresh = fits.filter(isFresh).length, plan = plansOf(w, plans, jobs)[0];
             return (
-              <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="link" accessibilityLabel={`${w.company}, ${fits.length} openings fit`} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.cell, styles.round, hovered && { boxShadow: theme.float }]}>
+              <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="link" accessibilityLabel={`${w.company}, ${fits.length} openings${all ? '' : ' fit'}`} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.cell, styles.round, hovered && { boxShadow: theme.float }]}>
                 <Card style={styles.card}>
                   <Row gap={Spacing.three} style={styles.head}>
                     <CompanyMark name={w.company} icon={w.icon} size={44} />
-                    <View style={styles.words}><T size="lg" bold numberOfLines={1}>{w.company}</T><T size="sm" tone="soft" numberOfLines={1}>{w.titles.length ? w.titles.join(', ') : role || 'Any role'}</T></View>
+                    <View style={styles.words}><T size="lg" bold numberOfLines={1}>{w.company}</T><T size="sm" tone="soft" numberOfLines={1}>{w.titles.length ? w.titles.join(', ') : (!all && role) || 'Any role'}</T></View>
                   </Row>
                   <Row gap={6}>
-                    {fits.length > 0 ? <Pill dot={Brand.teal}>{fits.length} {fits.length === 1 ? 'opening fits' : 'openings fit'}</Pill> : <Pill>{!w.url ? 'No website yet' : w.lastChecked ? 'Nothing fits now' : 'Not read yet'}</Pill>}
+                    {fits.length > 0 ? <Pill dot={Brand.teal}>{fits.length} {all ? (fits.length === 1 ? 'opening' : 'openings') : fits.length === 1 ? 'opening fits' : 'openings fit'}</Pill> : <Pill>{!w.url ? 'No website yet' : w.lastChecked ? 'Nothing fits now' : 'Not read yet'}</Pill>}
                     {fresh > 0 && <Pill dot={Brand.orange}>{fresh} new</Pill>}
                     {plan && <Pill icon="map">{Math.round(finished(plan) * 100)}% of your plan</Pill>}
                   </Row>

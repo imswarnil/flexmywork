@@ -110,7 +110,7 @@ export function CompanyWindow({ start, role, jobs, watches, onSaved, onOpen, onR
     <View style={styles.part}>
       <Label>What you want there</Label>
       {titles.length > 0 && <Row gap={6}>{titles.map((t) => <Pill key={t} selected onRemove={() => setTitles(titles.filter((x) => x !== t))}>{t}</Pill>)}</Row>}
-      <Field label="Roles" value={title} onChangeText={(t) => (t.endsWith(',') ? add(t) : setTitle(t))} onSubmitEditing={() => add(title)} maxLength={120} placeholder={titles.length ? 'Another role' : 'Like: Backend engineer'} hint={titles.length ? undefined : 'With none, we use the role on your profile.'} />
+      <Field label="Roles" value={title} onChangeText={(t) => (t.endsWith(',') ? add(t) : setTitle(t))} onSubmitEditing={() => add(title)} maxLength={120} placeholder={titles.length ? 'Another role' : 'Like: Backend engineer'} hint={titles.length ? undefined : role ? `With none, we look for "${oneRole(role)}", from your profile.` : 'With none, we show you every opening.'} />
       {ideas.length > 0 && <Row gap={6}>{ideas.slice(0, 4).map((i) => <Pill key={i.role} icon="plus" label={`Add ${i.role}. ${i.why}`} onPress={() => add(i.role)}>{i.role}</Pill>)}</Row>}
       <PlaceField remote many label="Place" value={f.place} onChange={(place) => setF({ ...f, place })} maxLength={120} placeholder="Anywhere" hint="Openings that name another place are left out." />
       <Fold title="More wishes">

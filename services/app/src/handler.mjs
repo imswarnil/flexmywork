@@ -19,6 +19,7 @@
 //   handler.mjs  who is asking, which route, the answer        store.mjs   the few ways the table is read and written
 //   check.mjs    what a request may hold                       limits.mjs  every limit
 //   log.mjs      entries, GIF search, search and reindex       embed.mjs   embeddings (Bedrock) and scoring
+//   memory.mjs   the search over everything that connected tools use, with rows MEMO#<hash> of its own
 //   people.mjs   profile, resume, export, removing the account  resume.mjs  a resume's text as a structure
 //   work.mjs     companies, projects, skills, jobs, links      fetch.mjs, html.mjs, page.mjs   reading a page by its link
 //   favicon.mjs  a company's own icon, from its website

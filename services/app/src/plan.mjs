@@ -14,6 +14,8 @@ const hash = (text, n = 16) => createHash("sha256").update(text).digest("hex").s
 const keyOf = (name) => (iconFor(name) ? `i:${iconFor(name)}` : `n:${name.trim().toLowerCase()}`);
 const whole = (alts, flags) => (alts.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${alts.join("|")})(?![\\p{L}\\p{N}+#]|\\.[\\p{L}\\p{N}])`, flags) : null);
 
+/** A single letter that is no language: "Series C", "C-level", "R&D", "Maria C. Lopez". */
+const notOne = (text, at) => /\b(?:series|round|class|type|grade|tier|level|plan|section|schedule|appendix|option|exhibit|vitamin|hepatitis|building|block|part)\s+(?:[A-Z]\s*(?:,|and|or|to|&)\s*)*$/i.test(text.slice(Math.max(0, at - 40), at)) || /^.(?:-(?:level|suite)|\s*&\s*[A-Z]\b|\.\s+[A-Z][a-z]|\s+suite\b)/.test(text.slice(at, at + 12));
 /**
  * Finds skills in text by name. The names looked for: the person's skills, their projects' tech, and the
  * built-in list of technology names. A name must stand as a whole word. A built-in name is found only as
@@ -49,7 +51,7 @@ export function skillFinder(skills, projects) {
     const hit = (key, as) => { if (!out.has(key)) out.set(key, known.get(key).own ? known.get(key).name : as); };
     const hits = [];
     if (looseRe) for (const m of text.matchAll(looseRe)) hits.push([m.index, loose.get(m[0].toLowerCase()), m[0]]);
-    if (exactRe) for (const m of text.matchAll(exactRe)) hits.push([m.index, exact.get(m[0]), m[0]]);
+    if (exactRe) for (const m of text.matchAll(exactRe)) if (m[0].length > 1 || !notOne(text, m.index)) hits.push([m.index, exact.get(m[0]), m[0]]);
     let end = -1;   // "React Native" is React Native, not also React: a name inside a longer one is not counted
     for (const [at, key, as] of hits.sort((a, b) => a[0] - b[0] || b[2].length - a[2].length)) {
       if (at < end || !key) continue;

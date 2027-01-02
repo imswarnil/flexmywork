@@ -13,8 +13,8 @@ self-host, paid hosted version.
   `src/components/ui.tsx`. `apps/admin/` is the team's admin panel, ten designed pages with charts on SAMPLE DATA (`src/data.ts`), **not
   deployed and not to be until it has sign-in**. `packages/shared` holds the data shapes. How it all
   fits, and how changes ship: `docs/product.md`. Follow `apps/app/AGENTS.md` for Expo work.
-- **What is released is one word a page**: `state` (`soon`, `off` or none) in `apps/app/src/constants/tabs.ts`; the phases are in `docs/releases.md`. Held back now: Ask, Prepare, Practice interview,
-  Pay, Upskill, Plan and Goals (`off`), Documents and Website (`soon`). Link to a page only after `isOpen(href)`. Notes below on those parts describe code that is kept, not shown. The site's words about opening:
+- **What is released is one word a page**: `state` (`off` or none) in `apps/app/src/constants/tabs.ts`; the phases are in `docs/releases.md`. Held back now: Ask, Prepare, Practice interview,
+  Pay, Upskill, Plan, Goals, Documents and Website. Nothing says "coming soon", in the app or on the site. Link to a page only after `isOpen(href)`. Notes below on those parts describe code that is kept, not shown. The site's words about opening:
   `apps/web/src/data/launch.ts` and `packages/shared/launch.json`; never write a date for it anywhere else.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
 - **Flexa** is the product's character, a small sheet of paper with a folded orange corner, who loves writing: drawing, moods and character
@@ -106,8 +106,11 @@ self-host, paid hosted version.
   with a voice on the device (`lib/voice.ts`). They go after a while like chats do.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
 - An entry's kind is `worked`, `learned` or `challenge`; `shipped` and `helped` from before 2027 are taken and kept as `worked`. `private` in the data is shown as **Personal**.
-- While somebody writes: skills and the company are noticed by rules (`components/log/smart-box.tsx`, `data/finish.ts`), endings by a model (`finish`) with blanks, never facts. Only `finish` and `resume`
+- While somebody writes: grey words go on with the sentence (`components/log/ghost.tsx`, `data/finish.ts`, `data/phrases.ts`; Tab takes them), from their own log and fixed rules, and with endings by a model (`finish`) when they pause: always with blanks, never facts, a few times an entry and for half of a month's credits at most. Only `finish` and `resume`
   (closer reading of an imported resume, `services/app/src/resume-closer.mjs`: the model answers with line numbers, never words) may run without a press, and only after `asIWrite()`.
+- Dream companies: the window is `apps/app/src/components/dream/add.tsx`. The names to pick from are `apps/app/public/companies.json`, made by `scripts/companies.mjs`, which asks each list once: read a few openings by eye
+  before adding one, because another company may have the same name. A name not on the list: `POST company-find`.
+- Windows (`Sheet`) are wide before they are tall, never over 680 high: stand long content in two columns with `Cols` (`components/popover.tsx`) and keep the main buttons in `foot`.
 - Next job: Discover and Dream companies under Prepare; Overview (`data/next-job.ts`), Applications, Resumes and Tailor under Next job. Job alerts (`services/app/src/alerts.mjs`) ask the two lists again when the
   app is opened, never by a timer. Places come from `apps/app/public/places.json`, made by `scripts/places.mjs` (GeoNames, CC BY 4.0: keep the credit in the list).
 - Signing in is our own form (`apps/app/src/lib/cognito.ts`, SRP; a new code means proving the password again), or Google through the pool's page. `services/signin/` is asked before an account is made: `closed` (invited people only,
@@ -135,8 +138,9 @@ self-host, paid hosted version.
   uploads and reads with a five-minute signed address made as that one person; the function's own role cannot reach
   the bucket. Off without `FILES_BUCKET`. Also there: saved resumes (`rdocs.mjs`), goals, and `POST ask`, which
   answers only with the person's own entries.
-- The Claude connector (`services/app/src/mcp.mjs` and `src/mcp/`, read `docs/connector.md`) is live as its own function
-  (`infra/create-connector.sh`). Every tool goes through `mcp/act.mjs` and `mcp/gate.mjs`: a filtered table in, names replaced (`redact.mjs`) on the
+- The connector for Claude, ChatGPT and other assistants (`services/app/src/mcp.mjs` and `src/mcp/`, read `docs/connector.md`) is live as its own function
+  (`infra/create-connector.sh`). How each assistant is connected is one list, `packages/shared/agents.json`, shown by the app's `/connect` and the site's. The search by meaning over entries, projects and
+  resumes is `memory.mjs` (rows `MEMO#<hash>`, no text in them); an assistant gets a job's proof in one call (`get_evidence`) and may only save a copy of a resume. Every tool goes through `mcp/act.mjs` and `mcp/gate.mjs`: a filtered table in, names replaced (`redact.mjs`) on the
   way out. Never answer around it.
 - Other tools sign in with **our own small OAuth server** in the same service (`oauth.mjs`, `clients.mjs`, `grants.mjs`, `authorize.mjs`, `oauth-api.mjs`), not with Cognito,
   which signs people in to the app only. Also personal API keys, developer apps (client id and secret) and REST at `/api/v1` (`rest.mjs`, the same tools under plain

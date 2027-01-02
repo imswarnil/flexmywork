@@ -77,7 +77,7 @@ const BLANK = /\[[^\[\]]{2,30}\]/;
 /** The first blank from `after` on: where it starts and ends. */
 export const blankIn = (text: string, after = 0) => { const m = BLANK.exec(text.slice(after)); return m ? { from: after + m.index, to: after + m.index + m[0].length } : null; };
 export function joined(text: string, ending: string) {
-  const own = text.trimEnd(), goesOn = /^\p{Ll}/u.test(ending), base = goesOn ? own.replace(/[.,;:]+$/, '') : /[.!?:]$/.test(own) || !own ? own : `${own}.`, out = `${base} ${ending}`.trim();
+  const own = text.trimEnd(), goesOn = /^\p{Ll}/u.test(ending), base = goesOn ? own.replace(/[.,;:]+$/, '') : /[.!?:]$/.test(own) || !own ? own : `${own}.`, out = base ? `${base} ${ending}` : ending;
   return { text: out, blank: blankIn(out, base.length) };
 }
 /** An ending, as what stands behind the last letter. Null when it cannot go there without changing what they wrote. */

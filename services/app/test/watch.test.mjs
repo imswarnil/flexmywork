@@ -63,7 +63,7 @@ test("the score is the share of a wanted title found, plus a little for each key
 
 let fetched = [], next = PAGE;
 const fetchPage = async (url) => { fetched.push(url); if (next instanceof Error) throw next; return { url, html: next }; };
-const call = caller(makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub), fetchPage, fetchBoard: async () => { throw new Error("down"); }, fetchIcon: async () => null }));
+const call = caller(makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub), fetchPage, fetchBoard: async () => { throw new Error("down"); }, fetchHead: async (url) => ({ url, text: "" }), fetchIcon: async () => null }));
 const NONE = "20200101T000000000Z-000000000000";
 let watch;
 
@@ -165,4 +165,10 @@ test("a company by its name: each hiring system is asked at its own address, and
   for (const site of ["http://127.0.0.1/", "ftp://x.example", "https://10.0.0.1/"]) assert.equal((await go("POST", "/api/watch", { company: "X", site }, bob)).status, 422, site);
   rows.get(`USER#${BOB}|COUNT#${new Date().toISOString().slice(0, 10)}`).companyFinds = LIMITS.companyFindsPerDay;
   assert.equal((await go("POST", "/api/company-find", { name: "Blue Harbour" }, bob)).status, 429);
+});
+
+test("one letter is a language only where it stands for one, and with no role set nothing is said to fit", async () => {
+  const { skillFinder } = await import("../src/plan.mjs"), finder = skillFinder([], []), names = (t) => [...finder.find(t).values()];
+  for (const t of ["Read about our Series C Fundraise", "Series A, B and C rounds", "Work with C-level buyers", "the C-suite", "Our R&D team", "Maria C. Lopez leads it", "Block C"]) assert.deepEqual(names(t), [], t);
+  assert.deepEqual(names("Firmware in C and Python"), ["C", "Python"]); assert.deepEqual(names("Statistics in R"), ["R"]); assert.ok(names("C/C++, Go").includes("C"));
 });

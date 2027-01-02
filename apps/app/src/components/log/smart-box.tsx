@@ -16,7 +16,7 @@ const stay = { onMouseDown: (e: Event) => e.preventDefault() } as object;
 type Props = { box: Box; text: string; setText: (text: string) => void; names: string[]; kind: string; placeholder: string; onSave: () => void; /** An ending for this very text (endings.tsx). */ ahead?: string | null; /** No suggestions now: somebody is speaking. */ off?: boolean };
 export function SmartBox({ box, text, setText, names, kind, placeholder, onSave, ahead, off }: Props) {
   const theme = useTheme(), known = useKnown(names), finger = useFinger(), [inside, setInside] = useState(false);
-  const { ghost, take, put, onKey, onSelectionChange } = useGhost({ box, text, setText, known, kind, ahead, off: off || !inside });
+  const { ghost, own, take, put, onKey, onSelectionChange } = useGhost({ box, text, setText, known, kind, ahead, off: off || !inside });
   const key = (e: { nativeEvent: object; preventDefault: () => void }) => {
     const { key: k, metaKey, ctrlKey } = e.nativeEvent as { key: string; metaKey?: boolean; ctrlKey?: boolean };
     if (k === 'Enter' && (metaKey || ctrlKey)) { e.preventDefault(); onSave(); } else onKey(e);
@@ -30,7 +30,7 @@ export function SmartBox({ box, text, setText, names, kind, placeholder, onSave,
           onFocus={() => setInside(true)} onBlur={() => setInside(false)} onSelectionChange={onSelectionChange} onKeyPress={key}
           style={[styles.letters, styles.input, { color: theme.text }]} />
       </View>
-      {ghost && finger && <Pressable {...stay} onPress={take} accessibilityRole="button" accessibilityLabel={`Add ${ghost.rest}`} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}><T size="sm" numberOfLines={1}>{`… ${ghost.rest.trim()}`}</T></Pressable>}
+      {ghost && own && finger && <Pressable {...stay} onPress={take} accessibilityRole="button" accessibilityLabel={`Add ${ghost.rest}`} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}><T size="sm" numberOfLines={1}>{`… ${ghost.rest.trim()}`}</T></Pressable>}
       {inside && !text && !off && <View {...stay}><Row gap={6} accessibilityLabel="Ways to begin">{startsFor(known, kind).map((s) => <Pill key={s} label={`Begin with: ${s}`} onPress={() => { track('start_used'); put(/\]$/.test(s) ? s : `${s} `); }}>{s.replace(/\s*\[[^\]]+\].*$/, '')} …</Pill>)}</Row></View>}
     </View>
   );

@@ -5,11 +5,12 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { data } from '@/components/editable';
+import { useSkillOptions } from '@/components/projects/fields';
 import { T, Warn } from '@/components/ui';
 import { Fonts } from '@/constants/theme';
 import { looksSensitive, type Entry } from '@/data/sample';
 import { endingsFor } from '@/data/finish';
-import { useWork } from '@/data/work';
+import { useWorkData } from '@/data/next';
 import { useTheme } from '@/hooks/use-theme';
 
 import { GhostWords, useFinger, useGhost, useKnown } from './ghost';
@@ -21,7 +22,7 @@ function Box({ entry, first, edit, onClose }: { entry: Entry; first: string; edi
   const [text, setText] = useState(first);
   const over = useRef(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const { skills, companies, projects } = useWork(), finger = useFinger(), known = useKnown([...skills, ...projects, ...companies].map((x) => x.name));
+  const skills = useSkillOptions(), { companies, projects } = useWorkData(), finger = useFinger(), known = useKnown([...skills.map((s) => s.label), ...[...projects, ...companies].map((x) => x.name)]);
   const { ghost, onKey, onSelectionChange } = useGhost({ box: input, text, setText, known, kind: entry.kind, ahead: endingsFor(text, entry.kind)[0], off: finger || text === first });
   useEffect(() => {
     input.current?.focus();

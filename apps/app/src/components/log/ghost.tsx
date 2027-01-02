@@ -33,7 +33,7 @@ export function useGhost({ box, text, setText, known, kind, ahead, off }: Given)
   useEffect(() => { if (!text) counted.current = false; }, [text]);
   // the place of the cursor is told a moment after the letter, so one behind still counts as the end
   const last = !at || (at.start === at.end && at.end >= text.length - 1);
-  const ghost: Ghost | null = off || !last || left === text || !text.trim() ? null : ghostFor(known, text, kind) ?? (ahead ? aheadOf(text, ahead) : null);
+  const quiet = off || !last || left === text || !text.trim(), own = quiet ? null : ghostFor(known, text, kind), ghost: Ghost | null = own ?? (!quiet && ahead ? aheadOf(text, ahead) : null);
   /** Puts words in the box and marks their first blank. */
   const put = (next: string, from = 0) => { setText(next); setAt(null); const blank = blankIn(next, from); if (blank) markIn(box, blank); };
   const take = () => { if (!ghost) return; put(ghost.text, text.length); if (!counted.current) { counted.current = true; track('ghost_used'); } };
@@ -47,7 +47,7 @@ export function useGhost({ box, text, setText, known, kind, ahead, off }: Given)
     if (next) { markIn(box, next); return ours(); }
     return false;
   };
-  return { ghost, take, put, onKey, onSelectionChange: (e: { nativeEvent: { selection: { start: number; end: number } } }) => setAt(e.nativeEvent.selection) };
+  return { ghost, /** It is not `ahead`, which has a button of its own under the box. */ own: !!own, take, put, onKey, onSelectionChange: (e: { nativeEvent: { selection: { start: number; end: number } } }) => setAt(e.nativeEvent.selection) };
 }
 
 /** Stands in the unseen copy of the text, right behind its last letter. */

@@ -1,8 +1,8 @@
-# The Claude connector
+# The connector for Claude, ChatGPT and other assistants
 
-Flexmywork can be connected to Claude, so a person can say "log that I shipped the export today" or "what
-did I do on the billing project last quarter?" and Claude reads from, or writes to, their own Flexmywork. It
-is a remote MCP server at one address:
+Flexmywork can be connected to an assistant, so a person can say "log that I shipped the export today" or "what
+did I do on the billing project last quarter?" and it reads from, or writes to, their own Flexmywork. It
+is a remote MCP server at one address, the same for every assistant:
 
 ```
 https://app.flexmywork.com/api/mcp
@@ -17,7 +17,9 @@ The same sign-in opens a small REST API and serves other tools: `docs/integratio
 
 ## How a person connects
 
-The page is `app.flexmywork.com/connect`.
+The page is `app.flexmywork.com/connect` (`?tool=chatgpt` opens it at one of them). The steps for every assistant are one list, `packages/shared/agents.json`, with the
+page each was read on and the day. The app and the site (`flexmywork.com/connect`) both show it, and `apps/app/test/agents.test.mjs` checks it.
+Where this page says Claude, the others work the same way.
 
 - **Claude, anywhere** (web, desktop, phone: they share one account). Press **Open Claude**. It opens Claude's own
   "Add custom connector" with the name and the address filled in. Press Add, then Connect, sign in, and press Allow.
@@ -25,6 +27,9 @@ The page is `app.flexmywork.com/connect`.
   owner adds it first. The free plan allows one custom connector.
 - **Claude Code**: `claude mcp add --transport http flexmywork https://app.flexmywork.com/api/mcp`, then `/mcp`
   and choose flexmywork to sign in.
+- **ChatGPT**: on the web, with developer mode on, under Settings. OpenAI offers custom connections on the Business, Enterprise and Edu plans (read on
+  2 January 2027). It signs in with a client document of its own, which lists more than one way to sign in: we take it as long as "none" (PKCE) is among them.
+- **Codex, Gemini CLI, Cursor, VS Code**: a command or a link, in the list.
 - **If Claude asks for a client id** (it should not): the older id shown on the page still works. Leave the secret empty.
 
 **To disconnect**: the person removes the connection in Flexmywork, and it stops at once. Disconnecting in Claude is enough too.
@@ -57,7 +62,8 @@ app. It has no part in what comes after.
 A person is sent back only to an address the client gave before, compared letter by letter. Only the port of an address on the person's
 own computer is free. If the client or the address is wrong, or the request is broken, we stop on our own page and send nobody anywhere.
 A stranger's app cannot show the name Claude, Anthropic or Flexmywork: the page shows its address in its place. Names that only look alike can get
-through, so the page always shows the address too, and marks only Claude as known.
+through, so the page always shows the address too, and marks only Claude as known. ChatGPT, OpenAI, Gemini, Google, Copilot and Microsoft are names only
+their own addresses may show (`THEIRS` in `clients.mjs`).
 `cursor://`, `vscode://` and `vscode-insiders://` are taken as well. Another program could claim such an address, but the code is of no use
 without the verifier. No other kind of address is.
 
@@ -93,19 +99,19 @@ settings, never printed), and every call still needs a good token.
 
 ## What Claude can do
 
-24 tools in five areas. Each runs as the signed-in person, through the same functions, checks and daily limits as the app.
+28 tools in five areas and one search over all of them. Each runs as the signed-in person, through the same functions, checks and daily limits as the app.
 
 | Area | Reads | Writes |
 | --- | --- | --- |
-| Always | `get_overview` | |
+| Always | `get_overview`, `search`, `fetch` | |
 | Log | `search_log`, `list_entries`, `ask_log` | `add_entry`, `update_entry`, `remove_entry` |
 | Projects | `list_projects`, `get_project` | `save_project`, `save_company` |
 | Learning | `get_learning`, `get_plan` | `save_skill`, `save_goal`, `tick_step` |
-| Jobs | `list_jobs`, `get_job`, `get_preparation` | `save_job`, `save_dream_role`, `save_preparation` |
-| Resumes | `list_resumes`, `get_resume` | |
+| Jobs | `list_jobs`, `get_job`, `get_evidence`, `get_preparation` | `save_job`, `save_dream_role`, `save_preparation` |
+| Resumes | `list_resumes`, `get_resume` | `save_tailored_resume` |
 
 Seven ready prompts: weekly review, write my appraisal from my log, log today, fit my resume to a job, what am I missing for a job, practise an
-interview, and what should I learn next. Claude has no tool that changes a resume: it gives the lines and the person takes them over.
+interview, and what should I learn next.
 `list_jobs` also tells what the person's job alerts found. No MCP resources: a person would have to
 pick them by hand, and the tools give the same.
 
@@ -113,9 +119,27 @@ pick them by hand, and the tools give the same.
 - `remove_entry` takes back only an entry added from Claude or another connected tool in the last 24 hours. Nothing else can be removed.
 - It never reaches files, documents, the imported resume, the account, support, the website or talks with recruiters. The
   gate opens only the kinds of row it names, so a new kind is shut until someone opens it.
-- It does not open web pages. It cannot make a resume yet: the editor's document is still changing shape.
+- It does not open web pages.
 - An entry taken from an imported resume has no exact day: its date starts with "about".
 - If an entry that is on the person's published page is changed, the page follows, as it does in the app.
+
+## Finding the right lines in one call
+
+An assistant that reads a whole log to answer one question is slow and spends the person's own allowance. Three tools do the looking here instead
+(`mcp/find.mjs`, over `memory.mjs`):
+
+- **`get_evidence`** takes a saved job and gives, for each thing it asks for, the few lines that show it, from entries, projects and resumes, and says plainly
+  where nothing does. That is all a letter, a tailored resume or an interview needs.
+- **`search`** looks through entries, projects, resumes and saved jobs at once. **`fetch`** opens one result by its id. Their names and the shape of their answers
+  are the ones ChatGPT looks for.
+- **`save_tailored_resume`** saves a copy of a resume with changed lines. The first one is never touched. Each new line is held against the line it replaces and
+  the entry it names: a figure or a name that is in neither is refused, and nothing is saved until every line passes.
+
+**How it finds them.** By meaning and by words together. An entry carries its own embedding. A project and the three resumes used last are cut into short pieces, and each piece
+has a row `MEMO#<hash>` with its embedding and no text. Nothing has to be told that a resume was saved: a changed piece has another hash, so the next search
+makes its embedding and drops the old row. At most 60 new pieces a day, three seconds in one search, and one or two words ("SQL") are looked for as words only, so most
+calls ask the model for one short embedding or none. Without embeddings, or when they are slow, the words alone answer. Saved jobs are found by words.
+Nothing Personal, nothing of a confidential company and no contact details are ever embedded.
 
 ## What is replaced or left out
 
@@ -167,7 +191,7 @@ there. Its id stays in the setting `CONNECTOR_CLIENT`, as another name for Claud
 
 ## Where things are
 
-`services/app/src/`: `mcp.mjs` (protocol), `redact.mjs`, `mcp/` (gate, act, settings, words, one file per area). The sign-in: `oauth.mjs` (addresses),
+`services/app/src/`: `mcp.mjs` (protocol), `memory.mjs` (the search by meaning), `redact.mjs`, `mcp/` (gate, act, settings, words, one file per area). The sign-in: `oauth.mjs` (addresses),
 `credential.mjs` (the strings), `clients.mjs` (who asks), `grants.mjs` (rows), `authorize.mjs` (the person's side), `oauth-api.mjs` (the tool's side),
 `bearer.mjs`. REST: `rest.mjs`. Page: `apps/app/src/app/connect.tsx`. Routes: `services/app/API.md`. Tests: `test/mcp.test.mjs`, `test/oauth.test.mjs`,
 `test/rest.test.mjs`, `test/redact.test.mjs`.

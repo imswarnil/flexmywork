@@ -115,7 +115,7 @@ async function look(ctx, row, me) {
   const saved = await patch(db, sub, sk, { ...extra, findings: fits.slice(0, LIMITS.watchFindings), listed: listed.length, lastResult: "ok" }, { mustExist: true });
   if (!saved) throw new Refused(GONE, 400);
   if (fresh.length) await note(ctx, { kind: "match", title: `${count(fresh.length, "new opening")} at ${row.company}`, body: fresh.slice(0, 3).map((f) => f.title).join(", "), screen: "jobs", ref: row.id });
-  return { row: saved, result: "ok", found: listed.length, matches: fits.length, fresh };
+  return { row: saved, result: "ok", found: listed.length, matches: fits.length, fresh, every: !want.titles.length && !want.keywords.length };
 }
 
 export async function watchCheck(ctx, body) {
@@ -132,8 +132,9 @@ export async function watchCheck(ctx, body) {
     if (err instanceof Refused) throw new Refused(err.message.replace(" Paste the job text instead.", ""), err.status);   // that advice is for a pasted job link
     throw err;
   }
-  const { row: saved, ...rest } = out;
+  const { row: saved, every, ...rest } = out;
   return { watch: watchWire(saved), ...rest, message: out.result === "empty" ? EMPTY
+    : every ? `${count(out.found, "opening")} listed, ${out.fresh.length} of them new. Say which roles you want, and we keep only those that fit.`
     : `${count(out.found, "opening")} listed, ${out.matches} ${out.matches === 1 ? "fits" : "fit"} you, ${out.fresh.length} of them new.` };
 }
 

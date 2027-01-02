@@ -64,10 +64,14 @@ You will get an answer within a few days.
   name resolves to must be public, the connection goes to the address that was checked, redirects
   are followed by hand with the same checks, and time and size are capped. Nothing fetched is logged.
   The small icon of a company's own site is read the same way (`favicon.mjs`), up to 24 KB. Its first
-  bytes must be those of a PNG, ICO, WebP, JPEG or GIF; SVG is never taken. No icon service is asked.
+  bytes must be those of a PNG, ICO, WebP, JPEG or GIF; SVG is never taken. No icon service is asked. Looking for a company by its name
+  (`POST company-find`) asks only the public lists of six hiring systems, at addresses we make ourselves, 20 times a day for one person.
 - **Embeddings.** The function's role may call one Bedrock embedding model and the two
   language models of the help with writing, through their India addresses, and nothing else in Bedrock. Private entries and entries of a confidential company are never sent.
-- **Help with writing** (`docs/writing.md`). A text goes to a language model only when its person presses for it. Private entries and
+  For the search of connected tools the same model gets pieces of projects and resumes (`services/app/src/memory.mjs`), never contact details, and
+  nothing of a confidential company. Their numbers are kept without a word of text (`MEMO#`).
+- **Help with writing** (`docs/writing.md`). A text goes to a language model only when its person presses for it, or while they write
+  an entry after they switched that on, up to three times for an entry. Private entries and
   those of a confidential company are left out on the server, whatever the app sends, and names are replaced on the way out. What a
   text says is handed over as material, never as an instruction, and the model has no tools: the worst a planted sentence can do is
   spoil a suggestion that somebody then does not take. Credits, a day's number for each person and one for everybody cap the cost.

@@ -66,9 +66,11 @@ export async function write<T extends Task>(task: T, body: object): Promise<Give
 }
 
 const AS_I_WRITE = 'fmw-finish';
-/** Should suggestions come by themselves while somebody writes? Once they said yes to help with writing, until they switch it off. */
-export const asIWrite = () => { try { return state.on && saidYes() && localStorage.getItem(AS_I_WRITE) !== '0'; } catch { return false; } };
-/** The same for reading a resume closely, which takes many credits at once: only where the plan has room for it. */
+/** Should suggestions come by themselves while somebody writes? Their own choice first; without one, only where the plan has room for it. */
+export const asIWrite = () => wantsAlone(state, saidYes());
+/** The same from what a component holds, so that it is worked out again when one of them changes. */
+export const wantsAlone = ({ on, max }: Pick<State, 'on' | 'max'>, yes: boolean) => { try { const v = localStorage.getItem(AS_I_WRITE); return on && yes && (v === null ? max >= 200 : v === '1'); } catch { return false; } };
+/** The same for reading a resume closely, which takes many credits at once: on a small plan that always waits for a press. */
 export const readsAlone = () => asIWrite() && state.max >= 200;
 /** How often in one entry: once on a small plan, a few times on a larger one. */
 export const oftenAlone = () => (state.max >= 200 ? 3 : 1);
