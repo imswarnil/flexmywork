@@ -1,0 +1,36 @@
+/* Pictures of the app on the homepage: names on the left, the picture on the right. On a phone the names are a row above it. */
+.inside { width: 100%; max-width: 72rem; margin-inline: auto; padding: 0 1.5rem 7rem; }
+.in-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 3rem; }
+.in-kicker { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.in-head h2 { margin-top: 0.5rem; font-family: var(--font-display); font-size: clamp(1.9rem, 4.4vw, 3rem); font-weight: 800; line-height: 1.02; letter-spacing: -0.035em; }
+.in-note { max-width: 24rem; color: var(--soft); }
+.in-note a { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.in-note a:hover { color: #d9450f; }
+.in-body { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; align-items: start; margin-top: 2.5rem; }
+.in-tabs { display: grid; gap: 0.4rem; }
+.in-tabs button { padding: 1rem 1.1rem; border: 1px solid transparent; border-radius: 1.1rem; text-align: left; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.in-tabs b { display: block; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+.in-tabs span { display: block; margin-top: 0.25rem; font-size: 0.95rem; line-height: 1.45; color: var(--soft); }
+.in-tabs button:hover { background: rgb(20 22 26 / 0.04); }
+.in-tabs button[aria-selected='true'] { background: var(--card); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
+.in-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.in-stage { overflow: hidden; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); box-shadow: 0 30px 60px -34px rgb(20 22 26 / 0.45); }
+.in-stage figure { margin: 0; animation: in-show 0.35s ease; }
+.in-stage img { display: block; width: 100%; height: auto; }
+.in-stage figcaption { display: none; }
+@keyframes in-show { from { opacity: 0; } }
+
+@media (max-width: 960px) {
+  .in-body { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .in-tabs { position: relative; display: flex; gap: 0.5rem; margin-inline: -1.5rem; padding: 0.25rem 1.5rem; overflow-x: auto; scrollbar-width: none; }
+  .in-tabs button { flex: none; padding: 0.6rem 1.05rem; border-color: var(--line); border-radius: 99px; }
+  .in-tabs b { font-family: var(--font-sans); font-size: 1rem; letter-spacing: 0; white-space: nowrap; }
+  .in-tabs span { display: none; }
+  .in-tabs button[aria-selected='true'] { border-color: var(--ink); background: var(--ink); color: #fff; box-shadow: none; }
+  .in-stage { overflow: visible; border: 0; background: none; box-shadow: none; }
+  .in-stage picture { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 1.25rem; box-shadow: 0 30px 60px -34px rgb(20 22 26 / 0.45); }
+  .in-stage figcaption { display: block; margin-bottom: 1rem; color: var(--soft); }
+  .in-stage figure:not([hidden]) { display: flex; flex-direction: column-reverse; }
+}
+@media (max-width: 640px) { .inside { padding-bottom: 5rem; } .in-stage picture { max-width: 21rem; margin-inline: auto; border-radius: 2rem; } }
+@media (prefers-reduced-motion: reduce) { .in-stage figure { animation: none; } }

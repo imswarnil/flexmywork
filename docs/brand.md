@@ -43,3 +43,7 @@ Bricolage Grotesque for headings, Hanken Grotesk for text, a monospace for small
 ## Flexa
 
 The character. See `apps/web/src/flexa/README.md`.
+
+## Pictures of the app on the homepage
+`apps/web/src/components/Inside.astro` shows four pictures from `apps/web/src/assets/app/`, each once wide (1280 by 820) and once for a phone (390 by 800). They are taken in guest mode, so the
+person in them is made up, and only the strip that says "Guest mode" is left out. Take all eight again when a page they show changes its look. Never use a picture of a real log.

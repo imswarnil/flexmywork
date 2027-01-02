@@ -22,7 +22,7 @@ export const tourPossible = Platform.OS === 'web';
 export function startTour() { if (!tourPossible || on) return; track('tour', { action: 'started' }); set(true); }
 
 /** Marks the thing a stop of the tour lights up. */
-export const Spot = ({ name, children, style }: { name: string; children: ReactNode; style?: StyleProp<ViewStyle> }) => <View {...data({ tour: name })} style={style}>{children}</View>;
+export const Spot = ({ name, children, style }: { name: string; children: ReactNode; style?: StyleProp<ViewStyle> }) => <View {...data({ tour: name })} style={[styles.spot, style]}>{children}</View>;
 
 export function Tour() {
   const running = useSyncExternalStore((f) => { heard.add(f); return () => { heard.delete(f); }; }, () => on, () => false);
@@ -92,6 +92,8 @@ function Walk() {
 }
 
 const styles = StyleSheet.create({
+  // what is marked keeps the space between its parts that the page around it would give
+  spot: { gap: Spacing.three },
   all: { flex: 1 },
   dark: { backgroundColor: 'rgba(10,11,14,0.5)' },
   // the dark is the shadow of the light, so there is a real hole in it
