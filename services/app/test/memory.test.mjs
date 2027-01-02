@@ -28,7 +28,7 @@ const call = async (name, args = {}, k = key) => {
 };
 const ok = async (...a) => { const out = await call(...a); assert.equal(out.isError, false, out.said); return out.data; };
 const put = async (path, body, k = ada) => { const out = await app("POST", `/api/${path}`, body, k); assert.equal(out.status, 200, `${path}: ${out.error}`); return out; };
-const at = {}, memo = () => Object.keys(rows.get(`USER#${ADA}|MEMO`)?.v || {});
+const at = {}, memo = () => rowsOf(ADA, "MEMO#").map((r) => r.sk).sort();
 const resume = (doc, more) => ({ id: "r", name: "Main resume", header: { name: "Ada Lovelace", title: "", contact: [{ id: "c", text: "+44 20 7946 0958" }] }, design: {}, sections: [], ...doc, ...more });
 
 test("numbers kept small say the same", () => {
@@ -53,7 +53,7 @@ test("a job is held against the log, the projects and the resume in one call", a
       { id: "i", title: "Engineer", org: "Shopmakers", start: "2022", end: "", bullets: [{ id: "b1", text: "Ran billing for three stores" }, { id: "b2", text: "From a note kept for myself", from: { id: at.mine.id, date: today } }] },
       { id: "j", title: "Engineer", org: "hushco", start: "2021", end: "2022", bullets: [{ id: "b3", text: "Rebuilt the vault for cash" }] }] },
     { id: "l", kind: "links", title: "Links", text: "ada.example", items: [], bullets: [] }] }) })).resume;
-  at.job = (await put("job", { title: "Engineer", company: "Nextco", requirements: ["Make slow pages faster", "Mentored juniors", "Payments and checkout", "Flying aeroplanes"] })).job;
+  at.job = (await put("job", { title: "Engineer", company: "Nextco", requirements: ["Make slow pages faster", "Mentored juniors in the team", "Payments and checkout", "Flying aeroplanes"] })).job;
   sent = [];
   const out = await ok("get_evidence", { jobId: at.job.id }), of = (n) => (out.points[n].proof || []).map((p) => p.id);
   assert.equal(out.matchedBy, "meaning");
@@ -72,8 +72,8 @@ test("what a model was given: nothing Personal, nothing confidential, no phone n
   assert.ok(/checkout for small stores/.test(all) && /Ran billing/.test(all) && /4\.1 s to 1\.2 s/.test(all));
   for (const no of ["Hushco", "hushco", "vault", "Nightjar", "Invoices for a bank", "my manager", "kept for myself", "7946", "Lovelace", "ada.example"]) assert.ok(!all.includes(no), no);
   const kept = memo();
-  assert.equal(kept.length, 4, "two pieces of the project, one of the resume and the job");
-  assert.ok(!JSON.stringify(rows.get(`USER#${ADA}|MEMO`)).match(/checkout|billing|Shop/), "the row holds numbers, no words");
+  assert.equal(kept.length, 3, "two pieces of the project and one of the resume; a saved job is found by its words");
+  assert.ok(!JSON.stringify(rowsOf(ADA, "MEMO#")).match(/checkout|billing|Shop/), "the rows hold numbers, no words");
   sent = [];
   await ok("search", { query: "checkout" });
   assert.deepEqual(sent, ["checkout"], "a second search makes one embedding: its own");
@@ -151,5 +151,5 @@ test("the day's allowance holds, and the row goes with the account and is no sec
   assert.ok(memo().length);
   const gone = await app("POST", "/api/account-remove", { confirm: "delete my account" });
   assert.equal(gone.status, 200, gone.error);
-  assert.equal(rows.get(`USER#${ADA}|MEMO`), undefined);
+  assert.deepEqual(memo(), []);
 });

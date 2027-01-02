@@ -790,7 +790,7 @@ type Finding = { title: string; url: string /* "" when the page gave none */; sc
   match: boolean; matched: string[] /* the wanted words found */; place?: string;
   have?: string[]; missing?: string[] /* skills its text names, against the person's log; only when the list gave text */; firstSeen: string /* yyyy-mm-dd */; lastSeen: string };
 type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[];
-  exclude: string[]; place: string; icon: string /* a small data: picture, or "" */; listed: number /* openings the company had in all */;
+  exclude: string[]; place: string; site: string /* its own website, or "" */; icon: string /* a small data: picture, or "" */; listed: number /* openings the company had in all */;
   findings: Finding[] /* only those that fit, best first */; lastChecked: string /* time, or "" */;
   lastResult: "" | "ok" | "empty"; createdAt: string; updatedAt: string };
 ```
@@ -798,10 +798,14 @@ type Watch = { id: string; company: string; url: string; titles: string[]; keywo
 ### `GET watches` → `{ ok, watches: Watch[] (newest first), checksLeft: <n today> }`
 ### `POST watch`
 No `id`: new (`company` needed, 120). `url` (the careers page: `https://` only, a public address, up to 300;
-`""` for none), `titles` (up to 10, each up to 80: "Staff Engineer"), `keywords` (up to 20, each up to 40:
+`""` for none), `site` (its own website, where its picture comes from when `url` is the list of a hiring system), `titles` (up to 10, each up to 80: "Staff Engineer"), `keywords` (up to 20, each up to 40:
 "payments", "remote"), `exclude` (up to 10 words a title must not hold), `place` ("Pune, Remote"). With no `titles` the profile's
 `targetRole` is used, then the role held now, then the headline. Changing what is wanted scores the kept findings again. Changing `url` empties them.
 Answer `{ ok, watch }`. Unknown `id`: 400 `"That watch is no longer here."`.
+### `POST company-find` `{ name }` → `{ ok, lists: { url, at, count, some: { title, place }[] }[] }`
+Does one of the six hiring systems keep a list under this name? Each is asked once at its own fixed address, for the name written together and
+with hyphens, and nothing else is read. `url` goes into a watch as it is, `at` is the system's name ("Ashby"), `some` are three openings: a short name can belong to another
+company, so the person looks and chooses. Nothing is saved. 20 a day, then 429. The list the app suggests from as somebody types is a file, `apps/app/public/companies.json`, made by `scripts/companies.mjs`.
 ### `POST watch-remove`
 `{ id }` → `{ ok: true }`.
 ### `POST watch-check`

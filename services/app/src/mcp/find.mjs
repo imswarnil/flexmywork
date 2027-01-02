@@ -33,8 +33,8 @@ async function resumes(ctx) {
   const docs = await Promise.all(list.slice(0, LIMITS.memoryResumes).map((r) => resumeDocRead(ctx, { id: r.id }).catch(() => null)));
   return docs.filter(Boolean).flatMap(({ resume }) => resumePieces(resume, held));
 }
-/** Saved jobs as pieces: found by what they ask for. Only their start is looked at, and none of it is answered. */
-const jobs = async (ctx) => (ctx.settings.areas.jobs ? await all(ctx.db, ctx.sub, "JOB#") : []).map((j) => ({ id: `job:${j.id}`, title: [j.title, j.company].filter(Boolean).join(", "), text: [...(j.requirements || []), j.text].filter(Boolean).join("\n").slice(0, 1200), day: j.createdAt?.slice(0, 10) || "" })).filter((p) => p.text);
+/** Saved jobs as pieces: found by the words of what they ask for, without an embedding (`plain`). Only their start is looked at, and none of it is answered. */
+const jobs = async (ctx) => (ctx.settings.areas.jobs ? await all(ctx.db, ctx.sub, "JOB#") : []).map((j) => ({ id: `job:${j.id}`, plain: true, title: [j.title, j.company].filter(Boolean).join(", "), text: [...(j.requirements || []), j.text].filter(Boolean).join("\n").slice(0, 1200), day: j.createdAt?.slice(0, 10) || "" })).filter((p) => p.text);
 
 /** What a job asks for, in its own words: its requirement lines, then the skills it names that none of those lines holds. */
 async function asks(ctx, job) {

@@ -44,6 +44,11 @@ const SYSTEMS = {
 };
 
 const where = (system, name) => ({ system, name, list: SYSTEMS[system].list(name), ...(SYSTEMS[system].full ? { full: SYSTEMS[system].full(name) } : {}) });
+// What each calls itself, and the page a person would open for a company there.
+const PAGE = { greenhouse: ["Greenhouse", (n) => `https://job-boards.greenhouse.io/${n}`], lever: ["Lever", (n) => `https://jobs.lever.co/${n}`], ashby: ["Ashby", (n) => `https://jobs.ashbyhq.com/${n}`],
+  smartrecruiters: ["SmartRecruiters", (n) => `https://careers.smartrecruiters.com/${n}`], workable: ["Workable", (n) => `https://apply.workable.com/${n}`], recruitee: ["Recruitee", (n) => `https://${n}.recruitee.com/`] };
+/** The list each system would keep under these short names: [{ system, name, list, link, says }]. A name that is not letters, digits and hyphens is none. */
+export const boardsNamed = (names) => names.filter((n) => new RegExp(`^${NAME}$`).test(n)).flatMap((n) => Object.entries(PAGE).map(([system, [says, link]]) => ({ ...where(system, n), link: link(n), says })));
 /** Where the list is, for a link to a hiring system: { system, name, list }, or null. */
 export function boardOf(url) {
   for (const [system, s] of Object.entries(SYSTEMS)) for (const link of s.links) {

@@ -268,10 +268,10 @@ test("rows that are nobody's business are not reachable by any tool, whatever it
   const db = narrowed(fakeTable(ADA), { areas: { log: true, projects: true, learning: true, jobs: true, resumes: true }, private: false });
   const { get, all, put } = await import("../src/store.mjs");
   await save("claude-settings", { money: true });
-  for (const sk of ["CLAUDE", "RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1", "MEMO"]) { rows.set(`USER#${ADA}|${sk}`, rows.get(`USER#${ADA}|${sk}`) || { pk: `USER#${ADA}`, sk, text: "hush" }); assert.equal(await get(db, ADA, sk), undefined, sk); }
+  for (const sk of ["CLAUDE", "RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1", "MEMO#1"]) { rows.set(`USER#${ADA}|${sk}`, rows.get(`USER#${ADA}|${sk}`) || { pk: `USER#${ADA}`, sk, text: "hush" }); assert.equal(await get(db, ADA, sk), undefined, sk); }
   for (const p of ["", "GRANT#", "KEY#", "CODE#", "DEVAPP#", "FILE#", "DOC#", "TALK#", "MSG#", "NOTE#", "SIGNAL#"]) assert.deepEqual(await all(db, ADA, p), [], p);
   await assert.rejects(put(db, ADA, "PROFILE", { name: "x" }), /read only/);
-  for (const sk of ["RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1", "MEMO"]) rows.delete(`USER#${ADA}|${sk}`);
+  for (const sk of ["RESUME", "SITE", "SEEN", "FILE#1", "TALK#1", "THREAD", "GRANT#1", "CODE#1", "KEY#1", "DEVAPP#1", "MEMO#1"]) rows.delete(`USER#${ADA}|${sk}`);
   await save("claude-settings", { money: false });
 });
 

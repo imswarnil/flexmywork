@@ -44,7 +44,9 @@ export function most(plan) {
     + p.chats * p.chatMessages * ((1024 / GB) * AWS.row + (DAYS / chatSpare(p.chatDays)) * AWS.write)
     // practice interviews: as many answers as a day allows, each as long as one gets and written with what it follows on from
     + LIMITS.interviewAnswersPerDay * DAYS * Math.ceil((LIMITS.interviewAnswer * 1.5) / 1024) * AWS.write + LIMITS.interviews * 80 * (1024 / GB) * AWS.row
-    + LIMITS.embedsPerDay * DAYS * 100 * AWS.embed + LIMITS.mailsPerDay * DAYS * AWS.email;
+    // the search over everything a tool asks for (memory.mjs): its rows read with each request, and the day's new pieces written, dropped and sent at their full length
+    + p.claudeCalls * DAYS * Math.ceil((LIMITS.memoryPieces * 750) / 8192) * AWS.read + LIMITS.memoryPerDay * DAYS * (2 * AWS.write + (LIMITS.memoryText / 4) * AWS.embed)
+    + (LIMITS.embedsPerDay - LIMITS.memoryPerDay) * DAYS * 100 * AWS.embed + LIMITS.mailsPerDay * DAYS * AWS.email;
 }
 // 4% + 0.5% for a subscription + 1.5% for a card from abroad, and a fixed part for each payment
 const fee = (price, fixed) => price * 0.06 + fixed;

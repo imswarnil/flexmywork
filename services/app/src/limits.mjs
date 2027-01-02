@@ -38,7 +38,7 @@ export const LIMITS = {
   importsPerDay: 10, importReadsPerDay: 40,
   languages: 20, language: 60, certificates: 40, certificate: 200,
 
-  embedsPerDay: 300,        // calls to the embedding model: entries saved and edited, searches, reindex
+  embedsPerDay: 170,        // calls to the embedding model: entries saved and edited, searches, reindex
   embedMs: 2500,            // one call; past this the entry is simply filled in later
   embedText: 4000,
   reindex: 25,              // entries filled by one call to reindex,
@@ -54,8 +54,9 @@ export const LIMITS = {
   searchLimit: 50,
   searchMinCosine: 0.2,     // below this, likeness of meaning alone does not make a result
   // one search over entries, projects and resumes for a connected assistant (memory.mjs)
-  memoryPieces: 300, memoryResumes: 3,       // pieces that carry an embedding, and how many resumes (the ones used last) are cut into them
-  memoryFill: 40, memoryAtOnce: 8, memoryMs: 3000,   // embeddings made in one search, side by side, and the time they have
+  memoryPieces: 120, memoryResumes: 3,       // pieces looked at, and how many resumes (the ones used last) are cut into them
+  memoryText: 800, memoryPerDay: 60,         // characters of a piece a model gets, and how many new or changed pieces a day
+  memoryAtOnce: 8, memoryMs: 3000,           // embeddings asked for side by side, and the time they have in one search
   proofPoints: 12, proofEach: 5, proofText: 300,     // what a job asks for, held against all of it in one call
   resumeChanges: 30,        // lines one call may change, add or leave out on a copy of a resume
 
@@ -102,6 +103,7 @@ export const LIMITS = {
   watchExclude: 10, watchPlace: 120, openingText: 6000,   // characters of an opening's text looked at; none of it is kept
   watchAutoDays: 2, watchAutoAtOnce: 3,   // how old a list may be before opening the app reads it again, and how many at once
   watchChecksPerDay: 10,    // career pages read per person per day
+  companyFindsPerDay: 20,   // companies looked for by name alone: up to twelve short questions to hiring systems each
   findsPerDay: 20, findMatch: 40, findShown: 40, findTitles: 3,   // searches for openings by role (find.mjs)
   watchMatch: 50,           // a score from here up is a match
   alerts: 20, alertEveryHours: 20, alertsAtOnce: 3, alertLooksPerDay: 20,   // job alerts (alerts.mjs): asked again when the app is opened

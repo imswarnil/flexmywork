@@ -105,16 +105,17 @@ export async function count(db, sub, prefix) {
 
 /**
  * Counts one more of something for this person today, in a row that deletes itself (TTL attribute
- * `expiresAt`). Answers false, and counts nothing, when today's `max` is already reached.
+ * `expiresAt`). Answers false, and counts nothing, when today's `max` is already reached, or would be passed by `n` at once.
  */
-export async function bump(db, sub, what, max) {
+export async function bump(db, sub, what, max, n = 1) {
+  if (n > max) return false;
   try {
     await db.send(new UpdateCommand({
       TableName: TABLE, Key: keyOf(sub, `COUNT#${today()}`),
       UpdateExpression: "SET expiresAt = if_not_exists(expiresAt, :x) ADD #c :one",
       ConditionExpression: "attribute_not_exists(#c) OR #c < :max",
       ExpressionAttributeNames: { "#c": what },
-      ExpressionAttributeValues: { ":one": 1, ":max": max, ":x": Math.floor(Date.now() / 1000) + 2 * 86400 },
+      ExpressionAttributeValues: { ":one": n, ":max": max - n + 1, ":x": Math.floor(Date.now() / 1000) + 2 * 86400 },
     }));
     return true;
   } catch (err) {
