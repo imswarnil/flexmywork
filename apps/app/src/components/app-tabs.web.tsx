@@ -1,15 +1,16 @@
 // The web layout: the sidebar on the left, a slim bar at the top and the page under it. A narrow window
 // gets the five main pages along the bottom, like the phone apps, and the sidebar as a drawer.
 // The parts are in components/frame.
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { Redirect, usePathname, useRouter, type Href } from 'expo-router';
 import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { PAGES, TABS } from '@/constants/tabs';
+import { PAGES, TABS, pageAt } from '@/constants/tabs';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
 
+import { ComingSoon } from './coming-soon';
 import { Finder } from './frame/finder';
 import { Sidebar } from './frame/sidebar';
 import { TopBar } from './frame/top-bar';
@@ -21,7 +22,7 @@ import { Shade } from './window-motion';
 
 export default function AppTabs() {
   const wide = useWindowDimensions().width >= 900;
-  const router = useRouter();
+  const router = useRouter(), here = pageAt(usePathname());
   const { askCompose } = useStore();
   const { small, away, bare, flip } = useSide();
   const [finding, setFinding] = useState(false);
@@ -37,7 +38,8 @@ export default function AppTabs() {
       {wide && !away && <Sidebar small={small} onFind={find} />}
       <View style={styles.main}>
         {!(wide && bare) && <TopBar wide={wide} onSide={wide ? flip : () => setDrawer(true)} onFind={find} onNew={write} />}
-        <TabSlot style={styles.slot} />
+        {/* One place decides what is open: `state` in constants/tabs.ts. */}
+        {here?.state === 'soon' ? <ComingSoon page={here} /> : here?.state === 'off' ? <Redirect href="/" /> : <TabSlot style={styles.slot} />}
         {!wide && <BottomBar />}
       </View>
       {drawer && !wide && (
@@ -62,7 +64,7 @@ function BottomBar() {
         return (
           <Pressable key={tab.name} onPress={() => router.navigate(tab.href as Href)} accessibilityRole="link" aria-current={on ? 'page' : undefined} style={styles.bottomItem}>
             <Icon name={tab.icon} size={20} color={on ? theme.accent : theme.textSecondary} />
-            <T size="xs" tone={on ? 'text' : 'soft'} bold={on} numberOfLines={1} style={styles.bottomLabel}>{tab.name === 'ask' ? 'Ask' : tab.label}</T>
+            <T size="xs" tone={on ? 'text' : 'soft'} bold={on} numberOfLines={1} style={styles.bottomLabel}>{tab.alone ?? tab.label}</T>
           </Pressable>
         );
       })}

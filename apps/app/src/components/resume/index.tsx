@@ -10,7 +10,7 @@ import type { PhoneProps } from './phone';
 import type { Resumes } from './use-resumes';
 
 export const HAS_PAGE = false;
-export function CanvasEditor(_props: { r: Resumes; home: () => void; open: (id: string) => void }) { return null; }
+export function CanvasEditor(_props: { r: Resumes; home: () => void; open: (id: string) => void; tailor?: boolean }) { return null; }
 export const Home: ComponentType<{ r: Resumes; open: (id: string) => void; importOne: () => void; journey: (step: Step) => void }> | null = null;
 export const Journey: ComponentType<{ r: Resumes; step: Step; go: (step: Step, back?: boolean) => void; home: () => void; open: (id: string) => void; importOne: () => void }> | null = null;
 export const stepOf = (_v: unknown): Step | null => null;

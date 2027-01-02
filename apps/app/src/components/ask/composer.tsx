@@ -69,10 +69,10 @@ export function Composer({ page, focus }: { page: AskPage; /** Ready to write as
           style={[styles.input, { color: theme.text }]} />
         <View style={styles.tools}>
           <View style={styles.left}>
-          <Pressable onPress={() => setMine(!mine)} accessibilityRole="switch" accessibilityState={{ checked: mine }} accessibilityLabel="Look in my private entries too" hitSlop={4}
+          <Pressable onPress={() => setMine(!mine)} accessibilityRole="switch" accessibilityState={{ checked: mine }} accessibilityLabel="Look in my personal entries too" hitSlop={4}
             style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.private, { backgroundColor: mine ? theme.accentBg : hovered ? theme.backgroundSelected : 'transparent' }]}>
             <Icon name={mine ? 'unlock' : 'lock'} size={14} color={mine ? theme.accentText : theme.textSecondary} />
-            <T size="xs" style={{ color: mine ? theme.accentText : theme.textSecondary }}>{mine ? 'Private entries included' : 'Private entries left out'}</T>
+            <T size="xs" style={{ color: mine ? theme.accentText : theme.textSecondary }}>{mine ? 'Personal entries included' : 'Personal entries left out'}</T>
           </Pressable>
           <InWords />
           </View>

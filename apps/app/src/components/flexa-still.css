@@ -1,0 +1,2 @@
+/* Flexa as an icon, on a button or beside a line: the same drawing, standing still. */
+[data-flexa][data-still], [data-flexa][data-still] * { animation: none !important; transition: none !important; }

@@ -1,4 +1,5 @@
 ---
+import { LIVE } from '../data/launch';
 // The closing section: pass the page on. Also wires every [data-share] block on the page,
 // including the single "Send it to them" button under the hero.
 import Logo from './Logo.astro';
@@ -50,7 +51,7 @@ const post = 'You know how we forget half of what we did at work by the time we 
     </figure>
 
     <div class="plea-join">
-      <div><b>Not on the list yet?</b><p>Sign up and you get one email the day it launches, 1 January 2027.</p></div>
+      {LIVE ? <div><b>Want to hear what is new?</b><p>One email when something worth knowing ships. No spam.</p></div> : <div><b>Not on the list yet?</b><p>Sign up and we email you when your account is ready.</p></div>}
       <WaitlistForm />
     </div>
   </div>
@@ -96,7 +97,7 @@ const post = 'You know how we forget half of what we did at work by the time we 
 <script>
   const url = 'https://flexmywork.com';
   // written as something a person would actually send to a friend
-  const text = 'You know how we forget half of what we did at work by the time we update the resume? This logs it as you go and builds the resume from the real thing. Opens 1 January.';
+  const text = 'You know how we forget half of what we did at work by the time we update the resume? This logs it as you go and builds the resume from the real thing.';
   const title = 'Flexmywork: log what you did, we remember the rest';
   const u = encodeURIComponent(url), t = encodeURIComponent(text);
   const links: Record<string, string> = {

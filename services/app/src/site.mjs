@@ -25,7 +25,7 @@ import { writerOn } from "./model.mjs";
 import { GetCommand, PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
 import { limitFor } from "./plan-gate.mjs";
 import { LIMITS } from "./limits.mjs";
-import { Refused, siteFields, THEMES, SITE_FONTS, SITE_ACCENTS, SITE_ORDER, RESERVED, NOT_FREE } from "./check.mjs";
+import { Refused, siteFields, THEMES, SITE_FONTS, SITE_ACCENTS, SITE_ORDER, RESERVED, NOT_FREE, kindNow } from "./check.mjs";
 import { TABLE, HANDLE, handleKey, mediaBucket } from "./scope.mjs";
 import { USES, suggest } from "./siteask.mjs";
 import { checkDesign, STYLES } from "./sitefile.mjs";
@@ -146,7 +146,7 @@ export async function build(ctx, site, { media = new Map(), have, opens } = {}) 
     projects: shownProjects.filter((p) => !under.has(p.companyId)).map(project),
     skills: chosen(s.skills, [...skills].sort((a, b) => a.name.localeCompare(b.name))).map((k) => ({ name: clean(k.name), level: k.level, icon: k.icon || iconFor(k.name) })),
     // the same rule as for a model: not a private entry, and not one whose company is confidential
-    entries: picked.filter((e) => e && mayLeave(e, w)).map((e) => ({ date: dayOrSpan(e), text: clean(e.text), kind: e.kind, tags: (e.tags || []).map(clean).filter(Boolean), skills: (e.skills || []).map(clean).filter(Boolean),
+    entries: picked.filter((e) => e && mayLeave(e, w)).map((e) => ({ date: dayOrSpan(e), text: clean(e.text), kind: kindNow(e.kind), tags: (e.tags || []).map(clean).filter(Boolean), skills: (e.skills || []).map(clean).filter(Boolean),
       project: clean(e.projectId ? named.get(e.projectId) : e.project) || undefined })),
     education: s.education.show ? (profile.education || []).map((e) => ({ school: clean(e.school), degree: clean(e.degree), start: e.start || "", end: e.end || "" })) : [],
     certificates: papers.filter((d) => d?.kind === "certificate").map((d) => ({ name: clean(d.name), date: d.date || "" })),

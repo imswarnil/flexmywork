@@ -53,7 +53,7 @@ export type Education = { school: string; degree: string; start: YearMonth; end:
 export type Entry = {
   id: Id; date: IsoDate; text: string;
   tags: string[]; links: string[];
-  kind?: 'shipped' | 'learned' | 'helped';
+  kind?: 'worked' | 'learned' | 'challenge';
   /** A project named in free text, and/or one of the person's projects by id. */
   project?: string; projectId?: Id;
   /** Names of skills used. */

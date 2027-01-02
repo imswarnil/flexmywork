@@ -4,12 +4,13 @@ import { Link, usePathname, type Href } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { MENU, menuAt, type Page } from '@/constants/tabs';
+import { MENU, SOON, menuAt, type Page } from '@/constants/tabs';
 import { Fonts, Radius } from '@/constants/theme';
 import { useInbox } from '@/data/inbox';
 import { warm } from '@/data/warm';
 import { useTheme } from '@/hooks/use-theme';
 
+import { PromotedLine } from '../boost/promoted';
 import { Icon } from '../icon';
 import { T } from '../ui';
 import { AccountMenu } from './account-menu';
@@ -57,7 +58,10 @@ export function Sidebar({ small, onFind, onGo }: { small?: boolean; onFind: () =
             <Item page={page} on={page.href === path} small={small} count={page.name === 'inbox' ? talks : 0} onGo={onGo} />
           </Fragment>
         ))}
+        {SOON.length > 0 && (small ? <View style={[styles.rule, { backgroundColor: theme.line }]} /> : <T size="xs" tone="soft" style={styles.group}>Coming soon</T>)}
+        {SOON.map((page) => <Item key={page.name} page={page} on={page.href === path} small={small} onGo={onGo} />)}
       </ScrollView>
+      <PromotedLine small={small} />
       <AccountMenu small={small} onGo={onGo} />
     </View>
   );

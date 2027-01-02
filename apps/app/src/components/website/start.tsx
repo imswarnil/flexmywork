@@ -85,7 +85,7 @@ export function SiteStart({ desk, parts, onDone }: { desk: SiteDesk; parts: Part
         <View style={three ? styles.two : undefined}>
         <Card style={three ? styles.half : styles.narrow}>
           <Label>What goes on it</Label>
-          <T size="sm" tone="soft">Your name, what you do and where you are always show. Private entries never can.</T>
+          <T size="sm" tone="soft">Your name, what you do and where you are always show. Personal entries never can.</T>
           {SITE_ORDER.map((part) => (
             <Tick key={part} on={!!has[part] && isOn(site, part)} disabled={!has[part]} label={PART_NAME[part]} onChange={(on) => desk.change((s) => flip(s, part, on))}>
               <T size="sm" bold tone={has[part] ? 'text' : 'soft'}>{PART_NAME[part]}</T><T size="sm" tone="soft">{has[part] ?? 'You have nothing for this yet.'}</T>

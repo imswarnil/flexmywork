@@ -48,10 +48,10 @@ function flow(d) {
   return h('div', { class: 'stack-y' }, tools, box, list);
 }
 
-function funnel(d) {
+export function funnel(d) {
   const steps = (d.steps || []).filter((s) => s.n != null), top = Math.max(1, ...steps.map((s) => s.n));   // the biggest step, not the first: a later step can be bigger
   if (!steps.length || !steps[0].n) return h('p', { class: 'muted' }, 'Nothing to follow yet.');
-  return h('ol', { class: 'fn' }, steps.map((s, i) => { const bar = h('i'); bar.style.width = Math.max(0.6, s.n / top * 100) + '%'; return h('li', null, h('div', { class: 'fn-row' }, h('span', null, s.name), h('b', null, num(s.n)), h('small', null, i ? `${s.share == null ? '' : s.share < 0.1 ? (s.share * 100).toFixed(1) : Math.round(s.share * 100)}% of the step before` : 'every visit counted')), h('div', { class: 'fn-bar' }, bar)); }));
+  return h('ol', { class: 'fn' }, steps.map((s, i) => { const bar = h('i'); bar.style.width = Math.max(0.6, s.n / top * 100) + '%'; return h('li', null, h('div', { class: 'fn-row' }, h('span', null, s.name), h('b', null, num(s.n)), h('small', null, s.note ?? (i ? (s.share == null ? '' : `${s.share < 0.1 ? (s.share * 100).toFixed(1) : Math.round(s.share * 100)}% of the step before`) : 'every visit counted'))), h('div', { class: 'fn-bar' }, bar)); }));
 }
 
 async function draw() {

@@ -146,7 +146,7 @@ export function PlanBoard({ full, canUpload, onChanged }: { full: ProjectFull; c
     track('project_card_featured', { with_picture: fits });
     onChanged();
   };
-  const log = async (t: Task, text: string) => { const before = newest?.id ?? '', ok = await store.add(text, 'shipped', [], p.name, false, { projectId: p.id }); if (ok) setToLink({ taskId: t.id, text, before }); return ok; };
+  const log = async (t: Task, text: string) => { const before = newest?.id ?? '', ok = await store.add(text, 'worked', [], p.name, false, { projectId: p.id }); if (ok) setToLink({ taskId: t.id, text, before }); return ok; };
 
   const done = data.filter((t) => t.column === 'done').length, open = data.find((t) => t.id === openId), finished = data.find((t) => t.id === doneId);
   const mine = store.entries.filter((e) => e.projectId === p.id || e.project === p.name), entries = [...mine, ...store.entries.filter((e) => !mine.includes(e))];

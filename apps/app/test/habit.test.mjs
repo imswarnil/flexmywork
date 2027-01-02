@@ -21,7 +21,7 @@ test('pasted notes become entries with a day each', () => {
 });
 
 test('the kind of a line and its tags', () => {
-  assert.deepEqual(['Helped Sam', 'Read about queues', 'Readied the launch', 'Fixed it'].map(kindOf), ['helped', 'learned', 'shipped', 'shipped']);
+  assert.deepEqual(['Helped Sam', 'Read about queues', 'Readied the launch', 'Stuck on the login bug'].map(kindOf), ['worked', 'learned', 'worked', 'challenge']);
   assert.deepEqual(tagsOf('Reviewed two designs #Design for #1204'), { text: 'Reviewed two designs for #1204', tags: ['design'] });
   assert.deepEqual(tagsOf('#go'), { text: '#go', tags: ['go'] });
 });

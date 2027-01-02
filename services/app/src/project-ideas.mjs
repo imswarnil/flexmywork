@@ -99,9 +99,10 @@ const times = (n) => (n === 1 ? "one entry" : `${n} entries`);
 /**
  * `shown`: skills with how many entries show each (0: only on the skills list). `missing`: skills their saved jobs ask for and
  * their log does not show, with the jobs. `learning`: names from Upskill. `industries`: `{ name, from }`, where `from` is the company, or
- * "" when they said it interests them. `skip`: ids they hid or started. `projects`: names they already have.
+ * "" when they said it interests them. `skip`: ids they hid or started. `projects`: names they already have. `aimed`: only what one
+ * company or one role asks for, so an idea without a reason from there is left out.
  */
-export function suggest({ shown = [], missing = [], learning = [], industries = [], role = "", skip = [], projects = [], max = 6 }) {
+export function suggest({ shown = [], missing = [], learning = [], industries = [], role = "", skip = [], projects = [], aimed = false, max = 6 }) {
   const has = new Map(shown.map((s) => [key(s.name), s])), wants = new Map(missing.map((s) => [key(s.name), s])), learns = new Map(learning.map((n) => [key(n), n]));
   const fields = new Map(); for (const i of industries) { const name = industryOf(i.name); if (name && name !== "Other" && !fields.has(name)) fields.set(name, i); }
   const gone = new Set(skip), named = new Set(projects.map(plain)), out = [];
@@ -118,7 +119,7 @@ export function suggest({ shown = [], missing = [], learning = [], industries = 
     const field = t.industries.find((i) => fields.has(i));
     if (field) { const f = fields.get(field); score += 3; why.push({ kind: "industry", rank: 2, text: f.from ? `You know ${field} from ${f.from}.` : `You said ${field} interests you.` }); }
     if (role && t.roles.test(role)) { score += 2; why.push({ kind: "role", rank: 2.5, text: `It fits the role you want: ${role}.` }); }
-    if (!why.length) continue;
+    if (!why.length || (aimed && !why.some((w) => w.kind === "job" || w.kind === "role"))) continue;
     // one reason of each kind first, so that three lines say three things
     const first = []; for (const w of why.sort((a, b) => a.rank - b.rank)) if (!first.some((x) => x.kind === w.kind)) first.push(w);
     out.push({ score, id: t.id, name: t.name, about: t.about, kind: t.kind, uses, learn, cards: t.cards, why: first.slice(0, 3).map(({ kind, text }) => ({ kind, text })) });

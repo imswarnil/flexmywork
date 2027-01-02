@@ -298,3 +298,15 @@ Every word must be found; one wrong letter is forgiven in a word of four or more
 - `GET projects` gives `{ ok, ready, week, ends, rate, projects: [{ id, state, shown, card, next, reason, sentAt, decidedAt, email, name, cents, place }], boosts: [{ id, project, name, cents, at, test, week }] }`. `card` stands on the board, `next` waits. `boosts`: this week and last. `ready` is false while there is no table.
 - `POST project-decide { id, sentAt, do: approve | refuse | hide, reason }` gives `{ ok }`. `sentAt` is the version that was looked at; when the person changed it meanwhile the answer is 422. Refusing and hiding need a reason, which the person reads. Money is given back by hand (`docs/payments.md`, "Boosts").
 - `GET overview`: `needs.projects` is how many wait.
+
+## 16. Planning (planning.mjs)
+```
+Issue { id, key: "FMW-12", title, type: epic|feature|request|bug|task, status: inbox|ready|doing|review|done, priority: urgent|high|normal|low, epic: id|"", area, size: s|m|l|"", polish: bool,
+        details, from, checks: [{ text, done }], notes: [{ at, what, text? }], rank, createdAt, updatedAt, doneAt }
+```
+The owner's own list of what to build, mend and polish. Nothing of it is public. `node scripts/plan.mjs` lists the same cards on a maintainer's machine.
+- `GET planning` gives `{ ok, issues: [Issue], types, statuses, priorities, areas, sizes }`, each list `[{ id, name }]`, the cards in the order of the board.
+- `POST issue { id?, title, …any field }` gives `{ ok, issue }`. A field that is left out keeps what it had. An epic stands on its own, and stays an epic while it has cards (422).
+- `POST issues-add { text, type?, priority?, epic? }`: each line becomes a card in the inbox, 50 at a time. Gives `{ ok, issues }`.
+- `POST issue-move { id, status | priority, before? }` puts a card in a column, above the card `before` or at the end. `POST issue-note { id, text }`.
+- `POST issue-remove { id }` gives `{ ok, loose }`: how many cards of a deleted epic now stand without one.

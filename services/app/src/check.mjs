@@ -16,7 +16,10 @@ export class Refused extends Error {
   constructor(message, status = 422, more) { super(message); this.name = "Refused"; this.status = status; this.more = more; }
 }
 
-export const KINDS = ["shipped", "learned", "helped"];
+export const KINDS = ["worked", "learned", "challenge"];
+/** Entries kept before 2027 say "shipped" or "helped", and older apps and connections still send them. Both are work, and read as it. */
+const KIND_WAS = { shipped: "worked", helped: "worked" };
+export const kindNow = (kind) => (Object.hasOwn(KIND_WAS, kind ?? "") ? KIND_WAS[kind] : kind);
 
 // Real key formats only. The app warns on softer signs (the word "password", a long number); the API
 // refuses what is certainly a key, so one pasted by mistake is never stored.
@@ -133,8 +136,9 @@ export function entryFields(body, { create }) {
     out.text = text;
   }
   if (body.kind !== undefined) {
-    if (!KINDS.includes(body.kind)) throw new Refused("Unknown kind of entry.");
-    out.kind = body.kind;
+    if (body.kind === "helped") out.helped = true;   // an older app or connection says so: kept, it is evidence of a strength (propose.mjs, helpedIn)
+    out.kind = kindNow(body.kind);
+    if (!KINDS.includes(out.kind)) throw new Refused("Unknown kind of entry.");
   }
   if (body.tags !== undefined) out.tags = tags(body.tags);
   if (body.links !== undefined) out.links = links(body.links);
@@ -148,7 +152,7 @@ export function entryFields(body, { create }) {
     if (out.gif === null) throw new Refused("That GIF is not one we can show. Pick one from the search.");
   }
   if (body.date !== undefined) out.date = date(body.date);
-  if (body.private !== undefined) out.private = yesNo(body.private, "Private");
+  if (body.private !== undefined) out.private = yesNo(body.private, "Personal");
   return guard(out);
 }
 
@@ -405,8 +409,8 @@ export function searchFields(body) {
   const out = { q: oneLine(body.q ?? "", LIMITS.searchQuery, "The question"), limit: 10 };
   if (body.includePrivate !== undefined) out.includePrivate = yesNo(body.includePrivate, "Include private") === true;   // read by `ask` only
   if (body.kind !== undefined && body.kind !== "") {
-    if (!KINDS.includes(body.kind)) throw new Refused("Unknown kind of entry.");
-    out.kind = body.kind;
+    out.kind = kindNow(body.kind);
+    if (!KINDS.includes(out.kind)) throw new Refused("Unknown kind of entry.");
   }
   if (body.tag !== undefined && body.tag !== "") out.tag = tagOf(body.tag);
   if (body.projectId !== undefined && body.projectId !== "") out.projectId = id(body.projectId, "That project is no longer here.");
@@ -632,6 +636,17 @@ export function findFields(body) {
   return guard({ titles, country });
 }
 
+/** A job alert: what a search for openings takes, kept. */
+export function alertFields(body, { create }) {
+  const out = {};
+  if (body.titles !== undefined || create) {
+    out.titles = list(body.titles ?? [], LIMITS.findTitles, LIMITS.watchTitle, "Roles");
+    if (!out.titles.length || out.titles.some((t) => !/\p{L}{2}/u.test(t))) throw new Refused("Write the role in words, like Revenue Operations Manager.");
+  }
+  if (body.country !== undefined) out.country = oneLine(body.country, LIMITS.place, "The country");
+  return guard(create ? out : some(out));
+}
+
 // ---- Interview preparation: the person's own notes ----
 export const CHECKS = ["gaps", "stories", "company", "questions", "link", "notes"];
 // a note belongs to a theme of the posting, to one of the questions every interview has (prepare-words.mjs), or to the job itself
@@ -740,7 +755,7 @@ export function fileFields(body) {
 // ---- Goals ----
 export const GOAL_STATUSES = ["open", "paused", "done", "dropped"];
 /** Where the person starts from. A plan is made for one of these (journey.mjs). */
-export const SITUATIONS = ["first-job", "service-to-product", "laid-off", "grow", "change-field", "return"];
+export const SITUATIONS = ["first-job", "service-to-product", "laid-off", "grow", "change-field", "return", "job"];   // "job" is one posting, or one company they want to work at
 /** What a step can be measured by, from the person's own rows, so that nobody has to tick it. */
 export const MEASURES = ["entries", "numbers", "skill", "role", "resume", "resume-for-job", "follow", "saved", "applied", "interview", "ready", "projects", "strengths", "site", "learn-done"];
 const STEP_ID = /^[0-9a-f]{12}$/;

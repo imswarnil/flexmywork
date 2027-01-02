@@ -67,7 +67,7 @@ export default function Connections() {
       {c.problem && <Warn>{c.problem}</Warn>}
       <Split side={<>
         <Panel icon="shield" title="How it is kept safe">
-          <T size="sm" tone="soft">Private entries stay out unless you switch them on. Confidential companies and the names you hide are replaced, for every tool, before anything is sent.</T>
+          <T size="sm" tone="soft">Personal entries stay out unless you switch them on. Confidential companies and the names you hide are replaced, for every tool, before anything is sent.</T>
           <T size="sm" tone="soft">Nothing connected here can see your password, documents or billing, or delete your log.</T>
           <Row><Button quiet icon="eye-off" onPress={() => router.navigate('/connect')}>What tools may see</Button></Row>
         </Panel>

@@ -13,6 +13,7 @@ import { useLive, useSession } from '@/lib/session';
 import { Avatar } from '../avatar';
 import { Icon, type IconName } from '../icon';
 import { Drop, MenuItem } from '../popover';
+import { startTour, tourPossible } from '../tour';
 import { Divider, T } from '../ui';
 
 const ALL: { label: string; note?: string; icon: IconName; href: Href }[] = [
@@ -46,6 +47,7 @@ export function AccountMenu({ small, onGo }: { small?: boolean; onGo?: () => voi
           <View style={styles.head}><T size="sm" bold numberOfLines={1}>{name}</T>{!!under && <T size="xs" tone="soft" numberOfLines={1}>{under}</T>}</View>
           <Divider />
           {LINKS.map((l) => <MenuItem key={l.label} icon={l.icon} onPress={go(() => router.navigate(l.href))}>{l.label}</MenuItem>)}
+          {tourPossible && <MenuItem icon="compass" onPress={go(startTour)}>Take the tour</MenuItem>}
           {!config.self && <MenuItem icon="help-circle" onPress={go(() => setHelpOpen(true))}>Help and support</MenuItem>}
           <Divider />
           {guest ? <MenuItem icon="log-in" onPress={go(leaveGuest)}>Sign in</MenuItem> : live && <MenuItem icon="log-out" onPress={go(signOut)}>Sign out</MenuItem>}

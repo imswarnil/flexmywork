@@ -206,7 +206,7 @@ test("ask answers with the person's own entries, word for word, counted, and pri
   assert.deepEqual(out.byCompany.map((g) => [g.company, g.count]), [["Northwind", 6], ["", 2]], "none: side projects and entries filed nowhere");
   assert.deepEqual(out.skills.find((s) => s.name === "Go"), { name: "Go", icon: out.skills.find((s) => s.name === "Go").icon, count: 1 });
   assert.deepEqual(out.followUps, [{ label: "Include 1 private entry", filter: { includePrivate: true } }, { label: "Only Atlas (6)", filter: { projectId: atlas.id } },
-    { label: "Only what you shipped (7)", filter: { kind: "shipped" } }, { label: "Only 2026 (6)", filter: { from: "2026-01-01", to: "2026-12-31" } }, { label: "Only #export (2)", filter: { tag: "export" } }]);
+    { label: "Only what you worked on (7)", filter: { kind: "worked" } }, { label: "Only 2026 (6)", filter: { from: "2026-01-01", to: "2026-12-31" } }, { label: "Only #export (2)", filter: { tag: "export" } }]);
   assert.ok(Object.keys(out).every((k) => ["status", "text", "ok", "q", "mode", "count", "total", "range", "privateLeftOut", "quotes", "byMonth", "byProject", "byCompany", "skills", "followUps"].includes(k)), "no field for wording of ours");
 
   // each follow-up, sent back, gives what its line said

@@ -32,7 +32,7 @@ function SourceCard({ source }: { source: Source }) {
       <Row gap={6} style={styles.about}>
         <View style={[styles.dot, { backgroundColor: kind?.color ?? theme.faint }]} />
         <T size="xs" tone="soft">{[kind?.label, whenOf(source), source.project || source.company].filter(Boolean).join(' · ')}</T>
-        {source.private && <Pill icon="lock">Private</Pill>}
+        {source.private && <Pill icon="lock">Personal</Pill>}
       </Row>
     </Pressable>
   );
@@ -40,7 +40,7 @@ function SourceCard({ source }: { source: Source }) {
 
 function Question({ q, filter }: { q: string; filter: AskFilter }) {
   const theme = useTheme(), { projects } = useWorkData();
-  const only = [filter.kind && KIND[filter.kind]?.label, filter.projectId && projects.find((p) => p.id === filter.projectId)?.name, filter.includePrivate && 'Private entries included'].filter(Boolean).join(' · ');
+  const only = [filter.kind && KIND[filter.kind]?.label, filter.projectId && projects.find((p) => p.id === filter.projectId)?.name, filter.includePrivate && 'Personal entries included'].filter(Boolean).join(' · ');
   return (
     <View style={styles.mine}>
       <View style={[styles.bubble, { backgroundColor: theme.backgroundSelected }]}><T selectable>{q}</T></View>

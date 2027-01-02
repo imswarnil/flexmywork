@@ -23,7 +23,7 @@ export function After({ prep: p, onSave }: { prep: Prepare; onSave: SaveNote }) 
       <T tone="soft">Write it the same day. It is the best preparation for the next one.</T>
       {p.after !== '' && <><Done>In your log.</Done><T>{p.after}</T></>}
       <Field label={p.after ? 'Anything more' : 'How did it go?'} tall value={text} onChangeText={setText} maxLength={1500} placeholder="What they asked, what you answered well, what you would say next time" />
-      <Toggle icon="lock" on={hidden} onChange={setHidden}>Private: only you see this entry</Toggle>
+      <Toggle icon="lock" on={hidden} onChange={setHidden}>Personal: only you see this entry</Toggle>
       {problem && <Warn>{problem}</Warn>}
       <Row><Button icon="check" disabled={busy || !text.trim()} onPress={save}>{busy ? 'Saving' : 'Write it to my log'}</Button><Button quiet iconAfter="arrow-right" onPress={() => router.navigate('/jobs')}>Move the job on</Button></Row>
     </Card>

@@ -9,7 +9,7 @@ import { LIMITS } from "../src/limits.mjs";
 import { makeHandler } from "../src/handler.mjs";
 import { challenge } from "../src/oauth.mjs";
 import { mint } from "../src/credential.mjs";
-import { newId } from "../src/store.mjs";
+import { newId, put as putRow, del } from "../src/store.mjs";
 import { TOOLS } from "../src/mcp/tools.mjs";
 import { narrowed } from "../src/mcp/gate.mjs";
 import { rows, asked, fakeTable, jwks, token, ADA, BOB, ada, bob, AWS_KEY, rowsOf, caller, measured, logged, connected } from "./fake.mjs";
@@ -177,10 +177,10 @@ test("nothing leaves unreplaced: every tool, every prompt, every refusal", async
   at.mine = (await ok("add_entry", { text: "Added by mistake for Company A" })).added.id;
   const said = {};
   for (const [name, args] of Object.entries(CALLS())) { await ok(name, args); said[name] = (await tool(name, args)).said; if (name !== "remove_entry") assert.ok(typeof parsed(said[name]) === "object", name); }
-  for (const name of ["weekly_review", "appraisal", "log_today"]) said[name] = (await rpc("prompts/get", { name, arguments: name === "log_today" ? { notes: "Met Marta at Acme Freight" } : {} })).result.messages[0].content.text;
+  for (const name of ["weekly_review", "appraisal", "log_today", "tailor_resume", "job_gaps", "practise_interview", "learn_next"]) said[name] = (await rpc("prompts/get", { name, arguments: name === "log_today" ? { notes: "Met Marta at Acme Freight" } : name === "job_gaps" ? { job: "Lead at Bluebird" } : {} })).result.messages[0].content.text;
   said.refused = (await tool("save_project", { id: at.hub.id, "Acme Freight": 1 })).said;
   for (const [name, text] of Object.entries(said)) for (const leak of LEAKS) assert.ok(!text.includes(leak), `${name} gives away "${leak}": ${text.slice(Math.max(0, text.indexOf(leak) - 60), text.indexOf(leak) + 60)}`);
-  for (const [name, as] of [["get_overview", "Company A"], ["get_project", "Project A1"], ["search_log", "[number hidden]"], ["get_job", "Client 1"], ["get_resume", "Company A"], ["get_preparation", "Person 1"], ["get_learning", "Client 1"], ["list_jobs", "Client 1"], ["get_plan", "Client 1"], ["log_today", "Person 1 at Company A"]]) assert.ok(said[name].includes(as), `${name} says ${as}: ${said[name].slice(0, 300)}`);
+  for (const [name, as] of [["get_overview", "Company A"], ["get_project", "Project A1"], ["search_log", "[number hidden]"], ["get_job", "Client 1"], ["get_resume", "Company A"], ["get_preparation", "Person 1"], ["get_learning", "Client 1"], ["list_jobs", "Client 1"], ["get_plan", "Client 1"], ["log_today", "Person 1 at Company A"], ["job_gaps", "Lead at Client 1"], ["practise_interview", "one of my saved jobs"]]) assert.ok(said[name].includes(as), `${name} says ${as}: ${said[name].slice(0, 300)}`);
 });
 
 test("what Claude writes with a stand-in is stored with the real name", async () => {
@@ -234,12 +234,21 @@ test("private entries are left out in every way in, unless the person shares the
   assert.ok(quiet.added.private && !(await tool("list_entries")).said.includes("Only for me"));
 });
 
+test("what a job alert found reaches Claude, with the names it may not have replaced, and not with the jobs part off", async () => {
+  const sk = "ALERT#01ALERTALERTALERTALERTAL", row = { pk: `USER#${ADA}`, sk, id: sk.slice(6), titles: ["Go engineer"], country: "", lastChecked: "2026-12-30T08:00:00.000Z", createdAt: "2026-12-29T08:00:00.000Z", updatedAt: "2026-12-29T08:00:00.000Z",
+    findings: [{ title: "Go engineer", company: "Bluebird", place: "Remote", url: "https://jobs.example/go", from: "Jobicy", score: 3, have: ["go"], missing: ["kafka"], firstSeen: "2026-12-30", text: "A posting that is long" }] };
+  await putRow(fakeTable(ADA), ADA, sk, row);
+  const { alerts } = await ok("list_jobs", {});
+  assert.deepEqual(alerts, [{ titles: ["Go engineer"], lastChecked: "2026-12-30", openings: [{ title: "Go engineer", company: "Client 1", place: "Remote", url: "https://jobs.example/go", firstSeen: "2026-12-30", have: ["go"], missing: ["kafka"] }] }]);
+  await del(fakeTable(ADA), ADA, sk);
+});
+
 test("areas and writing can be switched off: the tools go, and so do the rows", async () => {
   const names = async () => (await rpc("tools/list", {})).result.tools.map((t) => t.name);
   await settings({ write: false });
   assert.ok((await names()).every((n) => !/^(add|update|remove|save|tick)_/.test(n)));
   assert.match((await tool("add_entry", { text: "Sneaky" })).said, /switched this off/);
-  assert.deepEqual((await rpc("prompts/list", {})).result.prompts.map((p) => p.name), ["weekly_review", "appraisal"]);
+  assert.deepEqual((await rpc("prompts/list", {})).result.prompts.map((p) => p.name), ["weekly_review", "appraisal", "tailor_resume", "job_gaps", "practise_interview", "learn_next"]);
   await settings({ write: true });
   for (const [area, gone] of [["log", /entry|entries|log/], ["projects", /project|company/], ["learning", /learning|plan$|skill|goal|step/], ["jobs", /job|dream|preparation/], ["resumes", /resume/]]) {
     await settings({ areas: { [area]: false } });

@@ -51,7 +51,7 @@ export function makeSample(more: More, docs: () => { id: string; name: string }[
       const { job, themes } = await more.prepare(jobId), doc = docs().find((d) => d.id === resumeId), at = new Date().toISOString(), id = `practice-${++n}-${Date.now()}`;
       const names = [...new Set(ENTRIES.map((e) => e.project).filter((p): p is string => !!p))];
       const projects = names.map((name) => ({ name, entries: ENTRIES.filter((e) => e.project === name).slice(0, 3).map((e) => e.id) }));
-      const questions = ask({ job, themes, resume: doc ? readResume(doc) : undefined, projects, recent: ENTRIES.filter((e) => e.kind === 'shipped').slice(0, 3).map((e) => e.id), kind, count, seed: id });
+      const questions = ask({ job, themes, resume: doc ? readResume(doc) : undefined, projects, recent: ENTRIES.filter((e) => e.kind === 'worked').slice(0, 3).map((e) => e.id), kind, count, seed: id });
       const one: Interview = { id, job: { id: job.id, title: job.title, company: job.company }, resume: doc ? { id: doc.id, name: doc.name } : null, kind, count: questions.length, createdAt: at, goesAt: new Date(Date.now() + DAYS * 86400000).toISOString(),
         questions: questions.map((q) => ({ ...q, answer: null, look: null })), entries: ENTRIES.filter((e) => questions.some((q) => q.backing.includes(e.id))) };
       kept = [one, ...kept].slice(0, KEPT);

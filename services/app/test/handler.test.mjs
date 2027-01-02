@@ -54,7 +54,7 @@ test("an entry is created with an id made here, then edited in place", async () 
   assert.equal(entriesOf(BOB).length, 0);
 
   const plain = await call("POST", "/api/entry", { text: "Second" });
-  assert.deepEqual([plain.entry.kind, plain.entry.tags, plain.entry.private, plain.entry.date], ["shipped", [], false, new Date().toISOString().slice(0, 10)]);
+  assert.deepEqual([plain.entry.kind, plain.entry.tags, plain.entry.private, plain.entry.date], ["worked", [], false, new Date().toISOString().slice(0, 10)]);
 
   const edited = await call("POST", "/api/entry", { id: first.id, text: "Shipped it.", project: "", private: false });
   assert.deepEqual([edited.status, edited.entry.id, edited.entry.text, edited.entry.project, edited.entry.private, edited.entry.kind, edited.entry.tags], [200, first.id, "Shipped it.", undefined, false, "learned", ["apex", "data-prep"]]);

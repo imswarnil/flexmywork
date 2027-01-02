@@ -89,7 +89,7 @@ test("search finds by meaning, blended with words, and never returns a vector", 
   assert.equal((await call("POST", "/api/search", { q: "downtime" })).results.length, 0, "the confidential entry has no vector to match");
   assert.deepEqual((await call("POST", "/api/search", { q: "outage report" })).results.map((r) => r.entry.id), [confidential.id], "but its words still find it, for the person themself");
 
-  assert.deepEqual((await call("POST", "/api/search", { q: "onboarding", kind: "shipped" })).results, []);
+  assert.deepEqual((await call("POST", "/api/search", { q: "onboarding", kind: "learned" })).results, []);
   assert.deepEqual((await call("POST", "/api/search", { q: "onboarding", kind: "helped", from: "2026-11-01", to: "2026-11-30" })).results.map((r) => r.entry.id), [mentoring.id]);
   assert.deepEqual((await call("POST", "/api/search", { q: "onboarding", from: "2026-12-01" })).results, []);
   assert.deepEqual((await call("POST", "/api/search", { q: "", tag: "#Finance" })).results.map((r) => r.entry.id), [invoices.id], "no question: a filter, newest first");

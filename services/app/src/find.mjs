@@ -1,5 +1,5 @@
 // Looking for openings by role, not company by company: `POST jobs-find`. Two public job lists that let an app show their jobs are asked
-// when a person presses Find: Himalayas (https://himalayas.app/api) and Jobicy (https://jobi.cy/apidocs). Both ask for the same things, and
+// when a person presses Find, and for the alerts they set (alerts.mjs): Himalayas (https://himalayas.app/api) and Jobicy (https://jobi.cy/apidocs). Both ask for the same things, and
 // the app keeps to them: say where a job came from, and send people to the link as it was given. Only the words of the role and the country go there,
 // never who is asking. This is not the whole internet, and the page says which lists were read. LinkedIn, Naukri and Indeed do not allow it.
 // What comes back is scored by match.mjs, the same fixed rules as the lists of companies a person follows. Nothing is kept until they save one.
@@ -44,23 +44,29 @@ async function readOne(deps, source, q, country) {
   return list;
 }
 
+/** Asks every list for these roles and keeps what fits, the closest first. `me` is who is looking (watch.mjs). Refuses when no list answers. */
+export async function lookFor(ctx, me, titles, country, from = LIMITS.findMatch) {
+  const asked = titles.flatMap((q) => SOURCES.map((s) => ({ s, q })));
+  const answers = await Promise.all(asked.map(({ s, q }) => readOne(ctx.deps, s, q, country).then((list) => ({ name: s.name, list }), (err) => { if (!(err instanceof Refused)) throw err; return { name: s.name, list: null }; })));
+  if (answers.every((a) => !a.list)) throw new Refused("The job lists did not answer just now. Nothing was used. Try again in a few minutes.", 503);
+  const seen = new Set(), here = country.toLowerCase(), want = { titles, keywords: [], exclude: [], place: "" };
+  const jobs = answers.flatMap((a) => a.list || []).filter((x) => {
+    const key = `${x.title}\n${x.company}`.toLowerCase();
+    if (seen.has(key) || (here && x.where.length && !x.where.some((w) => w.toLowerCase().includes(here)))) return false;
+    seen.add(key);
+    return true;
+  }).map((x) => { const s = score(x, want, { finder: me.finder, mine: me.mine, from, company: x.company }); return { title: x.title, company: x.company, place: x.place, url: x.url, from: x.from, posted: x.posted, text: x.text, ...s }; })
+    .filter((x) => x.match).sort((a, b) => b.score - a.score || b.have.length - a.have.length || (a.posted < b.posted ? 1 : -1)).slice(0, LIMITS.findShown).map(({ match: _m, ...x }) => x);
+  return { jobs, titles, read: SOURCES.map((s) => ({ name: s.name, site: s.site, ok: answers.some((a) => a.name === s.name && a.list) })) };
+}
+
 export async function jobsFind(ctx, body) {
   const f = findFields(body);
   const me = await self(ctx), titles = f.titles.length ? f.titles : [me.profile.targetRole].filter(Boolean);
   if (!titles.length) throw new Refused("Write the role you are looking for, like Revenue Operations Manager.");
   await mayRead(ctx);
   if (!(await bump(ctx.db, ctx.sub, "finds", LIMITS.findsPerDay))) throw new Refused(`That is ${LIMITS.findsPerDay} searches for openings today, which is the limit. Search again tomorrow.`, 429);
-  const asked = titles.flatMap((q) => SOURCES.map((s) => ({ s, q })));
-  const answers = await Promise.all(asked.map(({ s, q }) => readOne(ctx.deps, s, q, f.country).then((list) => ({ name: s.name, list }), (err) => { if (!(err instanceof Refused)) throw err; return { name: s.name, list: null }; })));
-  if (answers.every((a) => !a.list)) throw new Refused("The job lists did not answer just now. Nothing was used. Try again in a few minutes.", 503);
+  const out = await lookFor(ctx, me, titles, f.country);
   await didRead(ctx);
-  const seen = new Set(), here = f.country.toLowerCase(), want = { titles, keywords: [], exclude: [], place: "" };
-  const jobs = answers.flatMap((a) => a.list || []).filter((x) => {
-    const key = `${x.title}\n${x.company}`.toLowerCase();
-    if (seen.has(key) || (here && x.where.length && !x.where.some((w) => w.toLowerCase().includes(here)))) return false;
-    seen.add(key);
-    return true;
-  }).map((x) => { const s = score(x, want, { finder: me.finder, mine: me.mine, from: LIMITS.findMatch, company: x.company }); return { title: x.title, company: x.company, place: x.place, url: x.url, from: x.from, posted: x.posted, text: x.text, ...s }; })
-    .filter((x) => x.match).sort((a, b) => b.score - a.score || b.have.length - a.have.length || (a.posted < b.posted ? 1 : -1)).slice(0, LIMITS.findShown).map(({ match: _m, ...x }) => x);
-  return { jobs, titles, read: SOURCES.map((s) => ({ name: s.name, site: s.site, ok: answers.some((a) => a.name === s.name && a.list) })) };
+  return out;
 }

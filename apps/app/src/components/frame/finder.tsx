@@ -38,7 +38,7 @@ export function Finder({ onClose, onNew }: { onClose: () => void; onNew: () => v
     const fits = (...all: (string | undefined)[]) => { const s = all.join(' ').toLowerCase(); return low.split(/\s+/).every((w) => s.includes(w)); };
     const todo: Line[] = [
       { key: 'new', group: 'Do', icon: 'plus', title: 'Write a new entry', note: 'What did you do today?', run: () => { onClose(); onNew(); } },
-      { key: 'job', group: 'Do', icon: 'link', title: 'Add a job by link', note: 'Paste the address of the posting', run: go({ pathname: '/jobs', params: { view: 'applications', add: 'link' } }) },
+      { key: 'job', group: 'Do', icon: 'link', title: 'Add a job by link', note: 'Paste the address of the posting', run: go({ pathname: '/jobs', params: { add: 'link' } }) },
       { key: 'project', group: 'Do', icon: 'layers', title: 'Add a project', run: go({ pathname: '/projects', params: { add: '1' } }) },
       { key: 'import', group: 'Do', icon: 'upload', title: 'Import a resume', note: 'Turn the resume you have into a log', run: go('/import') },
     ];

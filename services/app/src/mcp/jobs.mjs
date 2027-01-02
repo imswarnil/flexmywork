@@ -4,6 +4,7 @@ import { Refused, STATUSES, CHECKS } from "../check.mjs";
 import { work } from "../log.mjs";
 import { jobsRead, jobRead, jobWrite } from "../work.mjs";
 import { watchesRead, watchWrite } from "../watch.mjs";
+import { alertsRead } from "../alerts.mjs";
 import { prepareRead, prepareNote } from "../prepare.mjs";
 import { text, oneOf, texts, yes, whole, entryOut, sent, tidy, short, part, paged, PAGE } from "./kit.mjs";
 
@@ -11,15 +12,19 @@ export const jobOut = (j) => tidy({ id: j.id, title: j.title, company: j.company
 export const dreamOut = (r) => tidy({ id: r.id, company: r.company, titles: r.titles, keywords: r.keywords, url: r.url, lastChecked: r.lastChecked?.slice(0, 10),
   openings: r.findings.filter((f) => f.match).slice(0, 5).map((f) => tidy({ title: f.title, url: f.url, firstSeen: f.firstSeen })) });
 
+/** What a job alert found: the openings, never their whole text. */
+export const alertOut = (r) => tidy({ titles: r.titles, country: r.country, lastChecked: r.lastChecked?.slice(0, 10),
+  openings: r.findings.slice(0, 5).map((f) => tidy({ title: f.title, company: f.company, place: f.place, url: f.url, firstSeen: f.firstSeen, have: f.have, missing: f.missing })) });
+
 export default [
   {
     name: "list_jobs", title: "List saved jobs and followed companies", area: "jobs",
-    description: "Lists the jobs the person saved with their status, and the companies they follow: titles wanted, and the openings that fit them.",
+    description: "Lists the jobs the person saved with their status, the companies they follow with the openings that fit them, and what their job alerts found, with the skills their log shows and lacks for each.",
     input: { status: oneOf(STATUSES), page: PAGE },
     async run(ctx, a) {
       if (a.status !== undefined && !STATUSES.includes(a.status)) throw new Refused("Unknown status.");
-      const [{ jobs }, { watches }] = await Promise.all([jobsRead(ctx), watchesRead(ctx)]), { items, ...rest } = paged(jobs.filter((j) => !a.status || j.status === a.status), a.page, 25);
-      return { jobs: items.map(jobOut), ...rest, ...(a.page > 1 ? {} : { dreamRoles: watches.map(dreamOut) }) };
+      const [{ jobs }, { watches }, { alerts }] = await Promise.all([jobsRead(ctx), watchesRead(ctx), alertsRead(ctx)]), { items, ...rest } = paged(jobs.filter((j) => !a.status || j.status === a.status), a.page, 25);
+      return { jobs: items.map(jobOut), ...rest, ...(a.page > 1 ? {} : { dreamRoles: watches.map(dreamOut), alerts: alerts.map(alertOut) }) };
     },
   },
   {

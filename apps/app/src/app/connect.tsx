@@ -6,6 +6,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import { CopyLine, Fold, HideList, Preview, Switches } from '@/components/claude';
 import { Flexa } from '@/components/flexa';
+import { Spot } from '@/components/tour';
 import { Button, Card, Label, Notice, Outside, Row, Screen, Split, T } from '@/components/ui';
 import { Brand, Spacing } from '@/constants/theme';
 import { useClaude } from '@/data/claude';
@@ -15,7 +16,7 @@ export const CONNECTOR_URL = 'https://app.flexmywork.com/api/mcp';
 /** Claude's own way to open "Add custom connector" with the name and the address filled in. The person still confirms there. */
 const OPEN_CLAUDE = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Flexmywork&connectorUrl=${encodeURIComponent(CONNECTOR_URL)}`;
 const CLAUDE_CODE = `claude mcp add --transport http flexmywork ${CONNECTOR_URL}`;
-const TRY = ['What did I ship this month?', 'Log that I fixed the login page today.', 'Write my appraisal from my log.', 'What is my next step?'];
+const TRY = ['Log that I fixed the login page today.', 'Fit my resume to the job I saved last.', 'What am I missing for my dream company?', 'Write my appraisal from my log.'];
 
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return <Row style={styles.step} gap={Spacing.two + 2}><View style={styles.number}><T size="sm" bold style={styles.numberText}>{n}</T></View><T style={styles.flex}>{children}</T></Row>;
@@ -37,7 +38,7 @@ export default function Connect() {
     <Screen title="Connect Claude" lede="Log your work and ask about it from a chat with Claude. You choose what Claude sees.">
       <Split sideWidth={380}
         side={c.state ? <><Switches info={c.state} save={c.save} /><HideList info={c.state} save={c.save} busy={c.busy} error={c.error} />{good}</> : good}>
-        <Card style={styles.hero}>
+        <Spot name="connect"><Card style={styles.hero}>
           <Row style={styles.heroHead} gap={Spacing.three}>
             <Flexa mood="joy" size={64} />
             <View style={styles.flex}><T size="lg" bold>One address, one sign-in</T><T size="sm" tone="soft">Works in Claude on the web, on your desktop and on your phone. You need to add it only once.</T></View>
@@ -53,7 +54,7 @@ export default function Connect() {
             <T size="sm" tone="soft">Run this once, then type /mcp in Claude Code and choose flexmywork to sign in.</T>
             <CopyLine text={CLAUDE_CODE} what="the Claude Code command" />
           </Fold>
-        </Card>
+        </Card></Spot>
         {c.failed ? <Notice error={c.failed} onRetry={c.reload} /> : !c.state ? <Notice loading>Loading what Claude can see.</Notice> : <Preview info={c.state} entries={c.state.entries} />}
         <Card>
           <Label>Things to try</Label>

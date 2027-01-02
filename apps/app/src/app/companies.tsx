@@ -1,4 +1,4 @@
-// Where you work and have worked. The list shows each company with its role, dates and projects;
+// Where you work and have worked, as a line through time (components/companies/timeline), with what a switch needs beside it;
 // opening one (?company=<id>) shows its projects, the entries filed under them, and the switch that
 // keeps its name out of everything outside your log. A signed-in person's are saved through the
 // API; a guest changes the made-up ones, in memory.
@@ -10,12 +10,16 @@ import { DateField } from '@/components/date-field';
 import { FormBar, RemoveAsk, formStyles } from '@/components/forms';
 import { Icon } from '@/components/icon';
 import { IntoProjects } from '@/components/companies/into-projects';
+import { PlanningSwitch } from '@/components/companies/switch';
+import { Count, Timeline, byTime } from '@/components/companies/timeline';
 import { EntryRow } from '@/components/log';
-import { IndustrySelect } from '@/components/industry';
+import { IndustrySelect, industryIcon, industryOptions } from '@/components/industry';
 import { CompanyMark, ProjectMark } from '@/components/marks';
 import { Select } from '@/components/picker';
-import { Button, Card, Check, Field, Label, More, Notice, Pill, Row, Screen, Split, Stat, T, Toggle, Warn } from '@/components/ui';
-import { Brand, Spacing } from '@/constants/theme';
+import { PlaceField } from '@/components/place-field';
+import { Spot } from '@/components/tour';
+import { Button, Card, Field, Label, More, Notice, Pill, Row, Screen, Split, T, Toggle, Warn } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { STATUS_NAME, publicName, years, type Company, type Project } from '@/data/live';
 import { industryOf, presentIndustries } from '@/data/industries';
 import { filedUnder, useWorkData } from '@/data/next';
@@ -50,7 +54,7 @@ function CompanyForm({ company, onDone }: { company?: Company; onDone: (id?: str
         <Field label="Your role there" value={f.role} onChangeText={(role) => set({ role })} maxLength={100} box={formStyles.half} placeholder="Like: Software Engineer" />
         <Field label="Website" value={f.website} onChangeText={(website) => set({ website })} maxLength={300} autoCapitalize="none" autoCorrect={false} inputMode="url" box={formStyles.whole} placeholder="Like: example.com" hint={live ? "We read its small icon once, so you know the company at a glance." : "Signed in, we read its small icon once."} />
         <View style={formStyles.third}><IndustrySelect value={f.industry} onChange={(industry) => set({ industry })} /></View>
-        <Field label="Place" value={f.place} onChangeText={(place) => set({ place })} maxLength={80} box={formStyles.third} />
+        <PlaceField remote label="Place" value={f.place} onChange={(place) => set({ place })} box={formStyles.third} />
         <DateField mode="month" label="From" value={f.start} onChange={(start) => set({ start })} box={formStyles.third} />
         <DateField mode="month" label="To" value={f.end} onChange={(end) => set({ end })} box={formStyles.third} placeholder="Still there" emptyLabel="Still there" />
       </View>
@@ -134,7 +138,7 @@ function CompanyPage({ id }: { id: string }) {
       <Split
         side={<>
           <Card>
-            <Row gap={Spacing.three} style={styles.nowrap}><CompanyMark name={c.name} icon={c.icon} size={56} /><View style={styles.flex}><T size="lg" bold>{c.name}</T>{c.industry !== '' && <Row><Pill dot={Brand.teal}>{c.industry}</Pill></Row>}</View></Row>
+            <Row gap={Spacing.three} style={styles.nowrap}><CompanyMark name={c.name} icon={c.icon} size={56} /><View style={styles.flex}><T size="lg" bold>{c.name}</T>{c.industry !== '' && <Row><Pill icon={industryIcon(c.industry)}>{c.industry}</Pill></Row>}</View></Row>
             <View style={styles.fact}><Icon name="user" size={14} tone="soft" /><T size="sm" style={styles.flex}>{c.role || 'No role yet'}</T></View>
             <View style={styles.fact}><Icon name="calendar" size={14} tone="soft" /><T size="sm" style={styles.flex}>{years(c) || 'No dates yet'}</T></View>
             {c.place !== '' && <View style={styles.fact}><Icon name="map-pin" size={14} tone="soft" /><T size="sm" style={styles.flex}>{c.place}</T></View>}
@@ -147,10 +151,7 @@ function CompanyPage({ id }: { id: string }) {
           </Card>
         </>}>
         {editing && <CompanyForm company={c} onDone={() => setEditing(false)} />}
-        <Row gap={Spacing.three} style={styles.stats}>
-          <Stat label="Projects" value={`${projects.length}`} />
-          <Stat label="Entries on screen" value={`${filed.length}`} note="here and under its projects" />
-        </Row>
+        <Row gap={Spacing.three}><Count icon="edit-3">{n(filed.length, 'entry', 'entries')}</Count><Count icon="layers">{n(projects.length, 'project')}</Count></Row>
         <IntoProjects companyId={c.id} />
         <Card>
           <Row style={styles.between}><Label>Projects</Label><Button quiet icon="plus" onPress={() => router.navigate({ pathname: '/projects', params: { add: '1', company: c.id } })}>Add a project here</Button></Row>
@@ -178,58 +179,33 @@ export default function Companies() {
   const openOne = (id: string) => router.setParams({ company: id });
   const industries = presentIndustries(work.companies.map((c) => industryOf(c.industry)));
   return (
-    <Screen title="Companies" lede="Set up where you work once. Projects belong to a company, and entries to a project." action={<Button icon={adding ? 'x' : 'plus'} quiet={adding} onPress={() => setAdding(!adding)}>{adding ? 'Close' : 'Add a company'}</Button>}>
+    <Screen title="Companies" lede="Where you work and have worked, and how much of it is written down." action={<Button icon={adding ? 'x' : 'plus'} quiet={adding} onPress={() => setAdding(!adding)}>{adding ? 'Close' : 'Add a company'}</Button>}>
       <Split
         side={<>
+          <PlanningSwitch now={byTime(work.companies).find((c) => c.start && !c.end)} />
           <Card>
-            <Label>Keeping work confidential</Label>
-            <Check done>A private entry stays in your log and is left out of resumes, answers and your website</Check>
-            <Check done>A confidential company is written as a description, not by name</Check>
-            <Check done>Text that looks like a key or a password is refused</Check>
-            <T size="xs" tone="soft">Write what you did and what changed. Leave out customer names, figures under agreement and anything from a private system.</T>
+            <Row gap={6}><Icon name="lock" size={14} tone="soft" /><Label>Work you may not name</Label></Row>
+            <T size="sm" tone="soft">Open a company and mark it confidential: outside your log it is written as a description, never by name. Leave customer names and figures under agreement out of your entries.</T>
           </Card>
-          <Card><Label>Removing a company</Label><T size="sm" tone="soft">No entry is deleted. The company&apos;s projects are kept and become side projects.</T></Card>
         </>}>
         {adding && <CompanyForm onDone={(id) => { setAdding(false); if (id) openOne(id); }} />}
-        {industries.length > 1 && <View style={styles.filter}><Select value={field} none="Every industry" icon="globe" options={industries.map((i) => ({ id: i, label: i }))} onChange={setField} /></View>}
+        {industries.length > 1 && <View style={styles.filter}><Select value={field} none="Every industry" icon="globe" options={industryOptions(industries)} onChange={setField} /></View>}
         {work.loading ? <Notice loading>Loading your companies.</Notice>
           : work.failed ? <Notice error={work.failed} onRetry={work.reload} />
           : work.companies.length === 0 ? (!adding && <Notice icon="briefcase" title="No companies yet." action={<Row><Button icon="plus" onPress={() => setAdding(true)}>Add your first company</Button><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Fill from a resume</Button></Row>}>Add where you work now. Past jobs can come from your resume.</Notice>)
-          : work.companies.filter((c) => !field || industryOf(c.industry) === field).map((c) => {
-            const mine = work.projects.filter((p) => p.companyId === c.id);
-            return (
-              <Card key={c.id}>
-                <Row style={styles.between}>
-                  <Pressable onPress={() => openOne(c.id)} accessibilityRole="link" accessibilityLabel={`Open ${c.name}`} style={styles.who}>
-                    <CompanyMark name={c.name} icon={c.icon} size={44} />
-                    <View style={styles.flex}><Row gap={6}><T size="lg" bold>{c.name}</T>{c.confidential && <Icon name="lock" size={14} tone="soft" />}</Row><T size="sm" tone="soft">{[c.role, years(c), c.place].filter(Boolean).join(' · ') || 'No role or dates yet'}</T></View>
-                  </Pressable>
-                  <Row>{c.industry !== '' && <Pill dot={Brand.teal}>{c.industry}</Pill>}<Button quiet iconAfter="arrow-right" label={`Open ${c.name}`} onPress={() => openOne(c.id)}>Open</Button></Row>
-                </Row>
-                {c.confidential && <T size="xs" tone="soft">Outside your log it is written as &quot;{publicName(c)}&quot;.</T>}
-                <Label>{mine.length ? n(mine.length, 'project') : 'No project yet. What did you build, change or run there?'}</Label>
-                <View style={styles.projects}>
-                  {mine.map((p) => <ProjectRow key={p.id} project={p} entries={filedUnder(entries, p).length} onOpen={() => router.navigate({ pathname: '/projects', params: { project: p.id } })} />)}
-                  <Pressable onPress={() => router.navigate({ pathname: '/projects', params: { add: '1', company: c.id } })} accessibilityRole="link" style={[styles.project, styles.add]}><Icon name="plus" size={14} tone="soft" /><T size="sm" tone="soft">Add a project</T></Pressable>
-                </View>
-              </Card>
-            );
-          })}
+          : <Spot name="companies"><Timeline companies={work.companies.filter((c) => !field || industryOf(c.industry) === field)} projects={work.projects} entries={entries} onOpen={openOne} /></Spot>}
       </Split>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  stats: { alignItems: 'stretch' },
   filter: { maxWidth: 260, alignSelf: 'stretch' },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   between: { justifyContent: 'space-between', gap: Spacing.three, flexWrap: 'wrap' },
   nowrap: { flexWrap: 'nowrap' },
-  who: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1, flexGrow: 1, flexBasis: 240 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 3 },
   aliasRow: { flexWrap: 'nowrap', alignItems: 'flex-end' },
   projects: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   project: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 4, flexGrow: 1, flexBasis: 220, maxWidth: 360 },
-  add: { borderStyle: 'dashed', justifyContent: 'center', borderColor: '#a9a69c' },
 });

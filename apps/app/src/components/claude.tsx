@@ -56,9 +56,9 @@ export function Switches({ info, save }: { info: ClaudeInfo; save: Change }) {
       {AREAS.map((a) => <Toggle key={a} icon={AREA[a].icon} on={s.areas[a]} onChange={(on) => save({ areas: { [a]: on } })}>{AREA[a].name}</Toggle>)}
       <Divider />
       <Toggle icon="plus-circle" on={s.write} onChange={(write) => save({ write })}>Let Claude add and change things</Toggle>
-      <Toggle icon="lock" on={s.private} onChange={(on) => save({ private: on })}>Share private entries, names replaced</Toggle>
+      <Toggle icon="lock" on={s.private} onChange={(on) => save({ private: on })}>Share personal entries, names replaced</Toggle>
       <Toggle icon="credit-card" on={s.money} onChange={(money) => save({ money })}>Hide amounts of money</Toggle>
-      {s.private && <Warn>Claude can now read your private entries. Names are replaced, but the rest of the words are yours as written.</Warn>}
+      {s.private && <Warn>Claude can now read your personal entries. Names are replaced, but the rest of the words are yours as written.</Warn>}
       <T size="xs" tone="soft">Your profile is always part of it: name, headline, target role, about, links and education. Never part of it: your files, your sign-in, support messages and your website settings.</T>
     </Card>
   );
@@ -90,7 +90,7 @@ export function HideList({ info, save, busy, error }: { info: ClaudeInfo; save: 
       {info.confidential.length ? info.confidential.map((c) => <Swap key={`${c.kind}${c.name}`} name={c.name} as={c.as}><Icon name="lock" size={13} tone="soft" /></Swap>) : <T size="sm" tone="soft">None yet. Mark a company as confidential and its name and projects are hidden too.</T>}
       <More onPress={() => router.navigate('/companies')}>Companies</More>
       <Divider />
-      <T size="xs" tone="soft">Always hidden: email addresses, phone numbers, long numbers such as cards, and keys. Replacing names cannot catch everything: a nickname, a misspelling or a detail that gives someone away goes through. Check the preview, and mark an entry private when in doubt.</T>
+      <T size="xs" tone="soft">Always hidden: email addresses, phone numbers, long numbers such as cards, and keys. Replacing names cannot catch everything: a nickname, a misspelling or a detail that gives someone away goes through. Check the preview, and mark an entry Personal when in doubt.</T>
     </Card>
   );
 }
@@ -115,7 +115,7 @@ export function Preview({ info, entries }: { info: ClaudeInfo; entries: Seen[] }
       {!entries.length && <T size="sm" tone="soft">Write an entry in your log and it shows here.</T>}
       {entries.map((e) => (
         <View key={e.id} style={[styles.seen, { borderColor: theme.line, backgroundColor: e.leftOut ? 'transparent' : theme.background }, e.leftOut && styles.out]}>
-          <Row gap={Spacing.two}><T size="xs" tone="soft">{when(e.date)}</T>{e.private && <Pill icon="lock">Private</Pill>}{!e.leftOut && e.changed && <Pill dot={Brand.orange}>Names replaced</Pill>}</Row>
+          <Row gap={Spacing.two}><T size="xs" tone="soft">{when(e.date)}</T>{e.private && <Pill icon="lock">Personal</Pill>}{!e.leftOut && e.changed && <Pill dot={Brand.orange}>Names replaced</Pill>}</Row>
           {own ? <T size="sm">{e.own.text}</T> : e.seen ? <Marked text={e.seen.text} names={names} /> : <Row gap={6}><Icon name="slash" size={13} tone="soft" /><T size="sm" tone="soft">Left out. Claude does not see this entry.</T></Row>}
           {!!(own ? e.own.project : e.seen?.project) && <T size="xs" tone="soft">Project: {own ? e.own.project : e.seen?.project}</T>}
         </View>

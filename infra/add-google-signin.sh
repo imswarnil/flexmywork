@@ -8,10 +8,10 @@
 #
 # The client secret is asked for and never shown, stored only inside the user pool.
 #
-# Know before running: a person who signs in with Google gets an account on first sign-in, even though
-# sign-up by email is closed, and the emailed code is not asked of them (Google has already checked them).
-# So this opens the app to anyone with a Google account. The admin console is not affected: its client
-# keeps the password and emailed code, and the admin API checks the group on every call.
+# Know before running: the emailed code is not asked of a person who comes with Google (Google has checked them). Who may join is
+# decided by services/signin, which has to be there first (infra/create-signin-check.sh): without it anybody with a Google account would
+# get in, and somebody with an account would get a second, empty one. The admin console is not affected: its client keeps the password and
+# the emailed code, and the admin API checks the group on every call.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export AWS_PROFILE="${AWS_PROFILE:-flexmywork}" AWS_REGION=ap-south-1 AWS_DEFAULT_REGION=ap-south-1 AWS_PAGER=""
@@ -19,6 +19,10 @@ GOOGLE_ID="${1:?usage: $0 <google client id>}"
 POOL=$(sed -n 's/.*POOL_ID || "\([^"]*\)".*/\1/p' "$ROOT/services/api/src/token.mjs")
 APP_CLIENT=7anptoo7senphlgv70ihs3a2a8
 [ -n "$POOL" ] || { echo "could not read the user pool id" >&2; exit 1; }
+case "$(aws cognito-idp describe-user-pool --user-pool-id "$POOL" --query UserPool.LambdaConfig.PreSignUp --output text)" in
+  *:flexmywork-signin-check) ;;
+  *) echo "run infra/create-signin-check.sh first: it decides who may join" >&2; exit 1 ;;
+esac
 read -r -s -p "Google client secret: " GOOGLE_SECRET; echo
 [ -n "$GOOGLE_SECRET" ] || { echo "no secret given" >&2; exit 1; }
 TMP="$(mktemp -d)"; chmod 700 "$TMP"; trap 'rm -rf "$TMP"' EXIT

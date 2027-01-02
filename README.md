@@ -5,7 +5,7 @@
 <h3 align="center">Log what you did. We remember the rest.</h3>
 
 <p align="center">
-  A work log of what you really did, learned and shipped.<br>
+  A work log of what you really did, learned and found hard.<br>
   We read it as our memory of you, and build from it. We never invent.
 </p>
 
@@ -18,7 +18,7 @@
   <a href="./LICENSE">MIT license</a>
 </p>
 
-> **Status:** first launch is 1 January 2027. The web app works: you sign in, and what you write is
+> **Status:** opening now. The web app works: you sign in, and what you write is
 > saved. On our own address accounts open one by one, from the waitlist. You can
 > [run your own copy](#run-your-own-copy) today. The team's console is live too; `apps/admin` is only its first design, on sample data.
 

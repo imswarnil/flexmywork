@@ -132,10 +132,10 @@ const MADE: Promoted = { id: SAMPLE_CARD, name: 'Tidy Shelf', line: 'Keeps a sma
 /** The first on the board, the same for everyone, or null. Nothing about the person looking is sent or used. */
 export function usePromoted() {
   const live = useLive();
-  const [closed, setClosed] = useState(() => readClosed() === weekNow());
+  const closed = useSyncExternalStore(hear, () => readClosed() === weekNow(), () => false);
   const { data } = useLoad<{ item: Promoted | null }>(() => (closed || config.self ? Promise.resolve({ item: null }) : live ? api.get('/promoted') : Promise.resolve({ item: MADE })), `${live} ${closed}`);
   const item = closed || config.self ? null : data?.item ?? null;
-  const close = () => { closedNow = weekNow(); try { localStorage.setItem(CLOSED, closedNow); } catch { /* remembered until the app is closed */ } setClosed(true); };
+  const close = () => { closedNow = weekNow(); try { localStorage.setItem(CLOSED, closedNow); } catch { /* remembered until the app is closed */ } ears.forEach((f) => f()); };
   /** Counted once a day for each person on the server, as numbers. The maker's own is not counted. */
   const tell = useCallback((what: 'app' | 'click' | 'maker', id: string) => { if (live) api.post('/promoted-seen', { what, ids: [id] }).catch(() => {}); }, [live]);
   return { item, live, close, tell };

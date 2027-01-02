@@ -1,7 +1,7 @@
 // Resumes. First the gallery: four ways in, the ones a person has, and every template (components/resume/home).
 // With `?open=` one of them is open: on a wide window as a page to write on (editor), on a phone as a form
 // with the page a press away (form). With `?new=` it is one step of starting a new
-// one (journey). A resume is made of the person's own words: typed, brought in from the one they have, or
+// one (journey). `?panel=tailor` opens it with the job it is for beside it. A resume is made of the person's own words: typed, brought in from the one they have, or
 // pulled from their log entry by entry. Nothing is written for them.
 //
 // Where resumes are kept: see the note in data/resume-doc.ts (the person's account, with a copy in this
@@ -22,7 +22,7 @@ import { useWork } from '@/data/work';
 const LEDE = 'Made from your own work, in your own words.';
 
 export default function Resume() {
-  const r = useResumes(), router = useRouter(), { open: want, new: fresh } = useLocalSearchParams<{ open?: string; new?: string }>();
+  const r = useResumes(), router = useRouter(), { open: want, new: fresh, panel } = useLocalSearchParams<{ open?: string; new?: string; panel?: string }>();
   const { loading, failed, error, reload } = useStore(), work = useWork();
   const wide = useWindowDimensions().width >= 900 && Platform.OS === 'web';
   const { store, state } = r, here = !!want && state.list.some((d) => d.id === want);
@@ -40,7 +40,7 @@ export default function Resume() {
   const importOne = () => router.navigate('/import');
   // Each step of a new resume has its own address, so the browser's Back goes one question back.
   const step = here ? null : stepOf(fresh), journey = (to: string, back?: boolean) => { if (!back) newPlace(); router.navigate({ pathname: '/resume', params: { new: to } }); };
-  if (here && r.doc) return wide ? <View style={styles.fill}><CanvasEditor r={r} home={home} open={open} /></View> : <FormEditor key={want} r={r} home={home} open={open} />;
+  if (here && r.doc) return wide ? <View style={styles.fill}><CanvasEditor r={r} home={home} open={open} tailor={panel === 'tailor'} /></View> : <FormEditor key={want} r={r} home={home} open={open} />;
   if (Journey && step) return <View style={styles.fill}><Journey r={r} step={step} go={journey} home={home} open={open} importOne={importOne} /></View>;
   if (Home) return <ScrollView style={styles.fill}><Home r={r} open={open} importOne={importOne} journey={journey} /></ScrollView>;
   // The iOS and Android apps, until they can draw a page.

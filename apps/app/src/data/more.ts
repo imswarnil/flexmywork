@@ -5,6 +5,7 @@
 // Screens get one or the other from `useMore()`.
 import { useMemo } from 'react';
 
+import { isOpen } from '@/constants/tabs';
 import { api } from '@/lib/api';
 import { daysOf } from '../../../../services/app/src/prepare-days.mjs';
 import { COMMON } from '../../../../services/app/src/prepare-words.mjs';
@@ -194,9 +195,10 @@ export function makeSampleMore(): More {
   };
 
   let notifications: Notification[] = [
-    { id: 'n4', kind: 'talk', title: 'Mira Holt wrote to you from your website', body: 'Hello Asha. We are hiring a staff engineer for our platform team.', screen: 'inbox', ref: 't1', read: false, createdAt: timeOf(95) },
-    { id: 'n3', kind: 'match', title: 'A new opening fits you', body: 'Platform Engineer at Sample SaaS Co. See it under Jobs.', screen: 'jobs', ref: 'w0', read: false, createdAt: timeOf(42) },
-    { id: 'n2', kind: 'support', title: 'The team answered', body: 'Yes, a private entry stays out of every resume. Open Help to read the reply.', screen: 'support', ref: '', read: false, createdAt: timeOf(60 * 5) },
+    // somebody wrote from the website: only once that part is open
+    ...(isOpen('/inbox') ? [{ id: 'n4', kind: 'talk', title: 'Mira Holt wrote to you from your website', body: 'Hello Asha. We are hiring a staff engineer for our platform team.', screen: 'inbox', ref: 't1', read: false, createdAt: timeOf(95) } as const] : []),
+    { id: 'n3', kind: 'match', title: 'A new opening fits you', body: 'Platform Engineer at Sample SaaS Co. See it on Discover.', screen: 'jobs', ref: 'w0', read: false, createdAt: timeOf(42) },
+    { id: 'n2', kind: 'support', title: 'The team answered', body: 'Yes, a personal entry stays out of every resume. Open Help to read the reply.', screen: 'support', ref: '', read: false, createdAt: timeOf(60 * 5) },
     { id: 'n1', kind: 'resume', title: 'Your resume was read', body: 'We sorted it into 4 jobs, 1 degree and 24 skills. Tick what to add.', screen: 'resume', ref: '', read: true, createdAt: timeOf(60 * 24 * 3) },
   ];
   let messages: Message[] = [

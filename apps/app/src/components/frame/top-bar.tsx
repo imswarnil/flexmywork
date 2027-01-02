@@ -21,7 +21,7 @@ export function TopBar({ wide, onSide, onFind, onNew }: { wide: boolean; onSide:
       <IconButton icon={wide ? 'sidebar' : 'menu'} label={wide ? 'Make the sidebar smaller or bigger' : 'All pages'} onPress={onSide} tone="soft" />
       <View style={styles.crumbs} role="navigation" aria-label="Where you are">
         {wide && page && <><T size="sm" tone="soft">{page.group}</T><Icon name="chevron-right" size={14} color={theme.faint} /></>}
-        {page && <Pressable onPress={() => router.navigate(page.href as Href)} accessibilityRole="link" style={styles.here}><T size="sm" numberOfLines={1} style={styles.hereText}>{page.label}</T></Pressable>}
+        {page && <Pressable onPress={() => router.navigate(page.href as Href)} accessibilityRole="link" style={styles.here}><T size="sm" numberOfLines={1} style={styles.hereText}>{wide ? page.label : page.alone ?? page.label}</T></Pressable>}
       </View>
       {!wide && <IconButton icon="search" label="Search everything" onPress={onFind} />}
       <Pressable onPress={onNew} accessibilityRole="button" accessibilityLabel="Write a new entry" {...({ title: 'New entry (N)' } as object)}

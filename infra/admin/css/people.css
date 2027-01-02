@@ -154,3 +154,14 @@ textarea.cf-title, input.cf-title { width: 100%; height: auto; min-height: 0; bo
 .pj-card footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--t3); color: var(--soft); }
  .pj-card footer .grow { flex: 1 0 100%; height: 0; margin-top: -8px; }
 .pj-link { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+
+/* ---- planning: cards under epics, with a priority ---- */
+.pl-board { grid-auto-columns: minmax(13rem, 1fr); } .pl-card { display: grid; gap: var(--s2); min-width: 0; } .pl-bar > p { min-width: 12rem; text-align: right; }
+.pl-p, .pl-epic, .pl-polish { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--t1); font-weight: 600; } .pl-p.urgent { color: var(--hot); } .pl-p.high { color: var(--warm); } .pl-p.low { color: var(--soft); }
+.pl-epic { max-width: 100%; border-radius: 6px; background: var(--info-tint); padding: 3px 7px; color: var(--info); } .pl-polish { border-radius: 6px; background: var(--warm-tint); padding: 3px 7px; color: var(--warm); }
+.pl-group { display: grid; gap: var(--s3); } .pl-group > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); } .pl-group > header .rc-title { font-size: 16.5px; }
+.pl-rows { display: grid; margin: 0; padding: 0; list-style: none; } .pl-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); border-top: 1px solid var(--line2); padding: 10px 0; } .pl-rows .rc-title { flex: 1; min-width: 12rem; font-weight: 500; } .pl-rows .is-done .rc-title { color: var(--soft); text-decoration: line-through; }
+.pl-name { display: grid; gap: 1px; } .pl-name small { color: var(--soft); } .pl-checks { display: grid; gap: 6px; justify-items: start; } .pl-check { display: flex; align-items: center; gap: var(--s2); width: 100%; } .pl-check input:not([type="checkbox"]) { flex: 1; min-width: 0; } .pl-check input[type="checkbox"] { flex: none; width: 18px; height: 18px; accent-color: var(--teal); }
+.pl-past { display: grid; gap: var(--s3); grid-column: 1 / -1; } .pl-past h3 { font-size: var(--t4); }
+/* Insights: what is worth a little work */
+.ins-todo { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); } .ins-todo li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: var(--s2); align-items: start; } .ins-todo svg { margin-top: .2em; } .ins-todo b { overflow-wrap: anywhere; }

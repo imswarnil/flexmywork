@@ -2,9 +2,9 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { calls, GET, handler, list, mails, POST, quiet, reset, strangers, hooks } from "./fake.mjs";
 beforeEach(reset);
-const GETS = ["people", "people-stats", "cases", "answers", "signals", "signals-journeys", "signals-funnel", "templates", "components", "journeys", "content", "calendar", "leads", "media", "wall", "support", "usage", "messages", "overview", "newsletter"];
+const GETS = ["people", "people-stats", "cases", "answers", "signals", "signals-journeys", "signals-funnel", "templates", "components", "journeys", "content", "calendar", "leads", "planning", "media", "wall", "support", "usage", "messages", "overview", "newsletter"];
 const POSTS = ["person", "person-read", "person-email", "person-email-preview", "person-remove", "people-bulk", "case-read", "case-reply", "case-preview", "case-close", "case-reopen", "case-set", "answers", "template-save", "template-copy", "template-archive", "template-remove", "template-look", "template-try", "component-save", "component-remove", "component-look",
-  "journey-save", "journey-switch", "journey-copy", "journey-remove", "journey-try", "journey-runs", "content", "card", "card-remove", "card-done", "card-undo", "cards-place", "media-set", "media-video", "media-video-remove", "upload", "lead", "lead-draft", "lead-mark", "lead-note", "lead-remove", "find"];
+  "journey-save", "journey-switch", "journey-copy", "journey-remove", "journey-try", "journey-runs", "content", "card", "card-remove", "card-done", "card-undo", "cards-place", "media-set", "media-video", "media-video-remove", "upload", "lead", "lead-draft", "lead-mark", "lead-note", "lead-remove", "find", "issue", "issues-add", "issue-move", "issue-note", "issue-remove"];
 
 test("no route opens without an owner or admin token made for the console", async () => {
   for (const [why, t] of Object.entries(strangers())) {

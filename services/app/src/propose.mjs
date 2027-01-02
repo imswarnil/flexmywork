@@ -47,11 +47,13 @@ export function skillsIn(own) {
 const LEARNED = /^(?:learn(?:ed|t|ing)?|studied|studying|completed (?:a |the )?(?:\S+ ){0,4}(?:course|certification|training|bootcamp)|(?:was )?trained in|attended|certified|earned (?:a |the )?(?:\S+ ){0,4}certif|researched|explored|picked up|took (?:a |the )?(?:\S+ ){0,3}course|read about)\b/i;
 const HELPED = /^(?:mentor|coach|train(?:ed|s|ing)? (?!(?:\S+ ){0,3}models?\b)|taught|teach|help|support(?:ed|s|ing)? (?!for\b)|assist|guid(?:ed|es|ing)|onboard|interview|supervis|advis|answered|review(?:ed|s|ing)? (?:code|pull|the work)|led (?:a )?(?:workshop|training|session)|volunteer|cared for|served|facilitat|looked after|looks after|tutor|counsel)/i;
 const HELPED_ANY = /\b(?:mentor(?:ed|ing|s)?|coach(?:ed|ing|es)?|onboard(?:ed|ing)? new|train(?:ed|ing|s) (?:\S+ ){0,4}(?:staff|starters|joiners|engineers|analysts|apprentices|interns|managers|team|teams|graduates|nurses|leads|agents))\b/i;
+const HARD = /^(?:struggl|stuck\b|blocked\b|could(?: not|n.t)\b|failed to|hard(?:est)? (?:part|thing)|(?:the )?(?:main |biggest )?(?:challenge|problem|blocker)\b)|\b(?:got stuck|was blocked|were blocked|took longer than|went wrong)\b/i;
+/** Did this entry help someone? Entries from before 2027 may say so by their kind. */
+export const helpedIn = (e) => { const t = String(e?.text || "").trim(); return e?.kind === "helped" || e?.helped === true || HELPED.test(t) || HELPED_ANY.test(t.slice(0, 70)); };
 export function kindOf(text) {
   const t = text.trim();
   if (LEARNED.test(t)) return { kind: "learned", sure: "sure" };
-  if (HELPED.test(t)) return { kind: "helped", sure: "sure" };
-  return HELPED_ANY.test(t.slice(0, 70)) ? { kind: "helped", sure: "check" } : { kind: "shipped", sure: "sure" };
+  return HARD.test(t) ? { kind: "challenge", sure: "check" } : { kind: "worked", sure: "sure" };
 }
 const TAGS = [
   ["performance", /\b(?:faster|latency|speed(?:ed)? up|performance|load time|page load|response time|throughput|slowest|p95|optimi[sz])/i],
@@ -144,7 +146,7 @@ export function propose(read, have = {}) {
     const groups = j.groups.map((g) => ({ ...g, ref: project(g.name, { job: id, line: g.line, tech: [...g.tech] }).id }));
     const guesses = namesIn(j.points, avoid);
     const points = j.points.map((p) => {
-      const k = kindOf(p.text), skills = find(p.text).slice(0, 10), twin = dup(p.text);
+      const k = p.kind ? { kind: p.kind, sure: "sure" } : kindOf(p.text), skills = find(p.text).slice(0, 10), twin = dup(p.text);
       let ref = "", sure = "none", why = "";
       if (p.group >= 0 && groups[p.group]) { ref = groups[p.group].ref; sure = "sure"; why = "heading"; }
       else {

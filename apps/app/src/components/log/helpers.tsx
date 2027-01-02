@@ -25,7 +25,7 @@ function Week() {
       <T size="sm" tone="soft">Your own words, for a stand-up, a weekly update or a talk with your manager. Read it before you send it.</T>
       <Segmented options={SPANS} value={span} onChange={(s) => { setSpan(s); setSaid('Copy it'); }} />
       {count ? <View style={[styles.note, { backgroundColor: theme.sunken }]}><T size="sm" selectable>{text}</T></View> : <T>Nothing written in these days yet.</T>}
-      {hidden > 0 && <T size="xs" tone="soft">{hidden} private {hidden === 1 ? 'entry is' : 'entries are'} left out.</T>}
+      {hidden > 0 && <T size="xs" tone="soft">{hidden} personal {hidden === 1 ? 'entry is' : 'entries are'} left out.</T>}
       {count > 0 && <Row><Button icon="copy" onPress={copy}>{said}</Button></Row>}
     </View>
   );

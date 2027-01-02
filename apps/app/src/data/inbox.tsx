@@ -9,6 +9,7 @@ import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
 import { useLive, useSession } from '@/lib/session';
 
+import { useAlerts } from './alerts';
 import { useMore, type Message, type Notification } from './more';
 
 /** One notification, as the panel shows it. `link` is the page it opens, when it has one. */
@@ -25,12 +26,12 @@ type Inbox = {
 };
 const Ctx = createContext<Inbox | null>(null);
 
-const LINK: Record<string, string> = { jobs: '/jobs?view=openings', resume: '/import', plan: '/roadmap', documents: '/documents', inbox: '/inbox' };
-const note = (n: Notification): Note => ({ id: n.id, kind: n.kind, title: n.title, text: n.body ?? '', at: n.createdAt, read: !!n.read, link: n.screen === 'inbox' && n.ref ? `/inbox?talk=${encodeURIComponent(n.ref)}` : LINK[n.screen] });
+const LINK: Record<string, string> = { jobs: '/dream', discover: '/discover', resume: '/import', plan: '/roadmap', documents: '/documents', inbox: '/inbox' };
+const note = (n: Notification): Note => ({ id: n.id, kind: n.kind, title: n.title, text: n.body ?? '', at: n.createdAt, read: !!n.read, link: n.screen === 'jobs' && n.ref ? `/dream?company=${encodeURIComponent(n.ref)}` : n.screen === 'inbox' && n.ref ? `/inbox?talk=${encodeURIComponent(n.ref)}` : LINK[n.screen] });
 
 export function InboxProvider({ children }: { children: ReactNode }) {
   const more = useMore();
-  const isLive = useLive();
+  const isLive = useLive(), alerts = useAlerts();
   const session = useSession();
   const on = session.status === 'in';
   const [notes, setNotes] = useState<Note[]>([]);
@@ -53,11 +54,13 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     return () => { gone = true; };
   }, [more, on, tick]);
 
-  // The openings of the companies they follow are read again when the lists are a few days old: once each time the app is opened.
+  // The openings of the companies they follow, and their job alerts, are looked at again when they are old: once each time the app is opened.
   useEffect(() => {
     if (!on || !isLive) return;
-    more.refreshWatches().then((out) => { if (out.fresh) setTick((n) => n + 1); }, () => {});
-  }, [more, on, isLive]);
+    const told = (out: { fresh: number }) => { if (out.fresh) setTick((n) => n + 1); };
+    more.refreshWatches().then(told, () => {});
+    alerts.refresh().then(told, () => {});
+  }, [more, alerts, on, isLive]);
 
   // Ask again now and then, and when the person comes back to the tab. Sample data never changes by itself.
   useEffect(() => {

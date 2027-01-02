@@ -9,17 +9,17 @@ import { Button, Card, Label, Notice, Pill, Row, T, Warn } from '@/components/ui
 import { FirstTime, Spent, useWriting } from '@/components/writer/improve';
 import { Spacing } from '@/constants/theme';
 import { useWorkData } from '@/data/next';
-import { useProjectPlan } from '@/data/project-plan';
+import { useProjectPlan, type Aim } from '@/data/project-plan';
 import { lineOf } from '@/data/use-load';
 import { saidYes, useWriter, type LogIdea } from '@/data/writer';
 import { track } from '@/lib/analytics';
 
-export function LogIdeas({ onStarted }: { onStarted: (projectId: string) => void }) {
+export function LogIdeas({ onStarted, aim }: { onStarted: (projectId: string) => void; /** What they are for; empty: the role on the profile. */ aim: Aim }) {
   const { on, costs } = useWriter(), work = useWorkData(), plan = useProjectPlan(), { out, busy, problem, run } = useWriting('ideas');
   const [first, setFirst] = useState(false), [seen, setSeen] = useState<string[]>([]), [starting, setStarting] = useState(''), [failed, setFailed] = useState<string | null>(null);
   if (!on) return null;
   // what was shown before is named, so that asking again brings others
-  const ask = async () => { setFirst(false); const got = await run({ not: seen.slice(-20) }); if (got) setSeen((all) => [...all, ...got.ideas.map((i) => i.name)]); };
+  const ask = async () => { setFirst(false); const got = await run({ not: seen.slice(-20), ...aim }); if (got) setSeen((all) => [...all, ...got.ideas.map((i) => i.name)]); };
   const start = async (idea: LogIdea) => {
     if (starting) return;
     setStarting(idea.name); setFailed(null);
@@ -33,7 +33,7 @@ export function LogIdeas({ onStarted }: { onStarted: (projectId: string) => void
   return (
     <View style={styles.part}>
       <Row style={styles.between}>
-        <View style={styles.head}><Label>From your log</Label><T size="sm" tone="soft">Projects that grow out of what you log and the role you want.</T></View>
+        <View style={styles.head}><Label>Written for you</Label><T size="sm" tone="soft">{aim.watch ? 'From your log, towards what they ask for.' : aim.role ? 'From your log, towards that role.' : 'Projects that grow out of what you log and the role you want.'}</T></View>
         <Button quiet={!!out} icon="feather" disabled={busy} onPress={() => (saidYes() ? ask() : setFirst(true))}>{busy ? 'Thinking.' : out ? 'Others' : 'Suggest projects'}</Button>
       </Row>
       {first && <Card><FirstTime onYes={ask}><Button quiet onPress={() => setFirst(false)}>Not now</Button></FirstTime></Card>}

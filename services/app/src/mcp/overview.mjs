@@ -1,6 +1,7 @@
 // One compact map of what the person has, for the start of a conversation. A part that is off, or empty,
 // is simply not in it.
 import { LIMITS } from "../limits.mjs";
+import { kindNow } from "../check.mjs";
 import { get, all, today } from "../store.mjs";
 import { work, wire } from "../log.mjs";
 import { skillsRead, companiesRead, jobsRead } from "../work.mjs";
@@ -34,7 +35,7 @@ export default [{
       canWrite: write ? "yes" : "no, reading only",
       switchedOff: Object.entries(areas).filter(([, v]) => !v).map(([a]) => a),
       profile: tidy({ name: me.name, headline: me.headline, wantsToBe: me.targetRole, place: me.place, about: short(me.about, 600), links: me.links, education: me.education.map((e) => tidy(e)) }),
-      log: areas.log ? tidy({ entries: entries.length, byKind: tally(entries, (e) => e.kind), firstDay: days[0], lastDay: days.at(-1), newest: entries.slice(0, 5).map((e) => entryOut(e, w)) }) : null,
+      log: areas.log ? tidy({ entries: entries.length, byKind: tally(entries, (e) => kindNow(e.kind)), firstDay: days[0], lastDay: days.at(-1), newest: entries.slice(0, 5).map((e) => entryOut(e, w)) }) : null,
       companies: companies ? { total: companies.companies.length, now: companies.companies.filter((c) => !c.end).slice(0, 5).map(companyOut) } : null,
       projects: areas.projects ? { total: w.projects.length, current: current.slice(0, 10).map((p) => projectOut(projectWire(p), w)) } : null,
       skills: skills ? { total: skills.skills.length, learning: skills.skills.filter((s) => s.wantToLearn).map((s) => s.name).slice(0, 20), known: skills.skills.filter((s) => !s.wantToLearn).map((s) => s.name).slice(0, 40) } : null,

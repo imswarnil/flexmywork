@@ -7,7 +7,7 @@ import { start } from './shell.js';
 const S = (id, title, icon, key, file, from = 'default', shape = 'cards') => ({ id, title, icon, key, shape, read: async () => (await import(`./sections/${file}.js`))[from] });
 // the sidebar, group by group
 const GROUPS = [
-  ['', [S('overview', 'Overview', 'overview', 'o', 'overview'), S('analytics', 'Analytics', 'analytics', 'y', 'analytics', 'default', 'chart')]],
+  ['', [S('overview', 'Overview', 'overview', 'o', 'overview'), S('insights', 'Insights', 'sparkle', 'f', 'insights', 'default', 'chart'), S('analytics', 'Analytics', 'analytics', 'y', 'analytics', 'default', 'chart'), S('planning', 'Planning', 'layers', 'k', 'planning', 'default', 'gallery')]],
   ['People', [S('users', 'Users', 'users', 'u', 'users', 'default', 'table'), S('cases', 'Cases', 'cases', 'c', 'cases', 'default', 'table'), S('support', 'Chat', 'chat', 's', 'support', 'default', 'detail'), S('guestbook', 'Guestbook', 'guestbook', 'g', 'guestbook', 'default', 'table'), S('outreach', 'Outreach', 'outreach', 'h', 'outreach', 'default', 'table')]],
   ['Email', [S('newsletter', 'Newsletter', 'newsletter', 'n', 'newsletter', 'default', 'table'), S('journeys', 'Journeys', 'journeys', 'j', 'journeys', 'default', 'gallery'), S('templates', 'Templates', 'templates', 't', 'templates', 'default', 'gallery'), S('email', 'Email settings', 'email', 'e', 'email')]],
   ['Site', [S('projects', 'Projects', 'trophy', 'p', 'projects', 'default', 'gallery'), S('blog', 'Blog', 'blog', 'b', 'blog', 'default', 'table'), S('library', 'Library', 'library', 'l', 'library', 'default', 'gallery'), S('roadmap', 'Roadmap', 'roadmap', 'r', 'content', 'roadmapSection', 'gallery'), S('changelog', 'Changelog', 'changelog', 'v', 'content', 'changelogSection', 'rows')]],

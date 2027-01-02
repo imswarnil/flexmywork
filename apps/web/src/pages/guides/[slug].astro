@@ -1,4 +1,5 @@
 ---
+import { APP, LIVE } from '../../data/launch';
 import Page from '../../layouts/Page.astro';
 import { guides, type Guide } from '../../data/guides';
 import '../../styles/guides.css';
@@ -17,7 +18,7 @@ const ld = [{ '@type': 'Article', '@id': `https://flexmywork.com${path}#article`
     </>
   ))}
   <h2>Or let the log do it</h2>
-  <p>Flexmywork is a place to write that one line a day. It remembers, and builds resumes, review notes and answers from your own entries. It never invents. It opens on 1 January 2027. <a href="/">Join the list</a>.</p>
+  <p>Flexmywork is a place to write that one line a day. It remembers, and builds resumes, review notes and answers from your own entries. It never invents. {LIVE ? <a href={APP}>Start your log, free</a> : <>It opens soon. <a href="/">Join the list</a></>}.</p>
   <p>More: {guides.filter((x) => x.slug !== g.slug).map((x, i) => <>{i > 0 && ', '}<a href={`/guides/${x.slug}`}>{x.heading.replace(/\.$/, '')}</a></>)}.</p>
 </Page>
 <script src="../../scripts/copy.ts"></script>

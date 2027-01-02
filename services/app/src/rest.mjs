@@ -102,7 +102,7 @@ export function openapi() {
     };
   }
   return made = {
-    openapi: "3.1.0", info: { title: "Flexmywork", version: "1", description: "Your own work log, for your own scripts and apps. Names you hide stay hidden here, and private entries are left out." }, servers: [{ url: `${ISSUER}/api/v1` }], paths,
+    openapi: "3.1.0", info: { title: "Flexmywork", version: "1", description: "Your own work log, for your own scripts and apps. Names you hide stay hidden here, and entries marked Personal are left out." }, servers: [{ url: `${ISSUER}/api/v1` }], paths,
     components: {
       schemas: { Error: { type: "object", required: ["error", "message"], properties: { error: { type: "string" }, message: { type: "string" } } } },
       securitySchemes: { bearer: { type: "http", scheme: "bearer", description: "An API key or an access token." },

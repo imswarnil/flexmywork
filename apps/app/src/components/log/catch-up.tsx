@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
 type Item = { key: number; date: string; text: string; kind: Kind; on: boolean; known: boolean };
-const KINDS: Kind[] = ['shipped', 'learned', 'helped'];
+const KINDS: Kind[] = ['worked', 'learned', 'challenge'];
 const flat = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 

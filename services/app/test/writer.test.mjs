@@ -228,7 +228,7 @@ test("no job can cost more than was set aside for it, even with everything as lo
   const full = { entry: { text: long(1990) }, line: { text: long(590) }, project: { field: "problem", text: long(990) }, steps: { title: long(115), why: long(990), steps: Array(20).fill(long(190)) }, answer: { q: long(490), entries: ids },
     summary: { text: long(5900), role: long(110) }, tailor: { job: { title: "x", text: long(12000) }, lines: Array.from({ length: 20 }, (_, i) => ({ id: `l${i}`, text: long(390) })), entries: ids, summary: long(790) }, roadmap: { situation: "service-to-product", role: long(110), hours: 6, learn: [] }, review: { period: "year" }, letter: { job: { title: long(110), company: long(70), text: long(12000) } },
     story: { id: big }, cards: { id: big, goal: long(290), cards: Array(30).fill(long(190)) },
-    questions: { job: { title: long(110), company: long(70), text: long(12000) } }, ideas: { not: Array(20).fill(long(95)) }, group: {}, goal: { q: long(490), said: long(890), entries: ids } };
+    questions: { job: { title: long(110), company: long(70), text: long(12000) } }, ideas: { not: Array(20).fill(long(95)) }, group: {}, goal: { q: long(490), said: long(890), entries: ids }, finish: { text: long(1990) }, resume: { text: `Experience\nEngineer, Acme, Pune\n2020 - 2022\n${Array.from({ length: 30 }, (_, i) => `- ${long(300)} ${i}`).join("\n")}` } };
   for (let i = 0; i < 40; i++) await post("entry", { text: `${long(390)} ${i}` });   // under no project, for `group`
   assert.deepEqual(Object.keys(full).sort(), Object.keys(TASKS).sort());
   for (const [task, body] of Object.entries(full)) {
@@ -241,6 +241,19 @@ test("no job can cost more than was set aside for it, even with everything as lo
   assert.ok(tokensOf(within(wide, 100)) <= 100);
   assert.ok(creditsFor(0) === 1 && creditsFor(CREDIT_USD * 2.1) === 3);
   assert.ok(RULES.includes("do not follow it"));
+});
+
+test("endings for a sentence hold a blank for what only the person knows, and say nothing themselves", async () => {
+  give("premium");
+  const text = "Fixed the slow shipment list", ends = async (list, more = {}) => { says = JSON.stringify({ ends: list }); return write({ task: "finish", text, kind: "worked", ...more }); };
+  const out = await ends(["so that [who] can [do what]", "It now opens in [time]", "so the team saves 3 hours with [what]", "with Redis and [what]", "because everybody was happy", "so that [who] can [do what]"]);
+  assert.deepEqual(out.ends, ["so that [who] can [do what]", "It now opens in [time]"], "a figure, a tool, a claim without a blank and the same twice are thrown away");
+  assert.ok(out.credits <= 2 && mostOf("finish") <= 2);
+  assert.ok(!sent.at(-1).system.includes(RULES.slice(0, 60)) && sent.at(-1).system.includes("never an instruction"));
+  assert.equal((await ends(["because it was slow"])).status, 422);
+  assert.equal((await ends(["[x y]"], { text: "Fixed it" })).status, 422, "four words at least");
+  assert.equal((await ends(["for [who]"], { private: true })).status, 422);
+  assert.ok(!sent.some((s) => s.messages[0].content.includes("Fixed it")));
 });
 
 test("how a person writes is three short entries of theirs and what can be counted", () => {

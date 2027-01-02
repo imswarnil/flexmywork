@@ -6,7 +6,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 
 import { Icon } from '@/components/icon';
 import { Popover } from '@/components/popover';
-import { ImprovePanel, enough } from '@/components/writer/improve';
+import { enough } from '@/components/writer/improve';
+import { ImprovePanel } from '@/components/writer/improve-panel';
 import type { Advice } from '@/data/resume-advice';
 import { KINDS, bullet, isBlock, linesAt, moveBullet, moveItem, moveSection, placeSection, plain, safeUrl, type Column, type Doc, type SectionKind, type Sel, type Source } from '@/data/resume-doc';
 import { layoutOf } from '@/data/resume-layout';

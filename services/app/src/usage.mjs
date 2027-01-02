@@ -30,7 +30,7 @@ export async function active(db, sub) {
 
 // The first steps that show whether the app is of use to someone: which route is which step. Each is counted once in a person's
 // life. What is sent is the name of the step and a 1, never who. That it was counted is a small row in their own space.
-const STEP = { entry: "entry", "import-save": "resume-in", "resume-doc": "resume", job: "job", "site-publish": "website" };
+const STEP = { entry: "entry", "import-save": "resume-in", "resume-doc": "resume", job: "job", "alert-save": "job", "site-publish": "website" };
 export const STEPS = ["entry", "again", "resume-in", "resume", "job", "website"];
 const taken = new Set();
 /** True the first time only. */

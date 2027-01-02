@@ -54,7 +54,7 @@ export default function Search() {
             {busy && found.length === 0 && <T size="sm" tone="soft">Searching your log.</T>}
             {found.map((e) => (
               <Pressable key={e.id} onPress={() => router.navigate('/log')} accessibilityRole="link" style={[styles.hit, { borderColor: theme.line }]}>
-                <Row><View style={[styles.dot, { backgroundColor: KIND[e.kind].color }]} /><Meta>{whenOf(e)} · {KIND[e.kind].label}</Meta>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+                <Row><View style={[styles.dot, { backgroundColor: KIND[e.kind].color }]} /><Meta>{whenOf(e)} · {KIND[e.kind].label}</Meta>{e.sensitive && <Pill icon="lock">Personal</Pill>}</Row>
                 <T>{e.text}</T>
                 {(e.tags.length > 0 || e.project) && <Row>{e.tags.map((t) => <Pill key={t}>#{t}</Pill>)}{e.project && <Pill icon="folder">{e.project}</Pill>}</Row>}
               </Pressable>

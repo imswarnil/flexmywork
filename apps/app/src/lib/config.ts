@@ -14,6 +14,11 @@ export const config = {
   apiBase: (process.env.EXPO_PUBLIC_API_BASE || '/api').replace(/\/+$/, ''),
   /** The hosted sign-in page of the user pool. */
   authDomain: (process.env.EXPO_PUBLIC_AUTH_DOMAIN || 'https://flexmywork.auth.ap-south-1.amazoncognito.com').replace(/\/+$/, ''),
+  /** The user pool, for signing in from our own form (lib/cognito.ts): its region is the part before "_". */
+  poolId: process.env.EXPO_PUBLIC_POOL_ID || 'ap-south-1_UdlcFcDxy',
+  /** "Make an account" on the sign-in screen: EXPO_PUBLIC_SIGNUP=1. The pool has to take new people too: `AllowAdminCreateUserOnly`
+   *  off, and infra/create-signin-check.sh open. Put the captcha on it first (SECURITY.md, "Signing in"). */
+  signUp: process.env.EXPO_PUBLIC_SIGNUP === '1',
   /** The app's client in the user pool. */
   clientId: process.env.EXPO_PUBLIC_CLIENT_ID || '7anptoo7senphlgv70ihs3a2a8',
   /** The one address where analytics runs (`lib/analytics.ts`). Anywhere else, nothing is counted. */

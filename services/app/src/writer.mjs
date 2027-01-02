@@ -94,7 +94,7 @@ export async function write(ctx, body) {
   const { db, sub } = ctx, task = TASKS[body.task], tools = toolsFor(ctx);
   await tools.ready();
   const { user, read, most: room = task.most } = await task.prepare(ctx, body, tools);
-  const asks = tokensOf(RULES) + tokensOf(user), longest = Math.min(room, task.most);
+  const rules = task.rules || RULES, asks = tokensOf(rules) + tokensOf(user), longest = Math.min(room, task.most);
   if (asks > task.sent) throw new Refused("This is too long to work on at once. Try a part of it.");
 
   if (!(await bump(db, sub, "writes", LIMITS.writesPerDay)) || (task.size === "heavy" && !(await bump(db, sub, "writesHeavy", LIMITS.heavyWritesPerDay)))) throw new Refused("That is all the help with writing for today. It starts again tomorrow.", 429);
@@ -103,7 +103,7 @@ export async function write(ctx, body) {
   let used = 0;
   try {
     if (!(await countAll(ctx, most))) throw new Refused("Help with writing is resting until tomorrow. Nothing was used.", 429);
-    const said = await ctx.deps.model({ size: task.size, system: RULES, user, most: longest, ms: task.ms });
+    const said = await ctx.deps.model({ size: task.size, system: rules, user, most: longest, ms: task.ms });
     const out = said.text === null ? null : read(said.text);
     measure("Written", { Task: body.task, Result: out ? "good" : said.text === null ? "none" : "unusable" });
     if (said.usd > 0) measure("WriterCost", { Size: task.size }, said.usd * 1000, "None");   // thousandths of a dollar

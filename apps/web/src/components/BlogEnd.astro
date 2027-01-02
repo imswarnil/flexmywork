@@ -2,11 +2,12 @@
 // The end of every blog page, before the footer: one call, in the middle. Sign up for new notes,
 // which is also the list for the launch.
 import WaitlistForm from './WaitlistForm.astro';
+import { LIVE } from '../data/launch';
 ---
 <section class="blog-end">
   <p class="be-kicker">Newsletter</p>
   <h2>Get new notes by email</h2>
-  <p>And one email the day Flexmywork opens, 1 January 2027. No spam.</p>
+  <p>{LIVE ? 'New posts and what changed in Flexmywork. No spam.' : 'And one when your account is ready. No spam.'}</p>
   <div class="be-form"><WaitlistForm /></div>
 </section>
 

@@ -121,7 +121,7 @@ export function ChooseStep({ desk, parts }: { desk: SiteDesk; parts: Parts }) {
     ),
     log: () => (
       <>
-        <T size="xs" tone="soft">Only the ones you tick, shown as you wrote them.{parts.privateCount > 0 ? ` ${count(parts.privateCount, 'private entry is', 'private entries are')} not listed and can never be chosen.` : ''}{parts.confidentialCount > 0 ? ` ${parts.confidentialCount} from confidential companies are left out too.` : ''}</T>
+        <T size="xs" tone="soft">Only the ones you tick, shown as you wrote them.{parts.privateCount > 0 ? ` ${count(parts.privateCount, 'personal entry is', 'personal entries are')} not listed and can never be chosen.` : ''}{parts.confidentialCount > 0 ? ` ${parts.confidentialCount} from confidential companies are left out too.` : ''}</T>
         <Field value={find} onChangeText={setFind} placeholder="Find an entry by a word" accessibilityLabel="Find an entry" />
         {entries.length === 0 && <T size="sm" tone="soft">{q ? 'No entry has that word.' : 'Your log has no entries to show yet.'}</T>}
         {entries.slice(0, upTo).map((e) => {

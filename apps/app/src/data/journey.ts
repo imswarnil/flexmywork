@@ -7,8 +7,10 @@ import { api } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useLive } from '@/lib/session';
 
-import { propose } from '../../../../services/app/src/journey-steps.mjs';
-import { useMore } from './more';
+import { HOURS_A_SKILL, propose } from '../../../../services/app/src/journey-steps.mjs';
+import { useJobs, type JobFit } from './jobs';
+import type { Job } from './live';
+import { useMore, type Watch } from './more';
 import { useNext, type Goal, type GoalDraft, type GoalStep, type Measure, type Situation } from './next';
 
 export const SITUATIONS: { id: Situation; name: string; line: string; icon: 'award' | 'shuffle' | 'life-buoy' | 'trending-up' | 'compass' | 'rotate-ccw' }[] = [
@@ -24,7 +26,7 @@ export type PlanGoal = Omit<Goal, 'steps'> & { steps: PlanStep[] };
 export type Asked = { name: string; where: string[] };
 export type Draft = Required<Pick<Goal, 'title' | 'role' | 'hours' | 'target' | 'phases' | 'skills'>> & { situation: Situation; steps: { text: string; note?: string; phase: number; due: string; measure?: Measure }[] };
 export type Basis = { entries: number; jobs: number; openings: number; missing: Asked[]; have: Asked[]; later: string[]; hoursASkill: number };
-export type Ask = { situation: Situation; role: string; target: string; hours: number; learn: string[] };
+export type Ask = { situation: Situation; role: string; target: string; hours: number; learn: string[]; /** For `job`: the saved job, or the company followed, it is made for. */ jobId?: string; watchId?: string };
 
 export interface Plans {
   list(): Promise<{ goals: PlanGoal[]; missing: Asked[] }>;
@@ -34,8 +36,19 @@ export interface Plans {
   remove(id: string): Promise<void>;
 }
 
+/** A guest's plan for one made-up job or company, as the server makes it (services/app/src/journey.mjs). */
+function forJob(ask: Ask, jobs: Job[], fits: JobFit[], watches: Watch[]) {
+  const job = jobs.find((j) => j.id === ask.jobId), watch = watches.find((w) => w.id === ask.watchId), found = (watch?.findings ?? []).filter((f) => f.match);
+  const where = (list: string[], label: string) => list.map((name) => ({ name, where: [label] })), fit = fits.find((f) => f.id === job?.id);
+  const label = job ? `${job.title}, ${job.company}` : watch?.company ?? '', once = (list: string[]) => [...new Set(list)];
+  const missing = where(once(fit?.missing ?? found.flatMap((f) => f.missing ?? [])), label), have = where(once(fit?.have ?? found.flatMap((f) => f.have ?? [])), label);
+  const role = ask.role || job?.title || watch?.titles[0] || '';
+  const { draft, learn } = propose({ situation: 'job', role, targetRole: role, jobs: jobs.length, missing, have, chosen: ask.learn, hours: ask.hours, target: ask.target, now: todayIso(), company: job?.company ?? watch?.company, posting: !!job });
+  return { draft: draft as Draft, basis: { entries: 24, jobs: job ? 1 : 0, openings: found.length, missing, have, later: missing.filter((m) => !learn.includes(m)).map((m) => m.name), hoursASkill: HOURS_A_SKILL } };
+}
+
 export function usePlans(): Plans {
-  const isLive = useLive(), next = useNext(), more = useMore();
+  const isLive = useLive(), next = useNext(), more = useMore(), jobs = useJobs();
   return useMemo(() => {
     const kept = { save: next.saveGoal, tick: next.tickStep, remove: next.removeGoal };
     if (isLive) return { ...kept,
@@ -50,10 +63,11 @@ export function usePlans(): Plans {
     return { ...kept,
       list: async () => ({ goals: (await next.goals()).map((g) => ({ ...g, steps: g.steps.map((s) => (s.measure && !s.done ? { ...s, now: Math.floor(s.measure.need / 3) } : s)) })), missing: await asked() }),
       draft: async (ask) => {
+        if (ask.situation === 'job') return forJob(ask, await jobs.list(), await jobs.fits(), (await more.watches()).watches);
         const missing = await asked(), { draft, learn } = propose({ ...ask, chosen: ask.learn, missing, jobs: 5, targetRole: ask.role, now: new Date().toISOString().slice(0, 10) });
         return { draft: draft as Draft, basis: { entries: 24, jobs: 5, openings: 6, missing, have: [], later: missing.filter((m) => !learn.includes(m)).map((m) => m.name), hoursASkill: 20 } };
       } };
-  }, [isLive, next, more]);
+  }, [isLive, next, more, jobs]);
 }
 
 // ---- Reading a plan ----

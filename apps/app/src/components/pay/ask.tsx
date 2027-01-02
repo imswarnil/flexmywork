@@ -21,7 +21,7 @@ export function AskForIt({ store }: { store: PayStore }) {
   if (!data) return <Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} />;
   return (
     <Split side={<Panel icon="message-square" title="How the talk can go"><View style={styles.steps}>{TALK.map(([title, words]) => <View key={title}><T size="sm" bold>{title}</T><T size="sm" tone="soft">{words}</T></View>)}</View></Panel>}>
-      <Row style={styles.top}><View style={styles.words}><T bold accessibilityRole="header">Points from your own log</T><T size="sm" tone="soft">{data.since ? `Since your last change of pay, ${dateLabel(data.since)}. ` : ''}We looked for numbers and results in {data.entries} {data.entries === 1 ? 'entry' : 'entries'}. Private entries are left out.</T></View></Row>
+      <Row style={styles.top}><View style={styles.words}><T bold accessibilityRole="header">Points from your own log</T><T size="sm" tone="soft">{data.since ? `Since your last change of pay, ${dateLabel(data.since)}. ` : ''}We looked for numbers and results in {data.entries} {data.entries === 1 ? 'entry' : 'entries'}. Personal entries are left out.</T></View></Row>
       {data.points.length === 0
         ? <Notice flexa="idle" title="No points yet" action={<Button icon="edit-3" onPress={() => router.navigate('/log')}>Open your log</Button>}>Entries that say what changed, with a number, show up here.</Notice>
         : data.points.map((p) => (

@@ -1,5 +1,6 @@
 /* One entry of the log. It is read as words with small pictures. The pencil shows when the pointer or the keyboard is on it, and
    always on a touch screen; it keeps its room, so nothing moves. Pressed, the words open and the tools stand under them. */
+[data-entry='shut'] { cursor: pointer; }
 [data-entry] [data-words] { cursor: text; border-radius: 6px; margin: -3px -7px; padding: 3px 7px; transition: background-color 0.12s; }
 [data-entry] [data-words]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
 [data-entry] [data-words='open'] { box-shadow: 0 0 0 1.5px currentColor; }

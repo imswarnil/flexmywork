@@ -1,7 +1,9 @@
 // Who is using the app. In sample mode that is always the sample person and nothing leaves the
-// device. In live mode on the web it is the user pool's hosted sign-in: the standard code flow with
-// PKCE, no secret in the app (the same flow as the sign-in page in infra/skeleton/index.html).
-// The token is kept for the browser tab only. Never log a token or an email address.
+// device. In live mode on the web there are two ways in. Our own form (components/door/email-form.tsx, lib/cognito.ts) talks to the
+// user pool itself. Google, and a server somebody runs themselves, go through the hosted sign-in: the standard code flow with PKCE, no
+// secret in the app (as in infra/skeleton/index.html).
+// The token lasts an hour and is renewed while the sign-in lasts. Both are kept for this browser tab only, unless the person ticks "Keep me
+// signed in on this device": then what renews it is kept in the browser, until they sign out. Never log a token or an email address.
 //
 // Guest mode: a person can look around without signing in. They get the sample person and the sample
 // data, nothing is saved and no call goes to the API. The choice is kept for the browser session only.
@@ -10,6 +12,7 @@ import { Platform } from 'react-native';
 
 import { PERSON } from '@/data/sample';
 
+import { pool, type Tokens } from './cognito';
 import { config } from './config';
 
 export type SessionUser = { id: string; email: string; name?: string };
@@ -21,6 +24,8 @@ export type Session = {
   note: string | null;
   /** `with: 'Google'` goes straight to Google through the same hosted sign-in. */
   signIn: (how?: { with?: 'Google' }) => Promise<void>;
+  /** In, with what our own form got from the pool. `keep`: also after the browser was closed. */
+  enter: (tokens: Tokens, keep: boolean) => void;
   signOut: () => void;
   /** True while a person is looking around without an account, on the sample data. */
   guest: boolean;
@@ -31,7 +36,15 @@ export type Session = {
 
 // Sample mode: a made-up address, so no screen needs a special case for "no email".
 const SAMPLE_USER: SessionUser = { id: 'sample', email: 'you@example.com', name: PERSON.name };
-const PKCE = 'pkce', ID = 'id', GUEST = 'guest';
+const PKCE = 'pkce', ID = 'id', GUEST = 'guest', RENEW = 'renew', GOOGLE_AGAIN = 'google-again';
+/** The user pool, for our own form and for renewing. */
+export const cognito = pool({ region: config.poolId.split('_')[0], poolId: config.poolId, clientId: config.clientId });
+/** What renews the sign-in: in this tab, or in the browser when they asked to stay signed in. */
+const renewer = {
+  get: () => { try { return sessionStorage.getItem(RENEW) ?? localStorage.getItem(RENEW); } catch { return null; } },
+  put: (refresh: string, keep: boolean) => { try { (keep ? localStorage : sessionStorage).setItem(RENEW, refresh); } catch { /* an hour, then sign in again */ } },
+  drop: () => { try { sessionStorage.removeItem(RENEW); localStorage.removeItem(RENEW); } catch { /* nothing was kept */ } },
+};
 const web = Platform.OS === 'web';
 const here = () => location.origin + '/';
 
@@ -110,6 +123,17 @@ export function takeWanted(): string | null {
   } catch { return null; }
 }
 
+/** Why the hosted sign-in sent the person back without a sign-in. The words after "error" come from services/signin. */
+let refused: 'again' | 'closed' | 'other' | null = null;
+/** Off to the hosted sign-in: Google, or the page of a server somebody runs themselves. */
+async function toHosted(how?: { with?: 'Google' }, again = false) {
+  const verifier = rand(), state = rand();
+  sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state }));
+  if (again) sessionStorage.setItem(GOOGLE_AGAIN, '1'); else { sessionStorage.removeItem(GOOGLE_AGAIN); keepWanted(); }
+  const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.assign(`${config.authDomain}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: config.clientId, redirect_uri: here(), scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256', ...(how?.with ? { identity_provider: how.with } : {}) }));
+}
+
 /** Web, live: finish a sign-in we were sent back from, then read the token kept for this tab. */
 // One at a time: asked twice while the code is being exchanged (the screen can be drawn again while we
 // wait), the second caller gets the same answer instead of finding the code already used.
@@ -126,13 +150,25 @@ async function finish(): Promise<string | null> {
         body: new URLSearchParams({ grant_type: 'authorization_code', client_id: config.clientId, code: q.get('code')!, redirect_uri: here(), code_verifier: saved.verifier }).toString(),
       });
       const t = await res.json();
-      if (res.ok && t.id_token) sessionStorage.setItem(ID, t.id_token);
+      if (res.ok && t.id_token) { sessionStorage.setItem(ID, t.id_token); if (t.refresh_token && !config.self) renewer.put(t.refresh_token, false); sessionStorage.removeItem(GOOGLE_AGAIN); }
     } catch { /* stays signed out */ }
   }
+  // Google was joined to the account they had: from now on it works, so it is done once more by itself. Only ever once.
+  if (q.has('error')) { const said = q.get('error_description') ?? ''; refused = /FMW_LINKED/.test(said) && !sessionStorage.getItem(GOOGLE_AGAIN) ? 'again' : /FMW_NOT_YET/.test(said) ? 'closed' : 'other'; }
   for (const k of BACK_KEYS) back.delete(k);   // a code works once
   const jwt = sessionStorage.getItem(ID);
-  if (jwt && !valid(jwt)) sessionStorage.removeItem(ID);
-  return valid(jwt) ? jwt : null;
+  if (valid(jwt)) return jwt;
+  sessionStorage.removeItem(ID);
+  return renewed();
+}
+/** A new token with what was kept, or null when the sign-in is over. */
+async function renewed(): Promise<string | null> {
+  const refresh = renewer.get();
+  if (!refresh) return null;
+  const jwt = await cognito.renew(refresh);   // throws when we could not ask: then what was kept stays
+  if (!valid(jwt)) { renewer.drop(); return null; }
+  sessionStorage.setItem(ID, jwt!);
+  return jwt;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -156,24 +192,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // A real sign-in wins over guest mode.
       const asGuest = !jwt && wantsGuest();
       keepGuest(asGuest); setGuest(asGuest);
+      if (!jwt && refused === 'again') { refused = null; toHosted({ with: 'Google' }, true).catch(() => setStatus('out')); return; }
+      if (!jwt && refused) setNote(refused === 'closed' ? 'There is no account with that Google address yet. Accounts open one by one: join the list below and we write when yours is ready.' : 'Google did not sign you in. Try again, or use your email and password.');
+      refused = null;
       current = jwt; setToken(jwt); setStatus(jwt ? 'in' : 'out');
     }, () => { if (!gone) setStatus('out'); });
     return () => { gone = true; };
   }, [live]);
 
-  // When the token runs out, go back to the sign-in screen instead of failing on the next save.
+  // Shortly before the token runs out it is renewed; when the sign-in is over, back to the sign-in screen instead of failing on the next
+  // save. Looked at again when a sleeping tab is opened, because a timer does not count while a computer sleeps.
   useEffect(() => {
     const c = valid(token);
     if (!c) return;
-    const timer = setTimeout(() => {
-      current = null; sessionStorage.removeItem(ID);
-      setToken(null); setStatus('out'); setNote('You were signed out. Sign in again to carry on.');
-    }, Math.min(c.exp * 1000 - Date.now(), 2 ** 31 - 1));
-    return () => clearTimeout(timer);
+    let gone = false, asking = false;
+    const over = () => { current = null; sessionStorage.removeItem(ID); setToken(null); setStatus('out'); setNote('You were signed out. Sign in again to carry on.'); };
+    const look = async () => {
+      const left = c.exp * 1000 - Date.now();
+      if (gone || asking || left > 5 * 60_000) return;
+      asking = true;
+      try { const jwt = await renewed(); if (gone) return; if (jwt) { current = jwt; setToken(jwt); } else if (left <= 0) over(); }
+      catch { if (!gone && left <= 0) over(); }   // no connection: asked again until the token is really over
+      asking = false;
+    };
+    const timer = setInterval(look, 30_000);
+    document.addEventListener('visibilitychange', look);
+    return () => { gone = true; clearInterval(timer); document.removeEventListener('visibilitychange', look); };
   }, [token]);
 
   const value = useMemo<Session>(() => {
-    if (!live) return { status: 'in', user: SAMPLE_USER, token: null, note: null, signIn: async () => {}, signOut: () => {}, guest: false, startGuest: () => {}, leaveGuest: () => {} };
+    if (!live) return { status: 'in', user: SAMPLE_USER, token: null, note: null, signIn: async () => {}, enter: () => {}, signOut: () => {}, guest: false, startGuest: () => {}, leaveGuest: () => {} };
     const c = valid(token);
     const startGuest = () => { keepGuest(true); setGuest(true); setNote(null); };
     const leaveGuest = () => { keepGuest(false); setGuest(false); };
@@ -181,25 +229,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // STUB, phones: sign-in on iOS and Android is not built. It needs the system browser and a
         // safe place for the token (expo-web-browser is here; expo-crypto and expo-secure-store are not).
         if (!web) { setNote('Sign-in on phones comes later.'); return; }
-        try {
-          const verifier = rand(), state = rand();
-          sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state }));
-          keepWanted();
-          const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-          location.assign(`${config.authDomain}/oauth2/authorize?` + new URLSearchParams({ response_type: 'code', client_id: config.clientId, redirect_uri: here(), scope: 'openid email', state, code_challenge: challenge, code_challenge_method: 'S256', ...(how?.with ? { identity_provider: how.with } : {}) }));
-        } catch { setNote('Sign-in could not start. Try again.'); }
+        try { await toHosted(how); } catch { setNote('Sign-in could not start. Try again.'); }
+    };
+    const enter = (t: Tokens, keep: boolean) => {
+      try { sessionStorage.setItem(ID, t.id); } catch { /* held in memory until the page is closed */ }
+      renewer.drop();
+      if (t.refresh) renewer.put(t.refresh, keep);
+      keepGuest(false); setGuest(false);
+      current = t.id; setNote(null); setToken(t.id); setStatus('in');
     };
     // A guest is "in", as the sample person, with no token: nothing they do can reach an account.
-    if (guest && !c) return { status: status === 'loading' ? 'loading' : 'in', user: SAMPLE_USER, token: null, note: null, signIn, signOut: leaveGuest, guest: true, startGuest, leaveGuest };
+    if (guest && !c) return { status: status === 'loading' ? 'loading' : 'in', user: SAMPLE_USER, token: null, note: null, signIn, enter, signOut: leaveGuest, guest: true, startGuest, leaveGuest };
     return {
       status, token: c ? token : null, note, guest: false, startGuest, leaveGuest,
       user: c ? { id: c.sub, email: c.email ?? '', name: c.name } : null,
-      signIn,
+      signIn, enter,
       signOut: () => {
+        const refresh = renewer.get();
+        renewer.drop();
         current = null; setToken(null); setStatus('out'); setNote(null);
         if (!web) return;
         sessionStorage.removeItem(ID); sessionStorage.removeItem(PKCE);
-        location.assign(`${config.authDomain}/logout?` + new URLSearchParams({ client_id: config.clientId, logout_uri: here() }));
+        const leave = () => location.assign(`${config.authDomain}/logout?` + new URLSearchParams({ client_id: config.clientId, logout_uri: here() }));
+        // the pool is told first, so that what was kept opens nothing any more; a slow answer does not hold the person up
+        if (refresh && !config.self) Promise.race([cognito.end(refresh), new Promise((r) => setTimeout(r, 1500))]).finally(leave); else leave();
       },
     };
   }, [live, status, token, note, guest]);

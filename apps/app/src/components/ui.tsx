@@ -1,7 +1,7 @@
 // The app's building blocks: page frame, card, text, pill, button, progress bar. Every screen is made
 // from these so they look like one product on web, iOS and Android.
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentRef, ComponentType, ReactNode, Ref } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
 
 import { Brand, BottomTabInset, Fonts, Radius, Spacing } from '@/constants/theme';
@@ -232,7 +232,7 @@ export function Toggle({ on, onChange, children, icon }: { on: boolean; onChange
 
 /** A text box with a small label above it. `tall` makes it a box for several lines. `hint` is one
  *  line under the box that says what the field is used for. `id` lets a link open the page at it. */
-export function Field({ label, tall, style, box, hint, id, tools, ...rest }: TextInputProps & { label?: string; tall?: boolean; box?: StyleProp<ViewStyle>; hint?: string; id?: string; /** At the top right, over the box: "Improve". */ tools?: ReactNode }) {
+export function Field({ label, tall, style, box, hint, id, tools, ...rest }: TextInputProps & { label?: string; tall?: boolean; box?: StyleProp<ViewStyle>; hint?: string; id?: string; /** At the top right, over the box: "Improve". */ tools?: ReactNode; /** The box itself, to put the cursor in it. */ ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const theme = useTheme();
   return (
     <View style={[styles.field, box]}>

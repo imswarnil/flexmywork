@@ -1,5 +1,6 @@
 // The made-up person's skills and strengths, and what their made-up log says about them. The rules are the
 // ones of `GET skill-evidence`, short: an entry shows a skill when it is named on it or has one of its tags.
+import { helpedIn } from '../../../../services/app/src/propose.mjs';
 import type { Skill } from './live';
 import { LOG_SKILLS, PROFILE, type Entry } from './sample';
 import type { Evidence, Line, Seen, Strength } from './skills';
@@ -23,7 +24,7 @@ export function sampleEvidence(entries: Entry[], skills: Skill[], ignored: strin
     const projects = [...new Set(mine.map((e) => e.project).filter((p): p is string => !!p && p !== 'Learning'))];
     return { count: mine.length, last: mine.length ? dayOf(mine[0].daysAgo) : '', first: mine.length ? dayOf(mine[mine.length - 1].daysAgo) : '', projects: projects.map((p) => ({ id: `p-${p.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name: p })), lines: mine.slice(0, LINES).map(line) };
   };
-  const have = new Set([...skills.map((s) => s.name), ...ignored].map((x) => x.toLowerCase())), helped = entries.filter((e) => e.kind === 'helped');
+  const have = new Set([...skills.map((s) => s.name), ...ignored].map((x) => x.toLowerCase())), helped = entries.filter(helpedIn);
   return {
     skills: skills.map((s) => ({ id: s.id, ...seen(s.name) })), ignored, helped: { count: helped.length, lines: helped.slice(0, LINES).map(line) },
     found: Object.keys(LOG_SKILLS).filter((name) => !have.has(name.toLowerCase())).map((name) => ({ name, ...seen(name) })).filter((f) => f.count > 0).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),

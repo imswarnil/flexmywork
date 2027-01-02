@@ -52,7 +52,7 @@ function One({ q, n, interview, ready, onReady, onAgain }: { q: Asked; n: number
           {left.map((e) => (
             <View key={e.id} style={[styles.entry, { borderColor: theme.line, backgroundColor: theme.background }]}>
               <View style={[styles.dot, { backgroundColor: KIND[e.kind].color }]} />
-              <View style={styles.flex}><T size="sm">{e.text}</T><Row gap={6}><T size="xs" tone="soft">{whenOf(e)}{e.project ? ` · ${e.project}` : ''}</T>{e.sensitive && <Pill icon="lock">Private</Pill>}</Row></View>
+              <View style={styles.flex}><T size="sm">{e.text}</T><Row gap={6}><T size="xs" tone="soft">{whenOf(e)}{e.project ? ` · ${e.project}` : ''}</T>{e.sensitive && <Pill icon="lock">Personal</Pill>}</Row></View>
             </View>
           ))}
         </View>

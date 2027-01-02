@@ -26,7 +26,7 @@ const KEY = 'fmw-consent', OLD_KEY = 'fmw-analytics';      // 'yes' | 'no'
 const WHO = 'fmw-analytics-id';   // kept only after a yes
 
 /** The pages of the app. A page view carries one of these, never the address itself. */
-export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/integrations', '/plan-billing', '/boost', '/dream', '/prepare', '/interview', '/pay', '/website', '/inbox'] as const;
+export const ROUTES = ['/', '/log', '/ask', '/resume', '/jobs', '/learn', '/documents', '/you', '/companies', '/projects', '/skills', '/roadmap', '/goals', '/import', '/search', '/connect', '/integrations', '/plan-billing', '/boost', '/dream', '/discover', '/next', '/tailor', '/prepare', '/interview', '/pay', '/website', '/inbox'] as const;
 export type RouteName = (typeof ROUTES)[number] | 'other';
 type Mode = 'guest' | 'account' | 'sample';
 
@@ -34,14 +34,20 @@ type Mode = 'guest' | 'account' | 'sample';
 export type Events = {
   app_opened: { mode: Mode };
   signed_in: undefined;
+  signed_up: undefined;
   guest_started: undefined;
   page_viewed: { route: RouteName; mode: Mode };
-  entry_added: { kind: 'shipped' | 'learned' | 'helped'; with_gif: boolean; with_project: boolean; is_private: boolean };
+  skills_noticed: { added: number };
+  entry_added: { kind: 'worked' | 'learned' | 'challenge'; with_gif: boolean; with_project: boolean; is_private: boolean };
   entry_edited: undefined;
   entry_undone: undefined;
   // Help with writing: which job was asked for or taken, never a word of it.
-  writing_asked: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
-  writing_taken: { task: 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
+  /** An ending taken while writing: one of our fixed ones, or one that was written. Never its words. */
+  ending_used: { from: 'rules' | 'model' };
+  /** The rest of a word or phrase taken from one's own log, counted once in an entry. */
+  ghost_used: undefined;
+  writing_asked: { task: 'finish' | 'resume' | 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
+  writing_taken: { task: 'finish' | 'resume' | 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
   entry_removed: undefined;
   voice_used: undefined;
   analytics_choice: { allowed: boolean };
@@ -68,6 +74,8 @@ export type Events = {
   job_link_read: { ok: boolean };
   job_saved: undefined;
   jobs_found: { results: number };
+  alert_saved: { is_new: boolean };
+  alert_removed: undefined;
   job_status_changed: { status: string };
   job_removed: undefined;
   // Applying: how it went, never which job, which answer or whose details.
@@ -156,6 +164,7 @@ export type Events = {
   first_steps: { action: 'opened' | 'away' };
   welcome_skipped: { at: 'name' | 'entry' | 'habit' | 'resume' };
   welcome_finished: undefined;
+  tour: { action: 'started' | 'finished' | 'left'; at?: string };
 };
 export type EventName = keyof Events;
 type Props = Record<string, string | number | boolean>;

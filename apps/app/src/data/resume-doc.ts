@@ -391,7 +391,7 @@ export function blankDoc(source: Source, theme: ThemeId = 'wove', name = 'Untitl
 
 /** The entries that say the most, in the order they were given: those with a number first, then those of a readable length. */
 function bestOf(entries: SrcEntry[], n: number): SrcEntry[] {
-  const worth = (e: SrcEntry) => (/\d/.test(e.text) ? 2 : 0) + (e.text.length > 40 && e.text.length < 200 ? 1 : 0) + (e.kind === 'shipped' ? 1 : 0);
+  const worth = (e: SrcEntry) => (/\d/.test(e.text) ? 2 : 0) + (e.text.length > 40 && e.text.length < 200 ? 1 : 0) + (e.kind === 'worked' ? 1 : 0);
   const best = new Set([...entries].sort((a, b) => worth(b) - worth(a)).slice(0, n));
   return entries.filter((e) => best.has(e));
 }

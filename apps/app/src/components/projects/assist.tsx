@@ -87,7 +87,7 @@ function Writing({ project: p, onSaved, onClose, onEdit }: { project: Project; o
           {problem && <Warn>{problem}</Warn>}
           <SeePro when={problem} />
           {out && !busy && <>
-            <T size="sm" tone="soft">From {out.read === out.of ? out.read : `${out.read} of ${out.of}`} entries. Private ones are left out. Read each line and untick what is not right.</T>
+            <T size="sm" tone="soft">From {out.read === out.of ? out.read : `${out.read} of ${out.of}`} entries. Personal ones are left out. Read each line and untick what is not right.</T>
             {(Object.keys(TITLE) as Line['part'][]).map((part) => { const list = lines.filter((l) => l.part === part); return list.length > 0 && (
               <View key={part} style={styles.part}><T bold>{TITLE[part]}</T>{list.map((l) => <Tick key={l.key} line={l} on={isOn(l)} onPress={() => setOff((o) => ({ ...o, [l.key]: isOn(l) }))} />)}</View>
             ); })}

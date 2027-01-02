@@ -104,7 +104,9 @@ settings, never printed), and every call still needs a good token.
 | Jobs | `list_jobs`, `get_job`, `get_preparation` | `save_job`, `save_dream_role`, `save_preparation` |
 | Resumes | `list_resumes`, `get_resume` | |
 
-Three ready prompts: weekly review, write my appraisal from my log, log today. No MCP resources: a person would have to
+Seven ready prompts: weekly review, write my appraisal from my log, log today, fit my resume to a job, what am I missing for a job, practise an
+interview, and what should I learn next. Claude has no tool that changes a resume: it gives the lines and the person takes them over.
+`list_jobs` also tells what the person's job alerts found. No MCP resources: a person would have to
 pick them by hand, and the tools give the same.
 
 - A connection that may only read has no writing tools in its list, and they are refused if called. The person's own switches stand above that.

@@ -1,13 +1,13 @@
 // The work log: entries, the GIF search for them, and the log as memory (search and reindex).
 import { LIMITS } from "./limits.mjs";
-import { Refused, entryFields, searchFields, gifQuery } from "./check.mjs";
+import { Refused, entryFields, searchFields, gifQuery, kindNow } from "./check.mjs";
 import { ID, newId, skillId, put, patch, del, page, all, bump } from "./store.mjs";
 import { pack, unpack, cosine, wordScore } from "./embed.mjs";
 import { entriesChanged } from "./person.mjs";
 
 const GONE = "That entry is no longer here.";
 /** An entry as the app gets it: no keys, no vector, nothing about whose it is. */
-export const wire = (r) => ({ id: r.id, date: r.date, text: r.text, kind: r.kind, tags: r.tags || [], links: r.links || [], project: r.project, projectId: r.projectId,
+export const wire = (r) => ({ id: r.id, date: r.date, text: r.text, kind: kindNow(r.kind), tags: r.tags || [], links: r.links || [], project: r.project, projectId: r.projectId,
   skills: r.skills || [], gif: r.gif, private: r.private === true, source: r.source, companyId: r.companyId, dateFrom: r.dateFrom, dateTo: r.dateTo, createdAt: r.createdAt, updatedAt: r.updatedAt });
 
 /** When an entry was, in words that never claim a day that is not known: "2026-12-24", or "2019 to 2021" for a point read from a resume. */
@@ -99,7 +99,7 @@ export async function entryWrite(ctx, body, source = "app") {
     if (!(await bump(db, sub, "n", LIMITS.entriesPerDay))) throw new Refused(`That is ${LIMITS.entriesPerDay} entries today, which is the limit. Write the next one tomorrow.`);
     if (f.skills?.length) f.skills = await linkSkills(ctx, f.skills);
     const id = newId(now);
-    row = { id, date: f.date || now.slice(0, 10), text: f.text, kind: f.kind || "shipped", tags: f.tags || [], links: f.links || [], project: f.project || undefined,
+    row = { id, date: f.date || now.slice(0, 10), text: f.text, kind: f.kind || "worked", helped: f.helped, tags: f.tags || [], links: f.links || [], project: f.project || undefined,
       projectId: f.projectId || undefined, companyId: f.companyId || undefined, skills: f.skills || [], gif: f.gif || undefined, private: f.private === true, source, createdAt: now, updatedAt: now,
       embed: f.private === true ? undefined : "todo" };
     await put(db, sub, `ENTRY#${id}`, row, { fresh: true });
@@ -144,7 +144,7 @@ export async function find(ctx, f, { assistant = false, projectName } = {}) {
   if (!(await bump(db, sub, "searches", LIMITS.searchesPerDay))) throw new Refused(`That is ${LIMITS.searchesPerDay} searches today, which is the limit. Search again tomorrow.`, 429);
   const [rows, w] = await Promise.all([all(db, sub, "ENTRY#", LIMITS.searchScan), work(ctx)]);
   const named = new Map(w.projects.map((p) => [p.id, p.name]));
-  const list = rows.filter((r) => (!assistant || r.private !== true) && (!f.kind || r.kind === f.kind) && (!f.tag || (r.tags || []).includes(f.tag))
+  const list = rows.filter((r) => (!assistant || r.private !== true) && (!f.kind || kindNow(r.kind) === f.kind) && (!f.tag || (r.tags || []).includes(f.tag))
     && (!f.projectId || r.projectId === f.projectId) && (!projectName || (r.project || "").toLowerCase() === projectName.toLowerCase())
     && (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to));
   if (!f.q) return { mode: "words", results: list.map((r) => ({ entry: wire(r), score: 0 })), w };
@@ -153,7 +153,7 @@ export async function find(ctx, f, { assistant = false, projectName } = {}) {
   const asked = list.some((r) => r.vec) && (await bump(db, sub, "embeds", LIMITS.embedsPerDay)) ? await ctx.deps.embed(w.hide(f.q)) : null;
   const results = [];
   for (const r of list) {
-    const words = wordScore(f.q, [r.text, (r.tags || []).join(" "), r.project, named.get(r.projectId), (r.skills || []).join(" "), r.kind].filter(Boolean).join("\n"));
+    const words = wordScore(f.q, [r.text, (r.tags || []).join(" "), r.project, named.get(r.projectId), (r.skills || []).join(" "), kindNow(r.kind)].filter(Boolean).join("\n"));
     const vector = asked && mayLeave(r, w) ? unpack(r.vec) : null;
     const alike = vector ? Math.max(0, cosine(asked, vector)) : 0;
     if (!words && alike < LIMITS.searchMinCosine) continue;

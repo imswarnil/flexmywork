@@ -10,6 +10,7 @@ import { note } from "./notes.mjs";
 import { folderWire, docWire } from "./docs.mjs";
 import { siteWire, siteForget } from "./site.mjs";
 import { watchWire } from "./watch.mjs";
+import { alertWire } from "./alerts.mjs";
 import { supportAll, supportForget } from "./support.mjs";
 import { talksAll, talksForget } from "./sitechat.mjs";
 import { fileWire, readyFile, urlOf, dropFile, filesForget } from "./files.mjs";
@@ -136,13 +137,13 @@ export async function exportAll(ctx, { before } = {}) {
     const [profile, companies, projects, skills, jobs, resume, folders, docs, site, watches, plan, prep, files, goals, claude] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"),
       all(db, sub, "SKILL#"), all(db, sub, "JOB#"), get(db, sub, "RESUME"), all(db, sub, "FOLDER#"), all(db, sub, "DOC#"), get(db, sub, "SITE"), all(db, sub, "WATCH#"), get(db, sub, "PLAN"), all(db, sub, "PREP#"),
       all(db, sub, "FILE#"), all(db, sub, "GOAL#"), get(db, sub, "CLAUDE")]);
-    const [learning, strengths, ignored, apply] = await Promise.all([all(db, sub, "LEARN#"), all(db, sub, "STRENGTH#"), get(db, sub, "SKILLIGNORE"), get(db, sub, "APPLY")]);
+    const [alerts, learning, strengths, ignored, apply] = await Promise.all([all(db, sub, "ALERT#"), all(db, sub, "LEARN#"), all(db, sub, "STRENGTH#"), get(db, sub, "SKILLIGNORE"), get(db, sub, "APPLY")]);
     // the support chat is in its own table, which may not be there yet: the copy is still given without it
     const support = await supportAll({ db, sub }).catch((err) => { console.error("export error", err?.name || "error"); return []; });
     const talks = await talksAll(ctx).catch((err) => { console.error("export error", err?.name || "error"); return []; });
     rest = { exportedAt: new Date().toISOString(), profile: profileWire(profile), companies: companies.map((c) => ({ ...companyWire(c), icon: undefined })), projects: projects.map(projectWire), skills: skills.map(skillWire),   // a company's icon is a picture of its site, not something they wrote
       jobs: jobs.map((j) => jobWire(j, true)), resume: resume ? { name: resume.name || "", text: resume.text, savedAt: resume.savedAt } : null,
-      folders: folders.map(folderWire), docs: docs.map(docWire), site: siteWire(site), watches: watches.map(watchWire), planDone: plan?.done || {},
+      folders: folders.map(folderWire), docs: docs.map(docWire), site: siteWire(site), watches: watches.map(watchWire), alerts: alerts.map(alertWire), planDone: plan?.done || {},
       prepare: prep.map((p) => ({ jobId: p.sk.slice(5), notes: p.notes || {}, checks: p.checks || {} })), support, talks,
       files: files.map(fileWire),   // what each file is, never its bytes
       listings: await listingsAll(ctx), goals: goals.map(goalWire), upskill: learning.map(upskillWire), strengths: strengths.map(strengthWire), skillsIgnored: ignoredOf(ignored), pay: await payAll(ctx), apply: applyWire(apply), claude: settingsExport(claude),

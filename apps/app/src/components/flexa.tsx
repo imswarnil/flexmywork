@@ -2,6 +2,6 @@
 // their first store build. The web has him (flexa.web.tsx); here his place stays empty.
 import type { FlexaMood } from './flexa-drawing';
 
-export function Flexa(_: { mood?: FlexaMood; size?: number }) {
+export function Flexa(_: { mood?: FlexaMood; size?: number; still?: boolean }) {
   return null;
 }

@@ -18,7 +18,7 @@ export const statusOf = (c) => STATUS.find((s) => s[0] === statusIn(colOf(c), c)
 export const YOUTUBE = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)[A-Za-z0-9_-]{6,}/;
 // What the site was built with (apps/web/src/data/board.ts), shown until something is saved here. The ids are the same, so votes stay.
 export const FIRST = { roadmap: [{ id: 'work-log', title: 'The work log, with sign in', note: 'Write a line a day. Your log is yours alone.', type: 'feature', state: 'building', release: 'Launch, 1 January 2027' }, { id: 'resume-from-log', title: 'A resume from your log', note: 'Built only from what you logged.', type: 'feature', state: 'planned', release: 'After launch' }],
-  changelog: [{ id: 'waitlist', date: '2026-12-25', title: 'The site and the waitlist', points: ['Join the list for the launch on 1 January 2027.', 'Leave a note in the guestbook, vote on the roadmap, and try the typing game.', 'The code is open source.'], status: 'published' }] };
+  changelog: [{ id: 'waitlist', date: '2026-12-25', title: 'The site and the waitlist', points: ['Join the list for the launch.', 'Leave a note in the guestbook, vote on the roadmap, and try the typing game.', 'The code is open source.'], status: 'published' }] };
 export const firstTime = () => h('p', { class: 'note-box' }, icon('info', 17), 'Nothing was saved from here yet. These are the cards and entries the site was built with. Your first change saves them all here.');
 
 /** One saved thing, one save at a time: a second change waits for the first, so none is lost. */

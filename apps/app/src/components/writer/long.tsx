@@ -44,7 +44,7 @@ export function SumUp() {
       <T size="sm" tone="soft">For an appraisal, or a talk with your manager. Every line comes from your own entries.</T>
       <Row gap={6}>{TIMES.map((t) => <Pill key={t.id} selected={period === t.id} onPress={() => { if (!busy && t.id !== period) { setPeriod(t.id); clear(); } }}>{t.label}</Pill>)}</Row>
       {out && !busy && <View style={styles.lines}>{out.lines.map((l) => <T key={l.text} size="sm" selectable>{l.text}</T>)}</View>}
-      {out && !busy && <T size="xs" tone="soft">From {out.read === out.of ? `${out.read}` : `${out.read} of ${out.of}`} entries. Private ones are left out.</T>}
+      {out && !busy && <T size="xs" tone="soft">From {out.read === out.of ? `${out.read}` : `${out.read} of ${out.of}`} entries. Personal ones are left out.</T>}
       <Asking task="review" word="Sum it up" wait="Reading your entries. This takes about 15 seconds." busy={busy} done={!!out} problem={problem} ask={() => run({ period })}>{out && !busy && <Copy text={text} task="review" />}</Asking>
       {out && !busy && <Spent used={out.credits} />}
     </Card>

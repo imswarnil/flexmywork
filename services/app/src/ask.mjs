@@ -14,7 +14,7 @@ import { skillFinder } from "./plan.mjs";
 import { iconFor } from "./icons.mjs";
 import { measure } from "./usage.mjs";
 
-const KIND_LINE = { shipped: "Only what you shipped", learned: "Only what you learned", helped: "Only where you helped" };
+const KIND_LINE = { worked: "Only what you worked on", learned: "Only what you learned", challenge: "Only what was hard" };
 const tally = (list, keyOf, more) => {
   const groups = new Map();
   for (const q of list) { const key = keyOf(q); const g = groups.get(key) || { ...more(q), count: 0, ids: [] }; g.count += 1; g.ids.push(q.id); groups.set(key, g); }
