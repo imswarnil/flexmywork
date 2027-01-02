@@ -7,15 +7,15 @@ import NavIcon from '../components/NavIcon.astro';
 import PageIcon, { ICONS } from '../components/PageIcon.astro';
 import Logo from '../components/Logo.astro';
 import Footer from '../components/Footer.astro';
-interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][]; icon?: string; bare?: boolean; ogType?: 'website' | 'article'; ld?: Record<string, unknown>[]; published?: string; modified?: string; image?: string; imageAlt?: string }
-const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs, icon, bare = false, ogType, ld = [], published, modified, image, imageAlt } = Astro.props;
+interface Props { title: string; description: string; path: string; kicker?: string; heading: string; lede?: string; updated?: string; toc?: boolean; wide?: boolean; crumbs?: string[][]; icon?: string; bare?: boolean; /** Reached by its address only: not in the sitemap and not for search. */ noindex?: boolean; ogType?: 'website' | 'article'; ld?: Record<string, unknown>[]; published?: string; modified?: string; image?: string; imageAlt?: string }
+const { title, description, path, kicker, heading, lede, updated, toc = false, wide = false, crumbs, icon, bare = false, noindex = false, ogType, ld = [], published, modified, image, imageAlt } = Astro.props;
 const hasArt = Astro.slots.has('art');
 // the header's background: the things the product is made of, drawn small and repeated
 const tile = [['blog', 8, 10], ['contact', 70, 22], ['doc', 132, 6], ['check', 38, 70], ['chat', 102, 80], ['folder', 160, 64], ['note', 6, 128], ['idea', 72, 138], ['ai', 136, 124]];
 const crumbLd = crumbs && { '@type': 'BreadcrumbList', '@id': `https://flexmywork.com${path}#crumbs`, itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://flexmywork.com${href === '/' ? '' : href}` })) };
 const menu = [['Pricing', '/pricing', 'pricing'], ['Blog', '/blog', 'blog'], ['Leaderboard', '/leaderboard', 'board'], ['Contact', '/contact', 'contact']];
 ---
-<Base title={title} description={description} path={path} ogType={ogType} ld={crumbLd ? [crumbLd, ...ld] : ld} published={published} modified={modified} image={image} imageAlt={imageAlt}>
+<Base title={title} description={description} path={path} noindex={noindex} ogType={ogType} ld={crumbLd ? [crumbLd, ...ld] : ld} published={published} modified={modified} image={image} imageAlt={imageAlt}>
   <div class="flex min-h-screen flex-col">
     <header class="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur">
       <div class="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-3.5">

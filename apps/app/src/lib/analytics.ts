@@ -50,6 +50,8 @@ export type Events = {
   writing_taken: { task: 'finish' | 'resume' | 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
   entry_removed: undefined;
   voice_used: undefined;
+  /** The button that opens an assistant to connect it: which one, from packages/shared/agents.json. */
+  connect_opened: { tool: string };
   analytics_choice: { allowed: boolean };
   // Feature actions: what was done, never what it was done to.
   company_saved: { is_new: boolean };

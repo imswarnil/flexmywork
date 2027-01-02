@@ -19,14 +19,13 @@ export const GET: APIRoute = async () => text(`
 - [Home](${SITE}/): the idea, the waitlist and the short answers to common questions
 - [Full text](${SITE}/llms-full.txt): what Flexmywork is, what it does and does not do, and every question and answer, as plain text
 - [Pricing](${SITE}/pricing): Free, Plus and Pro, what each has, and questions about paying
-- [Roadmap](${SITE}/roadmap): what is being built for launch and what comes after
 - [Changelog](${SITE}/changelog): what has shipped, newest first
 
 ## Guides
 ${guides.map((g) => `- [${g.heading.replace(/\.$/, '')}](${SITE}/guides/${g.slug}): ${g.description}`).join('\n')}
 
 ## Connect an assistant or build with it
-- [Claude and Flexmywork](${SITE}/connect): what it does, how to add it, what it may see
+- [Connect your AI](${SITE}/connect): Claude, ChatGPT, Codex, Gemini CLI, Cursor, VS Code and others; how to add each and what it may see
 - [Browser extension](${SITE}/extension): saves a job and fills in the form; the person sends it
 - [How to connect](https://app.flexmywork.com/llms.txt): the app's own page for assistants, with every address
 - MCP server: https://app.flexmywork.com/api/mcp (sign-in with OAuth; for people with an account)

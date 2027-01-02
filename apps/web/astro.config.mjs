@@ -20,8 +20,9 @@ export default defineConfig({
   // styles go out as stylesheet files, never as blocks of CSS in the page head
   build: { inlineStylesheets: 'never' },
   integrations: [publicPage(), sitemap({
-    // /brand/* are internal review pages (logo options, social images): never in the sitemap
-    filter: (page) => !page.includes('/brand/') && !page.includes('/unsubscribe') && !page.includes('/404'),
+    // /brand/* are internal review pages (logo options, social images): never in the sitemap. The roadmap is not linked while the site
+    // speaks only of what works today; its address still opens it.
+    filter: (page) => !page.includes('/brand/') && !page.endsWith('/roadmap/') && !page.endsWith('/roadmap') && !page.includes('/unsubscribe') && !page.includes('/404'),
     // one spelling of every address, the same as the page's canonical link: no slash at the end
     async serialize(item) {
       const url = new URL(item.url);

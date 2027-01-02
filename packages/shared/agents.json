@@ -1,0 +1,54 @@
+{
+  "//": "The assistants a person can connect, and the steps for each: the app's page (/connect), the site's (/connect) and llms.txt read this one list. `run` is a line to copy. The steps were read in each maker's own guide (`source`) on the day in `read`; look again before changing one.",
+  "read": "2027-01-02",
+  "address": "https://app.flexmywork.com/api/mcp",
+  "agents": [
+    {
+      "id": "claude", "name": "Claude", "where": "On the web, on your computer and on your phone", "mark": "claude",
+      "open": { "label": "Open Claude", "href": "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Flexmywork&connectorUrl=https%3A%2F%2Fapp.flexmywork.com%2Fapi%2Fmcp" },
+      "steps": [{ "say": "Press Open Claude. Your browser goes to Claude with the name and the address filled in." }, { "say": "Press Add there, then Connect." }, { "say": "Sign in to Flexmywork if you are asked to, then press Allow." }],
+      "note": "Button not working? In Claude open Customize, Connectors, Add, Add custom connector, and paste the address. On a Team or Enterprise plan an owner adds it first.",
+      "source": "https://claude.com/docs/connectors/custom/add-unlisted.md"
+    },
+    {
+      "id": "chatgpt", "name": "ChatGPT", "where": "On the web, with a work or school plan",
+      "open": { "label": "Open ChatGPT", "href": "https://chatgpt.com/plugins" },
+      "steps": [{ "say": "Press the plus button, then Add custom MCP server." }, { "say": "Name it Flexmywork and paste this address:", "run": "https://app.flexmywork.com/api/mcp" }, { "say": "Leave the sign-in as it is found, accept the note and press Create as a plugin." }, { "say": "Sign in to Flexmywork and press Allow. In a chat, type @ and pick Flexmywork." }],
+      "note": "OpenAI offers this on Business, Enterprise and Edu plans, and an admin may have to allow it. With a personal plan, use Codex below or another assistant.",
+      "source": "https://help.openai.com/en/articles/12584461"
+    },
+    {
+      "id": "claude-code", "name": "Claude Code", "where": "In your terminal or editor", "mark": "claudecode",
+      "steps": [{ "say": "Run this once:", "run": "claude mcp add --transport http flexmywork https://app.flexmywork.com/api/mcp" }, { "say": "Type this in Claude Code, pick flexmywork and sign in:", "run": "/mcp" }],
+      "source": "https://code.claude.com/docs/en/mcp"
+    },
+    {
+      "id": "codex", "name": "Codex", "where": "OpenAI's agent for your terminal and editor", "mark": "codex",
+      "steps": [{ "say": "Run this once:", "run": "codex mcp add flexmywork --url https://app.flexmywork.com/api/mcp" }, { "say": "If your browser did not open by itself, sign in with:", "run": "codex mcp login flexmywork" }],
+      "source": "https://learn.chatgpt.com/docs/extend/mcp"
+    },
+    {
+      "id": "gemini", "name": "Gemini CLI", "where": "In your terminal", "mark": "googlegemini",
+      "steps": [{ "say": "Run this once:", "run": "gemini mcp add --transport http flexmywork https://app.flexmywork.com/api/mcp" }, { "say": "Start Gemini CLI and sign in with:", "run": "/mcp auth flexmywork" }],
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md"
+    },
+    {
+      "id": "cursor", "name": "Cursor", "where": "In the editor", "mark": "cursor",
+      "open": { "label": "Add to Cursor", "href": "cursor://anysphere.cursor-deeplink/mcp/install?name=flexmywork&config=eyJ1cmwiOiJodHRwczovL2FwcC5mbGV4bXl3b3JrLmNvbS9hcGkvbWNwIn0=" },
+      "steps": [{ "say": "Press Add to Cursor and confirm in Cursor, then sign in from its list of MCP servers." }, { "say": "Or put this in the file .cursor/mcp.json of your home folder:", "run": "{ \"mcpServers\": { \"flexmywork\": { \"url\": \"https://app.flexmywork.com/api/mcp\" } } }" }],
+      "source": "https://cursor.com/docs/mcp/install-links"
+    },
+    {
+      "id": "vscode", "name": "VS Code", "where": "In the editor, with its chat", "mark": "vscode",
+      "open": { "label": "Add to VS Code", "href": "vscode:mcp/install?%7B%22name%22%3A%22flexmywork%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fapp.flexmywork.com%2Fapi%2Fmcp%22%7D" },
+      "steps": [{ "say": "Press Add to VS Code, then Install there, and sign in when it asks." }, { "say": "Or run MCP: Add Server from the Command Palette, choose HTTP and paste this address:", "run": "https://app.flexmywork.com/api/mcp" }],
+      "source": "https://code.visualstudio.com/docs/agent-customization/mcp-servers"
+    },
+    {
+      "id": "other", "name": "Another tool", "where": "Anything that speaks the Model Context Protocol",
+      "steps": [{ "say": "Give it this address. It finds the sign-in by itself:", "run": "https://app.flexmywork.com/api/mcp" }, { "say": "For your own scripts make an API key under Connections. The same tools have plain web addresses." }],
+      "source": "https://github.com/imswarnil/flexmywork/blob/main/docs/integrations.md"
+    }
+  ],
+  "ask": ["Log that I fixed the login page today.", "Fit my resume to the job I saved last, and save it as a copy.", "What in my work proves I can do this job?", "What am I missing for my dream company?", "Write my appraisal from my log."]
+}

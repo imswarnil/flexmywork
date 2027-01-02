@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "description": "The shapes of Flexmywork's data, shared by the app, the admin panel and the API.",
-  "exports": { ".": "./src/model.ts", "./pricing.json": "./pricing.json", "./boost.json": "./boost.json", "./launch.json": "./launch.json", "./pay-data.json": "./pay-data.json", "./project-marks.json": "./project-marks.json" }
+  "exports": { ".": "./src/model.ts", "./pricing.json": "./pricing.json", "./boost.json": "./boost.json", "./launch.json": "./launch.json", "./agents.json": "./agents.json", "./pay-data.json": "./pay-data.json", "./project-marks.json": "./project-marks.json" }
 }

@@ -271,7 +271,7 @@ function LiveYou() {
             <Row style={styles.between}><T size="sm">Companies</T><T size="sm" bold>{companies.length}</T></Row>
             <Row style={styles.between}><T size="sm">Projects</T><T size="sm" bold>{projects.length}</T></Row>
             <Row style={styles.between}><T size="sm">Skills</T><T size="sm" bold>{skills.length}</T></Row>
-            <Row><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Import a resume</Button>{!config.self && <Button quiet icon="link-2" onPress={() => router.navigate('/connect')}>Connect Claude</Button>}</Row>
+            <Row><Button quiet icon="file-text" onPress={() => router.navigate('/import')}>Import a resume</Button>{!config.self && <Button quiet icon="link-2" onPress={() => router.navigate('/connect')}>Connect your AI</Button>}</Row>
           </Card>
           {!config.self && <PrivacyCard />}
         </>}>
@@ -351,7 +351,7 @@ function SampleYou() {
           <Card><Label>Emails you get</Label><Check done>Product updates: what changed and what is next</Check><Check done>Launch and early access</Check><Check done={false}>Tips and stories on keeping a work log</Check></Card>
           {!config.self && <Card>
             <Label>Connect</Label>
-            <Row style={styles.between}><View style={styles.flex}><T size="sm" bold>Claude</T><T size="xs" tone="soft">log your work and ask your log from a chat</T></View><Button quiet onPress={() => router.navigate('/connect')}>How it works</Button></Row>
+            <Row style={styles.between}><View style={styles.flex}><T size="sm" bold>Claude, ChatGPT and others</T><T size="xs" tone="soft">log your work and ask your log from a chat</T></View><Button quiet onPress={() => router.navigate('/connect')}>How it works</Button></Row>
             {[['Command line', 'add an entry from your terminal'], ['GitHub', 'turn merged pull requests into entries'], ['Calendar', 'suggest entries from meetings you led']].map(([name, what]) => (
               <Row key={name} style={styles.between}><View style={styles.flex}><T size="sm" bold>{name}</T><T size="xs" tone="soft">{what}</T></View><Pill>Planned</Pill></Row>
             ))}

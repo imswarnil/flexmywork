@@ -60,7 +60,7 @@ for (const file of walk(dir)) {
   const path = file.slice(dir.length).replace(/\\/g, '/').replace(/\/?index\.html$/, '').replace(/\.html$/, '');
   const url = 'https://flexmywork.com' + (path || '/');
   if (path === '/p') continue;
-  const hidden = /^\/(404|unsubscribe|brand)(\/|$)/.test(path);
+  const hidden = /^\/(404|unsubscribe|brand|roadmap)(\/|$)/.test(path);
   const meta = at(/<meta name="robots" content="([^"]*)"/);
   if (hidden) {
     need(meta.startsWith('noindex'), `${path}: must be noindex`);
