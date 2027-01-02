@@ -10,7 +10,7 @@ NAME="${1:?usage: $0 app|admin}"
 # ids from infra/create-signin.sh. They are identifiers, not secrets.
 AUTH="https://flexmywork.auth.ap-south-1.amazoncognito.com"
 case "$NAME" in
-  app) LINE="The work log. Opening 1 January 2027."; CLIENT=7anptoo7senphlgv70ihs3a2a8; GROUPS_NEEDED="" ;;
+  app) LINE="The work log. Opening soon."; CLIENT=7anptoo7senphlgv70ihs3a2a8; GROUPS_NEEDED="" ;;
   admin) LINE="For the team only."; CLIENT=4qllilp2co4vql63natav7vftp; GROUPS_NEEDED="owner,admin" ;;
   *) echo "usage: $0 app|admin" >&2; exit 2 ;;
 esac

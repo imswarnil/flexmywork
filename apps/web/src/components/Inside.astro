@@ -1,0 +1,51 @@
+---
+// The app itself, in four pictures. They are of the real thing in guest mode, so the person in them is made up. New ones: see docs/brand.md.
+import '../styles/inside.css';
+import { APP, GUEST, LIVE } from '../data/launch';
+import log from '../assets/app/log.webp';
+import logPhone from '../assets/app/log-phone.webp';
+import companies from '../assets/app/companies.webp';
+import companiesPhone from '../assets/app/companies-phone.webp';
+import discover from '../assets/app/discover.webp';
+import discoverPhone from '../assets/app/discover-phone.webp';
+import tailor from '../assets/app/tailor.webp';
+import tailorPhone from '../assets/app/tailor-phone.webp';
+
+const views = [
+  { id: 'log', name: 'Write a line', text: 'Say what you did. It notices the skills in it and files it under your company.', wide: log, phone: logPhone, alt: 'The work log: a line being written, with a skill noticed in it, above the entries of today.' },
+  { id: 'companies', name: 'See your years', text: 'Every company you worked at, what you built there, and how much of it is written down.', wide: companies, phone: companiesPhone, alt: 'Companies as a timeline, each with its entries and projects, beside a list for planning a switch.' },
+  { id: 'discover', name: 'Find what fits', text: 'Openings held against your log: what you can show for each, and what is missing.', wide: discover, phone: discoverPhone, alt: 'Discover: openings that fit, each with the skills the log shows and the one it does not.' },
+  { id: 'tailor', name: 'Fit your resume', text: 'Pick a job. Its resume is made from your own entries, and nothing is made up.', wide: tailor, phone: tailorPhone, alt: 'Tailor: a job, with five of the six things it asks for found in the log.' },
+];
+---
+<section class="inside" aria-labelledby="inside-title" data-inside>
+  <div class="in-head">
+    <div>
+      <p class="in-kicker">Inside</p>
+      <h2 id="inside-title">This is the real thing.</h2>
+    </div>
+    <p class="in-note">Pictures of the app as it is today. Only the person in them is made up. <a href={GUEST} data-signal="open_guest">Look around as that person</a>{LIVE && <>, or <a href={APP} data-signal="app_open">start your own</a></>}.</p>
+  </div>
+  <div class="in-body">
+    <div class="in-tabs" role="tablist" aria-label="Parts of the app">
+      {views.map((v, i) => (
+        <button type="button" role="tab" id={`in-tab-${v.id}`} aria-controls={`in-${v.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+          <b>{v.name}</b><span>{v.text}</span>
+        </button>
+      ))}
+    </div>
+    <div class="in-stage">
+      {views.map((v, i) => (
+        <figure role="tabpanel" id={`in-${v.id}`} aria-labelledby={`in-tab-${v.id}`} hidden={i > 0}>
+          <picture>
+            <source media="(max-width: 640px)" srcset={v.phone.src} width={v.phone.width} height={v.phone.height} />
+            <img src={v.wide.src} width={v.wide.width} height={v.wide.height} alt={v.alt} loading="lazy" decoding="async" />
+          </picture>
+          <figcaption>{v.text}</figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>import '../scripts/inside';</script>
