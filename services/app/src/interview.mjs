@@ -12,7 +12,7 @@
 // The newest LIMITS.interviews are kept, each for as many days as the plan keeps an unused chat. DynamoDB deletes a row some
 // time after its `expiresAt`; a row past it is treated as gone already.
 import { LIMITS } from "./limits.mjs";
-import { Refused, interviewFields, saidFields } from "./check.mjs";
+import { Refused, interviewFields, saidFields, kindNow } from "./check.mjs";
 import { ID, all, bump, del, get, newId, put } from "./store.mjs";
 import { chatLimits } from "./plan-gate.mjs";
 import { wire as entryWire } from "./log.mjs";
@@ -71,7 +71,7 @@ export async function interviewStart(ctx, body) {
   const questions = compose({
     job: { title: job.title, company: job.company || "" }, themes: make(job, prep, data).themes, written: prep?.written || [], resume: resume ? readResume(resume.doc) : undefined, profile: { targetRole: data.profile?.targetRole || "" },
     projects: data.projects.map((p) => ({ name: p.name, entries: latest.filter((e) => e.projectId === p.id).slice(0, 3).map((e) => e.id) })).filter((p) => p.entries.length),
-    recent: latest.filter((e) => e.kind === "shipped").slice(0, 3).map((e) => e.id), kind: f.kind, count: f.count, seed: id,
+    recent: latest.filter((e) => kindNow(e.kind) === "worked").slice(0, 3).map((e) => e.id), kind: f.kind, count: f.count, seed: id,
   });
   const row = { id, job: { id: job.id, title: job.title, company: job.company || "" }, resume: resume ? { id: resume.id, name: resume.name } : null, kind: f.kind, questions, createdAt: at, expiresAt: now() + lim.days * DAY };
   await put(db, sub, `INTERVIEW#${id}`, row, { fresh: true });

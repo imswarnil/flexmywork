@@ -1,0 +1,7 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "FindAnAccountAndJoinGoogleToIt", "Effect": "Allow", "Action": ["cognito-idp:ListUsers", "cognito-idp:AdminLinkProviderForUser"], "Resource": "arn:aws:cognito-idp:ap-south-1:ACCOUNT_ID:userpool/POOL_ID" },
+    { "Sid": "Logs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": "arn:aws:logs:ap-south-1:ACCOUNT_ID:log-group:/aws/lambda/flexmywork-signin-check:*" }
+  ]
+}

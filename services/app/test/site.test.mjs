@@ -82,7 +82,7 @@ test("the published page holds only what was chosen, and never what is private o
   assert.deepEqual(p.experience[1].projects[0], { name: "a project at a global freight firm", about: "Tracking for a global freight firm carriers.", tech: [], links: [] });
   assert.deepEqual(p.projects, [{ name: "Bird feeder cam", about: "Counts birds.", tech: [], links: [], slug: "bird-feeder-cam" }]);
   assert.deepEqual(p.skills, [{ name: "Go", level: "advanced", icon: "go" }]);
-  assert.deepEqual(p.entries, [{ date: shipped.date, text: "Rebuilt the settlement job. Ask me at .", kind: "shipped", tags: ["speed"], skills: ["Go"], project: "Settlement job" }], "the private one and the confidential one are not there");
+  assert.deepEqual(p.entries, [{ date: shipped.date, text: "Rebuilt the settlement job. Ask me at .", kind: "worked", tags: ["speed"], skills: ["Go"], project: "Settlement job" }], "the private one and the confidential one are not there");
   for (const leak of ["Acme", "Vault", "Salary", "@", ADA, "USER#", shipped.id, open.id, "example.com/pr", '"sub"', "mailto", "5550100", "javascript", "onmouseover", "data:"]) assert.ok(!got.text.includes(leak), leak);
   assert.deepEqual(out.preview, p, "the preview is the page");
   const res = await makeHandler({ jwks, tableFor, publicTable: fakePublic })({ requestContext: { http: { method: "GET" } }, headers: {}, rawPath: "/api/public", queryStringParameters: { handle: "ada-l" } });

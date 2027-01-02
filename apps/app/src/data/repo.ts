@@ -4,7 +4,7 @@
 // (services/app), used for a signed-in person in the live build: saved to their account.
 import { api } from '@/lib/api';
 
-import { ENTRIES, PERSON, PROFILE, type Entry, type Kind } from './sample';
+import { ENTRIES, PERSON, PROFILE, type Entry, type Kind, kindNow } from './sample';
 
 /** `place`, `about`, `targetRole` and `links` are kept by the API; on sample data they start empty. */
 export type Education = { school: string; degree: string; start: string; end: string };
@@ -83,7 +83,7 @@ type Answer = { entry: WireEntry };
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export function fromWire(w: WireEntry): Entry {
   return {
-    id: w.id, text: w.text, kind: w.kind ?? 'shipped', tags: w.tags ?? [], link: w.links?.[0], links: w.links, project: w.project, sensitive: w.private,
+    id: w.id, text: w.text, kind: kindNow(w.kind), tags: w.tags ?? [], link: w.links?.[0], links: w.links, project: w.project, sensitive: w.private,
     projectId: w.projectId || undefined, skills: w.skills ?? [], gif: w.gif || undefined,
     companyId: w.companyId || undefined, span: w.dateFrom ? { from: w.dateFrom, to: w.dateTo ?? '' } : undefined,
     daysAgo: daysAgoOf(w.date),

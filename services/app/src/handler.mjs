@@ -6,7 +6,7 @@
 // the address, the query or the body is ever used to choose whose rows are read or written.
 //
 // Table flexmywork-app: pk USER#<sub>; sk PROFILE, ENTRY#<id>, COMPANY#<id>, PROJECT#<id>, SKILL#<id>,
-// JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, PLAN, PREP#<jobId>, NOTE#<id>,
+// JOB#<id>, RESUME, COUNT#<day>, FOLDER#<id>, DOC#<id>, SITE, WATCH#<id>, ALERT#<id>, PLAN, PREP#<jobId>, NOTE#<id>,
 // RDOC#<id> and RBODY#<id> (a resume document and its body), FILE#<id>, CHAT#<id> and CHATMSG#<chat>#<id> (chats with the log), INTERVIEW#<id> and INTERVIEWSAID#<id>#<q> (practice interviews), GOAL#<id>, LISTING#<project>, LEARN#<id>, STRENGTH#<id>, SKILLIGNORE, APPLY, TASK#<project>#<id> (a card of a project's plan), IDEAS, IMPORT#<id> (what one resume import made), CLAUDE (what the Claude connector may do), GRANT#<id>, CODE#<id>, KEY#<id> and DEVAPP#<id> (other tools: grants.mjs), SEEN (the days the app
 // was opened and the browsers tied to the account).
 // Bucket flexmywork-app-files-<account>: users/<sub>/<kind>/<id>.<ending>, reached only with that person's sign-in.
@@ -27,6 +27,7 @@
 //   authorize.mjs what a person lets in, API keys, own apps      rest.mjs   /api/v1, the same tools for scripts
 //   docs.mjs     folders and documents                         site.mjs    the public page and its handle
 //   watch.mjs    dream roles and careers pages                 careers.mjs the openings on a careers page
+//   find.mjs     openings by role, from two public lists        alerts.mjs  the same, asked again when the app is opened
 //   plan.mjs     the roadmap, from the person's own rows       prepare.mjs getting ready for an interview
 //   notes.mjs    notifications                                 support.mjs the chat with the team
 //   wires.mjs    rows as the app gets them                     icons.mjs   technology names and their icons
@@ -72,6 +73,7 @@ import * as board from "./projectboard.mjs";
 import * as listings from "./listings.mjs";
 import { mediaFor as realMediaFor } from "./sitemedia.mjs";
 import * as watch from "./watch.mjs";
+import * as alerts from "./alerts.mjs";
 import * as find from "./find.mjs";
 import * as plan from "./plan.mjs";
 import * as prepare from "./prepare.mjs";
@@ -108,7 +110,7 @@ const json = (statusCode, obj) => ({
 const READ = {
   me: people.meRead, entries: (ctx, q) => log.entriesRead(ctx, { before: q.before }), export: (ctx, q) => people.exportAll(ctx, { before: q.before }), resume: people.resumeRead,
   companies: work.companiesRead, projects: work.projectsRead, skills: work.skillsRead, jobs: work.jobsRead, job: work.jobRead,
-  docs: docs.docsRead, site: site.siteRead, "site-handle": site.handleRead, "site-stats": sitechat.statsRead, talks: sitechat.talksRead, talk: sitechat.talkRead, watches: watch.watchesRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }), "prep-dates": prepare.prepDates,
+  docs: docs.docsRead, site: site.siteRead, "site-handle": site.handleRead, "site-stats": sitechat.statsRead, talks: sitechat.talksRead, talk: sitechat.talkRead, watches: watch.watchesRead, alerts: alerts.alertsRead, plan: plan.planRead, prepare: (ctx, q) => prepare.prepareRead(ctx, { jobId: q.jobId }), "prep-dates": prepare.prepDates,
   notifications: notes.notificationsRead, support: support.supportRead,
   resumes: rdocs.resumesRead, imports: imports.importsRead, "resume-doc": rdocs.resumeDocRead, files: (ctx, q) => files.filesRead(ctx, { kind: q.kind }), file: files.fileRead,
   listings: listings.listingsRead, "listing-stats": listings.statsRead, promoted: board.promotedRead,
@@ -123,7 +125,7 @@ const WRITE = {
   skill: work.skillWrite, "skill-remove": work.skillRemove, "skill-ignore": skills.skillIgnore, strength: skills.strengthWrite, "strength-remove": skills.strengthRemove, pay: pay.payWrite, "pay-remove": pay.payRemove, "pay-next": pay.payNext, "pay-offer": pay.payOffer, apply: applyWrite, upskill: upskill.upskillWrite, "upskill-remove": upskill.upskillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
   doc: docs.docWrite, "doc-remove": docs.docRemove, folder: docs.folderWrite, "folder-remove": docs.folderRemove,
   site: site.siteWrite, "site-publish": site.sitePublish, "site-question-remove": sitechat.questionRemove,
-  "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-refresh": watch.watchRefresh, "plan-draft": journey.planDraft, "watch-check": watch.watchCheck,
+  "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-refresh": watch.watchRefresh, alert: alerts.alertWrite, "alert-remove": alerts.alertRemove, "alert-refresh": alerts.alertRefresh, "alert-save": alerts.alertSave, "plan-draft": journey.planDraft, "watch-check": watch.watchCheck,
   "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "prepare-questions": prepare.prepareQuestions, "jobs-find": find.jobsFind, "notifications-read": notes.notificationsMark,
   support: support.supportWrite, "support-read": support.supportMark,
   "resume-doc": rdocs.resumeDocWrite, "resume-doc-remove": rdocs.resumeDocRemove,

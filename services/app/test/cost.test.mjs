@@ -33,6 +33,8 @@ export function most(plan) {
     + Math.max(p.claudeCalls, LIMITS.searchesPerDay) * DAYS * call({ seconds: 0.6, reads: (LIMITS.searchScan * 1024) / 8192, writes: 2 })
     + p.siteQuestions * call({ reads: 40 }) + p.siteQuestions * AWS.email
     + p.siteQuestions * creditsFor(priceOf(WORDS.size, WORDS.sent, WORDS.most)) * CREDIT_USD   // each answered in words (sitewords.mjs)
+    // every alert asked every day, a few in one call that reads the person's log once; each is a row of about 35 KB written again
+    + Math.ceil(p.alerts / LIMITS.alertsAtOnce) * DAYS * call({ seconds: 5, reads: 110 }) + p.alerts * DAYS * 36 * AWS.write
     + p.pagesRead * call({ seconds: 6, writes: 4 })                                                // a slow page each time
     // every credit, each as a call of its own that waits for the model, and the answers we could not use and paid for ourselves
     + p.credits * (CREDIT_USD + call({ seconds: 3, reads: 60, writes: 6 })) + LIMITS.writerMisses * Math.max(...Object.keys(TASKS).map(mostOf)) * CREDIT_USD

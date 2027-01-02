@@ -8,7 +8,7 @@ import { SkillIcon } from '@/components/skill-icon';
 import { Button, Card, Label, Notice, Pill, Row, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { KIND_NAME } from '@/data/project';
-import { useProjectPlan, type ProjectIdea } from '@/data/project-plan';
+import { useProjectPlan, type Aim, type ProjectIdea } from '@/data/project-plan';
 import { useStore } from '@/data/store';
 import { lineOf, useLoad } from '@/data/use-load';
 
@@ -27,9 +27,9 @@ function IdeaCard({ idea, busy, onStart, onHide }: { idea: ProjectIdea; busy: bo
   );
 }
 
-export function ProjectIdeas({ onStarted }: { onStarted: (projectId: string) => void }) {
+export function ProjectIdeas({ onStarted, aim }: { onStarted: (projectId: string) => void; /** What they are for; empty: everything the person has. */ aim: Aim }) {
   const { profile } = useStore(), plan = useProjectPlan(profile.industries);
-  const { data, loading, error, reload } = useLoad(() => plan.ideas(), `ideas ${(profile.industries ?? []).join()}`);
+  const { data, loading, error, reload } = useLoad(() => plan.ideas(aim), `ideas ${aim.watch ?? ''} ${aim.role ?? ''} ${(profile.industries ?? []).join()}`);
   const [every, setEvery] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
   const act = async (run: () => Promise<void>) => { setBusy(true); setProblem(null); try { await run(); } catch (e) { setProblem(lineOf(e)); } setBusy(false); };
   const ideas = data?.ideas ?? [], shown = every ? ideas : ideas.slice(0, FIRST);
@@ -39,8 +39,8 @@ export function ProjectIdeas({ onStarted }: { onStarted: (projectId: string) => 
       {problem && <Warn>{problem}</Warn>}
       {loading && !data ? <Notice loading shape="cards">Looking for ideas.</Notice>
         : !data ? <Notice error={error} onRetry={reload} />
-        : ideas.length === 0 ? <Notice icon="zap" title={data.hidden ? 'That was all of them.' : 'No ideas yet.'}>{data.hidden ? 'New ones come as your log grows.' : 'Write a few entries, add your skills or save a job, and ideas that fit them show up here.'}</Notice>
-        : <View style={styles.grid}>{shown.map((i) => <IdeaCard key={i.id} idea={i} busy={busy} onStart={() => act(async () => { onStarted(await plan.start(i)); })} onHide={() => act(async () => { await plan.hide(i.id); reload(); })} />)}</View>}
+        : ideas.length === 0 ? <Notice icon="zap" title={data.hidden ? 'That was all of them.' : 'No ideas yet.'}>{data.hidden ? 'New ones come as your log grows.' : aim.watch || aim.role ? 'Nothing in our list fits that. Try another role, or ask for ideas written for you above.' : 'Write a few entries, add your skills or save a job, and ideas that fit them show up here.'}</Notice>
+        : <View style={styles.grid}>{shown.map((i) => <IdeaCard key={i.id} idea={i} busy={busy} onStart={() => act(async () => { onStarted(await plan.start(i, aim)); })} onHide={() => act(async () => { await plan.hide(i.id); reload(); })} />)}</View>}
       <Row>
         {ideas.length > FIRST && <Button quiet onPress={() => setEvery(!every)}>{every ? 'Show fewer' : `Show ${ideas.length - FIRST} more`}</Button>}
         {!!data?.hidden && <Pill icon="rotate-ccw" onPress={() => act(async () => { await plan.showHidden(); reload(); })}>Bring back the {data.hidden} you hid</Pill>}

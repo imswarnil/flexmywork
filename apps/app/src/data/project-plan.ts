@@ -8,6 +8,7 @@ import { useLive } from '@/lib/session';
 
 import { firstCards, suggest, type ProjectIdea } from '../../../../services/app/src/project-ideas.mjs';
 import { wholeProject, type Project, type ProjectDraft } from './live';
+import { useMore, type Watch } from './more';
 import { sampleUrl, useWorkData } from './next';
 import { ENTRIES, LOG_SKILLS, PERSON } from './sample';
 import { sampleIdeas, sampleUpskill } from './sample-upskill';
@@ -24,15 +25,20 @@ export type TaskDraft = { projectId: string; id?: string } & Partial<Pick<Task, 
 export type { ProjectIdea };
 export type Ideas = { ideas: ProjectIdea[]; basis: { entries: number; skills: number; jobs: number }; hidden: number };
 
+/** What an idea is for: a company they want to work at (`watch` is its id) or another role than their own. Empty: their own work. */
+export type Aim = { watch?: string; role?: string };
+const aimed = (aim: Aim = {}) => { const q = new URLSearchParams(Object.entries(aim).filter(([, v]) => !!v) as [string, string][]).toString(); return q ? `?${q}` : ''; };
+
 export interface ProjectPlan {
   tasks(projectId: string): Promise<Task[]>;
   save(task: TaskDraft): Promise<Task>;
   remove(projectId: string, id: string): Promise<void>;
-  ideas(): Promise<Ideas>;
+  /** All of them, or only what one dream company or another role asks for. */
+  ideas(aim?: Aim): Promise<Ideas>;
   hide(id: string): Promise<void>;
   showHidden(): Promise<void>;
   /** Makes the project with its first cards, and answers its id. */
-  start(idea: ProjectIdea): Promise<string>;
+  start(idea: ProjectIdea, aim?: Aim): Promise<string>;
 }
 
 const sorted = (all: Task[]) => [...all].sort((a, b) => COLUMNS.indexOf(a.column) - COLUMNS.indexOf(b.column) || a.order - b.order || a.id.localeCompare(b.id));
@@ -48,10 +54,10 @@ const live = (merge: (p: Project) => void): ProjectPlan => ({
   tasks: async (projectId) => (await api.get<{ tasks?: Task[] }>(`/tasks?projectId=${encodeURIComponent(projectId)}`)).tasks ?? [],
   save: async (task) => (await api.post<{ task: Task }>('/task', task)).task,
   remove: async (projectId, id) => { await api.post('/task-remove', { projectId, id }); },
-  ideas: async () => { const out = await api.get<Partial<Ideas>>('/project-ideas'); return { ideas: out.ideas ?? [], basis: out.basis ?? { entries: 0, skills: 0, jobs: 0 }, hidden: out.hidden ?? 0 }; },
+  ideas: async (aim) => { const out = await api.get<Partial<Ideas>>(`/project-ideas${aimed(aim)}`); return { ideas: out.ideas ?? [], basis: out.basis ?? { entries: 0, skills: 0, jobs: 0 }, hidden: out.hidden ?? 0 }; },
   hide: async (id) => { await api.post('/project-idea-hide', { id }); },
   showHidden: async () => { await api.post('/project-idea-hide', { all: true }); },
-  start: async (idea) => { const { project } = await api.post<{ project: Project }>('/project-idea-start', { id: idea.id }); merge(wholeProject(project)); return project.id; },
+  start: async (idea, aim = {}) => { const { project } = await api.post<{ project: Project }>('/project-idea-start', { id: idea.id, ...aim }); merge(wholeProject(project)); return project.id; },
 });
 
 // ---- The same for a guest. The project and the cards are made up, like everyone in sample.ts. ----
@@ -81,7 +87,7 @@ type Kept = { cards: Task[]; hidden: string[]; started: string[]; n: number };
 let kept: Kept | null = null;
 const memory = () => (kept ??= { cards: makeCards(), hidden: [], started: [], n: 0 });
 
-const sample = (projects: Project[], industries: { name: string; from: string }[], interests: string[], saveProject: (p: ProjectDraft) => Promise<Project | string>): ProjectPlan => {
+const sample = (projects: Project[], industries: { name: string; from: string }[], interests: string[], saveProject: (p: ProjectDraft) => Promise<Project | string>, watches: () => Promise<Watch[]>): ProjectPlan => {
   const m = memory();
   return {
     tasks: async (projectId) => sorted(m.cards.filter((t) => t.projectId === projectId)),
@@ -94,10 +100,11 @@ const sample = (projects: Project[], industries: { name: string; from: string }[
       return one;
     },
     remove: async (_, id) => { m.cards = m.cards.filter((x) => x.id !== id); },
-    ideas: async () => {
+    ideas: async (aim) => {
+      const at = aim?.watch ? (await watches()).find((w) => w.id === aim.watch) : undefined, role = at?.titles[0] ?? aim?.role;
       const shown = Object.entries(LOG_SKILLS).map(([name, tags]) => ({ name, count: ENTRIES.filter((e) => e.tags.some((t) => tags.includes(t))).length })).filter((s) => s.count);
-      const missing = sampleIdeas().ideas.map((i) => ({ name: i.name, from: i.reasons.map((r) => r.label) })).filter((i) => i.from.length);
-      const ideas = suggest({ shown, missing, learning: sampleUpskill().filter((u) => u.kind === 'skill' && u.status !== 'done').map((u) => u.name), industries: [...industries, ...interests.map((name) => ({ name, from: '' }))], role: PERSON.goal, skip: [...m.hidden, ...m.started], projects: projects.map((p) => p.name) });
+      const missing = at ? [...new Set(at.findings.flatMap((f) => f.missing ?? []))].map((name) => ({ name, from: [`${at.titles[0]}, ${at.company}`] })) : aim?.role ? [] : sampleIdeas().ideas.map((i) => ({ name: i.name, from: i.reasons.map((r) => r.label) })).filter((i) => i.from.length);
+      const ideas = suggest({ shown, missing, learning: sampleUpskill().filter((u) => u.kind === 'skill' && u.status !== 'done').map((u) => u.name), industries: [...industries, ...interests.map((name) => ({ name, from: '' }))], role: role ?? PERSON.goal, aimed: role !== undefined, skip: [...m.hidden, ...m.started], projects: projects.map((p) => p.name) });
       return { ideas, basis: { entries: ENTRIES.length, skills: shown.length, jobs: 5 }, hidden: m.hidden.length };
     },
     hide: async (id) => { m.hidden = [...m.hidden, id]; },
@@ -113,14 +120,14 @@ const sample = (projects: Project[], industries: { name: string; from: string }[
 };
 
 export function useProjectPlan(interests: string[] = []): ProjectPlan {
-  const isLive = useLive(), { merge } = useWork(), work = useWorkData(), wants = interests.join('|');
+  const isLive = useLive(), more = useMore(), { merge } = useWork(), work = useWorkData(), wants = interests.join('|');
   return useMemo(() => {
-    const plan = isLive ? live((p) => merge([], [], [p])) : sample(work.projects, work.companies.filter((c) => c.industry).map((c) => ({ name: c.industry, from: c.name })), wants.split('|').filter(Boolean), work.saveProject);
+    const plan = isLive ? live((p) => merge([], [], [p])) : sample(work.projects, work.companies.filter((c) => c.industry).map((c) => ({ name: c.industry, from: c.name })), wants.split('|').filter(Boolean), work.saveProject, async () => (await more.watches()).watches);
     return {
       ...plan,
       save: async (t) => { const out = await plan.save(t); if (t.id && t.column && Object.keys(t).length <= 4) track('project_card_moved', { column: t.column }); else track('project_card_saved', { is_new: !t.id }); return out; },
       hide: async (id) => { await plan.hide(id); track('project_idea', { action: 'hidden' }); },
-      start: async (idea) => { const id = await plan.start(idea); track('project_idea', { action: 'started' }); return id; },
+      start: async (idea, aim) => { const id = await plan.start(idea, aim); track('project_idea', { action: 'started' }); return id; },
     };
-  }, [isLive, merge, work.projects, work.companies, work.saveProject, wants]);
+  }, [isLive, more, merge, work.projects, work.companies, work.saveProject, wants]);
 }

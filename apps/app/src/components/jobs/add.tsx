@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FormBar, formStyles, listOf } from '@/components/forms';
+import { PlaceField } from '@/components/place-field';
 import { Sheet } from '@/components/popover';
 import { Button, Field, Row, Segmented, T, Warn } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -41,7 +42,7 @@ export function CompanyForm({ start, role, onSaved, onCancel }: { start?: Watch;
         <Field label="Words the job should hold" value={f.keywords} onChangeText={(keywords) => set({ keywords })} autoCapitalize="none" placeholder="payments, python" box={formStyles.half} />
         <Field label="Leave out titles with" value={f.exclude} onChangeText={(exclude) => set({ exclude })} autoCapitalize="none" placeholder="intern, manager" box={formStyles.half} />
       </View>
-      <Field label="Place" value={f.place} onChangeText={(place) => set({ place })} maxLength={120} placeholder="Pune, Remote" hint="Openings that name another place are left out." />
+      <PlaceField remote many label="Place" value={f.place} onChange={(place) => set({ place })} maxLength={120} placeholder="Pune, Remote" hint="Openings that name another place are left out." />
       <FormBar onSave={save} onCancel={onCancel} saving={saving} problem={problem} saveLabel={start ? 'Save' : 'Follow and look now'} />
     </View>
   );
@@ -68,7 +69,7 @@ function JobForm({ page, link, onSaved, onCancel }: { page?: Page; link?: string
       <Field label="Job title" value={f.title} onChangeText={(title) => set({ title })} maxLength={160} autoFocus={!page} />
       <View style={formStyles.grid}>
         <Field label="Company" value={f.company} onChangeText={(company) => set({ company })} maxLength={120} box={formStyles.half} />
-        <Field label="Place" value={f.place} onChangeText={(place) => set({ place })} maxLength={120} box={formStyles.half} />
+        <PlaceField remote label="Place" value={f.place} onChange={(place) => set({ place })} maxLength={120} box={formStyles.half} />
       </View>
       {!page && <Field label="Link" value={f.url} onChangeText={(url) => set({ url })} maxLength={300} autoCapitalize="none" placeholder="Optional" />}
       <Field label="The job description" tall value={f.text} onChangeText={(text) => set({ text })} maxLength={12000} placeholder="Paste it here. We compare it with your log and prepare you from it." />

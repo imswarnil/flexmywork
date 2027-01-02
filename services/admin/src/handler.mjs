@@ -28,6 +28,7 @@
 //   GET  /app-usage     sign-ins, people active and feature use in the app, per day. Numbers only (appusage.mjs)
 //   GET  /accounts, POST /account-invite, -disable, -enable, -remove    the people who can sign in (accounts.mjs)
 //   POST /search { q }  a few results of each kind, from what the pages above already show (search.mjs)
+//   GET  /insights      what Google Search, Google Analytics and PostHog know, read only (insights.mjs). Kept for an hour
 //   GET  /costs         this month's bill by service, and last month's, against the budget (kept for 12 hours)
 //   GET  /overview?days=7|14|30|90   the same first screen over a chosen number of days, beside the days before them
 //   GET  /health?days=  each function's calls, errors and speed, and the site's failed requests
@@ -39,7 +40,7 @@
 //
 // Every route added since, with what it takes and gives, is in API.md beside this folder: users and one person (users.mjs, onetoone.mjs),
 // cases and saved answers (cases.mjs), visits (signals.mjs), templates and pieces (templates.mjs), email journeys and their timer (journeys.mjs),
-// one card at a time and the calendar (roadmap.mjs), outreach (leads.mjs) and find (find.mjs).
+// one card at a time and the calendar (roadmap.mjs), outreach (leads.mjs), the planning board (planning.mjs) and find (find.mjs).
 //
 // One caller is not a person: the timer that moves journeys on. It is known by the exact shape of what it sends (journeys.mjs, isTimer).
 // A call from the web always carries requestContext, so it can never be taken for the timer.
@@ -61,6 +62,7 @@ import * as manage from "./manage.mjs";
 import * as blog from "./blog.mjs";
 import * as accounts from "./accounts.mjs";
 import { appUsage } from "./appusage.mjs";
+import { insights } from "./insights.mjs";
 import { makeSearch } from "./search.mjs";
 import * as support from "./support.mjs";
 import * as projects from "./projects.mjs";
@@ -75,6 +77,7 @@ import * as templates from "./templates.mjs";
 import * as flows from "./journeys.mjs";
 import * as roadmap from "./roadmap.mjs";
 import * as leads from "./leads.mjs";
+import * as planning from "./planning.mjs";
 import { makeFind } from "./find.mjs";
 import { SIGNALS_TABLE, SUPPORT_TABLE } from "./kit.mjs";
 
@@ -465,6 +468,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "journeys") return await flows.journeysRead();
       if (route === "calendar") return await roadmap.calendar(q, { posts: () => soft("posts", blog.postRows), campaigns: () => soft("campaigns", manage.campaignRows) });
       if (route === "leads") return await leads.leadsRead(addresses);
+      if (route === "planning") return await planning.planningRead();
       if (route === "campaigns") return await manage.campaignList();
       if (route === "content") return await roadmap.contentRead();
       if (route === "media") return await manage.mediaList();
@@ -473,6 +477,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       if (route === "accounts") return await accounts.accountList(who);
       if (route === "support") return await support.supportList(users.namesOf);
       if (route === "signin-email") return await signin.signinRead();
+      if (route === "insights") return await insights(q);
       if (route === "app-usage") return await appUsage(q);
       if (route === "costs") return await costs();
       return json(400, { ok: false, error: "Unknown route." });
@@ -507,6 +512,7 @@ export const makeHandler = ({ jwks } = {}) => async (event) => {
       "journey-save": flows.journeySave, "journey-switch": flows.journeySwitch, "journey-copy": flows.journeyCopy, "journey-remove": flows.journeyRemove,
       owner: ownerWrite, card: roadmap.cardWrite, "card-remove": roadmap.cardRemove, "card-done": roadmap.cardDone, "card-undo": roadmap.cardUndo, "cards-place": roadmap.cardsPlace,
       lead: (b) => leads.leadWrite(b, who, { users: addresses }), "lead-mark": leads.leadMark, "lead-note": leads.leadNote, "lead-remove": leads.leadRemove,
+      issue: planning.issueWrite, "issues-add": planning.issuesAdd, "issue-move": planning.issueMove, "issue-note": planning.issueNote, "issue-remove": planning.issueRemove,
       "post-import": blog.postImport, "support-thread": support.supportThread, "support-reply": support.supportReply, "support-close": support.supportClose,
       "post-read": blog.postRead, post: blog.postWrite, "post-remove": blog.postRemove, "site-rebuild": blog.siteRebuild,
       "account-invite": accounts.accountInvite, "account-disable": accounts.accountDisable, "account-enable": accounts.accountEnable, "account-remove": accounts.accountRemove }[route];

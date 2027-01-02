@@ -39,6 +39,8 @@ jobs:
         run: pnpm --filter @flexmywork/app-api test
       - name: Billing tests
         run: pnpm --filter @flexmywork/billing-api test
+      - name: Sign-in check tests
+        run: pnpm --filter @flexmywork/signin-check test
       - name: Self-hosted server tests
         run: node --test "selfhost/test/*.test.mjs"
       - name: App API tests on the self-hosted tables

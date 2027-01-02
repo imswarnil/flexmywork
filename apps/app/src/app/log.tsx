@@ -8,6 +8,7 @@ import { Composer, EntryCard, EntryRow, Heat } from '@/components/log';
 import { LogHelpers } from '@/components/log/helpers';
 import { FromResume } from '@/components/log-resume';
 import { Calendar, Timeline } from '@/components/log-views';
+import { Spot } from '@/components/tour';
 import { Button, Card, Label, Notice, Pill, Row, Screen, Segmented, Split, T } from '@/components/ui';
 import { SumUp } from '@/components/writer/long';
 import { Spacing } from '@/constants/theme';
@@ -68,7 +69,7 @@ export default function Log() {
           </Card>
         </>}>
         <OneEntry />
-        {view !== 'Calendar' && <><Composer focusOn={compose + write} /><LogHelpers /></>}
+        {view !== 'Calendar' && <><Spot name="compose"><Composer focusOn={compose + write} /></Spot><LogHelpers /></>}
         <Row>
           <Pill selected={!kind} onPress={() => setKind(null)}>Everything</Pill>
           {(Object.keys(KIND) as Kind[]).map((k) => <Pill key={k} dot={KIND[k].color} selected={kind === k} onPress={() => setKind(kind === k ? null : k)}>{KIND[k].label}</Pill>)}

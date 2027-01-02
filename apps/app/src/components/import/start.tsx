@@ -59,7 +59,7 @@ export function Start({ busy, failed, guest, read, sample, past, undo }: { busy:
         )}
       </Card>
       <View style={styles.three}>
-        {([['search', 'We read it', 'Your jobs, points, projects, skills and education, by plain rules.'], ['check-square', 'You check it', 'Step by step, with the resume beside it. Nothing is saved before you say so.'], ['rotate-ccw', 'You can undo it', 'One press takes back everything that one import made.']] as const).map(([icon, title, words]) => (
+        {([['search', 'We read it', 'Your jobs, points, projects, skills and education. First by plain rules, then more closely if you allow it.'], ['check-square', 'You check it', 'Step by step, with the resume beside it. Nothing is saved before you say so.'], ['rotate-ccw', 'You can undo it', 'One press takes back everything that one import made.']] as const).map(([icon, title, words]) => (
           <Card key={title} style={styles.how}><Icon name={icon} size={18} color={Brand.teal} /><T bold>{title}</T><T size="sm" tone="soft">{words}</T></Card>
         ))}
       </View>

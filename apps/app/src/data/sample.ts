@@ -2,7 +2,9 @@
 // SAMPLE DATA. One person's working life, so every screen tells the same story: a senior software
 // engineer who builds backend services and the web apps on top of them. Work content only, no contact
 // details. Nothing here is saved; what you add or change is kept only until the page is reloaded.
-export type Kind = 'shipped' | 'learned' | 'helped';
+export type Kind = 'worked' | 'learned' | 'challenge';
+/** Entries kept before 2027 say `shipped` or `helped`: both are work. */
+export const kindNow = (kind?: string): Kind => (kind === 'learned' || kind === 'challenge' ? kind : 'worked');
 /** `gif` is the address of a small moving picture chosen for the entry; `skills` are the person's own skills it shows; `projectId` names one of their saved projects. */
 export type Entry = { id: string; daysAgo: number; time: string; text: string; kind: Kind; tags: string[]; link?: string; /** Every link, when there is more than one. `link` is the first. */ links?: string[]; project?: string; sensitive?: boolean; skills?: string[]; gif?: string; projectId?: string; /** An entry read from a resume: its company, and the months it lies between in place of a day (data/span.ts). */ companyId?: string; span?: { from: string; to: string } };
 
@@ -10,26 +12,26 @@ export const PERSON = { name: 'Asha R.', role: 'Senior Software Engineer', compa
 export const SUMMARY = 'Senior software engineer with 8+ years building backend services and the web apps on top of them, in logistics, health and billing. Strong in TypeScript, Node.js, PostgreSQL and React. Leads migrations and performance work from the first measurement to the release, takes part in on-call, reviews code every day and mentors newer engineers. Now learning Go and system design at larger scale.';
 
 export const ENTRIES: Entry[] = [
-  { id: 'e14', daysAgo: 0, time: '11:40', kind: 'shipped', text: 'Cut the shipments table over to the new Postgres 16 cluster with dual writes. No downtime, and the row counts match.', tags: ['migration', 'postgres'], link: 'cutover runbook', project: 'Postgres 16 migration' },
-  { id: 'e13', daysAgo: 0, time: '09:15', kind: 'helped', text: 'Reviewed four pull requests for the Tracking API and paired with a new joiner on her first one.', tags: ['code-review', 'mentoring'], project: 'Tracking API' },
-  { id: 'e12', daysAgo: 1, time: '17:05', kind: 'shipped', text: 'Found an N+1 query behind the slow shipment list. One join and one index took the p95 from 1.8 s to 240 ms.', tags: ['performance', 'postgres', 'api'], link: 'shipment list fix', project: 'Tracking API' },
+  { id: 'e14', daysAgo: 0, time: '11:40', kind: 'worked', text: 'Cut the shipments table over to the new Postgres 16 cluster with dual writes. No downtime, and the row counts match.', tags: ['migration', 'postgres'], link: 'cutover runbook', project: 'Postgres 16 migration' },
+  { id: 'e13', daysAgo: 0, time: '09:15', kind: 'worked', text: 'Reviewed four pull requests for the Tracking API and paired with a new joiner on her first one.', tags: ['code-review', 'mentoring'], project: 'Tracking API' },
+  { id: 'e12', daysAgo: 1, time: '17:05', kind: 'worked', text: 'Found an N+1 query behind the slow shipment list. One join and one index took the p95 from 1.8 s to 240 ms.', tags: ['performance', 'postgres', 'api'], link: 'shipment list fix', project: 'Tracking API' },
   { id: 'e11', daysAgo: 1, time: '10:30', kind: 'learned', text: 'Read about consistent hashing, then wrote a small Go version to see how keys move when a node leaves.', tags: ['go', 'system-design'], project: 'Learning' },
-  { id: 'e10', daysAgo: 2, time: '16:20', kind: 'helped', text: 'Wrote the on-call handbook: what each alert means, who to call, and the first three things to check.', tags: ['docs', 'on-call'], link: 'on-call handbook', project: 'On-call and reliability' },
-  { id: 'e9', daysAgo: 3, time: '15:10', kind: 'shipped', text: 'Released webhooks for the Tracking API, signed and retried with backoff, so customers can stop polling.', tags: ['api', 'typescript', 'node'], link: 'webhook docs', project: 'Tracking API' },
+  { id: 'e10', daysAgo: 2, time: '16:20', kind: 'worked', text: 'Wrote the on-call handbook: what each alert means, who to call, and the first three things to check.', tags: ['docs', 'on-call'], link: 'on-call handbook', project: 'On-call and reliability' },
+  { id: 'e9', daysAgo: 3, time: '15:10', kind: 'worked', text: 'Released webhooks for the Tracking API, signed and retried with backoff, so customers can stop polling.', tags: ['api', 'typescript', 'node'], link: 'webhook docs', project: 'Tracking API' },
   { id: 'e8', daysAgo: 4, time: '12:00', kind: 'learned', text: 'Set up tracing with OpenTelemetry on one service and followed a slow request across three hops.', tags: ['observability', 'aws'], project: 'Learning' },
-  { id: 'e7', daysAgo: 6, time: '18:30', kind: 'shipped', text: 'Backfilled 40 million rows into the new cluster in batches and checked every table with checksums.', tags: ['migration', 'postgres', 'sql'], project: 'Postgres 16 migration' },
-  { id: 'e6', daysAgo: 7, time: '14:45', kind: 'shipped', text: 'Rebuilt the map in the dispatch console in React, so it draws 2,000 vehicles without dropping frames.', tags: ['react', 'typescript', 'performance'], project: 'Dispatch console' },
-  { id: 'e5', daysAgo: 8, time: '11:00', kind: 'helped', text: 'Led the review of the weekend outage with the support lead and agreed three fixes.', tags: ['on-call', 'incident'], project: 'On-call and reliability', sensitive: true },
-  { id: 'e4', daysAgo: 10, time: '16:00', kind: 'shipped', text: 'Added rate limits and idempotency keys to the Tracking API, so a retry can never create a second shipment.', tags: ['api', 'node', 'testing'], project: 'Tracking API' },
-  { id: 'e3', daysAgo: 13, time: '10:10', kind: 'shipped', text: 'Published version 0.4 of Pagewatch, with a status page you can host as plain files.', tags: ['go', 'open-source'], link: 'pagewatch.example', project: 'Pagewatch' },
+  { id: 'e7', daysAgo: 6, time: '18:30', kind: 'worked', text: 'Backfilled 40 million rows into the new cluster in batches and checked every table with checksums.', tags: ['migration', 'postgres', 'sql'], project: 'Postgres 16 migration' },
+  { id: 'e6', daysAgo: 7, time: '14:45', kind: 'worked', text: 'Rebuilt the map in the dispatch console in React, so it draws 2,000 vehicles without dropping frames.', tags: ['react', 'typescript', 'performance'], project: 'Dispatch console' },
+  { id: 'e5', daysAgo: 8, time: '11:00', kind: 'challenge', text: 'Led the review of the weekend outage with the support lead and agreed three fixes.', tags: ['on-call', 'incident'], project: 'On-call and reliability', sensitive: true },
+  { id: 'e4', daysAgo: 10, time: '16:00', kind: 'worked', text: 'Added rate limits and idempotency keys to the Tracking API, so a retry can never create a second shipment.', tags: ['api', 'node', 'testing'], project: 'Tracking API' },
+  { id: 'e3', daysAgo: 13, time: '10:10', kind: 'worked', text: 'Published version 0.4 of Pagewatch, with a status page you can host as plain files.', tags: ['go', 'open-source'], link: 'pagewatch.example', project: 'Pagewatch' },
   // Filled in from the plain-text resume (You, Your resume), so the years before the log are not empty.
-  { id: 'r7', daysAgo: 330, time: 'from your resume', kind: 'shipped', text: 'Made the booking page load 38% faster by caching clinic schedules and trimming the bundle. A hack week project that went to production.', tags: ['performance', 'react', 'caching'], project: 'Faster booking page' },
-  { id: 'r6', daysAgo: 520, time: 'from your resume', kind: 'shipped', text: 'Built the booking service: slots, holds and reminders behind one API, used by the web and phone apps.', tags: ['api', 'node', 'postgres'], project: 'Booking service' },
-  { id: 'r5', daysAgo: 760, time: 'from your resume', kind: 'shipped', text: 'Started the shared design system: 30 React components with tests, used by four teams.', tags: ['react', 'typescript', 'testing'], project: 'Design system' },
-  { id: 'r4', daysAgo: 980, time: 'from your resume', kind: 'shipped', text: 'Moved the booking service from one server to containers on AWS, with deploys that drop no requests.', tags: ['aws', 'migration'], project: 'Booking service' },
-  { id: 'r3', daysAgo: 1750, time: 'from your resume', kind: 'shipped', text: 'Rewrote the nightly billing job as a queue of small tasks. It went from four hours to 25 minutes.', tags: ['performance', 'sql', 'queues'], project: 'Billing rewrite' },
-  { id: 'r2', daysAgo: 2300, time: 'from your resume', kind: 'shipped', text: 'Built the order portal for a retail client: catalogue, basket and order tracking.', tags: ['react', 'api'], project: 'Retail order portal' },
-  { id: 'r1', daysAgo: 2900, time: 'from your resume', kind: 'helped', text: 'Built the bill payment screens of a telecom self-care app and guided two interns.', tags: ['react', 'mentoring'], project: 'Telecom self-care app' },
+  { id: 'r7', daysAgo: 330, time: 'from your resume', kind: 'worked', text: 'Made the booking page load 38% faster by caching clinic schedules and trimming the bundle. A hack week project that went to production.', tags: ['performance', 'react', 'caching'], project: 'Faster booking page' },
+  { id: 'r6', daysAgo: 520, time: 'from your resume', kind: 'worked', text: 'Built the booking service: slots, holds and reminders behind one API, used by the web and phone apps.', tags: ['api', 'node', 'postgres'], project: 'Booking service' },
+  { id: 'r5', daysAgo: 760, time: 'from your resume', kind: 'worked', text: 'Started the shared design system: 30 React components with tests, used by four teams.', tags: ['react', 'typescript', 'testing'], project: 'Design system' },
+  { id: 'r4', daysAgo: 980, time: 'from your resume', kind: 'worked', text: 'Moved the booking service from one server to containers on AWS, with deploys that drop no requests.', tags: ['aws', 'migration'], project: 'Booking service' },
+  { id: 'r3', daysAgo: 1750, time: 'from your resume', kind: 'worked', text: 'Rewrote the nightly billing job as a queue of small tasks. It went from four hours to 25 minutes.', tags: ['performance', 'sql', 'queues'], project: 'Billing rewrite' },
+  { id: 'r2', daysAgo: 2300, time: 'from your resume', kind: 'worked', text: 'Built the order portal for a retail client: catalogue, basket and order tracking.', tags: ['react', 'api'], project: 'Retail order portal' },
+  { id: 'r1', daysAgo: 2900, time: 'from your resume', kind: 'worked', text: 'Built the bill payment screens of a telecom self-care app and guided two interns.', tags: ['react', 'mentoring'], project: 'Telecom self-care app' },
 ];
 
 // Where the person has worked, each with its industry and its projects. A confidential company is
@@ -49,9 +51,9 @@ export const companyOf = (project?: string) => WORK.find((w) => w.projects.inclu
 export const looksSensitive = (text: string) => /(pass(word|code)|secret|api[ _-]?key|token|sk_live|credential|confidential|\bnda\b|salary|\b\d{12,}\b|customer (name|list|data))/i.test(text);
 
 export const KIND: Record<Kind, { label: string; color: string }> = {
-  shipped: { label: 'Shipped', color: '#ff5a1f' },
+  worked: { label: 'Worked', color: '#ff5a1f' },
   learned: { label: 'Learned', color: '#1fa59c' },
-  helped: { label: 'Helped', color: '#f2b705' },
+  challenge: { label: 'Challenge', color: '#f2b705' },
 };
 
 /** "Today", "Yesterday", or a date like "Mon 21 Dec". */

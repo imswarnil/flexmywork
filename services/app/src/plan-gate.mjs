@@ -44,7 +44,7 @@ export const planFor = async (ctx, opts) => planOf(await rowOf(ctx, opts));
 export const forgetPlans = () => kept.clear();
 
 const SOME = { resumes: "You can still open, change and export every resume you have.", fileBytes: "Everything you have stored stays, and you can open and download it.",
-  dreamRoles: "The ones you follow stay, and you can still check them.", imports: "The one you imported stays. You can also type or paste into a resume, or try again next month.",
+  dreamRoles: "The ones you follow stay, and you can still check them.", alerts: "The ones you have stay and keep looking.", imports: "The one you imported stays. You can also type or paste into a resume, or try again next month.",
   claudeCalls: "It starts again tomorrow, and nothing in your log changes.", siteQuestions: "Your page stays up.", credits: "They start again next month. Writing it yourself is never limited.",
   pagesRead: "It starts again next month. You can still paste the text of a job yourself.", chatMessages: "Start a new chat to go on. This one stays, and you can still read it." };
 const MONTHLY = ["imports", "pagesRead", "siteQuestions", "claudeCalls", "credits"];   // these come back by themselves
@@ -146,8 +146,8 @@ async function onTheirPage(ctx, plan) {
 /** `GET billing`: the plan, whether limits are on, and what is used of each. The counts are the person's own rows. */
 export async function billingRead(ctx) {
   const { db, sub } = ctx;
-  const [chats, plan, resumes, files, dreamRoles, month, day] = await Promise.all([chatsUsed(ctx), planFor(ctx, { fresh: true }), count(db, sub, "RDOC#"), all(db, sub, "FILE#"), count(db, sub, "WATCH#"), get(db, sub, monthKey()), get(db, sub, `COUNT#${today()}`)]);
-  const used = { resumes, imports: month?.imports || 0, pagesRead: month?.pagesRead || 0, credits: month?.credits || 0, fileBytes: files.reduce((n, f) => n + (f.size || 0), 0), dreamRoles, siteQuestions: await onTheirPage(ctx, plan.plan), claudeCalls: day?.claude || 0, ...chats, chatDays: 0 };   // chatDays is a length, not something used up
+  const [chats, plan, resumes, files, dreamRoles, alerts, month, day] = await Promise.all([chatsUsed(ctx), planFor(ctx, { fresh: true }), count(db, sub, "RDOC#"), all(db, sub, "FILE#"), count(db, sub, "WATCH#"), count(db, sub, "ALERT#"), get(db, sub, monthKey()), get(db, sub, `COUNT#${today()}`)]);
+  const used = { resumes, imports: month?.imports || 0, pagesRead: month?.pagesRead || 0, credits: month?.credits || 0, fileBytes: files.reduce((n, f) => n + (f.size || 0), 0), dreamRoles, alerts, siteQuestions: await onTheirPage(ctx, plan.plan), claudeCalls: day?.claude || 0, ...chats, chatDays: 0 };   // chatDays is a length, not something used up
   const { charging: _charging, ...shown } = plan;
   return { ...shown, limitsOn: limitsOn(), creditsOpen: writerOn(),
     limits: Object.keys(PLANS.free).map((id) => ({ id, what: WORDS[id].what, bytes: id === "fileBytes", used: used[id], max: PLANS[plan.plan][id], free: PLANS.free[id], plus: PLANS.plus[id], pro: PLANS.pro[id] })) };

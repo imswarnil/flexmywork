@@ -6,7 +6,7 @@ import type { IconName } from '@/components/icon';
 import { Pill, Row, T } from '@/components/ui';
 import type { Reason } from '@/data/upskill';
 
-const LOOK: Record<Reason['kind'], { icon: IconName; href?: '/jobs' | '/jobs?view=companies' | '/goals' }> = { job: { icon: 'briefcase', href: '/jobs' }, watch: { icon: 'star', href: '/jobs?view=companies' }, goal: { icon: 'flag', href: '/goals' }, self: { icon: 'user' } };
+const LOOK: Record<Reason['kind'], { icon: IconName; href?: '/jobs' | '/dream' | '/goals' }> = { job: { icon: 'briefcase', href: '/jobs' }, watch: { icon: 'star', href: '/dream' }, goal: { icon: 'flag', href: '/goals' }, self: { icon: 'user' } };
 
 export function Reasons({ reasons, most = 3, onLeave }: { reasons: Reason[]; most?: number; onLeave?: () => void }) {
   const router = useRouter();

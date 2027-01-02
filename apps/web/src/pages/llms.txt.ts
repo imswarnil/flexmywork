@@ -29,7 +29,7 @@ ${guides.map((g) => `- [${g.heading.replace(/\.$/, '')}](${SITE}/guides/${g.slug
 - [Claude and Flexmywork](${SITE}/connect): what it does, how to add it, what it may see
 - [Browser extension](${SITE}/extension): saves a job and fills in the form; the person sends it
 - [How to connect](https://app.flexmywork.com/llms.txt): the app's own page for assistants, with every address
-- MCP server: https://app.flexmywork.com/api/mcp (sign-in with OAuth; for people with an account, and accounts open on 1 January 2027)
+- MCP server: https://app.flexmywork.com/api/mcp (sign-in with OAuth; for people with an account)
 - [REST API](https://app.flexmywork.com/api/v1/openapi.json): the description, as OpenAPI
 
 ## Blog
@@ -40,8 +40,8 @@ ${await postLinks()}
 ## More
 - [Leaderboard](${SITE}/leaderboard): projects people listed, and the rules by which a paid boost places one higher
 - [Contact](${SITE}/contact): a form and one email address
-- [Privacy](${SITE}/privacy): what the site collects while it is a waitlist
-- [Terms](${SITE}/terms): the terms for the website while it is a waitlist
+- [Privacy](${SITE}/privacy): what the site and the app keep
+- [Terms](${SITE}/terms): the terms
 - [Source code](${REPO}): the public repository
 
 ## How to cite

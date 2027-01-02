@@ -6,7 +6,7 @@ import { entryWrite, entryRemove, entriesRead, search, work, wire } from "../log
 import { ask } from "../ask.mjs";
 import { text, oneOf, texts, yes, whole, entryOut, when, sent, tagsIn, tagIn, DAY, tidy } from "./kit.mjs";
 
-const KIND = oneOf(KINDS, "shipped (work done), learned, or helped (someone else).");
+const KIND = oneOf(KINDS, "worked (work done, help given), learned, or challenge (something hard, and how it went).");
 const GONE = "That entry is not in the log Claude can read.";
 const projectNamed = (w, name) => (typeof name === "string" && name.trim() ? w.projects.find((p) => p.name.toLowerCase() === name.trim().toLowerCase()) : undefined);
 /** A project by its name: one of the person's, or words kept as they are. "" takes it off. */
@@ -20,7 +20,7 @@ async function filters(ctx, a) {
   const p = projectNamed(await work(ctx), a.project);
   return { body: { ...sent(a, ["q", "kind", "from", "to", "limit"]), tag: tagIn(a.tag), projectId: p?.id }, projectName: p ? undefined : typeof a.project === "string" ? a.project.trim() || undefined : undefined };
 }
-const ownPrivate = (a) => { if (a.private === false) throw new Refused("Only the person can make an entry not private, in the app."); return sent(a, ["private"]); };
+const ownPrivate = (a) => { if (a.private === false) throw new Refused("Only the person can take Personal off an entry, in the app."); return sent(a, ["private"]); };
 
 export default [
   {
@@ -57,7 +57,7 @@ export default [
   },
   {
     name: "add_entry", title: "Add an entry", area: "log", writes: true,
-    description: "Adds one entry to the work log: something the person did, learned or helped with, as they told it.",
+    description: "Adds one entry to the work log: something the person worked on, learned or found hard, as they told it.",
     input: { text: text("What was done, in one to three plain sentences.", LIMITS.entryText), kind: KIND, date: text(`The day it happened, ${DAY}. Default: today.`), project: text("The project's name.", LIMITS.project),
       tags: texts("Short tags: letters, numbers and dashes.", LIMITS.tags), skills: texts("Skills it shows.", LIMITS.entrySkills), links: texts("Web addresses.", LIMITS.links), private: yes("true: only the person sees it.") }, required: ["text"],
     async run(ctx, a) {

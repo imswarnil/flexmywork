@@ -75,7 +75,7 @@ published releases in full in `releases`, planned ones in `drafts`; `board` hold
 `#journey#<id>` rows: `name`, `on` (false when made), `trigger`, `conditions`, `steps`. `#run#<journey>#<email>` rows: where one person is.
 `#journeys` holds the ids that are on and when the timer last looked. Kept and run by the admin function on a timer. Nothing is ever sent while a journey, or the main email switch, is off.
 
-Also in this table, never people: `#lead#<id>` (someone the owner wants to reach), `#dnc#<hash>` (never contact, kept as a scramble),
+Also in this table, never people: `#issue#<number>` (a card of the owner's planning board; `#issues` holds the next number), `#lead#<id>` (someone the owner wants to reach), `#dnc#<hash>` (never contact, kept as a scramble),
 `#sent#<day>` (how many letters to one person went out today), `#owner` (the name and line the owner signs letters with).
 
 ## 6. Plans and payments: `flexmywork-billing`, keys `pk` and `sk`, `expiresAt` as time to live

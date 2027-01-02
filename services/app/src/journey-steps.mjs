@@ -5,7 +5,7 @@ export const HOURS_A_SKILL = 20;   // our own rule of thumb for how many skills 
 const add = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const WEEKS = { "first-job": 16, "service-to-product": 20, "laid-off": 10, grow: 26, "change-field": 26, return: 14 };
+const WEEKS = { "first-job": 16, "service-to-product": 20, "laid-off": 10, grow: 26, "change-field": 26, return: 14, job: 6 };
 const by = (what, need, of) => ({ by: what, need, ...(of ? { of } : {}) });
 
 /** The parts of the plan and their steps for these facts: [[part, share of the time, steps]]. A step is [words, why, measure]. */
@@ -51,6 +51,13 @@ function compose(f) {
       ["Learn in the open", 0.4, [...learn, ["Finish two projects in the new field and write them up", "This is what replaces years of experience.", by("projects", 2)]]],
       ["Apply", 0.2, [resume, page, follow(5), apply(20, "Look for jobs that need your old field and the new one together.")]],
       ["Interview", 0.1, [answers(8), ["Write your answer to \"Why are you changing?\"", "Two sentences: what pulled you, and what you did about it."]]]];
+    case "job": return [
+      ["Know what they ask for", 0.1, [[f.company ? `Read the posting${f.posting ? "" : "s"} of ${f.company} twice and mark what comes back` : "Read the posting twice and mark what comes back", "What is said twice is what they will ask about."],
+        ...(f.have.length ? [[`Pick your best entry for ${f.have.slice(0, 3).map((g) => g.name).join(", ")}`, "They ask for it, and your log already shows it."]] : []),
+        [f.company ? `Find one thing ${f.company} made or changed this year, and try it` : "Find one thing this company made or changed this year, and try it", "One true detail says more than a page of praise."]]],
+      ["Work on what is missing", 0.5, learn.length ? [...learn, ["Build one small thing that uses it and write it up", "The problem, what you did, what came out.", by("projects", 1)]] : [["Go one step deeper in the thing they ask for most", "Your log already shows what they name."], proof(5)]],
+      ["Put it on paper", 0.2, [numbers(5), ["Make a resume for this job", "From your log, with the words of the posting where they are true.", by("resume-for-job", 1)]]],
+      ["Apply", 0.2, [["Ask one person who works there an honest question", "A name inside helps more than one more form."], ["Send it", f.posting ? "" : "Save the posting first, then apply from Applications.", by("applied", 1)], ["Write down what they asked you, the same evening", "It is the best thing to prepare the next talk with."]]]];
     default: return [
       ["Find your footing", 0.15, [...target, ["Write down what you did during the break", "Care, study, volunteering, health. Say only what you want to say."], ...jobsFirst]],
       ["Refresh", 0.35, [...learn, proof(10), ["Finish one small project with today's tools", "It answers the question about being out of practice.", by("projects", 1)]]],
@@ -60,24 +67,27 @@ function compose(f) {
   }
 }
 const TITLE = { "first-job": (r) => `Get my first job${r ? ` as ${r}` : ""}`, "service-to-product": (r) => `Move to a product company${r ? ` as ${r}` : ""}`, "laid-off": (r) => `Find the next job${r ? ` as ${r}` : ""}`,
-  grow: (r) => (r ? `Grow into ${r}` : "Get to the next level"), "change-field": (r) => (r ? `Change to ${r}` : "Change field"), return: (r) => `Return to work${r ? ` as ${r}` : ""}` };
+  grow: (r) => (r ? `Grow into ${r}` : "Get to the next level"), "change-field": (r) => (r ? `Change to ${r}` : "Change field"), return: (r) => `Return to work${r ? ` as ${r}` : ""}`,
+  job: (r, c) => (c && r ? `Get ready for ${r} at ${c}` : `Get ready for ${c || r || "the job you want"}`) };
 
 /**
  * f: { situation, role, targetRole, jobs (how many are saved), missing ([{ name, where }], most asked first), chosen (names), hours, now, target }.
+ * A plan for one job also takes `company`, `posting` (is there one posting, not only a company) and `have`, what they ask for that the log shows.
  * Answers { draft, learn }. A model may write better words here one day: it gets the same facts and has to answer the same
  * shape, which goalFields checks before anything is kept.
  */
-export function propose({ situation, role, targetRole = "", jobs = 0, missing = [], chosen = [], hours = 6, now, target }) {
+export function propose({ situation, role, targetRole = "", jobs = 0, missing = [], have = [], chosen = [], hours = 6, now, target, company = "", posting = false }) {
   const until = target || add(now, WEEKS[situation] * 7), span = Math.round((Date.parse(until) - Date.parse(now)) / DAY);
   const fits = Math.max(1, Math.min(6, Math.floor(((span / 7) * hours * 0.4) / HOURS_A_SKILL)));
   const named = chosen.map((name) => missing.find((m) => m.name.toLowerCase() === name.toLowerCase()) || { name, where: [] });
-  const learn = [...named, ...missing.filter((m) => !named.includes(m))].slice(0, Math.max(named.length, fits));
-  const parts = compose({ situation, role, targetRole, jobs, learn });
+  // for one job the person picks from a short list they see, so what they picked is all of it
+  const learn = situation === "job" && named.length ? named : [...named, ...missing.filter((m) => !named.includes(m))].slice(0, Math.max(named.length, fits));
+  const parts = compose({ situation, role, targetRole, jobs, learn, company, posting, have });
   let from = 0;
   const steps = parts.flatMap(([, share, list], phase) => {
     const out = list.map(([text, note, measure], i) => ({ text: text.slice(0, 200), ...(note ? { note } : {}), ...(measure ? { measure } : {}), phase, due: add(now, Math.max(1, Math.round(span * (from + (share * (i + 1)) / list.length)))) }));
     from += share;
     return out;
   }).map((s) => (s.due > until ? { ...s, due: until } : s));
-  return { draft: { title: TITLE[situation](role).slice(0, 120), situation, role, hours, target: until, phases: parts.map(([name]) => name), steps, skills: learn.map((g) => g.name) }, learn };
+  return { draft: { title: TITLE[situation](role, company).slice(0, 120), situation, role, hours, target: until, phases: parts.map(([name]) => name), steps, skills: learn.map((g) => g.name) }, learn };
 }

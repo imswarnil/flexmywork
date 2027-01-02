@@ -172,3 +172,7 @@ html:not([data-theme]) { background: #f7f6f3; }
   [data-dialogbody] { animation: none; }
 }
 @media print { [data-leaving] { display: none; } }
+
+/* The product tour (components/tour): the light and its card glide from one thing to the next. */
+[data-light] { transition: left 0.42s cubic-bezier(0.22, 1, 0.3, 1), top 0.42s cubic-bezier(0.22, 1, 0.3, 1), width 0.42s cubic-bezier(0.22, 1, 0.3, 1), height 0.42s cubic-bezier(0.22, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) { [data-light] { transition: none; } }

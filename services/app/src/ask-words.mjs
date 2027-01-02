@@ -99,7 +99,7 @@ export function closest(quotes, fresh, meaning) {
   return list.filter((x) => x.score >= (list[0]?.score || 0) * near);
 }
 
-const KIND_LINE = { shipped: "Only what you shipped", learned: "Only what you learned", helped: "Only where you helped" };
+const KIND_LINE = { worked: "Only what you worked on", learned: "Only what you learned", challenge: "Only what was hard" };
 /** Ways to narrow an answer, or to widen it to private entries: a line, and the filter to ask again with. Only those that would change it. */
 export function narrower(quotes, filter, privateLeftOut) {
   const out = [], most = (key) => { const n = new Map(); for (const x of quotes) { const k = key(x); if (k) n.set(k, (n.get(k) || 0) + 1); } return [...n].filter(([, c]) => c < quotes.length).sort((a, b) => b[1] - a[1])[0]; };

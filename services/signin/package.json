@@ -1,0 +1,10 @@
+{
+  "name": "@flexmywork/signin-check",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Asked by the user pool before it makes an account: may this person join, and do they have an account already?",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

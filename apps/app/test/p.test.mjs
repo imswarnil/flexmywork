@@ -77,7 +77,7 @@ test('the answer becomes a page with only safe parts', () => {
   assert.equal(m.projects.length, 1);
   assert.equal(m.projects[0].name, '<img src=x onerror=alert(1)>'); // kept as text; the page sets it with textContent
   assert.deepEqual(m.skills, [{ name: 'Go', level: 'Strong' }]);
-  assert.deepEqual(m.entries, [{ date: '3 Mar 2026', machineDate: '2026-03-03', text: 'Shipped the ledger.', kind: 'Shipped', project: 'Ledger', tags: ['a', 'b', 'c', 'd'] }]);
+  assert.deepEqual(m.entries, [{ date: '3 Mar 2026', machineDate: '2026-03-03', text: 'Shipped the ledger.', kind: 'Worked', project: 'Ledger', tags: ['a', 'b', 'c', 'd'] }]);
   assert.equal(m.title, 'Asha Rao · Builds billing systems');
   assert.match(m.description, /^Asha Rao\. Builds billing systems\./);
   assert.deepEqual(m.nav.map((n) => n.id), ['about', 'experience', 'projects', 'log', 'skills']);

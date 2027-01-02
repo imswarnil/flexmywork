@@ -4,6 +4,7 @@
 // there, and what they chose for every other page is neither changed nor forgotten.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Platform, useWindowDimensions } from 'react-native';
 
 const KEY = 'fmw-side';
 
@@ -26,6 +27,12 @@ export function useRoom(want: Room['want'] = 'small') {
 export function useRoomSide() {
   const open = !!useSyncExternalStore(subscribe, now, none)?.open;
   return { open, flip: () => { if (room) setRoom({ ...room, open: !room.open }); } };
+}
+
+/** True where a sidebar stands beside the page, small or wide: what it holds need not be said twice. */
+export function useSideShown() {
+  const asked = useSyncExternalStore(subscribe, now, none), wide = useWindowDimensions().width >= 900;
+  return Platform.OS === 'web' && wide && !(asked?.want === 'all' && !asked.open);
 }
 
 export function useSide() {

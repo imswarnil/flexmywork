@@ -18,7 +18,7 @@ import { readNames } from "./settings.mjs";
  * documents, the imported resume, support, the website, talks with recruiters, and whatever is added later.
  */
 const PART = { "ENTRY#": "log", "COMPANY#": "projects", "PROJECT#": "projects", "SKILL#": "learning", "GOAL#": "learning", PLAN: "learning",
-  "JOB#": "jobs", "WATCH#": "jobs", "PREP#": "jobs", "RDOC#": "resumes", "RBODY#": "resumes" };
+  "JOB#": "jobs", "WATCH#": "jobs", "ALERT#": "jobs", "PREP#": "jobs", "RDOC#": "resumes", "RBODY#": "resumes" };
 const partOf = (sk) => Object.entries(PART).find(([p]) => sk === p || (p.endsWith("#") && sk.startsWith(p)))?.[1];
 const OPEN = (sk) => sk === "PROFILE" || sk.startsWith("COUNT#");
 

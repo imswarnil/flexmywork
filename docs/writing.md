@@ -1,7 +1,11 @@
 # Help with writing
 
 A person presses a button and gets a suggestion: a clearer log entry, a better resume line, a resume fitted to one job, a plan
-that knows their work. They take it or leave it. A language model writes it, on Amazon Bedrock. Nothing runs by itself.
+that knows their work. They take it or leave it. A language model writes it, on Amazon Bedrock.
+
+Two jobs may start without a press, and only for somebody who read where their text goes and said yes on this device (`asIWrite` in `data/writer.ts`):
+`finish`, once for an entry while it is being written, and `resume`, when a resume is brought in. That is on by itself only where the plan has room
+(200 credits a month or more) and is switched on or off beside the box. Everything else waits for a press.
 
 It is **off** until the function's setting `WRITER` is `on` (last section). While it is off no button shows.
 
@@ -18,6 +22,8 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 | Job | Button | Model | Credits, at the most |
 | --- | --- | --- | --- |
 | `entry` | Improve: clearer, shorter, or spelling only | light | 8, mostly 1 to 3 |
+| `finish` | Endings for an entry that is being written, with blanks to fill in | light | 2, mostly 1 |
+| `resume` | Read it closely, when a resume is brought in | heavy | 17, mostly 8 |
 | `line`, `project` | the same, for a resume line and a project | light | 4 and 5 |
 | `steps` | Suggest steps, on a goal | light | 5 |
 | `answer` | Answers in words, in Ask | light | 6 |
@@ -30,7 +36,7 @@ It is **off** until the function's setting `WRITER` is `on` (last section). Whil
 | `letter` | Write a letter, on a saved job | heavy | 13 |
 | `review` | Sum up my work, on the Work log | heavy | 15 |
 | `story` | Write it from my log, on a project | heavy | 15 |
-| `roadmap` | Fit it to me, on a new career plan | heavy | 16 |
+| `roadmap` | Fit it to me, on a new career plan | heavy | 17 |
 | `tailor` | Suggest changes, for one job | heavy | 17 |
 
 "Improve these lines" on a resume is the `line` job once for each line of one job, at most eight, one after the other (`components/writer/improve-lines.tsx`).
@@ -43,10 +49,13 @@ top of `model.mjs`. `scripts/deploy-app-api.sh` says so when the code asks for a
 Both are asked through Bedrock's India addresses, so a request is answered in Mumbai or Hyderabad.
 
 ## What may leave
-Only what the job needs, and only after a press. Private entries, and everything of a confidential company, are never read for it.
+Only what the job needs, and only after a press or for the two jobs named at the top. Entries marked Personal (`private` in the data), and everything of a confidential company, are never read for it.
 Names on the person's hide list and names of confidential companies become stand-ins and are turned back in the answer. A text
 that holds a key, an email address or a long number is refused. Pay, strengths, upskilling, what was said in a practice interview and application
 details have no way in: do not add one.
+
+For `resume` only numbered lines go, without the name, the contact details, the links and anything of a confidential company. The model answers with line
+numbers and kinds, never with words, so what is saved is always the resume's own text; when its reading is worse than the rules', theirs stays (`resume-closer.mjs`).
 
 A visitor's question on a public page is the one thing sent without the owner's press (`sitewords.mjs`): the question and the quotes the page already
 shows, nothing from the log. The owner can switch it off (`chat.words`) and the plan caps it each month.
@@ -69,7 +78,7 @@ backwards from the goal: something to show early, one card for showing it to peo
 It should sound like the person: three short entries of theirs and a few counted facts (length of a sentence, "I" or not) go along.
 
 ## What it costs, and who pays
-One credit is US$0.001 of what the model costs us (`CREDIT_USD`). Free has 40 a month, Plus 400, Pro 1,000. The most a job can cost is
+One credit is US$0.001 of what the model costs us (`CREDIT_USD`). Free has 20 a month, Plus 330, Pro 800 (`plan-limits.mjs`). The most a job can cost is
 taken first, in one step, and what it did not use is given back. An answer we could not use is free for the person, three times a month.
 
 These hold even while the limits of the plans are off:

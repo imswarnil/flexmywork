@@ -52,6 +52,12 @@ test("project ideas come from the log and the role, never twice and never with a
   assert.deepEqual(ideas.map((i) => [i.name, i.uses, i.first.length, i.from.length]), [["Double lead finder", ["SQL"], 3, 1]]);
   assert.match(asked(), /GTM Engineer/); assert.match(asked(), /Old thing/);
   assert.equal(rowsOf(ADA, "PROJECT#").length, 0, "nothing is saved");
+  const watch = (await post("watch", { company: "Kestrel", board: { kind: "greenhouse", token: "kestrel" }, titles: ["Revenue Engineer"] })).watch;
+  rowsOf(ADA, "WATCH#")[0].findings = [{ title: "Revenue Engineer", match: true, have: ["SQL"], missing: ["dbt"] }, { title: "Chef", match: false }];
+  await post("write", { task: "ideas", watch: watch.id });
+  assert.match(asked(), /The job they want: Revenue Engineer/); assert.match(asked(), /Openings they want to be ready for: Revenue Engineer \(asks for dbt, SQL\)/);
+  assert.ok(!/Kestrel|Chef|GTM/.test(asked()), "the company is not named, and what does not fit stays out");
+  await post("write", { task: "ideas", role: "Data Analyst" }); assert.match(asked(), /The job they want: Data Analyst/);
 });
 
 test("entries without a project are put together, one company at a time, and nothing is moved", async () => {

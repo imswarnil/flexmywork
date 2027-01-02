@@ -82,7 +82,7 @@ The numbers are in `src/plan-limits.mjs`, the check in `src/plan-gate.mjs`, the 
 function's setting `PLAN_LIMITS` is `on`; until then the fixed limits below hold alone. `test/cost.test.mjs` fails when a plan could cost more than a quarter of its price.
 
 When adding one more would pass the plan's limit: 422 with `code: "plan"`, `limit` (`resumes`, `imports`, `fileBytes`, `dreamRoles`,
-`pagesRead`, `siteQuestions`, `claudeCalls`, `chatMessages`), `plan`, `max` and `more` (what the larger plans have), beside the line to show. Only adding is refused: what is there can always be read,
+`alerts`, `pagesRead`, `siteQuestions`, `claudeCalls`, `chatMessages`), `plan`, `max` and `more` (what the larger plans have), beside the line to show. Only adding is refused: what is there can always be read,
 changed, exported and removed, and the work log has no limit from a plan. Chats with the log, and practice interviews, are the exception: see `POST chat-ask` and "Practice interviews". `account-remove` answers 422 with `code: "subscription"` while a
 subscription would go on charging. Buying and managing are the billing function's: `/api/billing/shop`, `checkout`, `check`, `change`, `stay`, `portal` (`services/billing/src/handler.mjs`).
 
@@ -97,11 +97,12 @@ subscription would go on charging. Buying and managing are the billing function'
 | Chats kept / questions in one / days an unused one is kept, while plans do not count | 50 / 100 / 180 | the oldest chat goes / 422 / it deletes itself |
 | A question in a chat / a chat's name | 500 / 80 characters | 422 |
 | Help with writing a day: all jobs / heavy ones | 60 / 10 | 429 |
-| Credits a month, on Free / Plus / Pro, also while plans do not count | 40 / 400 / 1,000 | 422, `code: "plan"` |
+| Credits a month, on Free / Plus / Pro, also while plans do not count | 20 / 330 / 800 | 422, `code: "plan"` |
 | Embeddings a day (entries saved, edits, searches, reindex) | 300 | never an error: the entry is saved and filled in later, search falls back to words |
 | Companies / projects / skills / saved jobs | 50 / 200 / 200 / 100 | 422 `"You can keep up to 50 here. Remove one first."` |
 | Folders / documents / watches | 50 / 500 / 20 | 422, the same line |
 | Careers page checks a day | 10 | 429 |
+| Job alerts kept / looked at again a day, in all | 20 (fewer by plan: 1, 3, 6) / 20 | 422 / they wait for the next day |
 | Openings kept on one watch | 60 | only those that fit, best first |
 | Entries chosen for the website | 30 | 422 |
 | Reads of public pages a minute, by one warm function | 120 | 429 |
@@ -212,7 +213,7 @@ Answer: `{ ok: true, done }`; with `done: false`, call it again.
 
 ```ts
 type Entry = {
-  id: string; date: string /* yyyy-mm-dd */; text: string; kind: "shipped" | "learned" | "helped";
+  id: string; date: string /* yyyy-mm-dd */; text: string; kind: "worked" | "learned" | "challenge";   // "shipped" and "helped" are still taken and kept as "worked"
   tags: string[]; links: string[]; project?: string /* free text */; projectId?: string; skills: string[];
   gif?: string; private: boolean; source: "app" | "claude" | "api" | "resume"; createdAt: string; updatedAt: string;
   companyId?: string;                      // the company, for work under no project (a project says its own company)
@@ -230,7 +231,7 @@ No `id`: a new entry. With `id`: change only the fields sent.
 | Field | Rule |
 | --- | --- |
 | `text` | needed for a new entry; up to 2000 characters |
-| `kind` | `shipped` (default), `learned`, `helped` |
+| `kind` | `worked` (default), `learned`, `challenge`. `shipped` and `helped`, from before January 2027, become `worked` |
 | `tags` | up to 10; letters, numbers, `_` and `-`; lower-cased; a leading `#` is dropped |
 | `links` or `link` | up to 5, each up to 300 |
 | `project` | free text, up to 80; `""` takes it off |
@@ -239,7 +240,7 @@ No `id`: a new entry. With `id`: change only the fields sent.
 | `skills` | names, up to 10, each up to 40. **Tied to the skills list:** a name that is already one of the person's skills (whatever the capitals) is saved as the list has it; a name that is not is added to the list (until it holds 200; past that the name stays on the entry only) |
 | `gif` | one GIF: a GIPHY or Tenor file address, or a GIPHY page link (as `gifs` below returns). Anything else: 422. `""` takes it off |
 | `date` | `yyyy-mm-dd`, from 1950 to tomorrow; default today (UTC) |
-| `private` | `true` keeps it out of search by meaning, the connector, resumes and the public page |
+| `private` | shown to people as **Personal**. `true` keeps it out of search by meaning, the connector, resumes and the public page |
 
 Answer: `{ ok, entry: Entry }`. An `id` that is not there: 400 `"That entry is no longer here."`.
 Saving never waits on, or fails because of, the embedding (see Search).
@@ -374,7 +375,9 @@ Task { id, projectId, title /* 200 */, problem /* 300 */, note /* 1000 */, colum
 `POST task` `{ projectId, id?, ...what changes }` → `{ ok, task }`. `POST task-remove` `{ projectId, id }`. Private: a card is never on a public
 page, a resume or the connector. The app puts a finished one on the case study with `POST project` and `features`, when the person says so.
 
-### Ideas: `GET project-ideas` → `{ ok, ideas, basis: { entries, skills, jobs }, hidden }`
+### Ideas: `GET project-ideas?watch=<id>|role=<text>` → `{ ok, ideas, basis: { entries, skills, jobs }, hidden }`
+With `watch` (a company they want to work at) or `role` (another role than their own) only ideas with a reason from there; with neither, from
+everything. `project-idea-start` takes the same two.
 Picked from a fixed list by rules (`src/project-ideas.mjs`): skills the log shows, skills saved jobs ask for, what is on Upskill, industries and the role
 wanted. Each idea has its reasons in `why`. **No model is asked.** `choose` in `src/ideas.mjs` is the one place to add one.
 `POST project-idea-hide` `{ id }` or `{ all: true }` (brings all back). `POST project-idea-start` `{ id }` → `{ ok, project, tasks }`.
@@ -1170,7 +1173,9 @@ How it works, what is sent and what it costs: `docs/writing.md`. Off without the
 | `task` | Send | Get |
 | --- | --- | --- |
 | `entry` | `text`, `how` (`clear`, `short` or `fix`), and `id`, `companyId`, `projectId`, `private` when known | `text`, `same` (true: already good) |
-| `line` | the same, up to 600 characters. `id` is the entry behind the line | `text`, `same` |
+| `finish` | `text` so far, and `kind`, `companyId`, `projectId`, `private` when known | `ends`: up to three ways it could go on, each with a blank in square brackets where only the person knows |
+| `resume` | nothing: it reads the resume of `POST import-read` | `proposal`, the shape `import-read` answers with |
+| `line` | the same as `entry`, up to 600 characters. `id` is the entry behind the line | `text`, `same` |
 | `project` | the same, and `field`: `problem`, `outcome`, `about`, `learned`, `did`, or `me` for the About of a profile | `text`, `same` |
 | `summary` | `text` (the resume as words), `role` | `text` |
 | `tailor` | `job: { title, company, text }`, `summary`, `lines: [{ id, text, from }]` (20), `entries: [id]` (10) | `summary`, `lines: [{ id, text }]`, `add: [{ id, text }]` (`id` is the entry) |
@@ -1181,7 +1186,7 @@ How it works, what is sent and what it costs: `docs/writing.md`. Off without the
 | `cards` | `id` of a project, `goal`, `cards: [title]` already on the plan | `cards: [{ title, why, done, size }]` |
 | `steps` | `title`, `why`, `steps: [text]` | `steps: [text]` |
 | `questions` | `job: { title, company, text }` | `questions: [{ q, why, tip, from: [id] }]` |
-| `ideas` | `not: [names seen before]` | `ideas: [{ name, about, why, from: [id], uses, first }]`. Needs three entries |
+| `ideas` | `not: [names seen before]`, and `watch` or `role` as above | `ideas: [{ name, about, why, from: [id], uses, first }]`. Needs three entries |
 | `group` | `companyId` or nothing | `projects: [{ name, about, projectId, companyId, entries }]`, `read`, `of`. Needs two entries without a project; moves nothing |
 | `goal` | `q`, `said`, `entries: [id]` | `title`, `why`, `steps: [text]` |
 | `answer` | `q`, `entries: [id]` (6) | `lines: [{ text, from: [id] }]` (none: they do not answer it), `leftOut` |
@@ -1275,7 +1280,7 @@ Up to 30 goals. → `{ ok, goal }`
 
 ### Plans (a goal with a `situation`)
 - `POST plan-draft { situation, role?, target?, hours?, learn?: string[] }` → `{ ok, draft, basis }`. `situation` is `first-job`, `service-to-product`, `laid-off`,
-  `grow`, `change-field` or `return`. The steps come from fixed lists (`src/journey-steps.mjs`, which the app uses for a guest too) and the skills from the
+  `grow`, `change-field`, `return` or `job` (one opening: `jobId`, `watchId` with a `url`, or `target`). The steps come from fixed lists (`src/journey-steps.mjs`, which the app uses for a guest too) and the skills from the
   person's saved jobs and openings, as many as the weekly hours hold (20 hours a skill). Nothing is saved: send the draft to `POST goal`.
 - `GET journeys` → `{ ok, goals: Goal[], missing: { name, where: string[] }[] }`. A step with a `measure` (`{ by, of?, need }`) carries `now`, counted from the log,
   resumes, jobs, companies, projects and the website since the plan began, and is `done` when it gets there. A tick by hand always counts.

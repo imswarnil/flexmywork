@@ -12,16 +12,16 @@ import { Button, Card, Done, Field, Label, Meter, Row, Split, T, Warn } from '@/
 import { Brand, Spacing } from '@/constants/theme';
 import { bare, daysTo, finished, lateSteps, nextUp, respread, usePlans, type Asked, type PlanGoal, type PlanStep } from '@/data/journey';
 import type { GoalDraft } from '@/data/next';
-import { useUpskill } from '@/data/upskill';
 import { lineOf } from '@/data/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 
+import { useLearn } from '../jobs/skills';
 import { StepRow } from './step';
 
 export function PlanView({ goal: g, missing, onChanged, onRemoved }: { goal: PlanGoal; missing: Asked[]; onChanged: () => void; onRemoved: () => void }) {
   const theme = useTheme();
-  const plans = usePlans(), upskill = useUpskill();
+  const plans = usePlans(), start = useLearn();
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [adding, setAdding] = useState<number | null>(null);
@@ -56,8 +56,8 @@ export function PlanView({ goal: g, missing, onChanged, onRemoved }: { goal: Pla
   };
   const learn = async (m: Asked) => {
     setProblem(null);
-    try { await upskill.save({ name: m.name, reasons: m.where.slice(0, 3).map((label) => ({ kind: 'job' as const, label })) }); setSaid(`${m.name} is on your Upskill page, with the jobs that ask for it.`); }
-    catch (e) { setProblem(lineOf(e)); }
+    const line = await start(m.name, m.where.slice(0, 3).map((label) => ({ kind: 'job' as const, label })));
+    if (line) setProblem(line); else setSaid(`${m.name} is among the skills you are learning.`);
   };
   const late = lateSteps(g), now = nextUp(g), done = finished(g), left = g.target ? daysTo(g.target) : 0;
   const more = missing.filter((m) => !g.steps.some((s) => s.measure?.of?.toLowerCase() === m.name.toLowerCase()) && !g.skills.includes(m.name)).slice(0, 6);
@@ -76,7 +76,7 @@ export function PlanView({ goal: g, missing, onChanged, onRemoved }: { goal: Pla
         {more.map((m) => (
           <Row key={m.name} style={styles.between}>
             <Row gap={Spacing.two} style={styles.shrink}><SkillIcon name={m.name} size={15} /><View style={styles.shrink}><T size="sm" bold>{m.name}</T><T size="xs" tone="soft" numberOfLines={1}>{m.where.length ? `${m.where.length} ${m.where.length === 1 ? 'job' : 'jobs'}: ${m.where[0]}` : 'You said you want to learn it'}</T></View></Row>
-            <Button quiet icon="plus" label={`Add ${m.name} to Upskill`} onPress={() => learn(m)}>Learn</Button>
+            <Button quiet icon="plus" label={`I want to learn ${m.name}`} onPress={() => learn(m)}>Learn</Button>
           </Row>
         ))}
       </Card>}

@@ -28,7 +28,7 @@ function Ideas({ list }: { list: UpskillList }) {
       {list.unread && <Warn>{list.unread}</Warn>}
       {!list.thinking && !list.unread && ideas.length === 0 && <>
         <T size="sm" tone="soft">{basis && basis.jobs + basis.watches + basis.goals === 0 ? 'Save a job, follow a company or start a plan. We then list the skills they ask for that your log does not show.' : 'Nothing is missing. What your jobs and goals ask for is in your log or in your list already.'}</T>
-        <Row><Button quiet icon="briefcase" onPress={() => router.navigate('/jobs')}>Jobs</Button><Button quiet icon="star" onPress={() => router.navigate({ pathname: '/jobs', params: { view: 'companies' } })}>Companies</Button><Button quiet icon="flag" onPress={() => router.navigate('/goals')}>Goals</Button></Row>
+        <Row><Button quiet icon="briefcase" onPress={() => router.navigate('/jobs')}>Jobs</Button><Button quiet icon="star" onPress={() => router.navigate('/dream')}>Companies</Button><Button quiet icon="flag" onPress={() => router.navigate('/goals')}>Goals</Button></Row>
       </>}
       {(all ? ideas : ideas.slice(0, FEW)).map((i) => (
         <View key={i.name} style={[styles.idea, { borderColor: theme.line }]}>

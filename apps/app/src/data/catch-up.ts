@@ -42,8 +42,8 @@ export function split(text: string, now: Date): Line[] {
   return out;
 }
 
-/** "Helped Sam" is help and "Learned X" is learning. Anything else counts as done, and the person can change it. */
-export const kindOf = (text: string) => (/^(helped|taught|mentored|coached|supported|paired|reviewed)\b/i.test(text) ? 'helped' : /^(learned|learnt|studied|read about|found out)\b/i.test(text) ? 'learned' : 'shipped');
+/** "Learned X" is learning and "Stuck on Y" a challenge. Anything else is work, and the person can change it. */
+export const kindOf = (text: string) => (/^(struggled|stuck|blocked|could not|couldn.t|failed to|challenge|problem)\b/i.test(text) ? 'challenge' : /^(learned|learnt|studied|read about|found out)\b/i.test(text) ? 'learned' : 'worked');
 /** The #tags of a line, taken out of it. A number ("#1204", a ticket) stays where it is. */
 export function tagsOf(text: string) {
   const tags = [...text.matchAll(/(?:^|\s)#([a-z][\w-]{1,29})\b/gi)].map((m) => m[1].toLowerCase());

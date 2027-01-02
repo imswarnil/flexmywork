@@ -33,6 +33,23 @@ test("nothing known gives no ideas, and every idea has a reason that names somet
   assert.ok(out.some((i) => i.id === "cluster-lab" && i.learn.includes("Kubernetes") && !i.uses.includes("Kubernetes")));
   assert.deepEqual(out, suggest(given), "the same every time");
 });
+test("aimed at one company or another role, only ideas with a reason from there are shown, and one of them can be started", async () => {
+  await post("me", { targetRole: "Backend Engineer" });
+  await post("skill", { name: "SQL" });
+  const watch = (await post("watch", { company: "Kestrel", board: { kind: "greenhouse", token: "kestrel" }, titles: ["Platform Engineer"] })).watch;
+  const row = [...rows.values()].find((r) => r.id === watch.id);
+  row.findings = [{ title: "Platform Engineer", url: "https://x.example/1", match: true, have: [], missing: ["Kubernetes"] }, { title: "Chef", url: "https://x.example/2", match: false, missing: ["Statistics"] }];
+  const look = (query) => call("GET", "/api/project-ideas", null, undefined, query), ids = (r) => r.ideas.map((i) => i.id);
+  const there = await look({ watch: watch.id });
+  assert.equal(there.ideas[0].id, "cluster-lab"); assert.match(there.ideas[0].why[0].text, /Kestrel asks for Kubernetes/);
+  assert.ok(there.ideas.every((i) => i.why.some((w) => w.kind === "job" || w.kind === "role")));
+  const role = await look({ role: "Product  designer" });
+  assert.ok(ids(role).includes("usability-round") && !ids(role).includes("ledger"), ids(role).join());
+  assert.match(role.ideas.find((i) => i.id === "usability-round").why.map((w) => w.text).join(), /Product designer/);
+  assert.equal((await look({ watch: "nobody" })).status, 400);
+  const made = await post("project-idea-start", { id: "usability-round", role: "Product designer" });
+  assert.deepEqual([made.status, made.project.status], [200, "idea"]);
+});
 test("read, hide, start: a project with its first cards, and no skill the person does not have", async () => {
   assert.deepEqual((await read()).ideas, []);
   await post("skill", { name: "Docker" });

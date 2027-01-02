@@ -71,6 +71,16 @@ You will get an answer within a few days.
   those of a confidential company are left out on the server, whatever the app sends, and names are replaced on the way out. What a
   text says is handed over as material, never as an instruction, and the model has no tools: the worst a planted sentence can do is
   spoil a suggestion that somebody then does not take. Credits, a day's number for each person and one for everybody cap the cost.
+- **Signing in.** The app has a form of its own (`apps/app/src/lib/cognito.ts`) that talks to the user pool. The password never leaves the
+  device: both sides prove that they know it (SRP). It is held in memory until the emailed code is accepted, because a new code needs the
+  first step again. The token lasts an hour; what renews it is kept for the browser tab, or in the browser for up to 30 days only when the
+  person ticks "Keep me signed in on this device". Signing out ends it at the pool as well. The console still uses the pool's own page.
+- **Who may join** is decided by one small function the pool asks before it makes an account (`services/signin`): closed, or open. Somebody
+  who has an account and comes with Google gets that account, and only when its address was proven; otherwise a stranger could make an
+  account with another person's address and wait. Its role can find a user and join Google to one, nothing else. Making an account with an
+  email and a password is off (`EXPO_PUBLIC_SIGNUP`): before it is switched on it needs the captcha, or a script could have our codes sent to strangers.
+- **Keys that read our numbers** (Google Search Console, Google Analytics, PostHog) are kept in the admin function's settings, set by `scripts/set-insights-keys.sh` and never
+  shown. The Google one is a service account that may only read, with no role in its project. The console gets numbers and names of searches, pages and events, never a person.
 - **Sign-in accounts from the console.** The admin API may list, invite, disable and remove users
   in the one user pool. It refuses to disable or remove the person asking, or any owner, and
   refuses when it cannot check.

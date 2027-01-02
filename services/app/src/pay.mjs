@@ -4,6 +4,7 @@
 //   PAY#<id>        what they were paid from a day on   PAYNEXT   the next package, and figures they found themselves
 //   PAYJOB#<job>    an offer for a saved job
 // What a role is paid elsewhere is not here: the app carries published figures (packages/shared/pay-data.json) and compares on the device.
+import { helpedIn } from "./propose.mjs";
 import { LIMITS } from "./limits.mjs";
 import { Refused, payFields, payNextFields, payOfferFields } from "./check.mjs";
 import { get, put, patch, del, all } from "./store.mjs";
@@ -54,9 +55,9 @@ export async function payPoints(ctx) {
   const day = (e) => (e.dateFrom ? "" : e.date), used = new Map();
   // Private entries stay private even here: what is on this list is meant to be said to somebody.
   const said = entries.filter((e) => e.private !== true && e.kind !== "learned" && (!since || day(e) >= since))
-    .map((e) => ({ e, score: (NUMBER.test(e.text) ? 3 : 0) + (RESULT.test(e.text) ? 2 : 0) + (e.kind === "helped" ? 1 : 0) })).filter((x) => x.score >= 2)
+    .map((e) => ({ e, score: (NUMBER.test(e.text) ? 3 : 0) + (RESULT.test(e.text) ? 2 : 0) + (helpedIn(e) ? 1 : 0) })).filter((x) => x.score >= 2)
     .sort((a, b) => b.score - a.score || day(b.e).localeCompare(day(a.e))).filter(({ e }) => { const k = e.projectId || e.project || e.id, n = used.get(k) || 0; used.set(k, n + 1); return n < 2; })
-    .slice(0, LIMITS.payPoints).map(({ e }) => ({ kind: "entry", id: e.id, date: day(e), text: e.text.slice(0, LIMITS.evidenceLine), why: NUMBER.test(e.text) ? "It has a number" : e.kind === "helped" ? "You helped someone" : "It says what changed" }));
+    .slice(0, LIMITS.payPoints).map(({ e }) => ({ kind: "entry", id: e.id, date: day(e), text: e.text.slice(0, LIMITS.evidenceLine), why: NUMBER.test(e.text) ? "It has a number" : helpedIn(e) ? "You helped someone" : "It says what changed" }));
   const outcomes = projects.filter((p) => p.outcome && (!since || !p.end || p.end >= since.slice(0, 7))).slice(0, LIMITS.payPoints)
     .map((p) => ({ kind: "project", id: p.id, date: p.end || "", text: p.outcome.slice(0, LIMITS.evidenceLine), why: hidden.has(p.companyId) ? "A result, at a company you keep confidential" : `The outcome of ${p.name}` }));
   return { since, entries: entries.filter((e) => !since || day(e) >= since).length, points: [...outcomes, ...said] };

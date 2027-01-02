@@ -175,7 +175,7 @@ export default function Goals() {
               <Row gap={Spacing.three}>
                 <Row gap={6}><Icon name="calendar" size={14} tone="soft" /><T size="sm">{one.target ? dateLabel(one.target) : 'No target date'}</T>{one.target !== '' && one.status === 'open' && <T size="sm" tone="soft">{left(one.target)}</T>}</Row>
                 {one.jobId && <Pill icon="briefcase" onPress={() => router.navigate('/jobs')}>{jobs.find((j) => j.id === one.jobId)?.label ?? 'A saved job'}</Pill>}
-                {one.watchId && <Pill icon="star" onPress={() => router.navigate({ pathname: '/jobs', params: { view: 'companies' } })}>{watches.find((w) => w.id === one.watchId)?.label ?? 'A company you follow'}</Pill>}
+                {one.watchId && <Pill icon="star" onPress={() => router.navigate({ pathname: '/dream', params: { company: one.watchId! } })}>{watches.find((w) => w.id === one.watchId)?.label ?? 'A company you follow'}</Pill>}
               </Row>
             </Card>
             <Card>

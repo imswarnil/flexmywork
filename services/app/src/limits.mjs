@@ -99,6 +99,8 @@ export const LIMITS = {
   watchChecksPerDay: 10,    // career pages read per person per day
   findsPerDay: 20, findMatch: 40, findShown: 40, findTitles: 3,   // searches for openings by role (find.mjs)
   watchMatch: 50,           // a score from here up is a match
+  alerts: 20, alertEveryHours: 20, alertsAtOnce: 3, alertLooksPerDay: 20,   // job alerts (alerts.mjs): asked again when the app is opened
+  alertFindings: 15, alertText: 2000,   // openings kept on one alert, and the characters kept of each posting
 
   planSteps: 12,
   planStaleMonths: 12,      // a skill last used longer ago than this is one to use again

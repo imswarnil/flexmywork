@@ -4,6 +4,7 @@
 //
 // Strengths, and what they work on, are here too. Those rows are the person's own notes: no published page,
 // resume or tool reads them (mcp/gate.mjs lets a tool read only the rows it names, and these are not named).
+import { helpedIn } from "./propose.mjs";
 import { LIMITS } from "./limits.mjs";
 import { Refused, strengthFields, oneLine } from "./check.mjs";
 import { get, patch, all, today } from "./store.mjs";
@@ -46,7 +47,7 @@ export async function evidenceRead({ db, sub }) {
   const wire = (f) => ({ count: f.count, first: f.first, last: f.last, projects: [...f.projects].map(([id, name]) => ({ id, name })).slice(0, LIMITS.evidenceProjects), lines: f.lines });
   const none = { count: 0, first: "", last: "", projects: [], lines: [] };
   const listed = new Set(skills.map((s) => finder.keyOf(s.name))), ignored = row?.names || [], aside = new Set(ignored.map(finder.keyOf));
-  const helped = entries.filter((e) => e.kind === "helped");
+  const helped = entries.filter(helpedIn);
   return {
     skills: skills.map((s) => { const f = found.get(finder.keyOf(s.name)); return { id: s.id, ...(f ? wire(f) : none) }; }),
     found: [...found].filter(([key, f]) => !listed.has(key) && !aside.has(key) && f.name && f.count > 0).sort(([, a], [, b]) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, LIMITS.evidenceFound)

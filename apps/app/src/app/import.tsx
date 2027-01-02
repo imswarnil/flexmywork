@@ -1,10 +1,11 @@
-// Import a resume. A file is turned into text in the browser, our own rules read it, and the person goes
-// through what we understood in five steps. Nothing is saved until they confirm, and one press takes the
+// Import a resume. A file is turned into text in the browser, our own rules read it, then a model more closely when the person wants that,
+// and they go through what we understood in five steps. Nothing is saved until they confirm, and one press takes the
 // whole import back. A guest goes through the same review, read on their own device; nothing is sent.
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
+import { CloserCard, type Closer } from '@/components/import/closer';
 import { Look } from '@/components/import/parts';
 import { confirmed, counts, problems, sortsByProject, withoutProjects } from '@/components/import/model';
 import { Source } from '@/components/import/source';
@@ -17,12 +18,13 @@ import { StepRest } from '@/components/import/step-rest';
 import { STEPS, Steps } from '@/components/import/steps';
 import { Sheet } from '@/components/popover';
 import { SeePro } from '@/components/billing/see-pro';
-import { Button, Card, Row, Screen, T, Warn, useWide } from '@/components/ui';
+import { Button, Card, Notice, Row, Screen, T, Warn, useWide } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { SAMPLE_RESUME, SAMPLE_SAVED, importApi, readHere, type Import, type Proposal, type Saved } from '@/data/import-api';
 import type { Profile } from '@/data/repo';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
+import { asIWrite, useWriter, write } from '@/data/writer';
 import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
 import { useLive } from '@/lib/session';
@@ -31,6 +33,7 @@ const some = (n: number, one: string, many = `${one}s`) => (n ? `${n.toLocaleStr
 type Finished = { import?: Import; title: string; lines: string[] };
 
 export default function ImportPage() {
+  useWriter();   // asked for here, so that it is known by the time a file is chosen
   const isLive = useLive(), store = useStore(), work = useWork(), router = useRouter();
   const wide = useWide(1120), narrow = useWindowDimensions().width < 640;
   const [p, setP] = useState<Proposal | null>(null), [id, setId] = useState(''), [name, setName] = useState('');
@@ -38,6 +41,7 @@ export default function ImportPage() {
   const [busy, setBusy] = useState<string | null>(null), [failed, setFailed] = useState<string | null>(null);
   const [done, setDone] = useState<Finished | null>(null), [past, setPast] = useState<Import[]>([]);
   const [byProject, setByProject] = useState(false);
+  const [closer, setCloser] = useState<Closer>({ state: 'offer' }), [used, setUsed] = useState(0), [words, setWords] = useState('');
   const top = useRef<ComponentRef<typeof View>>(null);
 
   const list = useCallback(() => { if (isLive) importApi.list().then(setPast, () => {}); }, [isLive]);
@@ -46,11 +50,19 @@ export default function ImportPage() {
   const final = useMemo(() => (p && !byProject ? withoutProjects(p) : p), [p, byProject]);
   const body = useMemo(() => (final ? confirmed(final, id, name, store.profile) : null), [final, id, name, store.profile]);
 
+  const show = (next: Proposal) => { setP(next); setByProject(sortsByProject(next)); setStep(0); setAt(null); };
+  const readClosely = async (text: string) => {
+    setCloser({ state: 'busy' });
+    try { const out = await write('resume', { text: text.trim().slice(0, MAX_TEXT) }); show(out.proposal); setUsed(out.credits); setCloser({ state: 'done' }); track('writing_taken', { task: 'resume' }); }
+    catch (e) { setCloser({ state: 'failed', why: messageOf(e) }); }
+  };
   const read = async (file: string, text: string) => {
     setFailed(null); setBusy('Reading it');
     try {
       const out = isLive ? await importApi.read(file.slice(0, 120), text.trim().slice(0, MAX_TEXT)) : { importId: 'guest', name: file, proposal: await readHere(text, store.profile) };
-      setP(out.proposal); setByProject(sortsByProject(out.proposal)); setId(out.importId); setName(file); setStep(0); setAt(null); setDone(null);
+      show(out.proposal); setId(out.importId); setName(file); setDone(null); setWords(text); setCloser({ state: 'offer' });
+      // with the person's yes from before, and room for it in the plan, it goes on by itself
+      if (isLive && asIWrite()) readClosely(text);
     } catch (e) { setFailed(messageOf(e)); }
     setBusy(null);
   };
@@ -99,7 +111,9 @@ export default function ImportPage() {
         <View ref={top}><Steps at={step} go={go} narrow={narrow} /></View>
         <View style={styles.two}>
           <View style={styles.main}>
-            {step === 0 && <StepRead {...props} go={go} />}
+            {step === 0 && isLive && <CloserCard closer={closer} used={used} onRead={() => readClosely(words)} />}
+            {step === 0 && closer.state !== 'busy' && <StepRead {...props} go={go} />}
+            {step === 0 && closer.state === 'busy' && <Notice loading shape="rows">Reading it closely.</Notice>}
             {step === 1 && <StepJobs {...props} />}
             {step === 2 && <StepPoints {...props} byProject={byProject} setByProject={setByProject} />}
             {step === 3 && <StepRest {...props} byProject={byProject} />}

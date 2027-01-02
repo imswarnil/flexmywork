@@ -1,6 +1,6 @@
 // The small things under an entry. `Values` are what it has: company, project, skills, tags, links; press
 // one to change it. `Tools` are the ways to add or change each of them, without leaving the list. Both show while an entry is being
-// changed; before that `Marks` shows the same things as small pictures, each with its name on hover.
+// changed; before that `Marks` shows the same things small at its foot, each with its name on hover.
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -117,22 +117,25 @@ export function Values(props: Props) {
   );
 }
 
-const MOST_MARKS = 6;
-/** What an entry has, as pictures only. */
+/** What an entry has, small, at its foot: company and project, then as many skills as fit and "+3" for the rest. */
 export function Marks({ entry }: { entry: Entry }) {
   const work = useWorkData(), skills = useSkillOptions(entry.skills), place = placeOf(entry, work.companies, work.projects), mine = entry.skills ?? [], links = linksOf(entry);
+  const [width, setWidth] = useState(0), project = place.project?.name ?? place.typed;
+  if (!place.company && !project && !mine.length && !entry.tags.length && !links.length) return null;
   const one = (key: string, name: string, face: ReactNode) => <View key={key} accessible accessibilityLabel={name} role="img" {...({ title: name } as object)}>{face}</View>;
-  const more = [...mine.slice(MOST_MARKS), ...entry.tags.map((t) => `#${t}`), ...links.map(host)];
+  const room = Math.floor((width - (place.company ? MARK : 0) - (project ? NAME : 0) - REST) / MARK), fit = Math.max(1, Math.min(mine.length, room));
+  const more = [...mine.slice(fit), ...entry.tags.map((t) => `#${t}`), ...links.map(host)];
   return (
-    <View style={styles.marks}>
+    <View style={styles.marks} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {place.company && one('c', place.company.name, <CompanyMark name={place.company.name} icon={place.company.icon} size={18} />)}
-      {place.project && one('p', place.project.name, <ProjectMark project={place.project} size={18} />)}
-      {!!place.typed && one('w', place.typed, <Icon name="folder" size={15} tone="soft" />)}
-      {mine.slice(0, MOST_MARKS).map((k) => one(`s${k}`, k, <SkillIcon name={k} icon={skills.find((o) => o.id === k)?.icon} size={17} />))}
-      {more.length > 0 && one('m', more.join(', '), <T size="xs" tone="soft">+{more.length}</T>)}
+      {!!project && one('p', project, <View style={styles.markName}>{place.project ? <ProjectMark project={place.project} size={18} /> : <Icon name="folder" size={15} tone="soft" />}<T size="xs" tone="soft" numberOfLines={1} style={styles.words}>{project}</T></View>)}
+      {width > 0 && mine.slice(0, fit).map((k) => one(`s${k}`, k, <SkillIcon name={k} icon={skills.find((o) => o.id === k)?.icon} size={17} />))}
+      {width > 0 && more.length > 0 && one('m', more.join(', '), <T size="xs" tone="soft">+{more.length}</T>)}
     </View>
   );
 }
+// Widths at the foot of an entry: one small picture with its gap, a project with its name, and the "+3".
+const MARK = 26, NAME = 176, REST = 34;
 
 export function Tools({ today, onRemove, ...props }: Props & { today: string; /** Its day, as 2027-01-01. '' for one that has none (read from a resume). */ onRemove: () => void } & { day: string }) {
   const { entry, day } = props;
@@ -150,7 +153,7 @@ export function Tools({ today, onRemove, ...props }: Props & { today: string; /*
       {day !== '' && <DateField value={day} max={today} onChange={(date) => { if (date && date !== day) save({ date }); }} trigger={<Chip plain icon="calendar">Day</Chip>} />}
       {tool('links', 'link', 'Link', 'Add or change a link')}
       {live && gifsOn() && tool('gif', 'image', 'GIF', entry.gif ? 'Change the GIF' : 'Add a GIF', undefined, 340)}
-      <Pressable onPress={() => save({ sensitive: !entry.sensitive })} accessibilityRole="switch" accessibilityState={{ checked: !!entry.sensitive }} accessibilityLabel="Private" {...({ title: 'Private stays in your log, out of resumes and answers.' } as object)}><Chip plain on={!!entry.sensitive} icon={entry.sensitive ? 'lock' : 'unlock'}>Private</Chip></Pressable>
+      <Pressable onPress={() => save({ sensitive: !entry.sensitive })} accessibilityRole="switch" accessibilityState={{ checked: !!entry.sensitive }} accessibilityLabel="Personal" {...({ title: 'Personal stays in your log, out of resumes and answers.' } as object)}><Chip plain on={!!entry.sensitive} icon={entry.sensitive ? 'lock' : 'unlock'}>Personal</Chip></Pressable>
       <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove this entry" {...({ title: 'Remove this entry' } as object)}><Chip plain icon="trash-2" /></Pressable>
     </View>
   );
@@ -158,7 +161,8 @@ export function Tools({ today, onRemove, ...props }: Props & { today: string; /*
 
 const styles = StyleSheet.create({
   drop: { maxWidth: '100%' },
-  marks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 22, overflow: 'hidden' },
+  markName: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: NAME - 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 7, minHeight: 26, paddingHorizontal: 7, maxWidth: 260 },
   words: { flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },

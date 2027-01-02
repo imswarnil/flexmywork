@@ -1,14 +1,15 @@
 // One entry of the log, the same in every view (list, timeline, calendar, cards), and changed where it
-// stands: read as words with small pictures of its company, project and skills. The pencil opens it: then the words can be
-// changed, and everything else stands under them.
+// stands: read as words, with its company, project and skills small at the foot. A press anywhere on it opens it: then the words
+// can be changed, and everything else stands under them.
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { data } from '@/components/editable';
 import { IconButton } from '@/components/popover';
+import { Spot } from '@/components/tour';
 import { Button, Card, Meta, Pill, Row, T, Warn } from '@/components/ui';
-import { Brand, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { KIND, type Entry } from '@/data/sample';
 import { whenOf } from '@/data/span';
 import { useStore } from '@/data/store';
@@ -18,8 +19,8 @@ import { useLive } from '@/lib/session';
 
 import './entry.css';
 import { EntryText } from './text';
-import { Improve } from '@/components/writer/improve';
-import { Icon } from '@/components/icon';
+import { useImprove } from '@/components/writer/improve';
+import { Flexa } from '@/components/flexa';
 import { Marks, Tools, Values } from './tools';
 import { dayOf, useEdit, type Edit } from './use-edit';
 
@@ -43,20 +44,24 @@ function EntryBody({ entry, when }: { entry: Entry; /** What stands before its k
   const [open, setOpen] = useState(false);   // being changed: the words, and everything under them
   const [asking, setAsking] = useState<'no' | 'yes' | 'busy' | 'failed'>('no');
   const note = edit.note;
+  const better = useImprove({ task: 'entry', text: entry.text, body: { id: entry.id }, off: !!entry.sensitive, onUse: (text) => { edit.save({ text }); }, face: <View style={styles.feather}><Flexa still size={17} />{open && <T size="xs" bold>Improve</T>}</View> });
   const drop = async () => { setAsking('busy'); if (!(await remove(entry.id))) setAsking('failed'); };
   const editing = (on: boolean) => { setOpen(on); setWriting(on); if (!on) setAsking('no'); };
+  // The whole entry is the way in. Marked words are being copied, and a menu of it lies over the page, outside its box.
+  const press = (e: { currentTarget: Node; target: Node }) => { if (!open && e.currentTarget.contains(e.target) && !window.getSelection()?.toString()) editing(true); };
   return (
-    <View {...data({ entry: open ? 'open' : 'shut' })} style={styles.body}>
+    <View {...data({ entry: open ? 'open' : 'shut' })} {...({ onClick: press } as object)} style={styles.body}>
       <View style={styles.head}>
         <Meta>{[when, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Meta>
-        {entry.sensitive && <Pill icon="lock">Private</Pill>}
-        {!open && <Marks entry={entry} />}
+        {entry.sensitive && <Pill icon="lock">Personal</Pill>}
         <View style={styles.grow} />
         <Said edit={edit} />
         <View {...data({ pencil: '1' })} style={styles.pencil}><IconButton size={32} icon={open ? 'check' : 'edit-2'} label={open ? 'Done with this entry' : 'Change this entry'} onPress={() => editing(!open)} /></View>
-        {!entry.sensitive && <Improve task="entry" text={entry.text} body={{ id: entry.id }} onUse={(text) => edit.save({ text })} face={<View style={styles.feather}><Icon name="feather" size={15} color={Brand.orange} />{open && <T size="xs" bold>Improve</T>}</View>} />}
+        {better.button}
       </View>
-      <EntryText entry={entry} edit={edit} open={writing} can={open} onOpen={setWriting} />
+      <EntryText entry={entry} edit={edit} open={writing} onOpen={(on) => (on ? editing(true) : setWriting(false))} />
+      {better.after}
+      {!open && <Marks entry={entry} />}
       {note?.state === 'failed' && (
         <Warn>
           <View style={styles.failed}>
@@ -82,14 +87,14 @@ export function EntryRow({ entry, compact, last, dated }: { entry: Entry; compac
   const theme = useTheme();
   const when = dated ? whenOf(entry) : timeOf(entry);
   return (
-    <View style={styles.entry}>
+    <Spot name="entry" style={styles.entry}>
       <View style={styles.rail}><View style={[styles.node, { backgroundColor: KIND[entry.kind].color }]} />{!last && <View style={[styles.line, { backgroundColor: theme.line }]} />}</View>
       <View style={[styles.rowBody, last && styles.entryLast]}>
         {compact
-          ? <><Row><Meta>{[when, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Meta>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row><T numberOfLines={2}>{entry.text}</T></>
+          ? <><Row><Meta>{[when, KIND[entry.kind].label].filter(Boolean).join(' · ')}</Meta>{entry.sensitive && <Pill icon="lock">Personal</Pill>}</Row><T numberOfLines={2}>{entry.text}</T></>
           : <EntryBody entry={entry} when={when} />}
       </View>
-    </View>
+    </Spot>
   );
 }
 

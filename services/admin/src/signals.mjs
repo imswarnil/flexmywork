@@ -48,7 +48,7 @@ export const ACTION_NAMES = {
   // the site: things done
   join: "Joined the list", contact: "Sent the contact form", idea: "Sent an idea", note: "Pinned a note", score: "Saved a score", vote: "Voted on the roadmap",
   // the site: buttons and links
-  join_open: "Pressed Join", idea_open: "Opened the idea form", share: "Pressed Share", share_linkedin: "Shared on LinkedIn", share_x: "Shared on X", share_whatsapp: "Shared on WhatsApp",
+  join_open: "Pressed Join", open_app: "Opened the app", open_guest: "Looked around as a guest", idea_open: "Opened the idea form", share: "Pressed Share", share_linkedin: "Shared on LinkedIn", share_x: "Shared on X", share_whatsapp: "Shared on WhatsApp",
   share_telegram: "Shared on Telegram", share_reddit: "Shared on Reddit", share_facebook: "Shared on Facebook", share_email: "Shared by email", share_copy: "Copied the link",
   film_play: "Watched the film", film_pause: "Paused the film", game_start: "Started the game", video_play: "Played a video",
   blog_open: "Opened a post", blog_end: "Read a post to the end", card_open: "Opened a roadmap card", ad_click: "Pressed our own banner", rss: "Opened the feed",

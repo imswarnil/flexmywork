@@ -79,7 +79,7 @@ export const GOAL_STATUS = ['open', 'paused', 'done', 'dropped'] as const;
 export type GoalStatus = (typeof GOAL_STATUS)[number];
 export const GOAL_STATUS_NAME: Record<GoalStatus, string> = { open: 'Open', paused: 'Paused', done: 'Reached', dropped: 'Dropped' };
 /** Where a plan starts from, and what a step is measured by (services/app/src/journey-steps.mjs). */
-export type Situation = 'first-job' | 'service-to-product' | 'laid-off' | 'grow' | 'change-field' | 'return';
+export type Situation = 'first-job' | 'service-to-product' | 'laid-off' | 'grow' | 'change-field' | 'return' | 'job';
 export type Measure = { by: string; need: number; of?: string };
 type StepMore = { phase?: number; due?: string; note?: string; measure?: Measure };
 export type GoalStep = { id: string; text: string; done: boolean; doneAt: string } & StepMore;
@@ -217,7 +217,7 @@ const hear = (f: () => void) => { heard.add(f); return () => { heard.delete(f); 
 const sampleFiles = new Map<string, { row: FileRow; url: string }>();
 
 const sampleEntryDay = (e: Entry) => dayOf(e.daysAgo);
-const KIND_SAYS: Record<Kind, string> = { shipped: 'what you shipped', learned: 'what you learned', helped: 'where you helped' };
+const KIND_SAYS: Record<Kind, string> = { worked: 'what you worked on', learned: 'what you learned', challenge: 'what was hard' };
 const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9+#.]+/).filter((w) => w.length > 2 && !['the', 'and', 'what', 'did', 'have', 'with', 'for', 'was', 'how', 'when', 'where', 'you', 'about', 'that', 'this', 'last', 'month', 'year'].includes(w));
 
 /** Ask, on the made-up log: the entries that share words with the question, grouped the way the API groups them. */
@@ -239,7 +239,7 @@ function sampleAsk(q: string, filter: AskFilter): Answer {
   const days = quotes.map((x) => x.date).sort();
   const followUps: Answer['followUps'] = [];
   if (!filter.projectId && byProject.length > 1 && byProject[0].projectId) followUps.push({ label: `Only ${byProject[0].project} (${byProject[0].count})`, filter: { projectId: byProject[0].projectId } });
-  for (const kind of ['shipped', 'learned', 'helped'] as const) { const n = quotes.filter((x) => x.kind === kind).length; if (!filter.kind && n > 0 && n < quotes.length && followUps.length < 4) followUps.push({ label: `Only ${KIND_SAYS[kind]} (${n})`, filter: { kind } }); }
+  for (const kind of ['worked', 'learned', 'challenge'] as const) { const n = quotes.filter((x) => x.kind === kind).length; if (!filter.kind && n > 0 && n < quotes.length && followUps.length < 4) followUps.push({ label: `Only ${KIND_SAYS[kind]} (${n})`, filter: { kind } }); }
   if (privateLeftOut > 0) followUps.push({ label: `Include ${privateLeftOut} private ${privateLeftOut === 1 ? 'entry' : 'entries'}`, filter: { includePrivate: true } });
   const tags = new Map<string, number>();
   for (const x of quotes) for (const t of x.tags) tags.set(t, (tags.get(t) ?? 0) + 1);

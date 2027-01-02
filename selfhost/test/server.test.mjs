@@ -32,7 +32,8 @@ async function start() {
   live = makeServer({ ...settings({ FMW_PORT: String(port), FMW_DATA: data }), web });
   await new Promise((done) => live.server.listen(port, "127.0.0.1", done));
 }
-const stop = () => new Promise((done) => { live.server.close(done); live.server.closeAllConnections(); });
+// the wait lets fetch see that its kept connections are gone: the next server has the same port, and one sent down an old line is lost
+const stop = () => new Promise((done) => { live.server.close(() => setTimeout(done, 60)); live.server.closeAllConnections(); });
 await start();
 after(async () => { await stop(); rmSync(root, { recursive: true, force: true }); });
 

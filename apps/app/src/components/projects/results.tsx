@@ -49,7 +49,7 @@ export function Outcome({ project: p, figures, onEdit }: { project: Pick<Project
           <T size="sm" bold>{open.length === 1 ? 'This entry of yours holds a figure' : 'These entries of yours hold a figure'}</T>
           {open.map((e) => (
             <View key={e.id} style={[styles.entry, { borderColor: theme.line }]}>
-              <View style={styles.said}><T size="sm">{e.text}</T><T size="xs" tone="soft">{dayLabel(e.daysAgo)}{e.sensitive ? ' · Private' : ''}</T></View>
+              <View style={styles.said}><T size="sm">{e.text}</T><T size="xs" tone="soft">{dayLabel(e.daysAgo)}{e.sensitive ? ' · Personal' : ''}</T></View>
               <Button quiet icon="plus" label={`Make a result from: ${e.text.slice(0, 60)}`} onPress={() => onEdit(e.id)}>Make it a result</Button>
             </View>
           ))}

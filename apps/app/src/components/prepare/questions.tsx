@@ -29,7 +29,7 @@ function Open({ q, job, onSave, onReady }: { q: Likely; job: Prepare['job']; onS
           <Row style={styles.between}><T size="sm" bold>Answer with this, from your log</T>{q.evidence.length > 1 && <Pill icon="refresh-cw" onPress={() => setAt((at + 1) % q.evidence.length)}>{`Another (${at + 1} of ${q.evidence.length})`}</Pill>}</Row>
           <View style={[styles.entry, { borderColor: KIND[entry.kind].color }]}>
             <T size="sm">{entry.text}</T>
-            <Row gap={6}><T size="xs" tone="soft">{whenOf(entry)}{entry.project ? ` · ${entry.project}` : ''}</T>{entry.sensitive && <Pill icon="lock">Private</Pill>}</Row>
+            <Row gap={6}><T size="xs" tone="soft">{whenOf(entry)}{entry.project ? ` · ${entry.project}` : ''}</T>{entry.sensitive && <Pill icon="lock">Personal</Pill>}</Row>
           </View>
         </View>
       )}

@@ -14,11 +14,12 @@ import { useLive, useSession } from '@/lib/session';
 
 import { Flexa } from './flexa';
 import { RemindForm } from './log/remind';
+import { startTour } from './tour';
 import { Button, Field, Pill, Row, T, Warn } from './ui';
 
 const STEPS = ['name', 'entry', 'habit', 'resume'] as const;
 type Step = (typeof STEPS)[number];
-const KINDS: Kind[] = ['shipped', 'learned', 'helped'];
+const KINDS: Kind[] = ['worked', 'learned', 'challenge'];
 /** For the person who does not know what to write: each begins a sentence of theirs. We never finish it. */
 const STARTS = ['Finished ', 'Fixed ', 'Helped ', 'Found out ', 'Decided '];
 const TITLE: Record<Step, string> = { name: 'Welcome. Who are you?', entry: 'Write your first entry.', habit: 'When will you write the next one?', resume: 'Have a resume already?' };
@@ -34,7 +35,7 @@ export function Welcome() {
   const { user } = useSession();
   const { profile, entries, loading, failed, saveProfile, add, error } = useStore();
   const [step, setStep] = useState<Step | null>(null);
-  const [f, setF] = useState({ name: '', headline: '', targetRole: '', text: '', kind: 'shipped' as Kind });
+  const [f, setF] = useState({ name: '', headline: '', targetRole: '', text: '', kind: 'worked' as Kind });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const id = user?.id;
@@ -48,7 +49,8 @@ export function Welcome() {
   const at = STEPS.indexOf(step);
   const set = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setProblem(null); };
   const go = (next: Step | null) => { setProblem(null); setStep(next); if (!next) track('welcome_finished'); };
-  const after = () => go(STEPS[at + 1] ?? null);
+  // at the end, unless they went off to bring in a resume: a short walk past the pages
+  const after = () => { go(STEPS[at + 1] ?? null); if (at === STEPS.length - 1) startTour(); };
   const done = async (run: () => Promise<boolean>) => { setBusy(true); const ok = await run(); setBusy(false); if (!ok) return setProblem(error ?? 'That did not save. Try again.'); track('welcome_step_done', { step }); after(); };
   const skipAll = () => { track('welcome_skipped', { at: step }); setStep(null); };
   return (

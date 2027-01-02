@@ -16,7 +16,7 @@
 // The chat's own row says when it goes. Its questions may stay a little longer (`rowsUntil`, plan-limits.mjs `chatSpare`),
 // so that asking one more thing does not write all of them again; without the chat no route can read them.
 import { LIMITS } from "./limits.mjs";
-import { Refused, chatFields, chatTitle } from "./check.mjs";
+import { Refused, chatFields, chatTitle, kindNow } from "./check.mjs";
 import { ID, all, del, get, newId, page, patch, patchAtRev, put, sure } from "./store.mjs";
 import { chatLimits, needsMore } from "./plan-gate.mjs";
 import { chatSpare } from "./plan-limits.mjs";
@@ -90,7 +90,7 @@ export async function chatsRead(ctx) {
 async function entriesOf(ctx, ids) {
   const { db, sub } = ctx, found = [], w = await work(ctx), projects = new Map(w.projects.map((p) => [p.id, p])), companies = new Map(w.companies.map((c) => [c.id, c.name]));
   await inBatches([...new Set(ids)], async (id) => { const row = await get(db, sub, `ENTRY#${id}`); if (row) found.push(entryWire(row)); });
-  return found.map((e) => { const p = projects.get(e.projectId); return { id: e.id, date: e.date, dateFrom: e.dateFrom, dateTo: e.dateTo, text: e.text, kind: e.kind, tags: e.tags, private: e.private,
+  return found.map((e) => { const p = projects.get(e.projectId); return { id: e.id, date: e.date, dateFrom: e.dateFrom, dateTo: e.dateTo, text: e.text, kind: kindNow(e.kind), tags: e.tags, private: e.private,
     project: p?.name || e.project || "", company: companies.get(p?.companyId || e.companyId) || "" }; });
 }
 

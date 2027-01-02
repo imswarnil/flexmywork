@@ -17,7 +17,7 @@ import { Act, Group, count, useLook } from './parts';
 
 type Props = { p: Proposal; change: (p: Proposal) => void; saved: Saved; /** Sort points into projects too? */ byProject: boolean };
 const KINDS = Object.keys(KIND) as Kind[];
-const KIND_ICON = { shipped: 'package', learned: 'book-open', helped: 'users' } as const;
+const KIND_ICON = { worked: 'briefcase', learned: 'book-open', challenge: 'flag' } as const;
 const WHY: Record<Point['projectWhy'], string> = { heading: 'its heading in the resume', saved: 'you have this project', named: 'it is named in the point', repeated: 'the name comes back', '': '' };
 
 /** "Between May 2026 and now": when a job's points were done, as near as the resume says. */

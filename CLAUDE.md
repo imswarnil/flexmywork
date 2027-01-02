@@ -13,6 +13,9 @@ self-host, paid hosted version.
   `src/components/ui.tsx`. `apps/admin/` is the team's admin panel, ten designed pages with charts on SAMPLE DATA (`src/data.ts`), **not
   deployed and not to be until it has sign-in**. `packages/shared` holds the data shapes. How it all
   fits, and how changes ship: `docs/product.md`. Follow `apps/app/AGENTS.md` for Expo work.
+- **What is released is one word a page**: `state` (`soon`, `off` or none) in `apps/app/src/constants/tabs.ts`; the phases are in `docs/releases.md`. Held back now: Ask, Prepare, Practice interview,
+  Pay, Upskill, Plan and Goals (`off`), Documents and Website (`soon`). Link to a page only after `isOpen(href)`. Notes below on those parts describe code that is kept, not shown. The site's words about opening:
+  `apps/web/src/data/launch.ts` and `packages/shared/launch.json`; never write a date for it anywhere else.
 - Logo, colours and type: `docs/brand.md`. One logo, kept in `apps/web/public/logo/`.
 - **Flexa** is the product's character, a small sheet of paper with a folded orange corner, who loves writing: drawing, moods and character
   sheet live in `apps/web/src/flexa/` (read its README before using or changing him).
@@ -102,6 +105,15 @@ self-host, paid hosted version.
   `services/app/src/interview.mjs`, rules in `interview-words.mjs`): Flexa asks, fixed rules count, never a score. Questions may be written for the job by `prepare-questions` (a model); the person's answers never go to one. Text only, private always: keep `INTERVIEW#` out of `mcp/gate.mjs`. Questions are read aloud only
   with a voice on the device (`lib/voice.ts`). They go after a while like chats do.
 - Email journeys (`services/admin/src/journeys.mjs`) need the timer from `infra/create-admin-schedule.sh`; the deploy user may not create it.
+- An entry's kind is `worked`, `learned` or `challenge`; `shipped` and `helped` from before 2027 are taken and kept as `worked`. `private` in the data is shown as **Personal**.
+- While somebody writes: skills and the company are noticed by rules (`components/log/smart-box.tsx`, `data/finish.ts`), endings by a model (`finish`) with blanks, never facts. Only `finish` and `resume`
+  (closer reading of an imported resume, `services/app/src/resume-closer.mjs`: the model answers with line numbers, never words) may run without a press, and only after `asIWrite()`.
+- Next job: Discover and Dream companies under Prepare; Overview (`data/next-job.ts`), Applications, Resumes and Tailor under Next job. Job alerts (`services/app/src/alerts.mjs`) ask the two lists again when the
+  app is opened, never by a timer. Places come from `apps/app/public/places.json`, made by `scripts/places.mjs` (GeoNames, CC BY 4.0: keep the credit in the list).
+- Signing in is our own form (`apps/app/src/lib/cognito.ts`, SRP; a new code means proving the password again), or Google through the pool's page. `services/signin/` is asked before an account is made: `closed` (invited people only,
+  the default) or `open`. Setting up: `docs/insights.md`, `infra/create-signin-check.sh`, `infra/add-google-signin.sh`. The product tour: `data/tour.ts` and `Spot` in `components/tour.tsx`.
+- Console: **Insights** (`services/admin/src/insights.mjs`: Search Console, Google Analytics, PostHog, read only, each off without its key, `docs/insights.md`) and **Planning** (`planning.mjs`: epics, cards, priority;
+  read it with `node scripts/plan.mjs`, also `next` and `polish`, before choosing what to work on).
 - Keeping a log going: `apps/app/src/components/log/helpers.tsx` (several days at once, `data/catch-up.ts`, fixed rules; the week as a note, no model; a reminder in the person's own calendar, `data/remind.ts`, we send nothing), the first run
   (`welcome.tsx`) and "Your first week" on Home (`first-steps.tsx`). First steps are counted once in a person's life (`firstStep` in `services/app/src/usage.mjs`, a `FIRST#` row of theirs): the console gets a name and a number, never who.
 - The app can be put on a home screen (`apps/app/public/manifest.json`, linked by `scripts/deploy-app.sh`). Do not add `app/+html.tsx`: this Expo version then leaves the scripts out. No offline copy, on purpose.
@@ -169,7 +181,7 @@ self-host, paid hosted version.
   `staging-app.flexmywork.com`, published by a push to `staging` too (`scripts/deploy-app.sh staging`); the live app is by hand. Staging's own API and empty
   tables (`flexmywork-staging-*`): `infra/create-staging-api.sh`, code with `scripts/deploy-staging-api.sh`. Never copy live data there.
 - The repository is public. Read `SECURITY.md` before touching `.github/`, `infra/`, `scripts/` or
-  `services/api/`. Film sources live in `video/`, which is not tracked.
+  `services/api/`.
 - How accounts, per-person private storage, encryption, retrieval over the log and the Claude connector
   are meant to work (decided, not built): `docs/architecture.md`. Read it before building any of them.
 

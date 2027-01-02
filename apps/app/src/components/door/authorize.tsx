@@ -17,7 +17,7 @@ import { Button, Notice, Row, T, Toggle, Warn } from '../ui';
 import { Door } from './door';
 
 const CAN: Record<Scope, { icon: IconName; title: string; note: string }> = {
-  read: { icon: 'book-open', title: 'Read your work', note: 'Log, projects, skills, jobs, goals and resumes. Private entries stay out, and confidential names are replaced.' },
+  read: { icon: 'book-open', title: 'Read your work', note: 'Log, projects, skills, jobs, goals and resumes. Personal entries stay out, and confidential names are replaced.' },
   write: { icon: 'edit-3', title: 'Add and change', note: 'Write entries and keep projects, skills, jobs and goals up to date. It can take back only what it added in the last 24 hours.' },
 };
 

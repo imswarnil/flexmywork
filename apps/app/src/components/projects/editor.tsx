@@ -88,7 +88,7 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
   const words = (key: 'about' | 'problem' | 'outcome' | 'learned', label: string, placeholder: string, max: number, hint?: string): ReactNode => (
     <View style={styles.words}>
       <Field label={label} tall value={f[key]} onChangeText={(v) => set({ [key]: v })} maxLength={max} placeholder={placeholder} hint={hint}
-        tools={<Improve back task="project" text={f[key]} body={{ ...place, field: key }} onUse={(v) => set({ [key]: v.slice(0, max) })} />} />
+        tools={<Improve task="project" text={f[key]} body={{ ...place, field: key }} onUse={(v) => set({ [key]: v.slice(0, max) })} />} />
     </View>
   );
   const foot = (

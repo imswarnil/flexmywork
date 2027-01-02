@@ -85,8 +85,13 @@ const NAMES = {
   "lead-mark": () => ["Noted that you wrote to a lead", "lead"],
   "lead-note": () => ["Added a note to a lead", "lead"],
   "lead-remove": () => ["Deleted a lead", "lead"],
+  issue: (b) => [b.id ? "Changed a planning card" : "Added a planning card", "planning", undefined, !!b.id],
+  "issues-add": (b, r) => ["Added planning cards", "planning", r.issues?.length],
+  "issue-move": () => ["Moved a planning card", "planning", undefined, true],
+  "issue-note": () => ["Added a note to a planning card", "planning"],
+  "issue-remove": () => ["Deleted a planning card", "planning"],
 };
-export const KINDS = [...new Set(["email", "message", "guestbook", "user", "newsletter", "template", "roadmap", "picture", "post", "site", "support", "account", "case", "journey", "lead", "project"])];
+export const KINDS = [...new Set(["email", "message", "guestbook", "user", "newsletter", "template", "roadmap", "picture", "post", "site", "support", "account", "case", "journey", "lead", "project", "planning"])];
 
 const last = new Map();
 export const forget = () => last.clear();   // for tests

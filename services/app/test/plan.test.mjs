@@ -29,15 +29,15 @@ test("with the switch off nothing is limited by a plan", async () => {
   assert.equal((await call("GET", "/api/billing")).limitsOn, false);
 });
 
-test("resumes: one on free, more on Pro, and what is over the limit stays the person's own", async () => {
-  const first = await call("POST", "/api/resume-doc", doc(1));
-  assert.equal(first.status, 200);
+test("resumes: a few on free, more on Pro, and what is over the limit stays the person's own", async () => {
+  const few = PLANS.free.resumes;
+  for (let i = 0; i < few; i += 1) assert.equal((await call("POST", "/api/resume-doc", doc(`r${i}`))).status, 200);
   full(await call("POST", "/api/resume-doc", doc(2)), "resumes");
   give(paid);
   const second = await call("POST", "/api/resume-doc", doc(2));
   assert.equal(second.status, 200, "Pro lifts it");
   give({ ...paid, until: later(-1) });   // it ran out
-  assert.equal((await call("GET", "/api/resumes")).resumes.length, 2, "nothing is hidden");
+  assert.equal((await call("GET", "/api/resumes")).resumes.length, few + 1, "nothing is hidden");
   const { id, rev } = second.resume;
   assert.equal((await call("GET", "/api/resume-doc", null, ada, { id })).status, 200);
   assert.equal((await call("POST", "/api/resume-doc", { ...doc("two, changed"), id, rev })).status, 200, "it can still be changed");
@@ -176,15 +176,15 @@ test("Plus: its own limits, a refusal that names only Pro, and at the top nothin
   for (let i = 0; i < PLANS.plus.resumes; i += 1) assert.equal((await call("POST", "/api/resume-doc", doc(i))).status, 200);
   const no = await call("POST", "/api/resume-doc", doc(9));
   assert.deepEqual([no.status, no.plan, no.max, no.more], [422, "plus", PLANS.plus.resumes, { pro: PLANS.pro.resumes }]);
-  assert.match(no.error, /^Plus has 3 saved resumes\. Pro has 10 saved resumes\./);
+  assert.ok(no.error.startsWith(`Plus has ${PLANS.plus.resumes} saved resumes. Pro has ${PLANS.pro.resumes} saved resumes.`), no.error);
   give(paid);
   for (let i = PLANS.plus.resumes; i < PLANS.pro.resumes; i += 1) assert.equal((await call("POST", "/api/resume-doc", doc(i))).status, 200);
   const top = await call("POST", "/api/resume-doc", doc(99));
   assert.deepEqual([top.plan, top.more], ["pro", {}]); assert.match(top.error, /what Pro holds.*Remove something first/);
-  give(plus);   // moved down: ten are there and three are allowed
+  give(plus);   // moved down: more are there than are allowed
   assert.equal((await call("GET", "/api/resumes")).resumes.length, PLANS.pro.resumes, "all still theirs");
   const r = await call("GET", "/api/billing");
-  assert.deepEqual([r.plan, r.limits.find((l) => l.id === "resumes").used, r.limits.find((l) => l.id === "resumes").max], ["plus", 10, 3]);
+  assert.deepEqual([r.plan, r.limits.find((l) => l.id === "resumes").used, r.limits.find((l) => l.id === "resumes").max], ["plus", PLANS.pro.resumes, PLANS.plus.resumes]);
 });
 
 test("job links and careers pages share one number a month, and a page that could not be read is not counted", async () => {

@@ -7,7 +7,7 @@ import { config } from '@/lib/config';
 import { currentToken, isGuest } from '@/lib/session';
 
 const NEEDS: Record<string, string[]> = {
-  '/jobs': ['/watches', '/jobs', '/jobs-fit'], '/roadmap': ['/journeys'], '/learn': ['/upskill', '/upskill-ideas'], '/resume': ['/resumes'], '/ask': ['/chats'],
+  '/jobs': ['/watches', '/jobs', '/jobs-fit'], '/discover': ['/alerts', '/watches', '/jobs'], '/dream': ['/watches', '/jobs', '/journeys'], '/next': ['/jobs', '/jobs-fit', '/resumes', '/watches', '/alerts'], '/tailor': ['/jobs', '/resumes', '/jobs-fit'], '/roadmap': ['/journeys'], '/learn': ['/upskill', '/upskill-ideas'], '/resume': ['/resumes'], '/ask': ['/chats'],
   '/website': ['/site'], '/documents': ['/docs'], '/skills': ['/skill-evidence'], '/prepare': ['/jobs'],
 };
 export function warm(href: string) {

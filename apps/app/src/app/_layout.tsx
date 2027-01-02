@@ -10,6 +10,7 @@ import { FirstMark, FrameWait } from '@/components/skeleton';
 import { SignIn } from '@/components/sign-in';
 import { Authorize } from '@/components/door/authorize';
 import { ConsentStrip, GuestStrip } from '@/components/strips';
+import { Tour } from '@/components/tour';
 import { Welcome } from '@/components/welcome';
 import { InboxProvider } from '@/data/inbox';
 import { StoreProvider } from '@/data/store';
@@ -66,7 +67,7 @@ function Gate() {
       <InboxProvider>
       <Counting />
       <CleanAddress /><LinkKeys />
-      {asking ? (status === 'in' && !guest ? <Authorize /> : <SignIn asked />) : status === 'in' ? <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={guest ? ['top'] : []}><GuestStrip /><View style={{ flex: 1, minHeight: 0 }}><AppTabs /></View><Welcome /></SafeAreaView> : <SignIn />}
+      {asking ? (status === 'in' && !guest ? <Authorize /> : <SignIn asked />) : status === 'in' ? <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={guest ? ['top'] : []}><GuestStrip /><View style={{ flex: 1, minHeight: 0 }}><AppTabs /></View><Welcome /><Tour /></SafeAreaView> : <SignIn />}
       <ConsentStrip />
       </InboxProvider>
       </WorkProvider>

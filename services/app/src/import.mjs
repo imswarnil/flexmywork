@@ -22,24 +22,17 @@ import { profileWire } from "./wires.mjs";
 import { entriesChanged, profileChanged } from "./person.mjs";
 import { room, usedThisMonth, countMonth } from "./plan-gate.mjs";
 
-/**
- * THE SEAM. Reading is done by our own rules and no model is asked. If one is ever used to improve the
- * reading, it goes here and nowhere else: a function (text, read) => read, answering the same shape, given
- * to the handler as `deps.improveReading`. Nothing sets it today, so the text stays in this function.
- */
-async function reading(ctx, text) {
-  const read = readResume(text), better = ctx.deps?.improveReading;
-  if (!better) return read;
-  try { return (await better(text, read)) || read; }
-  catch (err) { console.error("import error", err?.name || "error"); return read; }
+/** What the person has saved, for a proposal to be held against. Also for the closer reading (writer-tasks.mjs, `resume`), which asks a model. */
+export async function haveOf({ db, sub }) {
+  const [profile, companies, projects, skills, entries] = await Promise.all([get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"), all(db, sub, "SKILL#"), all(db, sub, "ENTRY#", LIMITS.searchScan)]);
+  return { profile: profileWire(profile), companies, projects, skills, entries };
 }
 
 export async function importRead(ctx, body) {
   const { db, sub } = ctx, f = resumeFields(body);
   if (!(await bump(db, sub, "importReads", LIMITS.importReadsPerDay))) throw new Refused(`That is ${LIMITS.importReadsPerDay} resumes read today, which is the limit. Try again tomorrow.`, 429);
   await room(ctx, "imports", await usedThisMonth(ctx, "imports"));
-  const [read, profile, companies, projects, skills, entries] = await Promise.all([reading(ctx, f.text), get(db, sub, "PROFILE"), all(db, sub, "COMPANY#"), all(db, sub, "PROJECT#"), all(db, sub, "SKILL#"), all(db, sub, "ENTRY#", LIMITS.searchScan)]);
-  return { importId: newId(), name: f.name, proposal: propose(read, { profile: profileWire(profile), companies, projects, skills, entries }) };
+  return { importId: newId(), name: f.name, proposal: propose(readResume(f.text), await haveOf(ctx)) };
 }
 
 const asked = (v, max, what) => {

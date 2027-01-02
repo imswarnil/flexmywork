@@ -1,4 +1,5 @@
 ---
+import { LIVE } from '../data/launch';
 // The idea as a tiny story, in seven beats, with no screens of the product in it:
 // a year of real work fades, a blank page asks what you did, one line a day piles up,
 // the lines become a resume, and every resume line stays tied to the day it was written.
@@ -33,7 +34,7 @@ const beats = [
   { ink: 'Instead, write', hot: 'one line a day.', text: 'Instead, write one line a day. Flexmywork keeps every line.' },
   { ink: 'Later, we build your resume', hot: 'from those lines.', text: 'Later, we build your resume from those lines.' },
   { ink: 'Nothing is invented.', hot: 'Every line traces back to a day you wrote.', text: 'Nothing is invented. Every line traces back to a day you wrote.' },
-  { ink: 'Flexmywork', hot: 'opens 1 January 2027.', text: 'The same lines make your resume, notes for your review and what to learn next. Flexmywork opens 1 January 2027.' },
+  { ink: 'Flexmywork.', hot: LIVE ? 'Open now.' : 'Opening soon.', text: `The same lines make your resume, notes for your review and what to learn next. ${LIVE ? 'Flexmywork is open now.' : 'Flexmywork opens soon.'}` },
 ];
 ---
 <section class="relative" aria-labelledby="film-title">

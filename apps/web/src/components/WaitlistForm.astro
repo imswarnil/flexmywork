@@ -17,7 +17,7 @@
       type="submit"
       class="group inline-flex shrink-0 items-center gap-2 rounded-full bg-ink px-5 py-3 text-[0.95rem] font-semibold text-bg transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
     >
-      Get launch updates
+      Join the list
       <svg class="h-4 w-4 transition-transform group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
     </button>
   </div>
@@ -47,7 +47,7 @@
         const website = form.querySelector<HTMLInputElement>('input[name=website]')?.value || '';
         const res = await postJson('/api/subscribe', { email, source: 'landing', website, captcha: await captchaToken(form) });
         const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok !== false && (res.headers.get('content-type') || '').includes('json')) { form.reset(); show(data.already ? 'You are already on the list.' : 'You are on the list. See you on 1 January.', 'ok'); }
+        if (res.ok && data.ok !== false && (res.headers.get('content-type') || '').includes('json')) { form.reset(); show(data.already ? 'You are already on the list.' : 'You are on the list. We write when yours is ready.', 'ok'); }
         else { if (data.captcha) resetCaptcha(form); show(data.error || 'Something went wrong. Please try again.', 'err'); }
       } catch {
         show('Could not reach the server. Please try again.', 'err');

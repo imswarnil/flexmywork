@@ -11,7 +11,7 @@
   var ACCENTS = ['theme', 'orange', 'teal', 'blue', 'violet', 'rose', 'green', 'gold'];
   var ORDER = ['about', 'experience', 'projects', 'log', 'skills', 'education', 'contact'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var KINDS = { shipped: 'Shipped', learned: 'Learned', helped: 'Helped' };
+  var KINDS = { worked: 'Worked', learned: 'Learned', challenge: 'Challenge', shipped: 'Worked', helped: 'Worked' };
   var STATUS = { idea: 'An idea', building: 'Being built', shipped: 'Shipped', paused: 'Paused' };
   var WORD = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
   var OURS = /^\/p\/media\/[0-9a-f]{16}\/[0-9a-f]{24}\.(png|jpg|webp|gif|pdf)$/;

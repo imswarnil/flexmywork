@@ -8,6 +8,7 @@ import { FormBar } from '@/components/forms';
 import { Icon, type IconName } from '@/components/icon';
 import { Drop, MenuItem } from '@/components/popover';
 import { Button, Field, Progress, Row, T, Tick } from '@/components/ui';
+import { isOpen } from '@/constants/tabs';
 import { Brand, Spacing } from '@/constants/theme';
 import { daysTo, type PlanStep } from '@/data/journey';
 import { useTheme } from '@/hooks/use-theme';
@@ -20,11 +21,11 @@ const GO: Record<string, { href: Href; act: string; unit: (n: number) => string;
   'learn-done': { href: '/learn', act: 'Open Upskill', unit: () => 'finished', icon: 'trending-up' },
   role: { href: { pathname: '/you', params: { view: 'account', field: 'targetRole' } }, act: 'Set the role', unit: () => 'set', icon: 'user' },
   resume: { href: '/resume', act: 'Open resumes', unit: () => 'saved', icon: 'file-text' },
-  'resume-for-job': { href: '/resume', act: 'Open resumes', unit: () => 'made for a job', icon: 'file-text' },
-  follow: { href: { pathname: '/jobs', params: { view: 'companies' } }, act: 'Follow a company', unit: () => 'followed', icon: 'briefcase' },
-  saved: { href: { pathname: '/jobs', params: { view: 'openings' } }, act: 'Find openings', unit: () => 'saved', icon: 'target' },
-  applied: { href: { pathname: '/jobs', params: { view: 'applications' } }, act: 'Open applications', unit: () => 'sent since you started', icon: 'send' },
-  interview: { href: { pathname: '/jobs', params: { view: 'applications' } }, act: 'Open applications', unit: () => 'reached', icon: 'mic' },
+  'resume-for-job': { href: '/tailor', act: 'Tailor one', unit: () => 'made for a job', icon: 'file-text' },
+  follow: { href: '/dream', act: 'Add a company', unit: () => 'followed', icon: 'briefcase' },
+  saved: { href: '/discover', act: 'Find openings', unit: () => 'saved', icon: 'target' },
+  applied: { href: '/jobs', act: 'Open applications', unit: () => 'sent since you started', icon: 'send' },
+  interview: { href: '/jobs', act: 'Open applications', unit: () => 'reached', icon: 'mic' },
   ready: { href: '/prepare', act: 'Practise', unit: () => 'answers ready', icon: 'mic' },
   projects: { href: '/projects', act: 'Open projects', unit: () => 'written up', icon: 'layers' },
   site: { href: '/website', act: 'Open your website', unit: () => 'published', icon: 'globe' },
@@ -42,7 +43,7 @@ export function StepRow({ step: s, brief, onTick, onChange, onRemove, onMove, fi
   const [edit, setEdit] = useState<{ text: string; due: string; note: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const go = s.measure ? GO[s.measure.by] : undefined, late = !s.done && !!s.due && daysTo(s.due) < 0;
+  const to = s.measure ? GO[s.measure.by] : undefined, go = to && isOpen(typeof to.href === 'string' ? to.href : to.href.pathname ?? '') ? to : undefined, late = !s.done && !!s.due && daysTo(s.due) < 0;
   if (edit && onChange) return (
     <View style={[styles.edit, { borderColor: theme.line }]}>
       <Field label="Step" value={edit.text} onChangeText={(text) => setEdit({ ...edit, text })} maxLength={200} autoFocus />

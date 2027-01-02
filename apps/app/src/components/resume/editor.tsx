@@ -36,10 +36,10 @@ const MM = 96 / 25.4, ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 /** What the panel shows in place of its own list: the gallery of sections, or the lines of the log for one job. */
 type Inner = { show: 'add' } | { show: 'log'; sec: string; item: string };
 
-export function CanvasEditor({ r, home, open }: { r: Resumes; home: () => void; open: (id: string) => void }) {
+export function CanvasEditor({ r, home, open, tailor }: { r: Resumes; home: () => void; open: (id: string) => void; /** Starts with the job it is for beside it. */ tailor?: boolean }) {
   const { store, state, source, live } = r, doc = r.doc as Doc;
   const vars = useVars(), [canvasBox, width] = useWidth<HTMLDivElement>(), canvas = canvasBox, paperBox = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<PanelId | null>(() => (window.innerWidth >= 1000 ? 'sections' : null)), [inner, setInner] = useState<Inner | null>(null), { what: gone, say } = useGone(r), [zoom, setZoom] = useState<number | null>(null);
+  const [panel, setPanel] = useState<PanelId | null>(() => (tailor ? 'tailor' : window.innerWidth >= 1000 ? 'sections' : null)), [inner, setInner] = useState<Inner | null>(null), { what: gone, say } = useGone(r), [zoom, setZoom] = useState<number | null>(null);
   const [sel, select] = useState<Sel | null>(null), [printed, setPrinted] = useState<Measure>({ pages: 1, over: 0 }), [shown, setShown] = useState(1);
   const want = useRef<Focus | null>(null), change = store.change;
 

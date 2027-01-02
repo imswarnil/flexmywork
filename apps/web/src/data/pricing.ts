@@ -28,7 +28,7 @@ export const TABLE: { title: string; rows: [string, Cell, Cell, Cell][] }[] = [
     all('Export everything in one file'), all('Delete your account and everything in it'),
   ] },
   { title: 'What a larger plan raises', rows: [
-    row('Resumes you keep', 'resumes'), row('Resumes read from a file, a month', 'imports'), row('Space for documents and pictures', 'fileMB', space), row('Companies you follow for openings', 'dreamRoles'),
+    row('Resumes you keep', 'resumes'), row('Resumes read from a file, a month', 'imports'), row('Space for documents and pictures', 'fileMB', space), row('Companies you follow for openings', 'dreamRoles'), row('Job alerts you keep', 'alerts'),
     row('Job and careers pages we read for you, a month', 'pagesRead'), row('Questions people can ask on your website, a month', 'siteQuestions'), row('Requests from Claude and other tools, a day', 'claudeCalls'),
     row('Chats with your log you keep', 'chats'), row('Questions in one chat', 'chatMessages'), row('Days an unused chat is kept', 'chatDays'),
     row(`Credits for help with writing, a month${data.creditsOpen ? '' : ' (coming later)'}`, 'credits', (x) => (x ? n(x) : 'None')),
@@ -43,7 +43,7 @@ export const PLANS = [
 
 const when = OPEN ? '' : 'The paid plans are not open yet. ';
 export const QUESTIONS: { q: string; a: string }[] = [
-  { q: 'Can I buy Plus or Pro today?', a: OPEN ? 'Yes. Open Plan and billing in the app.' : 'No. Flexmywork opens on 1 January 2027 with the free plan, and Plus and Pro open after that. The prices here are the ones we plan to start with. Nobody can pay us anything yet.' },
+  { q: 'Can I buy Plus or Pro today?', a: OPEN ? 'Yes. Open Plan and billing in the app.' : 'No. Flexmywork starts with the free plan, and Plus and Pro open after that. The prices here are the ones we plan to start with. Nobody can pay us anything yet.' },
   { q: 'What happens if I go over a limit?', a: 'You cannot add one more, and that is all. Nothing you already have is hidden or deleted. You can still open it, change it, export it and remove it. Chats with your log are the exception: a new chat over the limit deletes the oldest one, a full chat asks you to start a new one, and a chat you do not use is deleted after the days shown above. The entries a chat found always stay in your log. Practice interviews are deleted after the same number of days, and the last ten are kept.' },
   { q: 'Can I move between plans?', a: `${when}You will move up or down from the app. Moving up starts at once: you pay the new price less what is left of the old one. Moving down starts when the time you paid for ends, and until then you keep what you have. Whatever you made stays, also when it is more than the smaller plan holds. Only chats with your log are different: the oldest ones over the smaller limit are deleted after 30 days, and the app shows the day.` },
   { q: 'What are credits?', a: `They pay for help with writing. Making a log entry or a resume line clearer mostly takes one to three. Fitting a whole resume to a job, or a career plan to you, takes up to 17. They start again every month and do not add up. Writing it yourself is never limited.${data.creditsOpen ? '' : ' This help is not switched on yet, and until then no credit is used.'}` },

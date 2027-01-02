@@ -87,7 +87,7 @@ export async function settingsWrite(ctx, body) {
     const now = settingsWire(await get(db, sub, ROW)).areas;
     out.areas = { ...now, ...Object.fromEntries(Object.entries(body.areas).map(([a, on]) => [a, yesNo(on, "Each part")])) };
   }
-  for (const [k, what] of [["write", "Adding and changing"], ["private", "Private entries"], ["money", "Hiding amounts"]]) if (body[k] !== undefined) out[k] = yesNo(body[k], what);
+  for (const [k, what] of [["write", "Adding and changing"], ["private", "Personal entries"], ["money", "Hiding amounts"]]) if (body[k] !== undefined) out[k] = yesNo(body[k], what);
   if (body.hide !== undefined) out.hide = hideList(body.hide);
   if (!Object.keys(out).length) throw new Refused("Nothing to save.", 400);
   await patch(db, sub, ROW, out);

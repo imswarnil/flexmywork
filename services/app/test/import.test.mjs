@@ -6,6 +6,8 @@ import { makeHandler } from "../src/handler.mjs";
 import { readResume } from "../src/resume.mjs";
 import { propose, kindOf, tagsOf, skillsIn, sameCompany, alreadyIn } from "../src/propose.mjs";
 import { anchorOf } from "../src/import.mjs";
+import { redactor } from "../src/redact.mjs";
+import { sheetOf, weave } from "../src/resume-closer.mjs";
 import { rows, asked, fakeTable, jwks, ADA, BOB, bob, AWS_KEY, rowsOf, caller } from "./fake.mjs";
 import { SET_A } from "./resumes/set-a.mjs";
 import { SET_B } from "./resumes/set-b.mjs";
@@ -50,7 +52,7 @@ test("odd and hostile text is read quickly and never throws", () => {
 });
 
 test("guesses: kind, tags, skills and the company it could be", () => {
-  assert.deepEqual(["Built the tracker", "Mentored three engineers", "Learned Rust on the job", "Completed a course in statistics", "Trained the fraud models", "Trained two graduates"].map((t) => kindOf(t).kind), ["shipped", "helped", "learned", "learned", "shipped", "helped"]);
+  assert.deepEqual(["Built the tracker", "Mentored three engineers", "Learned Rust on the job", "Completed a course in statistics", "Trained the fraud models", "Trained two graduates"].map((t) => kindOf(t).kind), ["worked", "worked", "learned", "learned", "worked", "worked"]);
   assert.deepEqual(tagsOf("Moved 80 services to Kubernetes and cut the hosting bill"), ["migration", "cost"]);
   const find = skillsIn(["Postgres", "Route planning"]);
   assert.deepEqual(find("Route planning on PostgreSQL with React Native and Go; the rest of the team excel at it"), ["Route planning", "Postgres", "React Native", "Go"]);
@@ -190,4 +192,29 @@ test("a wide gap in a line reaches the reader, so a town at the right edge is no
   const r = await call("POST", "/api/import-read", { text: "Asha Rao\n\nExperience\nSenior Software Engineer   May 2026 - Present\nQuillmate Logistics        Lisbon\n• Built the tracker" });
   const { jobs } = r.proposal;
   assert.deepEqual([jobs[0].company.value, jobs[0].place.value], ["Quillmate Logistics", "Lisbon"]);
+});
+
+const MIXED = "Asha Rao\nasha@example.com | +91 98765 43210\n\nExperience\nEngineer, Northwind Labs, Pune\nJan 2022 - Present\nTracker\n• Built the tracker\n  for three teams\n• Learned Kafka on a course\n\nLead, Lake & Co, Brightwater\n2019 - 2021\n• Kept it going through a hard year";
+const ROWS = (r) => r.lines.map((l, n) => [l.trim(), n]), at = (r, words) => ROWS(r).find(([l]) => l.includes(words))[1];
+test("a closer reading points at lines: every word still comes from the resume, and what is not on it is dropped", () => {
+  const r = readResume(MIXED), n = (w) => at(r, w), sheet = sheetOf(r, { hide: redactor({ companies: [], projects: [], hide: [], given: {} }).mask });
+  assert.ok(!/Asha Rao|asha@|98765/.test(sheet.text), "no name and no contact details are sent");
+  const said = { jobs: [
+    { company: "Northwind Labs", title: "Engineer", place: "Pune", from: "2022-01", to: "now", line: n("Northwind"), projects: [{ name: "Tracker", line: n("Tracker") }, { name: "Invented thing", line: 3 }],
+      points: [[n("Built the tracker"), n("for three teams"), "w", 0], [n("Learned"), n("Learned"), "l", -1], [999, 999, "w", 0], [n("Built the tracker"), n("Built the tracker"), "w", 0]] },
+    { company: "Lake & Co", title: "Chief of everything", from: "1987", to: "2021", line: n("Lake & Co"), projects: [], points: [[n("Kept it"), n("Kept it"), "c", -1]] } ], projects: [{ name: "Moon base", line: 2, points: [] }] };
+  const out = weave(r, said, { sent: sheet.sent }), [a, b] = out.jobs;
+  assert.deepEqual(a.points.map((p) => [p.text, p.kind, p.group]), [["Built the tracker for three teams", "worked", 0], ["Learned Kafka on a course", "learned", -1]]);
+  assert.deepEqual([a.groups.map((g) => g.name), a.current, a.start], [["Tracker"], true, { value: "2022-01", sure: "sure", line: n("Jan 2022") }]);
+  assert.ok(b.title.value !== "Chief of everything" && b.start.value !== "1987", "a title and a year that are not on the page");
+  assert.ok(!out.projects.some((p) => p.name.value === "Moon base"));
+  const p = propose(out); assert.deepEqual([p.jobs[0].points[1].kind, p.projects[0].name, p.jobs[0].points[0].project], ["learned", "Tracker", p.projects[0].id]);
+  assert.equal(weave(r, { jobs: [said.jobs[0]] }, { sent: sheet.sent }), null, "fewer jobs than the rules found: theirs stands");
+  for (const bad of [null, {}, { jobs: "x" }, { jobs: [null, 4, { company: {} }] }]) assert.equal(weave(r, bad, {}), null);
+});
+test("work at a confidential company is never sent for a closer reading, and is still read", () => {
+  const r = readResume(MIXED), sheet = sheetOf(r, { secret: ["Lake and Co", "Lake & Co"] });
+  assert.ok(!/Lake|Kept it|Brightwater/.test(sheet.text) && /Built the tracker/.test(sheet.text));
+  const n = (w) => at(r, w), out = weave(r, { jobs: [{ company: "Northwind Labs", title: "Engineer", from: "2022-01", to: "now", line: n("Northwind"), projects: [], points: [[n("Built the tracker"), n("for three teams"), "w", -1], [n("Learned"), n("Learned"), "l", -1], [n("Kept it"), n("Kept it"), "w", -1]] }] }, { sent: sheet.sent });
+  assert.deepEqual(out.jobs.map((j) => [j.company.value, j.points.length]), [["Northwind Labs", 2], ["Lake & Co", 1]]);
 });

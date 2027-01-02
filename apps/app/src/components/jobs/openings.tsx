@@ -1,85 +1,52 @@
-// Every opening that fits you, from all the companies you follow, in one list: the new ones first, then the best fit.
+// Every opening that fits you in one list, from your alerts and from the companies you follow: the new ones first, then the best fit.
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CompanyMark } from '@/components/marks';
 import { Select } from '@/components/picker';
-import { Button, Card, Field, Notice, Outside, Pill, Row, T, Warn } from '@/components/ui';
-import { Brand, Spacing } from '@/constants/theme';
+import { Button, Field, Notice, Row, T } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useAlerts, type Alert } from '@/data/alerts';
 import { saveOpening, useJobs } from '@/data/jobs';
 import type { Job } from '@/data/live';
-import type { Finding, Watch } from '@/data/more';
-import { lineOf } from '@/data/use-load';
-import { track } from '@/lib/analytics';
+import type { Watch } from '@/data/more';
 
-import { JobSkills } from './skills';
+import { dayWords, isFresh, OpeningCard, savedAs, type Opening } from './opening';
 
-const DAY = 86400000;
-export const isFresh = (f: Finding) => Date.now() - Date.parse(f.firstSeen) < 4 * DAY;
-type Item = { f: Finding; w: Watch };
-
-function Opening({ f, w, saved, onApply, onSaved }: Item & { saved?: Job; onApply: (job: Job) => void; onSaved: (job: Job, note: string) => void }) {
-  const jobs = useJobs();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  /** Applying saves it first, so that it is in your applications with the resume you sent. */
-  const save = async (apply = false) => {
-    setBusy(true); setProblem(null);
-    try { const { job, note } = await saveOpening(jobs, { title: f.title, company: w.company, url: f.url, place: f.place }); track('job_saved'); onSaved(job, note); if (apply) onApply(job); }
-    catch (e) { setProblem(lineOf(e)); }
-    setBusy(false);
-  };
-  return (
-    <Card>
-      <View style={styles.row}>
-        <CompanyMark name={w.company} icon={w.icon} size={38} />
-        <View style={styles.words}>
-          <Row gap={6}><T bold style={styles.shrink}>{f.title}</T>{isFresh(f) && <Pill dot={Brand.orange}>New</Pill>}</Row>
-          <T size="sm" tone="soft">{[w.company, f.place, `seen ${new Date(`${f.firstSeen}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}</T>
-        </View>
-        <Row style={styles.end}>
-          {f.url !== '' && <Outside href={f.url}>Open</Outside>}
-          {saved ? <Pill icon="check">In your applications</Pill> : <Button quiet icon="bookmark" label={`Save ${f.title}`} onPress={() => save()} disabled={busy}>{busy ? 'Saving.' : 'Save'}</Button>}
-          {(!saved || saved.status === 'saved') && <Button icon="send" label={`Apply for ${f.title}`} onPress={() => (saved ? onApply(saved) : save(true))} disabled={busy}>Apply</Button>}
-        </Row>
-      </View>
-      <JobSkills have={f.have ?? []} missing={f.missing ?? []} reason={{ kind: 'watch', id: w.id, label: `${f.title}, ${w.company}` }} most={5} />
-      {!(f.have?.length || f.missing?.length) && f.matched.length > 0 && <T size="sm" tone="soft">Fits by: {f.matched.join(', ')}. Save it and we compare its text with your log.</T>}
-      {problem && <Warn>{problem}</Warn>}
-    </Card>
-  );
+const same = (o: { title: string; company: string }) => `${o.title}\n${o.company}`.toLowerCase();
+/** The openings of these companies and alerts, each once. */
+export function useOpenings(watches: Watch[], alerts: Alert[]): Opening[] {
+  const jobs = useJobs(), api = useAlerts(), seen = new Set<string>();
+  const all: Opening[] = [
+    ...watches.flatMap((w) => w.findings.filter((f) => f.match).map((f): Opening => ({ key: `${w.id} ${f.title}`, title: f.title, company: w.company, icon: w.icon, place: f.place, url: f.url, when: `seen ${dayWords(f.firstSeen)}`, fresh: isFresh(f), score: f.score, have: f.have ?? [], missing: f.missing ?? [], matched: f.matched,
+      take: () => saveOpening(jobs, { title: f.title, company: w.company, url: f.url, place: f.place }) }))),
+    ...alerts.flatMap((a) => a.findings.map((f): Opening => ({ key: `${a.id} ${f.url}`, title: f.title, company: f.company, place: f.place, url: f.url, when: f.posted ? `posted ${dayWords(f.posted)}` : `seen ${dayWords(f.firstSeen)}`, from: f.from, fresh: isFresh(f), score: f.score, have: f.have, missing: f.missing, matched: f.matched,
+      take: async () => ({ job: await api.take(a, f), note: '' }) }))),
+  ];
+  return all.filter((o) => !seen.has(same(o)) && !!seen.add(same(o))).sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
 }
 
-export function Openings({ watches, jobs, onApply, onSaved, onFollow }: { watches: Watch[]; jobs: Job[]; onApply: (job: Job) => void; onSaved: (job: Job, note: string) => void; onFollow: () => void }) {
-  const [company, setCompany] = useState('');
-  const [words, setWords] = useState('');
-  const [most, setMost] = useState(20);
-  const all: Item[] = watches.flatMap((w) => w.findings.filter((f) => f.match).map((f) => ({ f, w }))).sort((a, b) => Number(isFresh(b.f)) - Number(isFresh(a.f)) || b.f.score - a.f.score);
-  const wanted = words.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = all.filter(({ f, w }) => (!company || w.id === company) && wanted.every((x) => `${f.title} ${w.company} ${f.place ?? ''} ${(f.have ?? []).join(' ')} ${(f.missing ?? []).join(' ')}`.toLowerCase().includes(x)));
-  const listed = watches.reduce((n, w) => n + (w.listed ?? w.findings.length), 0);
-  if (!watches.length) return <Notice icon="target" title="Tell us where you want to work." action={<Button icon="plus" onPress={onFollow}>Follow a company</Button>}>Name a company and its website. We read its openings, keep only the ones that fit what you do, and tell you when a new one appears.</Notice>;
-  if (!all.length) return <Notice icon="search" title="Nothing fits right now." action={<Button quiet icon="plus" onPress={onFollow}>Follow another company</Button>}>{listed ? `We looked at ${listed} openings and none fit. Try wider titles under Companies.` : 'Add a website to the companies you follow and we can read their openings.'} We look again by ourselves.</Notice>;
+type Props = { all: Opening[]; jobs: Job[]; /** What was looked at, in words. */ looked: string; onSaved: (job: Job, note: string) => void; onApply: (id: string) => void; onPlan: (job: Job) => void; onSearch: () => void };
+export function Openings({ all, jobs, looked, onSaved, onApply, onPlan, onSearch }: Props) {
+  const [company, setCompany] = useState(''), [words, setWords] = useState(''), [most, setMost] = useState(15);
+  const wanted = words.trim().toLowerCase().split(/\s+/).filter(Boolean), names = [...new Set(all.map((o) => o.company))].sort((a, b) => a.localeCompare(b));
+  const shown = all.filter((o) => (!company || o.company === company) && wanted.every((x) => [o.title, o.company, o.place, ...o.have, ...o.missing].join(' ').toLowerCase().includes(x)));
+  if (!all.length) return <Notice icon="search" title="Nothing fits right now." action={<Button quiet icon="search" onPress={onSearch}>Search another role</Button>}>{looked} We look again when you open the app, and tell you when something new appears.</Notice>;
   return (
     <>
-      <View style={styles.filters}>
+      {all.length > 4 && <View style={styles.filters}>
         <Field accessibilityLabel="Search the openings" placeholder="Search a title, place or skill" value={words} onChangeText={setWords} box={styles.search} />
-        <View style={styles.pick}><Select label="Company" none="Every company" value={company} onChange={setCompany} options={watches.filter((w) => w.findings.length).map((w) => ({ id: w.id, label: w.company, note: `${w.findings.filter((f) => f.match).length} that fit`, mark: <CompanyMark name={w.company} icon={w.icon} size={18} /> }))} /></View>
-      </View>
-      <T size="sm" tone="soft">{shown.length} {shown.length === 1 ? 'opening fits' : 'openings fit'} you, out of {listed} we read.</T>
-      {shown.slice(0, most).map(({ f, w }) => <Opening key={`${w.id} ${f.title}`} f={f} w={w} onSaved={onSaved} onApply={onApply} saved={jobs.find((j) => (f.url && j.url === f.url) || (j.title === f.title && j.company === w.company))} />)}
-      {shown.length > most && <Row><Button quiet onPress={() => setMost(most + 20)}>Show more</Button></Row>}
+        {names.length > 1 && <View style={styles.pick}><Select label="Company" none="Every company" value={company} onChange={setCompany} options={names.map((n) => ({ id: n, label: n, note: `${all.filter((o) => o.company === n).length} that fit` }))} /></View>}
+      </View>}
+      <T size="sm" tone="soft" accessibilityLiveRegion="polite">{shown.length} {shown.length === 1 ? 'opening fits' : 'openings fit'} you, the new ones first.</T>
+      {shown.slice(0, most).map((o) => <OpeningCard key={o.key} o={o} saved={savedAs(jobs, o)} onSaved={onSaved} onApply={onApply} onPlan={onPlan} />)}
+      {shown.length > most && <Row><Button quiet onPress={() => setMost(most + 15)}>Show more</Button></Row>}
       {!shown.length && <Notice>Nothing matches that search.</Notice>}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  words: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: 2 },
-  shrink: { flexShrink: 1 },
-  end: { marginLeft: 'auto' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'flex-end', zIndex: 2 },
   search: { flexGrow: 1, flexBasis: 260 },
-  pick: { flexGrow: 0, flexBasis: 260 },
+  pick: { flexGrow: 0, flexBasis: 240 },
 });

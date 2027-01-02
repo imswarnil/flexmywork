@@ -13,12 +13,12 @@ const TOUCHES: Record<string, string[]> = {
   '/signal': [], '/write': ['/writer'], '/promoted-seen': [], '/search': [], '/ask': [], '/gifs': [], '/link': [], '/consent-look': [], '/import-read': [], '/file-start': [],
   '/plan-draft': [], '/notifications-read': [], '/support': [], '/support-read': [], '/talk-read': [],
   '/chat-ask': ['/chat', '/chats', '/writer'], '/chat-rename': ['/chat', '/chats'], '/chat-remove': ['/chat', '/chats'], '/chats-remove': ['/chat', '/chats'],
-  '/prepare-questions': ['/prepare', '/writer'], '/jobs-find': ['/billing'],
+  '/prepare-questions': ['/prepare', '/writer'], '/jobs-find': ['/billing'], '/alert': ['/alerts'], '/alert-remove': ['/alerts'], '/alert-refresh': ['/alerts'], '/alert-save': ['/jobs', '/jobs-fit', '/journeys', '/upskill-ideas', '/project-ideas', '/plan'],
   '/interview-start': ['/interview', '/interviews'], '/interview-answer': ['/interview'], '/interview-remove': ['/interview', '/interviews'],
   '/resume-doc': ['/resume-doc', '/resumes', '/journeys'],
   '/pay': ['/pay', '/pay-points'], '/pay-remove': ['/pay', '/pay-points'], '/pay-next': ['/pay'], '/pay-offer': ['/pay'],
   '/task': ['/tasks', '/files'], '/task-remove': ['/tasks', '/files'], '/project-idea-hide': ['/project-ideas'],
-  '/watch-refresh': ['/watches', '/journeys', '/upskill-ideas', '/plan', '/jobs-fit'],
+  '/watch-refresh': ['/watches', '/journeys', '/upskill-ideas', '/project-ideas', '/plan', '/jobs-fit'],
 };
 const nameOf = (path: string) => path.split('?')[0];
 

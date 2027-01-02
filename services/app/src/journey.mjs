@@ -6,7 +6,7 @@
 // and saves nothing; the person changes it and saves it as a goal.
 import { LIMITS } from "./limits.mjs";
 import { Refused, SITUATIONS } from "./check.mjs";
-import { all, get, today } from "./store.mjs";
+import { ID, all, get, today } from "./store.mjs";
 import { asksOf, gather, jobWords } from "./plan.mjs";
 import { goalWire, goalOrder } from "./goals.mjs";
 import { propose, HOURS_A_SKILL } from "./journey-steps.mjs";
@@ -35,17 +35,29 @@ export async function jobsFit(ctx) {
 }
 
 // ---- The proposal ----
-export async function planDraft(ctx, body) {
+/** What a plan for one job is about: the posting, or the company and its openings that fit. Nothing for the other plans. */
+function aimOf(data, body) {
+  if (body.situation !== "job") return null;
+  const one = (list, id, gone) => { const row = typeof id === "string" && ID.test(id) ? list.find((x) => x.id === id) : null; if (!row) throw new Refused(gone, 400); return row; };
+  if (body.jobId !== undefined) { const job = one(data.jobs, body.jobId, "That job is no longer here."); return { jobs: [{ ...job, status: "saved" }], watches: [], role: job.title, company: job.company || "", posting: true, text: [job.title, ...(job.requirements || []), job.text || ""].join("\n") }; }
+  const watch = one(data.watches, body.watchId, "That company is no longer here."), fits = (watch.findings || []).filter((f) => f.match !== false);
+  return { jobs: [], watches: [watch], role: watch.titles?.[0] || data.profile.targetRole || "", company: watch.company, posting: false, text: fits.slice(0, 12).map((f) => f.title).join("\n") };
+}
+
+export const planDraft = async (ctx, body) => { const { posting: _text, ...out } = await draftFor(ctx, body); return out; };
+/** The proposal with the words of the posting it is for, which only a job that writes needs (writer-tasks.mjs). */
+export async function draftFor(ctx, body) {
   if (!SITUATIONS.includes(body.situation)) throw new Refused("Say where you are starting from.");
   const now = today(), words = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
   const hours = Number.isInteger(body.hours) && body.hours >= 1 && body.hours <= 60 ? body.hours : 6;
   const target = typeof body.target === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.target) && !Number.isNaN(Date.parse(body.target)) ? body.target : "";
   if (target && target < add(now, 7)) throw new Refused("Give it at least a week from today.");
   if (target > add(now, 3 * 366)) throw new Refused("Plan up to three years ahead.");
-  const data = await gather(ctx), { missing, have } = gaps(data), role = words(body.role, LIMITS.goalRole) || data.profile.targetRole || "";
+  const data = await gather(ctx), aim = aimOf(data, body), { missing, have } = gaps(aim ? { ...data, jobs: aim.jobs, watches: aim.watches } : data), role = words(body.role, LIMITS.goalRole) || aim?.role || data.profile.targetRole || "";
   const chosen = (Array.isArray(body.learn) ? body.learn : []).map((s) => words(s, LIMITS.skillName)).filter(Boolean).slice(0, 6);
-  const { draft, learn } = propose({ situation: body.situation, role, targetRole: data.profile.targetRole, jobs: data.jobs.length, missing, chosen, hours, now, target });
-  return { draft, basis: { entries: data.entries.length, jobs: data.jobs.length, openings: data.watches.reduce((n, w) => n + (w.findings || []).filter((x) => x.match !== false).length, 0),
+  const { draft, learn } = propose({ situation: body.situation, role, targetRole: data.profile.targetRole, jobs: data.jobs.length, missing, have, chosen, hours, now, target, company: aim?.company, posting: aim?.posting });
+  const { jobs, watches } = aim || data;
+  return { draft, posting: aim?.text || "", basis: { entries: data.entries.length, jobs: jobs.length, openings: watches.reduce((n, w) => n + (w.findings || []).filter((x) => x.match !== false).length, 0),
     missing: missing.slice(0, 12), have: have.slice(0, 12), later: missing.filter((m) => !learn.includes(m)).slice(0, 6).map((m) => m.name), hoursASkill: HOURS_A_SKILL } };
 }
 

@@ -5,13 +5,13 @@ import Stats from './Stats.astro';
 
 type Card = { id: 'laptop' | 'notebook' | 'mug' | 'resume' | 'pencil' | 'trophy' | 'folder' | 'plane'; title: string; text: string; wide?: boolean; tone?: 'ink' | 'sun' | 'teal' | 'accent'; chips?: string[]; href?: string; more?: string };
 const cards: Card[] = [
-  { id: 'notebook', wide: true, tone: 'ink', title: 'Log the work', text: 'One minute a day. What you shipped, learned and fixed. Future you will send a thank-you note.', chips: ['Shipped', 'Learned', 'Helped'] },
-  { id: 'mug', title: 'Or let it log itself', text: 'Connect GitHub. Every push becomes an entry while your coffee is still warm.' },
+  { id: 'notebook', wide: true, tone: 'ink', title: 'Log the work', text: 'One minute a day. What you worked on, what you learned, what was hard. Future you will send a thank-you note.', chips: ['Worked', 'Learned', 'Challenge'] },
+  { id: 'mug', title: 'Or just tell Claude', text: 'Connect Claude and say what you did. It is in your log while your coffee is still warm.' },
   { id: 'resume', title: 'A resume for each job', text: 'Paste a job description. It pulls the entries that match. Real work only.' },
-  { id: 'pencil', title: 'Know what to learn next', text: 'It reads your history, spots the gaps and suggests the next skill.' },
-  { id: 'laptop', title: 'Show your work', text: 'One page for your projects and the real work behind them.' },
+  { id: 'pencil', title: 'Know what is missing', text: 'Name a dream company. See what its jobs ask for that your log does not show yet.' },
+  { id: 'laptop', title: 'Every project, with proof', text: 'What it was for, what you did and what changed, from the days you logged.' },
   { id: 'trophy', wide: true, tone: 'accent', title: 'Get your project seen', text: 'Most side projects never find users. List yours on the leaderboard. Number 1 is promoted on our homepage, in the blog and in the app.', href: '/leaderboard', more: 'See the leaderboard' },
-  { id: 'folder', wide: true, tone: 'sun', title: 'Keep the paperwork', text: 'Offer letters, certificates, appraisals. Upload once, find in seconds, never again in a 2021 email thread.' },
+  { id: 'folder', wide: true, tone: 'sun', title: 'Bring the resume you have', text: 'Drop it in. Each point becomes an entry in its own words, under the right company and project. You check it before anything is saved.' },
   { id: 'plane', wide: true, tone: 'teal', title: 'Apply with the real thing', text: 'Send the resume built for that job. Every line traces back to a day you logged.' },
 ];
 ---

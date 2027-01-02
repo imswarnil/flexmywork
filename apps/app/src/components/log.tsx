@@ -2,9 +2,10 @@
 // picture of how often you wrote. One entry, and changing it where it stands, is in log/entry.tsx.
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import { Brand, Spacing } from '@/constants/theme';
+import { blankIn, joined } from '@/data/finish';
 import type { Gif } from '@/data/live';
 import { useWorkData } from '@/data/next';
 import { KIND, heat, looksSensitive, type Kind } from '@/data/sample';
@@ -18,29 +19,32 @@ import { useDictation } from '@/lib/speech';
 import { data } from './editable';
 import { Flexa } from './flexa';
 import { Icon } from './icon';
+import { Endings } from './log/endings';
 import { GifPicker, gifsOn } from './log/gif-picker';
+import { Noticed, useNoticed } from './log/noticed';
+import { SmartBox, markIn } from './log/smart-box';
 import { parse } from './log/words';
 import { CompanyMark, ProjectMark, companyOptions, projectOptions } from './marks';
 import { Picker } from './picker';
 import { useSkillOptions } from './projects/fields';
 import { SkillIcon } from './skill-icon';
 import { Button, Card, DANGER, Pill, Row, T, Warn } from './ui';
-import { Improve } from '@/components/writer/improve';
+import { useImprove } from './writer/improve';
 
 export { EntryCard, EntryRow } from './log/entry';
 
 // `live` below is always `useLive()`: the person's own log, saved; no sample companies or projects on screen.
 const VOICE_SEEN = 'fmw-voice-seen';
 
-/** Private or not: one lock you press. No sentence beside it; the tip says what it means. */
+/** Personal or not: one lock you press. No sentence beside it; the tip says what it means. */
 export function LockToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const theme = useTheme();
-  const tip = on ? 'Private: stays in your log, left out of resumes and answers. Press to share it with them again.' : 'Make this entry private: it stays in your log and is left out of resumes and answers.';
+  const tip = on ? 'Personal: stays in your log, left out of resumes and answers. Press to share it with them again.' : 'Make this entry personal: it stays in your log and is left out of resumes and answers.';
   return (
-    <Pressable onPress={() => onChange(!on)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Private" accessibilityHint={tip} {...({ title: tip } as object)}
+    <Pressable onPress={() => onChange(!on)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Personal" accessibilityHint={tip} {...({ title: tip } as object)}
       style={({ pressed }) => [styles.chip, { borderColor: on ? theme.text : theme.line, backgroundColor: on ? theme.text : theme.backgroundElement }, pressed && styles.pressed]}>
       <Icon name={on ? 'lock' : 'unlock'} size={13} color={on ? theme.background : theme.textSecondary} />
-      <T size="xs" bold={on} style={on && { color: theme.background }}>Private</T>
+      <T size="xs" bold={on} style={on && { color: theme.background }}>Personal</T>
     </Pressable>
   );
 }
@@ -48,7 +52,7 @@ export function LockToggle({ on, onChange }: { on: boolean; onChange: (on: boole
 export function Composer({ focusOn, day }: { focusOn?: number; /** Write it under this day (2027-01-01) and not today. */ day?: string }) {
   const theme = useTheme();
   const live = useLive();
-  const { add, entries, error } = useStore();
+  const { add, change, entries, error } = useStore();
   const work = useWorkData(), mine = useWork();
   const [skillsOn, setSkillsOn] = useState<string[]>([]);
   const [gif, setGif] = useState<Gif | null>(null);
@@ -70,7 +74,7 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
     // The first time, say plainly where the speech may go.
     try { if (!localStorage.getItem(VOICE_SEEN)) { setVoiceNote(true); localStorage.setItem(VOICE_SEEN, '1'); } } catch { setVoiceNote(true); }
   };
-  const [kind, setKind] = useState<Kind>('shipped');
+  const [kind, setKind] = useState<Kind>('worked');
   const [sensitive, setSensitive] = useState(false);
   const [saving, setSaving] = useState(false);
   const [first, setFirst] = useState(false);   // the very first entry was just saved: Flexa dances
@@ -79,15 +83,18 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
   const { clean, tags } = parse(text);
 
   // Where it belongs: the person's own companies and projects, or the made-up person's for a guest.
-  const [companyId, setCompanyId] = useState<string | undefined>();
+  // Not chosen yet: where they work now, the newest company without an end. '' is "none", chosen on purpose.
+  const [chosen, setCompanyId] = useState<string | undefined>();
+  const now = work.companies.filter((c) => c.start && !c.end).sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))[0];
+  const companyId = (chosen ?? now?.id) || undefined;
   const [projectId, setProjectId] = useState<string | undefined>();
   const company = work.companies.find((c) => c.id === companyId);
   const project = work.projects.find((p) => p.id === projectId);
-  const pickCompany = (id: string) => { setCompanyId(companyId === id ? undefined : id); setProjectId(undefined); track('company_picked', { is_new: false }); };
+  const pickCompany = (id: string) => { setCompanyId(companyId === id ? '' : id); setProjectId(undefined); track('company_picked', { is_new: false }); };
   const pickProject = (id: string) => {
     const next = projectId === id ? undefined : id;
     setProjectId(next);
-    if (next) setCompanyId(work.projects.find((p) => p.id === next)?.companyId || undefined);   // a project says which company it is under
+    if (next) setCompanyId(work.projects.find((p) => p.id === next)?.companyId || '');   // a project says which company it is under
     track('project_picked', { is_new: false });
   };
   const addCompany = async (name: string) => {
@@ -106,9 +113,30 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
   const pickSkill = (name: string) => setSkillsOn((all) => (all.includes(name) ? all.filter((x) => x !== name) : all.length < 10 ? [...all, name] : all));
   const iconOf = (name: string) => allSkills.find((o) => o.id === name)?.icon;
 
+  const noticed = useNoticed(clean, allSkills.map((o) => o.id), skillsOn);
+  const addSkills = (names: string[]) => { setSkillsOn((all) => [...all, ...names.filter((n) => !all.includes(n))].slice(0, 10)); track('skills_noticed', { added: names.length }); };
+  // Skills named in an entry that was saved before the person answered: asked once more, about that entry.
+  const [later, setLater] = useState<{ text: string; names: string[] } | null>(null);
+  const waiting = later && entries.find((e) => e.text === later.text);
+  const addLater = async (names: string[]) => {
+    if (!waiting || !later) return;
+    const rest = later.names.filter((n) => !names.includes(n));
+    setLater(rest.length ? { ...later, names: rest } : null);
+    if (!(await change(waiting.id, { skills: [...(waiting.skills ?? []), ...names].slice(0, 10) })) && live) mine.reload();
+    track('skills_noticed', { added: names.length });
+  };
+
+  // what may be finished for them: their skills, projects and companies, as they write them
+  const names = [...allSkills.map((o) => o.label), ...work.projects.map((p) => p.name), ...work.companies.map((c) => c.name)];
+  const better = useImprove({ task: 'entry', text: clean, body: { companyId, projectId }, off: sensitive || warn || voice.recording, onUse: (next) => setText([next, ...tags.map((t) => `#${t}`)].join(' ')) });
+  const [round, setRound] = useState(0);   // which entry of this visit it is
+  const [gap, setGap] = useState(false);   // an ending was taken and its blank is still open
+
   const save = async () => {
     if (clean.length < 3) { input.current?.focus(); return; }
     if (saving) return;
+    const open = blankIn(text);
+    if (open && !gap) { setGap(true); markIn(input, open); return; }   // said once: a second press saves it as it is
     if (voice.recording) voice.stop();
     setSaving(true);
     // What was typed is cleared only once it is saved, so a refused entry is not lost.
@@ -118,21 +146,20 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
     if (entries.length === 0) setFirst(true);
     // A skill typed here for the first time is now in the skills list too: fetch it, with its icon.
     if (live && skillsOn.some((k) => !mine.skills.some((x) => x.name.toLowerCase() === k.toLowerCase()))) mine.reload();
-    setText('');
+    setLater(noticed.names.length ? { text: clean, names: noticed.names } : null); noticed.clear();
+    setText(''); setGap(false); setRound((n) => n + 1);
     setSensitive(false);
     setSkillsOn([]); setGif(null); setGifOpen(false);
   };
   return (
     <Card>
       <View style={styles.write}>
-      <TextInput
-        ref={input} value={text} onChangeText={setText} multiline
-        placeholder="What did you do today? One or two lines is enough. Add #tags if you like."
-        placeholderTextColor={theme.textSecondary} accessibilityLabel="New entry"
-        style={[styles.input, styles.writeBox, { color: theme.text }]}
-      />
-      {!sensitive && !warn && !voice.recording && <Improve back task="entry" text={clean} body={{ companyId, projectId }} onUse={(next) => setText([next, ...tags.map((t) => `#${t}`)].join(' '))} />}
+        <SmartBox box={input} text={text} setText={(next) => { setText(next); setGap(false); }} names={names} off={voice.recording} onSave={save} placeholder="What did you do today? One or two lines is enough. Add #tags if you like." />
+        {better.button}
       </View>
+      {better.after}
+      {!voice.recording && <Endings key={round} text={text} kind={kind} off={sensitive || warn} place={{ companyId, projectId }} onUse={(ending) => { const next = joined(text, ending); setText(next.text); if (next.blank) markIn(input, next.blank); }} />}
+      {gap && <T size="sm" tone="soft" accessibilityLiveRegion="polite">Fill in what stands in brackets, or take it out. Then save.</T>}
       {voiceNote && <T size="xs" tone="soft">Your browser turns the speech into text, not us. In some browsers that happens on the browser maker&apos;s servers.</T>}
       {voice.problem && <Warn>{voice.problem}</Warn>}
       <Row accessibilityRole="radiogroup" accessibilityLabel="Kind of entry">
@@ -140,6 +167,8 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
         {tags.map((t) => <Pill key={t} icon="hash">{t}</Pill>)}
       </Row>
       {skillsOn.length > 0 && <Row accessibilityLabel="Skills this entry shows">{skillsOn.map((k) => <Pill key={k} lead={<SkillIcon name={k} icon={iconOf(k)} size={13} />} onRemove={() => pickSkill(k)}>{k}</Pill>)}</Row>}
+      <Noticed names={noticed.names} says="Add the skills this shows?" iconOf={iconOf} onAdd={addSkills} onNo={() => noticed.refuse(noticed.names)} />
+      {!clean && waiting && later && <Noticed names={later.names} says="Saved. Should these skills go on it?" iconOf={iconOf} onAdd={addLater} onNo={() => setLater(null)} />}
       <View style={[styles.bar, { borderColor: theme.line }]}>
         <Row gap={6} style={styles.barLeft}>
           <Picker icon="briefcase" hint="Company" label={company?.name ?? 'Company'} lead={company && <CompanyMark name={company.name} icon={company.icon} size={16} />} value={companyId ? [companyId] : []} options={companyOptions(work.companies)} onPick={pickCompany} onAdd={addCompany} empty="No companies yet. Type a name to add the first." />
@@ -171,7 +200,7 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
       {gif && !gifOpen && <Row><Image source={{ uri: gif.small }} style={styles.gifChosen} contentFit="cover" alt={gif.title || 'The GIF for this entry'} /><Pill icon="x" onPress={() => setGif(null)}>Remove the GIF</Pill></Row>}
       {gifOpen && <GifPicker onPick={(g) => { setGif(g); setGifOpen(false); }} onOff={gifOff} />}
       {first && <Row gap={Spacing.three} style={styles.first} accessibilityLiveRegion="polite"><Flexa mood="dance" size={56} /><View style={styles.optionText}><T bold>Your first entry. Got it.</T><T size="sm" tone="soft">Future you says thanks. One line a day is all it takes.</T></View></Row>}
-      {warn && <Warn>This looks like it may hold something sensitive (a secret, a customer or a number). Take it out, or mark the entry private.</Warn>}
+      {warn && <Warn>This looks like it may hold something sensitive (a secret, a customer or a number). Take it out, or mark the entry personal.</Warn>}
       {error && <Warn>{error}</Warn>}
     </Card>
   );
@@ -199,8 +228,6 @@ export function Heat() {
 
 const styles = StyleSheet.create({
   write: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  writeBox: { flex: 1, minWidth: 0 },
-  input: { minHeight: 76, fontSize: 16, lineHeight: 23, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
   pressed: { opacity: 0.7 },
   gifChosen: { width: 120, height: 120, borderRadius: 12 },
   mic: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 9, paddingVertical: Spacing.two, paddingHorizontal: Spacing.two + 6 },

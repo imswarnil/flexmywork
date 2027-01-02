@@ -85,7 +85,7 @@ export default function Prepare() {
     )}>
       {adding && <AddJob way="By link" role="" onClose={() => setAdding(false)} onWatch={() => setAdding(false)} onJob={(job) => go(job.id)} />}
       {!data ? (loading ? <Notice loading shape="page">Loading your saved jobs.</Notice> : <Notice error={error ?? 'Something went wrong. Try again.'} onRetry={reload} />)
-        : picked ? <One key={picked.id} job={picked} onPosting={() => router.navigate({ pathname: '/jobs', params: { view: 'applications', job: picked.id } })} />
+        : picked ? <One key={picked.id} job={picked} onPosting={() => router.navigate({ pathname: '/jobs', params: { job: picked.id } })} />
           : <Start role={profile.targetRole ?? ''} onJob={go} onPosting={() => setAdding(true)} />}
     </Screen>
   );
