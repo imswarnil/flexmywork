@@ -4,7 +4,7 @@ import type { APIRoute } from 'astro';
 import { ABOUT, WHO, STATUS, PRICING, REPO, EMAIL, faqs } from '../data/faq';
 import { LIVE } from '../data/launch';
 import { TABLE, QUESTIONS } from '../data/pricing';
-import { SITE, text, postLinks, plan, done, CITE } from '../lib/llms';
+import { SITE, text, postLinks, done, CITE } from '../lib/llms';
 
 export const GET: APIRoute = async () => text(`
 # Flexmywork: full text for AI assistants
@@ -31,27 +31,20 @@ Keep a log. One short entry a day: what you worked on, what you learned and what
 and writes only from what it finds.
 
 ## What it does
-What is marked planned is not available yet.
 - A work log: write a line a day. It files itself under your companies, projects and skills. Your log is yours alone.
 - Bringing in a resume you have: each point becomes an entry, in its own words.
 - A resume for a specific job, put together from the entries that match the job description. Every line
   traces back to an entry.
 - Openings that fit: by role, by place and from companies you follow, each held against what your log shows.
-- A place for documents such as offer letters, payslips, certificates and appraisals, so they can be found
-  in seconds. (Planned)
 - A leaderboard where people list projects for free. A paid boost places one higher for a week, with the amount shown.
-- A connector for Claude and other assistants, so you can log work and ask your log questions from there. How to
-  connect: https://app.flexmywork.com/llms.txt
-- A GitHub connection so pushes become entries. (Planned)
+- A connection for Claude, ChatGPT, Codex, Claude Code, Gemini CLI, Cursor, VS Code and other assistants: log work from a chat, see what in your
+  log proves each point of a job, and save a fitted copy of a resume. How to connect: ${SITE}/connect
 
 ## What it does not do
 - It does not invent. If you never did something, it is not in your log and it does not go in your resume.
 - It does not write from anything but your own entries.
 - It is not a timesheet and does not track your hours or your screen.
 ${LIVE ? '' : '- Accounts open one by one. Until yours is ready you can look around as a guest, with a made-up person in the app.\n'}
-## Roadmap today
-${plan()}
-
 ## Shipped
 ${done()}
 
@@ -75,9 +68,8 @@ ${await postLinks()}
 ## More pages
 - Pricing: ${SITE}/pricing
 - Guides: ${SITE}/guides
-- Claude and Flexmywork: ${SITE}/connect
+- Connect your AI: ${SITE}/connect
 - Browser extension: ${SITE}/extension
-- Roadmap: ${SITE}/roadmap
 - Changelog: ${SITE}/changelog
 - Leaderboard: ${SITE}/leaderboard
 - Contact: ${SITE}/contact

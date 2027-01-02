@@ -17,7 +17,7 @@ const GONE = "That job is no longer here.";
 const hash = (text, n) => createHash("sha256").update(text).digest("hex").slice(0, n);
 
 /** The lines of a job that say what the work is: its requirements, else the list items of its text. */
-function duties(job) {
+export function duties(job) {
   const lines = (job.requirements || []).length ? job.requirements : String(job.text || "").split("\n").map((l) => l.match(/^\s*(?:-|\d+\.)\s+(.{12,})$/)?.[1]).filter(Boolean);
   const out = [];
   for (const raw of lines) {

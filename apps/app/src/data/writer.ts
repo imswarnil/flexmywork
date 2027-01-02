@@ -1,6 +1,6 @@
 // Help with writing (services/app/API.md, "Help with writing"; docs/writing.md). A person presses, a suggestion comes
-// back, and they take it or not. The one thing asked by itself is an ending while they write, once for an entry and only when that is
-// on (`asIWrite`). A guest has none of it.
+// back, and they take it or not. What is asked by itself is how a sentence could go on while they write, a few times for an entry at
+// most, only when that is on (`asIWrite`) and never for more than half of a month (`roomAlone`). A guest has none of it.
 // What was suggested for a text is kept for this visit, so opening it again costs nothing.
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -66,8 +66,20 @@ export async function write<T extends Task>(task: T, body: object): Promise<Give
 }
 
 const AS_I_WRITE = 'fmw-finish';
-/** Should endings be written by themselves while somebody writes? Their own choice first; without one, only where the plan has room for it. */
-export const asIWrite = () => { try { const v = localStorage.getItem(AS_I_WRITE); return state.on && saidYes() && (v === null ? state.max >= 200 : v === '1'); } catch { return false; } };
+/** Should suggestions come by themselves while somebody writes? Their own choice first; without one, only where the plan has room for it. */
+export const asIWrite = () => wantsAlone(state, saidYes());
+/** The same from what a component holds, so that it is worked out again when one of them changes. */
+export const wantsAlone = ({ on, max }: Pick<State, 'on' | 'max'>, yes: boolean) => { try { const v = localStorage.getItem(AS_I_WRITE); return on && yes && (v === null ? max >= 200 : v === '1'); } catch { return false; } };
+/** The same for reading a resume closely, which takes many credits at once: on a small plan that always waits for a press. */
+export const readsAlone = () => asIWrite() && state.max >= 200;
+/** How often in one entry: once on a small plan, a few times on a larger one. */
+export const oftenAlone = () => (state.max >= 200 ? 3 : 1);
+
+const ALONE = 'fmw-finish-used';
+const alone = () => { const month = new Date().toISOString().slice(0, 7); try { const [m, n] = (localStorage.getItem(ALONE) ?? '').split(' '); return { month, n: m === month ? Number(n) || 0 : 0 }; } catch { return { month, n: 0 }; } };
+/** What comes by itself never takes more than half of a month's credits on this device: the rest is for what somebody asks for. */
+export const roomAlone = () => alone().n < state.max / 2 && state.left > 0;
+export const usedAlone = (credits: number) => { const a = alone(); try { localStorage.setItem(ALONE, `${a.month} ${a.n + credits}`); } catch { /* counted on the server all the same */ } };
 export const setAsIWrite = (on: boolean) => { try { localStorage.setItem(AS_I_WRITE, on ? '1' : '0'); } catch { /* for this visit only */ } };
 
 const WORDS = 'fmw-ask-words';

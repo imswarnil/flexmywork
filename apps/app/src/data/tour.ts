@@ -7,7 +7,7 @@ export const STOPS: readonly Stop[] = [
   { href: '/companies', spot: 'companies', title: 'Your work files itself', words: 'Entries go to the place you work now, so each company, project and skill shows what you did there, on one line of time.' },
   { href: '/discover', spot: 'discover', title: 'Jobs that fit what you do', words: 'Say the role and the place. We look through the job lists and hold each opening against your log, so you see what you have already shown.' },
   { href: '/next', spot: 'next', title: 'Your next job, in one place', words: 'What to do next, every application, your resumes, and a resume tailored to one job, made from what you really did.' },
-  { href: '/connect', spot: 'connect', title: 'Bring it to Claude, if you like', words: 'Claude can write to your log and answer from it. It is off until you connect it, and you choose what it may see.' },
+  { href: '/connect', spot: 'connect', title: 'Use it from your assistant', words: 'Claude, ChatGPT, Codex, Gemini or your editor can write to your log and work from it. Nothing is connected until you do it, and you choose what they may see.' },
 ];
 
 export type Box = { x: number; y: number; w: number; h: number };

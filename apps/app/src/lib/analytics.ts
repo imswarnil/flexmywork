@@ -46,10 +46,16 @@ export type Events = {
   ending_used: { from: 'rules' | 'model' };
   /** The rest of a word or phrase taken from one's own log, counted once in an entry. */
   ghost_used: undefined;
+  /** One of the ways to begin, from the empty box. Never which. */
+  start_used: undefined;
   writing_asked: { task: 'finish' | 'resume' | 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
   writing_taken: { task: 'finish' | 'resume' | 'entry' | 'line' | 'project' | 'steps' | 'answer' | 'summary' | 'tailor' | 'roadmap' | 'review' | 'letter' | 'story' | 'cards' | 'questions' | 'ideas' | 'group' | 'goal' };
   entry_removed: undefined;
   voice_used: undefined;
+  /** How a dream company was named: from our list, found under its name, or typed with a link. Never which one. */
+  company_named: { from: 'list' | 'found' | 'own' };
+  /** The button that opens an assistant to connect it: which one, from packages/shared/agents.json. */
+  connect_opened: { tool: string };
   analytics_choice: { allowed: boolean };
   // Feature actions: what was done, never what it was done to.
   company_saved: { is_new: boolean };

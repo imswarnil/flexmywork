@@ -19,10 +19,11 @@ import { useDictation } from '@/lib/speech';
 import { data } from './editable';
 import { Flexa } from './flexa';
 import { Icon } from './icon';
-import { Endings } from './log/endings';
+import { Endings, useEndings } from './log/endings';
 import { GifPicker, gifsOn } from './log/gif-picker';
 import { Noticed, useNoticed } from './log/noticed';
-import { SmartBox, markIn } from './log/smart-box';
+import { markIn } from './log/ghost';
+import { SmartBox } from './log/smart-box';
 import { parse } from './log/words';
 import { CompanyMark, ProjectMark, companyOptions, projectOptions } from './marks';
 import { Picker } from './picker';
@@ -129,7 +130,7 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
   // what may be finished for them: their skills, projects and companies, as they write them
   const names = [...allSkills.map((o) => o.label), ...work.projects.map((p) => p.name), ...work.companies.map((c) => c.name)];
   const better = useImprove({ task: 'entry', text: clean, body: { companyId, projectId }, off: sensitive || warn || voice.recording, onUse: (next) => setText([next, ...tags.map((t) => `#${t}`)].join(' ')) });
-  const [round, setRound] = useState(0);   // which entry of this visit it is
+  const ends = useEndings({ text, kind, off: sensitive || warn, place: { companyId, projectId } });
   const [gap, setGap] = useState(false);   // an ending was taken and its blank is still open
 
   const save = async () => {
@@ -147,18 +148,18 @@ export function Composer({ focusOn, day }: { focusOn?: number; /** Write it unde
     // A skill typed here for the first time is now in the skills list too: fetch it, with its icon.
     if (live && skillsOn.some((k) => !mine.skills.some((x) => x.name.toLowerCase() === k.toLowerCase()))) mine.reload();
     setLater(noticed.names.length ? { text: clean, names: noticed.names } : null); noticed.clear();
-    setText(''); setGap(false); setRound((n) => n + 1);
+    setText(''); setGap(false);
     setSensitive(false);
     setSkillsOn([]); setGif(null); setGifOpen(false);
   };
   return (
     <Card>
       <View style={styles.write}>
-        <SmartBox box={input} text={text} setText={(next) => { setText(next); setGap(false); }} names={names} off={voice.recording} onSave={save} placeholder="What did you do today? One or two lines is enough. Add #tags if you like." />
+        <SmartBox box={input} text={text} setText={(next) => { setText(next); setGap(false); }} names={names} kind={kind} ahead={ends.ahead} off={voice.recording} onSave={save} placeholder="What did you do today? One or two lines is enough. Add #tags if you like." />
         {better.button}
       </View>
       {better.after}
-      {!voice.recording && <Endings key={round} text={text} kind={kind} off={sensitive || warn} place={{ companyId, projectId }} onUse={(ending) => { const next = joined(text, ending); setText(next.text); if (next.blank) markIn(input, next.blank); }} />}
+      {!voice.recording && <Endings e={ends} onUse={(ending) => { const next = joined(text, ending); setText(next.text); if (next.blank) markIn(input, next.blank); }} />}
       {gap && <T size="sm" tone="soft" accessibilityLiveRegion="polite">Fill in what stands in brackets, or take it out. Then save.</T>}
       {voiceNote && <T size="xs" tone="soft">Your browser turns the speech into text, not us. In some browsers that happens on the browser maker&apos;s servers.</T>}
       {voice.problem && <Warn>{voice.problem}</Warn>}

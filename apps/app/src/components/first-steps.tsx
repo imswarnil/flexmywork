@@ -59,7 +59,7 @@ export function FirstSteps({ state }: { state: NonNullable<ReturnType<typeof use
           </Pressable>
         ))}
       </View>
-      {remind && <Sheet open onClose={() => { setRemind(false); if (hasReminder()) state.rang(); }} title="A reminder to write" icon="clock" width={520}><View style={styles.panel}><RemindForm /></View></Sheet>}
+      {remind && <Sheet open onClose={() => { setRemind(false); if (hasReminder()) state.rang(); }} title="A reminder to write" icon="clock" width={680}><View style={styles.panel}><RemindForm /></View></Sheet>}
     </Panel>
   );
 }

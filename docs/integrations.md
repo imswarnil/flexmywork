@@ -8,14 +8,14 @@ Three ways to let a program use a Flexmywork account. All three open the same tw
 | An assistant or editor that speaks MCP | Its address: `https://app.flexmywork.com/api/mcp`. It signs you in by itself |
 | Your app, for other people | A client id and secret, with OAuth |
 
-Everything goes the same way as Claude does. Private entries are left out, names you hide stay hidden, and what you switch off under Connect Claude is off
+Everything goes the same way as Claude does. Personal entries are left out, names you hide stay hidden, and what you switch off under Connect your AI is off
 here too. A tool gets `read`, or `read` and `write`. Nothing can publish, or delete anything but an entry a tool added in the last 24 hours.
 
 You see every connection, key and app in Flexmywork, and can remove each one. It stops at once.
 
 ## API keys
 
-Make one in Flexmywork, under Integrations. Give it a name, pick reading only or reading and writing, and an end if you like. It is shown once. We keep
+Make one in Flexmywork, under Connections. Give it a name, pick reading only or reading and writing, and an end if you like. It is shown once. We keep
 only a hash, so we cannot show it again.
 
 ```
@@ -43,11 +43,14 @@ Base address: `https://app.flexmywork.com/api/v1`. JSON in, JSON out. The full d
 | `GET /skills`, `GET /goals` | Skills, skills to learn, goals with steps |
 | `GET /jobs`, `/jobs/{id}` | Saved jobs and followed companies |
 | `GET /resumes`, `/resumes/{id}` | Resumes, as text |
+| `POST /resumes/{id}` | Save a changed copy, for one job: `jobId`, `name`, `summary`, `change` (`was`, `text`, `entryId`), `add` (`under`, `text`, `entryId`), `leaveOut`. The first one stays as it is, and a new line may only say what its old line or its entry says |
+| `GET /search?q=` | One search over entries, projects, resumes and jobs, by meaning and by words |
+| `GET /evidence?jobId=` | For each thing a job asks for, the lines that show it. `perPoint` says how many |
 
 ```
 curl -X POST https://app.flexmywork.com/api/v1/entries \
   -H "Authorization: Bearer YOUR_API_KEY" -H "Content-Type: application/json" \
-  -d '{ "text": "Moved the nightly report to the new queue.", "kind": "shipped", "tags": ["reports"] }'
+  -d '{ "text": "Moved the nightly report to the new queue.", "kind": "worked", "tags": ["reports"] }'
 ```
 
 When something is wrong the answer is `{ "error": "<a word>", "message": "<a plain line>" }`:
@@ -65,7 +68,7 @@ We never answer 403 or 404.
 
 ## An app for other people
 
-Make it in Flexmywork, under Integrations: a name and the addresses people come back to. You get a client id and a client secret. The secret is shown once.
+Make it in Flexmywork, under Connections: a name and the addresses people come back to. You get a client id and a client secret. The secret is shown once.
 You can make a new one at any time, and the old one stops at once.
 
 This is OAuth 2.1 with PKCE. PKCE (S256) is needed with a secret too. Most libraries find the addresses by themselves at

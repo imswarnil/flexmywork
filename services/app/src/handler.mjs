@@ -19,6 +19,7 @@
 //   handler.mjs  who is asking, which route, the answer        store.mjs   the few ways the table is read and written
 //   check.mjs    what a request may hold                       limits.mjs  every limit
 //   log.mjs      entries, GIF search, search and reindex       embed.mjs   embeddings (Bedrock) and scoring
+//   memory.mjs   the search over everything that connected tools use, with rows MEMO#<hash> of its own
 //   people.mjs   profile, resume, export, removing the account  resume.mjs  a resume's text as a structure
 //   work.mjs     companies, projects, skills, jobs, links      fetch.mjs, html.mjs, page.mjs   reading a page by its link
 //   favicon.mjs  a company's own icon, from its website
@@ -125,7 +126,7 @@ const WRITE = {
   skill: work.skillWrite, "skill-remove": work.skillRemove, "skill-ignore": skills.skillIgnore, strength: skills.strengthWrite, "strength-remove": skills.strengthRemove, pay: pay.payWrite, "pay-remove": pay.payRemove, "pay-next": pay.payNext, "pay-offer": pay.payOffer, apply: applyWrite, upskill: upskill.upskillWrite, "upskill-remove": upskill.upskillRemove, job: work.jobWrite, "job-remove": work.jobRemove, link: work.link,
   doc: docs.docWrite, "doc-remove": docs.docRemove, folder: docs.folderWrite, "folder-remove": docs.folderRemove,
   site: site.siteWrite, "site-publish": site.sitePublish, "site-question-remove": sitechat.questionRemove,
-  "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-refresh": watch.watchRefresh, alert: alerts.alertWrite, "alert-remove": alerts.alertRemove, "alert-refresh": alerts.alertRefresh, "alert-save": alerts.alertSave, "plan-draft": journey.planDraft, "watch-check": watch.watchCheck,
+  "talk-reply": sitechat.talkReply, "talk-state": sitechat.talkState, "talk-read": sitechat.talkMark, "talk-remove": sitechat.talkRemove, "company-find": watch.companyFind, watch: watch.watchWrite, "watch-remove": watch.watchRemove, "watch-refresh": watch.watchRefresh, alert: alerts.alertWrite, "alert-remove": alerts.alertRemove, "alert-refresh": alerts.alertRefresh, "alert-save": alerts.alertSave, "plan-draft": journey.planDraft, "watch-check": watch.watchCheck,
   "plan-step": plan.planStep, "prepare-note": prepare.prepareNote, "prepare-questions": prepare.prepareQuestions, "jobs-find": find.jobsFind, "notifications-read": notes.notificationsMark,
   support: support.supportWrite, "support-read": support.supportMark,
   "resume-doc": rdocs.resumeDocWrite, "resume-doc-remove": rdocs.resumeDocRemove,

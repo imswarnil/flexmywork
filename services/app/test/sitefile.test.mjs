@@ -100,7 +100,7 @@ test("what is said about a mistake never carries markup back", () => {
   for (const p of refused('theme: "<img src=x onerror=alert(1)>"\nmode: "<b>x</b>"').problems) assert.doesNotMatch(p.text, /[<>=()]/);
 });
 test("a huge, deep or odd file is refused, and quickly", () => {
-  const t = performance.now(), n = MAX.bytes - 40;
+  const t = process.cpuUsage(), n = MAX.bytes - 40;   // the processor's time, not the clock's: a busy computer is not a slow check
   refused("x".repeat(5e6), 1, /too long/);
   refused(`theme: paper\n${"a:\n".repeat(400)}`, 1, /too many lines/);
   refused("{".repeat(8000), 1);
@@ -110,7 +110,8 @@ test("a huge, deep or odd file is refused, and quickly", () => {
   refused("theme: paper\nmode: dark\u0000", 1, /plain text/);
   // long runs that make a careless pattern try everything
   for (const run of [" ", "a", "a ", "\"", "'", ":", "#", " #", "\u00a0", "a:"]) { const s = run.repeat(Math.floor(n / run.length)); for (const f of [s, `theme: paper\n${s}x`, `theme: paper\na${s}x`, `theme: paper\nmode: ${s}`, `theme: paper\nmode: a${s}!`, `{"theme":${s}x`, `{"theme":"${s}`]) readSiteFile(f); }
-  assert.ok(performance.now() - t < 4000, `took ${Math.round(performance.now() - t)} ms`);
+  const spent = process.cpuUsage(t), ms = Math.round((spent.user + spent.system) / 1000);
+  assert.ok(ms < 4000, `took ${ms} ms of the processor`);
   for (const odd of [null, undefined, 7, {}, [], true, Symbol("x"), () => {}]) assert.equal(readSiteFile(odd).look, null);
   assert.equal(refused(Array.from({ length: 100 }, (_, i) => `nope-${"a".repeat(i % 20)}: x`).join("\n")).problems.length, MAX.problems);
 });

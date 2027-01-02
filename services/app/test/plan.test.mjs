@@ -197,7 +197,7 @@ test("job links and careers pages share one number a month, and a page that coul
   works = true;
   const { watch } = await go("POST", "/api/watch", { company: "Northwind", titles: ["Engineer"], keywords: [], url: "https://example.com/careers" });
   assert.equal((await go("POST", "/api/watch-check", { id: watch.id })).status, 200);
-  for (let i = 1; i < PLANS.free.pagesRead; i += 1) assert.equal((await read()).status, 200);
+  for (let i = 1; i < PLANS.free.pagesRead; i += 1) { assert.equal((await read()).status, 200); for (const r of rows.values()) if (r.sk.startsWith("COUNT#")) delete r.links; }   // as on other days: a day has a number of its own
   assert.equal(await used(), PLANS.free.pagesRead);
   full(await read(), "pagesRead"); full(await go("POST", "/api/watch-check", { id: watch.id }), "pagesRead");
   give(plus); assert.equal((await read()).status, 200);

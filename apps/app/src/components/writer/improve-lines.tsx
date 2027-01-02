@@ -55,7 +55,7 @@ export function ImproveLines({ name, lines, more, onUse, close }: { name: string
     </Row>
   );
   return (
-    <Sheet open onClose={close} title="Improve these lines" icon="feather" width={620} foot={foot}>
+    <Sheet open onClose={close} title="Improve these lines" icon="feather" width={820} foot={foot}>
       <View style={styles.body}>
         {!ok ? <FirstTime onYes={() => { setOk(true); void run(); }}><Button quiet onPress={close}>Not now</Button></FirstTime>
           : state === 'ask' && <>

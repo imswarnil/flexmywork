@@ -63,7 +63,7 @@ test("the score is the share of a wanted title found, plus a little for each key
 
 let fetched = [], next = PAGE;
 const fetchPage = async (url) => { fetched.push(url); if (next instanceof Error) throw next; return { url, html: next }; };
-const call = caller(makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub), fetchPage, fetchBoard: async () => { throw new Error("down"); }, fetchIcon: async () => null }));
+const call = caller(makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub), fetchPage, fetchBoard: async () => { throw new Error("down"); }, fetchHead: async (url) => ({ url, text: "" }), fetchIcon: async () => null }));
 const NONE = "20200101T000000000Z-000000000000";
 let watch;
 
@@ -138,4 +138,37 @@ test("a page with no openings is said plainly and changes nothing kept; failures
   assert.equal((await call("POST", "/api/watch-remove", { id: watch.id })).status, 200);
   assert.equal(rowsOf(ADA, "WATCH#").length, 1);
   assert.equal(rowsOf(BOB, "WATCH#").length + rowsOf(BOB, "NOTE#").length, 0);
+});
+
+test("a company by its name: each hiring system is asked at its own address, and the person sees whose list it is", async () => {
+  const seen = [], heads = [], lists = {
+    "https://api.ashbyhq.com/posting-api/job-board/blueharbour": JSON.stringify({ jobs: [{ title: "Backend Engineer", location: "Pune", jobUrl: "https://jobs.ashbyhq.com/blueharbour/1" }, { title: "Designer", location: "Remote", jobUrl: "https://jobs.ashbyhq.com/blueharbour/2" }] }),
+    "https://boards-api.greenhouse.io/v1/boards/blue-harbour/jobs": JSON.stringify({ jobs: [{ title: "Nurse", location: { name: "Ohio" }, absolute_url: "https://job-boards.greenhouse.io/blue-harbour/jobs/1" }] }),
+    "https://api.smartrecruiters.com/v1/companies/blueharbour/postings?limit=100": JSON.stringify({ content: [] }),
+  };
+  const go = caller(makeHandler({ jwks, embed: async () => null, tableFor: async (sub) => fakeTable(sub), fetchPage: async () => { throw new Refused("no page is read"); }, fetchHead: async (url) => { heads.push(url); return { url, text: "" }; }, fetchIcon: async () => null,
+    fetchBoard: async (url) => { seen.push(url); if (!lists[url]) throw new Refused("no"); return { url, text: lists[url] }; } }));
+  const out = await go("POST", "/api/company-find", { name: "Blue Harbour Pvt. Ltd." }, bob);
+  assert.deepEqual(out.lists, [{ url: "https://jobs.ashbyhq.com/blueharbour", at: "Ashby", count: 2, some: [{ title: "Backend Engineer", place: "Pune" }, { title: "Designer", place: "Remote" }] },
+    { url: "https://job-boards.greenhouse.io/blue-harbour", at: "Greenhouse", count: 1, some: [{ title: "Nurse", place: "Ohio" }] }]);
+  assert.equal(seen.length, 12);
+  for (const url of seen) assert.match(new URL(url).hostname, /^(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com|api\.smartrecruiters\.com|apply\.workable\.com|blue-?harbour\.recruitee\.com)$/);
+  for (const name of ["", " ", "!", 7, "../../x", "a.evil.example/"]) { const before = seen.length, r = await go("POST", "/api/company-find", { name }, bob); assert.ok(r.status === 422 || seen.slice(before).every((u) => !/evil\.example\/|\.\./.test(u)), String(name)); }
+  // the picture comes from the company's own site, and with only a hiring system's link there is none
+  const made = (await go("POST", "/api/watch", { company: "Blue Harbour", url: out.lists[0].url, site: "https://blueharbour.example.com", titles: ["Engineer"] }, bob)).watch;
+  assert.equal(made.site, "https://blueharbour.example.com/");
+  assert.equal((await go("POST", "/api/watch-check", { id: made.id }, bob)).matches, 1);
+  assert.deepEqual(heads, ["https://blueharbour.example.com/"]);
+  const bare = (await go("POST", "/api/watch", { company: "Blue Harbour", url: out.lists[0].url, titles: ["Engineer"] }, bob)).watch;
+  await go("POST", "/api/watch-check", { id: bare.id }, bob);
+  assert.equal(heads.length, 1, "not the hiring system's");
+  for (const site of ["http://127.0.0.1/", "ftp://x.example", "https://10.0.0.1/"]) assert.equal((await go("POST", "/api/watch", { company: "X", site }, bob)).status, 422, site);
+  rows.get(`USER#${BOB}|COUNT#${new Date().toISOString().slice(0, 10)}`).companyFinds = LIMITS.companyFindsPerDay;
+  assert.equal((await go("POST", "/api/company-find", { name: "Blue Harbour" }, bob)).status, 429);
+});
+
+test("one letter is a language only where it stands for one, and with no role set nothing is said to fit", async () => {
+  const { skillFinder } = await import("../src/plan.mjs"), finder = skillFinder([], []), names = (t) => [...finder.find(t).values()];
+  for (const t of ["Read about our Series C Fundraise", "Series A, B and C rounds", "Work with C-level buyers", "the C-suite", "Our R&D team", "Maria C. Lopez leads it", "Block C"]) assert.deepEqual(names(t), [], t);
+  assert.deepEqual(names("Firmware in C and Python"), ["C", "Python"]); assert.deepEqual(names("Statistics in R"), ["R"]); assert.ok(names("C/C++, Go").includes("C"));
 });

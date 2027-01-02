@@ -20,7 +20,7 @@ const ALL: { label: string; note?: string; icon: IconName; href: Href }[] = [
   { label: 'Profile and account', icon: 'user', href: { pathname: '/you', params: { view: 'account' } } },
   { label: 'Plan and billing', icon: 'credit-card', href: '/plan-billing' },
   { label: 'Import a resume', icon: 'upload', href: '/import' },
-  { label: 'Connect Claude', icon: 'link', href: '/connect' },
+  { label: 'Connect your AI', icon: 'link', href: '/connect' },
   { label: 'Connections and API', icon: 'share-2', href: '/integrations' },
 ];
 const LINKS = ALL.filter((l) => typeof l.href !== 'string' || SHOWN.some((p) => p.href === l.href));

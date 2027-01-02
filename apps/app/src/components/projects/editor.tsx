@@ -99,19 +99,19 @@ export function ProjectEditor({ full, companyId, canUpload, proof, first = 'Basi
     </View>
   );
   return (
-    <Sheet open onClose={leave} title={full ? full.project.name : 'Add a project'} icon="layers" width={760} foot={foot}>
+    <Sheet open onClose={leave} title={full ? full.project.name : 'Add a project'} icon="layers" width={960} foot={foot}>
       <View style={styles.stack}>
       <View accessibilityRole="tablist" style={styles.tabs}>{PARTS.map((p) => <Pill key={p} icon={there[p] ? 'check' : ICON[p]} selected={p === part} onPress={() => setPart(p)}>{p}</Pill>)}</View>
       {part === 'Basics' && (
         <View style={formStyles.grid}>
-          <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="Like: Faster reports" box={formStyles.whole} autoFocus={!full} />
-          <Field label="In one line" value={f.summary} onChangeText={(summary) => set({ summary })} maxLength={300} placeholder="What it is, in a sentence" box={formStyles.whole} />
+          <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="Like: Faster reports" box={formStyles.third} autoFocus={!full} />
+          <Field label="In one line" value={f.summary} onChangeText={(summary) => set({ summary })} maxLength={300} placeholder="What it is, in a sentence" box={styles.line} />
           <View style={formStyles.whole}>{words('about', 'What it is', 'A few plain sentences', 500)}</View>
-          <View style={formStyles.whole}><Choice label="Kind" options={PROJECT_KIND} names={(k) => KIND_NAME[k]} value={f.kind || (f.companyId ? 'work' : '')} onChange={(kind) => set({ kind })} /></View>
+          <View style={styles.pills}><Choice label="Kind" options={PROJECT_KIND} names={(k) => KIND_NAME[k]} value={f.kind || (f.companyId ? 'work' : '')} onChange={(kind) => set({ kind })} /></View>
+          <View style={styles.pills}><Choice label="Status" none="Not said" options={PROJECT_STATUS} names={(s) => STATUS_NAME[s]} value={f.status} onChange={(status) => set({ status })} /></View>
           <View style={formStyles.half}><Select label="Company" icon="briefcase" none="No company, your own" value={f.companyId} options={companyOptions(work.companies)} onChange={(companyId) => set({ companyId })} /></View>
           <Field label="Your role on it" value={f.role} onChangeText={(role) => set({ role })} maxLength={100} placeholder="Like: Led the backend" box={formStyles.half} />
           <View style={formStyles.half}><IndustrySelect value={f.industry} onChange={(industry) => set({ industry })} none={company?.industry ? `${company.industry}, like ${company.name}` : 'Not said'} /></View>
-          <View style={formStyles.whole}><Choice label="Status" none="Not said" options={PROJECT_STATUS} names={(s) => STATUS_NAME[s]} value={f.status} onChange={(status) => set({ status })} /></View>
           <DateField mode="month" label="Started" value={f.start} onChange={(start) => set({ start })} box={formStyles.third} />
           {f.status !== 'building' && <DateField mode="month" label="Ended" value={f.end} onChange={(end) => set({ end })} box={formStyles.third} placeholder={f.status === 'shipped' ? 'Pick a month' : 'Still going'} emptyLabel={f.status === 'shipped' ? 'Clear' : 'Still going'} />}
           <Field label="Team size" value={f.teamSize} onChangeText={(teamSize) => set({ teamSize: teamSize.replace(/[^0-9]/g, '') })} keyboardType="number-pad" maxLength={5} placeholder="You included" box={formStyles.third} />
@@ -144,5 +144,7 @@ const styles = StyleSheet.create({
   stack: { gap: Spacing.three + 4, padding: Spacing.three + 4 },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   words: { gap: Spacing.two },
+  pills: { flexGrow: 1, flexShrink: 1, flexBasis: 330 },
+  line: { flexGrow: 3, flexBasis: 300 },
   foot: { gap: Spacing.two },
 });

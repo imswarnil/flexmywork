@@ -4,8 +4,21 @@ A person presses a button and gets a suggestion: a clearer log entry, a better r
 that knows their work. They take it or leave it. A language model writes it, on Amazon Bedrock.
 
 Two jobs may start without a press, and only for somebody who read where their text goes and said yes on this device (`asIWrite` in `data/writer.ts`):
-`finish`, once for an entry while it is being written, and `resume`, when a resume is brought in. That is on by itself only where the plan has room
-(200 credits a month or more) and is switched on or off beside the box. Everything else waits for a press.
+`finish`, when somebody pauses while they write an entry, and `resume`, when a resume is brought in. That is on by itself only where the plan has room
+(200 credits a month or more). On Free a press on "Suggest as I write" beside the box switches `finish` on; a resume always waits for a press there.
+By itself `finish` is asked once for an entry on Free and up to three times on a larger plan, each time after five more words, and never for more than half
+of a month's credits (`roomAlone`). Everything else waits for a press.
+
+## Words that go on with what you write
+Most of it needs no model and costs nothing (`apps/app/src/data/finish.ts`, tested in `test/finish.test.mjs`). Grey words stand behind the last letter; Tab or the
+right arrow takes them, Escape leaves them, and the first blank is marked so that the next key writes over it. In this order:
+1. how the person begins or goes on themselves, from their own entries, never with a figure of another day;
+2. a name they use, in its own spelling;
+3. how an entry often begins (`data/phrases.ts`), with a blank for every fact;
+4. an ending for what the entry does not say yet: written by `finish` when that is on, from fixed rules when not.
+
+The empty box offers four ways to begin. An entry that is being changed gets the same words once something was typed. The pieces: `components/log/ghost.tsx` (the
+keys and the grey words), `smart-box.tsx` (the box), `endings.tsx` (the endings). Nothing here may ever say what happened: that is always a blank.
 
 It is **off** until the function's setting `WRITER` is `on` (last section). While it is off no button shows.
 

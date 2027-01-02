@@ -622,6 +622,7 @@ export function watchFields(body, { create }) {
     if (!out.company) throw new Refused("A watch needs a company.");
   }
   if (body.url !== undefined) out.url = oneLine(body.url, LIMITS.linkLength, "The link");   // checked as a public https address by watch.mjs
+  if (body.site !== undefined) out.site = oneLine(body.site, LIMITS.linkLength, "The website");   // its own site: where its icon comes from, while the openings are read at `url`
   if (body.titles !== undefined) out.titles = list(body.titles, LIMITS.watchTitles, LIMITS.watchTitle, "Titles");
   if (body.keywords !== undefined) out.keywords = list(body.keywords, LIMITS.watchKeywords, LIMITS.watchKeyword, "Keywords");
   if (body.exclude !== undefined) out.exclude = list(body.exclude, LIMITS.watchExclude, LIMITS.watchKeyword, "Words to leave out");

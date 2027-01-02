@@ -24,7 +24,7 @@ import { SAMPLE_RESUME, SAMPLE_SAVED, importApi, readHere, type Import, type Pro
 import type { Profile } from '@/data/repo';
 import { useStore } from '@/data/store';
 import { useWork } from '@/data/work';
-import { asIWrite, useWriter, write } from '@/data/writer';
+import { readsAlone, useWriter, write } from '@/data/writer';
 import { track } from '@/lib/analytics';
 import { messageOf } from '@/lib/api';
 import { useLive } from '@/lib/session';
@@ -62,7 +62,7 @@ export default function ImportPage() {
       const out = isLive ? await importApi.read(file.slice(0, 120), text.trim().slice(0, MAX_TEXT)) : { importId: 'guest', name: file, proposal: await readHere(text, store.profile) };
       show(out.proposal); setId(out.importId); setName(file); setDone(null); setWords(text); setCloser({ state: 'offer' });
       // with the person's yes from before, and room for it in the plan, it goes on by itself
-      if (isLive && asIWrite()) readClosely(text);
+      if (isLive && readsAlone()) readClosely(text);
     } catch (e) { setFailed(messageOf(e)); }
     setBusy(null);
   };
@@ -127,7 +127,7 @@ export default function ImportPage() {
           </View>
           {wide && !last && <View style={styles.side}><View style={Platform.OS === 'web' ? styles.sticky : undefined}><Source lines={p.lines} at={at} name={name} /></View></View>}
         </View>
-        <Sheet open={sheet} onClose={() => setSheet(false)} title={name || 'Your resume'} icon="file-text"><Source free lines={p.lines} at={at} name={name} /></Sheet>
+        <Sheet open={sheet} onClose={() => setSheet(false)} title={name || 'Your resume'} icon="file-text" width={760}><Source free lines={p.lines} at={at} name={name} /></Sheet>
       </Screen>
     </Look.Provider>
   );

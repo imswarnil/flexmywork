@@ -28,7 +28,7 @@ function Window({ projectId, titles, onAdd, onClose }: Props & { onClose: () => 
     setAdding(false);
   };
   return (
-    <Sheet open onClose={onClose} title="Suggest cards" icon="feather" width={600} foot={first ? undefined : (
+    <Sheet open onClose={onClose} title="Suggest cards" icon="feather" width={780} foot={first ? undefined : (
       <View style={styles.stack}>
         <Row>
           {out && !busy ? left.length > 0 && <Button icon="plus" disabled={adding} onPress={() => add(left)}>{adding ? 'Adding.' : left.length === 1 ? 'Add it to Planned' : `Add all ${left.length} to Planned`}</Button>

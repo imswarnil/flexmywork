@@ -11,7 +11,9 @@
 - Address: https://app.flexmywork.com/api/mcp (streamable HTTP)
 - Sign-in: OAuth 2.1 with PKCE. A client finds everything by itself from https://app.flexmywork.com/.well-known/oauth-protected-resource/api/mcp and can register itself
 - Rights: `read`, or `read` and `write`. The person chooses, and can remove a connection at any time
-- What it gives: the person's own entries, projects, companies, skills and goals. Private entries are left out and names the person hides stay hidden. Nothing can be published through it
+- What it gives: the person's own entries, projects, companies, skills, saved jobs and resumes, as they are right now. Entries marked Personal are left out and names the person hides stay hidden. Nothing can be published through it
+- Start with `get_evidence` for a resume, a cover letter or an interview: one call holds everything a job asks for against all of it. `search` and `fetch` look everywhere by meaning. `save_tailored_resume` saves a changed copy and never touches the one it came from
+- [Steps for each assistant](https://flexmywork.com/connect): Claude, ChatGPT, Claude Code, Codex, Gemini CLI, Cursor, VS Code
 - [Guide for Claude and other assistants](https://github.com/imswarnil/flexmywork/blob/main/docs/connector.md)
 
 ## Build with it (REST)
@@ -19,4 +21,4 @@
 - [Guide](https://github.com/imswarnil/flexmywork/blob/main/docs/integrations.md): API keys, developer apps and OAuth
 
 ## Good to know
-Accounts open from 1 January 2027. Until then only invited people can sign in.
+Accounts open one by one: only invited people can sign in for now. Anyone can look around as a guest, with a made-up person in the app, at https://app.flexmywork.com/?guest=1

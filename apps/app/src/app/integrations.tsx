@@ -62,7 +62,7 @@ export default function Connections() {
   if (!c.data.on) return <Screen title="Connections" lede={lede}><Notice icon="link" title="Not switched on yet">Connecting other tools opens soon.</Notice></Screen>;
   const { connections, keys, apps, limits } = c.data;
   return (
-    <Screen title="Connections" lede={lede} action={<Button icon="link" onPress={() => router.navigate('/connect')}>Connect Claude</Button>}>
+    <Screen title="Connections" lede={lede} action={<Button icon="link" onPress={() => router.navigate('/connect')}>Connect an assistant</Button>}>
       {c.fresh && <Once fresh={c.fresh} done={c.forget} />}
       {c.problem && <Warn>{c.problem}</Warn>}
       <Split side={<>

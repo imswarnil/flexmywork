@@ -10,7 +10,6 @@ export const GUEST = `${APP}/?guest=1`;
 export const TAG = LIVE ? 'Open now, free to start' : 'Opening soon';
 /** Parts that are built and held back. True once the app shows them: a test in apps/app compares this with `state` in its tabs.ts. */
 export const OPENED = { ask: false, interview: false, website: false, documents: false };
-/** What the first version has, and what is coming. Keep in step with `state` in apps/app/src/constants/tabs.ts. */
-export const FIRST = 'a work log that files itself under your companies, projects and skills, resumes built from it and tailored to one job, a search for openings that fit, and a connector for Claude';
-export const LATER = 'a place for documents and a website of your own';
-export const STATUS = LIVE ? `Open. Anyone can make an account and start for free. The first version has ${FIRST}. Coming later: ${LATER}.` : `Opening soon. Accounts open one by one, and anyone can look around as a guest at ${GUEST}. The first version has ${FIRST}. Coming later: ${LATER}.`;
+/** What works today, and nothing else: the site does not speak of what is still being made. Keep in step with `state` in apps/app/src/constants/tabs.ts. */
+export const FIRST = 'a work log that files itself under your companies, projects and skills, resumes built from it and tailored to one job, a search for openings that fit, and a connection to Claude, ChatGPT and other assistants';
+export const STATUS = LIVE ? `Open. Anyone can make an account and start for free. It has ${FIRST}.` : `Opening soon. Accounts open one by one, and anyone can look around as a guest at ${GUEST}. It has ${FIRST}.`;

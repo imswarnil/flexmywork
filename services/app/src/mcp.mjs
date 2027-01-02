@@ -1,4 +1,4 @@
-// The Claude connector: a remote MCP server at /api/mcp, so a person can use their Flexmywork from Claude.
+// The connector: a remote MCP server at /api/mcp, so a person can use their Flexmywork from Claude, ChatGPT and other assistants.
 // This file is the protocol only: who is asking, one JSON-RPC message in, one answer out. Streamable HTTP,
 // stateless, JSON answers. There is no side door: every tool runs as the signed-in person, in their own
 // private space, through the same functions, limits and key check as the app.
@@ -81,7 +81,7 @@ export async function mcp(event, { tableFor, deps }) {
   const wanted = msg.method === "tools/call" ? TOOLS.find((t) => t.name === params.name) : msg.method === "prompts/get" ? PROMPTS.find((p) => p.name === params.name) : null;
   if (msg.method === "tools/call" && !wanted) return rpcError(200, id, -32602, "Unknown tool");
   if (msg.method === "prompts/get" && !wanted) return rpcError(200, id, -32602, "Unknown prompt");
-  const said = (text, isError) => rpc({ content: [{ type: "text", text }], isError });
+  const said = (text, isError, data) => rpc({ content: [{ type: "text", text }], ...(data ? { structuredContent: data } : {}), isError });
   try {
     const db = await tableFor(sub), base = { db, sub, deps, source: who.source };
     await active(db, sub);
@@ -90,11 +90,11 @@ export async function mcp(event, { tableFor, deps }) {
     if (msg.method === "prompts/list") return rpc({ prompts: PROMPTS.filter((p) => p.needs(settings)).map(({ name, title, description, arguments: a }) => ({ name, title, description, ...(a.length ? { arguments: a } : {}) })), ...brief });
     const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? params.arguments : {};
     if (msg.method === "prompts/get") {
-      if (!wanted.needs(settings)) return rpcError(200, id, -32602, "This prompt is switched off in Flexmywork, under Connect Claude.");
+      if (!wanted.needs(settings)) return rpcError(200, id, -32602, "This prompt is switched off in Flexmywork, under Connect your AI.");
       return rpc({ description: wanted.description, messages: [{ role: "user", content: { type: "text", text: leaving(wanted.say(args), names) } }] });
     }
     const out = await act(base, allowed, wanted, args, "mcp");
-    return said(out.text, out.isError);
+    return said(out.text, out.isError, wanted.shaped && !out.isError ? out.data : undefined);   // the two ChatGPT knows by name are given in both forms
   } catch (err) {
     if (!(err instanceof Refused)) console.error("mcp error", wanted?.name || msg.method, err?.name || "error");
     const line = err instanceof Refused ? err.message : "That did not work. Try again.";

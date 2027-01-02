@@ -32,7 +32,7 @@ function Week() {
 }
 
 type Which = 'catch' | 'remind' | 'week';
-const WINDOW = { catch: ['Catch up on several days', 'layers', 680], remind: ['A reminder to write', 'clock', 520], week: ['My week as a note', 'file-text', 600] } as const;
+const WINDOW = { catch: ['Catch up on several days', 'layers', 860], remind: ['A reminder to write', 'clock', 680], week: ['My week as a note', 'file-text', 760] } as const;
 export function LogHelpers() {
   const [open, setOpen] = useState<Which | null>(null), [saved, setSaved] = useState(0);
   const show = (w: Which) => { setSaved(0); setOpen(w); };

@@ -70,7 +70,7 @@ export function Authorize() {
           </View>
         ))}
       </View>
-      <T size="sm" tone="soft">It never sees your password, your documents or your billing. What it may read is set under Connect Claude, and you can end this any time under Connections.</T>
+      <T size="sm" tone="soft">It never sees your password, your documents or your billing. What it may read is set under Connect your AI, and you can end this any time under Connections.</T>
       {problem && <Warn>{problem}</Warn>}
       <View style={styles.actions}>
         <View style={styles.flex}><Button quiet disabled={busy} onPress={() => answer(false)}>Not now</Button></View>

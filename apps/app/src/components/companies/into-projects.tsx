@@ -42,7 +42,7 @@ function Window({ companyId, onClose }: { companyId: string; onClose: () => void
     setDone(`${count(moved, 'entry', 'entries')} moved${made ? `, ${count(made, 'new project')}` : ''}.`); setSaving(false);
   };
   return (
-    <Sheet open onClose={onClose} title="Put entries into projects" icon="layers" width={680} foot={!ok ? undefined : done ? <Row><Button onPress={onClose}>Close</Button></Row> : (
+    <Sheet open onClose={onClose} title="Put entries into projects" icon="layers" width={860} foot={!ok ? undefined : done ? <Row><Button onPress={onClose}>Close</Button></Row> : (
       <View style={styles.foot}>
         <Row>{list ? <Button icon="check" disabled={saving || !wanted.length} onPress={save}>{saving ? 'Moving them.' : 'Do this'}</Button> : <Button icon="feather" disabled={busy} onPress={ask}>{busy ? 'One moment' : 'Suggest projects'}</Button>}<Button quiet disabled={saving} onPress={onClose}>Cancel</Button></Row>
         {out ? <Spent used={out.credits} /> : <T size="xs" tone="soft">Uses up to {costs.group ?? 14} credits.</T>}

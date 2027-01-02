@@ -10,7 +10,6 @@ import { PAGES, TABS, pageAt } from '@/constants/tabs';
 import { useStore } from '@/data/store';
 import { useTheme } from '@/hooks/use-theme';
 
-import { ComingSoon } from './coming-soon';
 import { Finder } from './frame/finder';
 import { Sidebar } from './frame/sidebar';
 import { TopBar } from './frame/top-bar';
@@ -39,7 +38,7 @@ export default function AppTabs() {
       <View style={styles.main}>
         {!(wide && bare) && <TopBar wide={wide} onSide={wide ? flip : () => setDrawer(true)} onFind={find} onNew={write} />}
         {/* One place decides what is open: `state` in constants/tabs.ts. */}
-        {here?.state === 'soon' ? <ComingSoon page={here} /> : here?.state === 'off' ? <Redirect href="/" /> : <TabSlot style={styles.slot} />}
+        {here?.state === 'off' ? <Redirect href="/" /> : <TabSlot style={styles.slot} />}
         {!wide && <BottomBar />}
       </View>
       {drawer && !wide && (

@@ -2,12 +2,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CompanyForm } from '@/components/jobs/add';
 import type { Board } from '@/components/jobs/board';
 import { dayWords, isFresh, OpeningCard, savedAs } from '@/components/jobs/opening';
 import { JobSkills } from '@/components/jobs/skills';
 import { STATUS } from '@/components/jobs/status';
-import { RemoveAsk } from '@/components/forms';
 import { Go } from '@/components/go-row';
 import { CompanyMark } from '@/components/marks';
 import { ago } from '@/components/shell';
@@ -20,7 +18,8 @@ import { useMore, type Watch } from '@/data/more';
 import { lineOf } from '@/data/use-load';
 import { track } from '@/lib/analytics';
 
-import { PlanCard } from './list';
+import { CompanyWindow } from './add';
+import { PlanCard, keepsAll } from './list';
 
 /** The skills its openings that fit name, the most often named first. */
 function askedBy(w: Watch) {
@@ -38,7 +37,7 @@ export function DreamCompany({ watch: w, board: b, plans, onPlan, onMake, onJob,
     catch (e) { setSaid({ ok: false, text: lineOf(e) }); }
     setBusy(false);
   };
-  const fits = w.findings.filter((f) => f.match).sort((x, y) => Number(isFresh(y)) - Number(isFresh(x)) || y.score - x.score), asked = askedBy(w), here = b.jobs.filter((j) => j.company.trim().toLowerCase() === w.company.trim().toLowerCase());
+  const fits = w.findings.filter((f) => f.match).sort((x, y) => Number(isFresh(y)) - Number(isFresh(x)) || y.score - x.score), all = keepsAll(w), asked = askedBy(w), here = b.jobs.filter((j) => j.company.trim().toLowerCase() === w.company.trim().toLowerCase());
   return (
     <>
       <Card>
@@ -46,21 +45,22 @@ export function DreamCompany({ watch: w, board: b, plans, onPlan, onMake, onJob,
           <CompanyMark name={w.company} icon={w.icon} size={54} />
           <View style={styles.words}>
             <T size="xl" bold accessibilityRole="header">{w.company}</T>
-            <T size="sm" tone="soft">{!w.url ? 'No website yet, so we cannot read its openings.' : !w.lastChecked ? 'Not read yet.' : `${fits.length} of ${w.listed ?? w.findings.length} openings fit you. Read ${ago(w.lastChecked)}.`}</T>
+            <T size="sm" tone="soft">{!w.url ? 'No website yet, so we cannot read its openings.' : !w.lastChecked ? 'Not read yet.' : all ? `${w.listed ?? fits.length} openings. Read ${ago(w.lastChecked)}.` : `${fits.length} of ${w.listed ?? w.findings.length} openings fit you. Read ${ago(w.lastChecked)}.`}</T>
           </View>
           <Row style={styles.end}>
             {w.url !== '' && <Outside href={w.url}>Its page</Outside>}
             <Button quiet icon="refresh-cw" label={`Look at ${w.company} now`} onPress={check} disabled={!w.url || busy || b.checksLeft <= 0}>{busy ? 'Reading.' : 'Look now'}</Button>
-            <Button quiet icon="edit-2" label={`Change what we look for at ${w.company}`} onPress={() => setEdit(!edit)}>Change</Button>
+            <Button quiet icon="edit-2" label={`Change what we look for at ${w.company}`} onPress={() => setEdit(true)}>Change</Button>
           </Row>
         </View>
-        {edit ? <CompanyForm start={w} role={b.role} onCancel={() => setEdit(false)} onSaved={(next, line) => { b.putWatch(next); setEdit(false); setSaid({ ok: true, text: line }); }} /> : <Row gap={6}>
+        <Row gap={6}>
           {(w.titles.length ? w.titles : b.role ? [b.role] : []).map((t) => <Pill key={t} icon="briefcase">{t}</Pill>)}
           {w.keywords.map((k) => <Pill key={k} icon="hash">{k}</Pill>)}
           {!!w.place && <Pill icon="map-pin">{w.place}</Pill>}
           {(w.exclude ?? []).map((k) => <Pill key={k} icon="slash">not {k}</Pill>)}
-        </Row>}
-        {edit && <RemoveAsk what={w.company} note="Jobs you saved from it, and your plan, stay." onRemove={async () => { try { await more.removeWatch(w.id); track('watch_removed'); onGone(); return null; } catch (e) { return lineOf(e); } }} />}
+        </Row>
+        {edit && <CompanyWindow start={w} role={b.role} jobs={b.jobs} watches={b.watches} onClose={() => setEdit(false)} onOpen={() => setEdit(false)} onSaved={(next, line) => { b.putWatch(next); setEdit(false); setSaid({ ok: true, text: line }); }}
+          onRemove={async () => { try { await more.removeWatch(w.id); track('watch_removed'); onGone(); return null; } catch (e) { return lineOf(e); } }} />}
         {said && (said.ok ? <Done>{said.text}</Done> : <Warn>{said.text}</Warn>)}
       </Card>
       <Split sideWidth={320} side={<>
@@ -71,7 +71,8 @@ export function DreamCompany({ watch: w, board: b, plans, onPlan, onMake, onJob,
         {(asked.have.length > 0 || asked.missing.length > 0) && <Panel icon="award" title="What they ask for" note="In the openings that fit you."><JobSkills have={asked.have} missing={asked.missing} most={8} reason={{ kind: 'watch', id: w.id, label: w.company }} /></Panel>}
         {here.length > 0 && <Panel icon="bookmark" title="Your jobs here"><View>{here.map((j) => <Go key={j.id} icon="briefcase" title={j.title} note={STATUS[j.status].label} onPress={() => onJob(j.id)} />)}</View></Panel>}
       </>}>
-        <T size="lg" bold accessibilityRole="header">{fits.length ? 'Openings that fit you' : 'Openings'}</T>
+        <T size="lg" bold accessibilityRole="header">{fits.length && !all ? 'Openings that fit you' : 'Openings'}</T>
+        {all && <Card><T bold>Which roles do you want there?</T><T size="sm" tone="soft">Say one or two, and we keep only the openings that fit.</T><Row><Button icon="briefcase" onPress={() => setEdit(true)}>Say which roles</Button></Row></Card>}
         {fits.map((f) => <OpeningCard key={`${f.title} ${f.url}`} bare saved={savedAs(b.jobs, { title: f.title, company: w.company, url: f.url })} onSaved={b.onSaved} onApply={b.apply} onPlan={onMake}
           o={{ key: f.url, title: f.title, company: w.company, icon: w.icon, place: f.place, url: f.url, when: `seen ${dayWords(f.firstSeen)}`, fresh: isFresh(f), score: f.score, have: f.have ?? [], missing: f.missing ?? [], matched: f.matched,
             take: () => saveOpening(jobsApi, { title: f.title, company: w.company, url: f.url, place: f.place }) }} />)}

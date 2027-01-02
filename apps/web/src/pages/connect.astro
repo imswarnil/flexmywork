@@ -1,30 +1,46 @@
 ---
-// What the connector is and how to add it. The page in the app (/connect) has the button and the switches.
+// How to add Flexmywork to an assistant, and what it may see. The steps are in packages/shared/agents.json, which the page in the app reads too.
+import data from '../../../../packages/shared/agents.json';
 import Page from '../layouts/Page.astro';
 import '../styles/guides.css';
+type Agent = { id: string; name: string; where: string; open?: { label: string; href: string }; steps: { say: string; run?: string }[]; note?: string; source: string };
+const agents = data.agents as Agent[];
+const read = new Date(`${data.read}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
-<Page icon="chat" title="Connect Claude to your work log with Flexmywork" description="Log work and ask about it from a chat with Claude. One address to add, one sign-in, and you choose what Claude may read. Private entries stay out." path="/connect" heading="Your work log, in Claude." lede="Say what you did in a chat, and it is in your log. Ask what you did, and the answer comes from your own dated entries." toc>
+<Page icon="chat" title="Connect Claude, ChatGPT or Codex to your work log" description="Use your work log from Claude, ChatGPT, Codex, Claude Code, Gemini CLI, Cursor or VS Code. One address, one sign-in, and you choose what it may read." path="/connect" heading="Your work log, in the assistant you use." lede="Say what you did in a chat, and it is in your log. Ask for a resume, and it is written from your own work, as it is today.">
   <h2>Things to say</h2>
-  <ul>
-    <li>"Log that I fixed the login page today."</li>
-    <li>"What did I ship this month?"</li>
-    <li>"Write notes for my review from my log."</li>
-    <li>"Which of my projects fit this job?"</li>
-  </ul>
+  <ul>{data.ask.map((t) => <li>"{t}"</li>)}</ul>
   <h2>Add it</h2>
-  <p>You need a Flexmywork account and Claude on the web, on your computer or on your phone. In Claude, open Customize, then Connectors, press Add and choose a custom connector. Paste this address:</p>
-  <div class="copy"><pre>https://app.flexmywork.com/api/mcp</pre><button type="button" data-copy>Copy</button></div>
-  <p>Press Connect, sign in to Flexmywork and press Allow. On a Team or Enterprise plan an owner adds it first. In Claude Code, run this once and then type <code>/mcp</code>:</p>
-  <div class="copy"><pre>claude mcp add --transport http flexmywork https://app.flexmywork.com/api/mcp</pre><button type="button" data-copy>Copy</button></div>
-  <h2>What Claude may see</h2>
+  <p>You need a Flexmywork account. Pick your assistant. You do this once, and every one of them uses the same address:</p>
+  <div class="copy"><pre>{data.address}</pre><button type="button" data-copy>Copy</button></div>
+  <div class="agents">
+    {agents.map((a, i) => (
+      <details name="agent" id={a.id} open={i === 0}>
+        <summary><strong>{a.name}</strong><span>{a.where}</span></summary>
+        <div>
+          {a.open && <p><a class="get" href={a.open.href} rel="noopener">{a.open.label}</a></p>}
+          <ol>{a.steps.map((s) => <li>{s.say}{s.run && <div class="copy"><pre>{s.run}</pre><button type="button" data-copy>Copy</button></div>}</li>)}</ol>
+          {a.note && <p>{a.note}</p>}
+          <p><a href={a.source} rel="noopener">{a.id === 'other' ? 'How to build with it' : `${a.name}'s own guide`}</a></p>
+        </div>
+      </details>
+    ))}
+  </div>
+  <p><small>Steps checked against each maker's own guide on {read}.</small></p>
+  <h2>Why it is better than uploading a file</h2>
   <ul>
-    <li>Only the parts you leave switched on: log, projects, skills, jobs, goals, resumes.</li>
+    <li>It reads your log, projects, jobs and resumes as they are right now. Nothing to export, nothing that gets old.</li>
+    <li>One question is held against all of it at once, by meaning and not only by the same words.</li>
+    <li>For a job, each point comes back with the dated work that proves it, or as a gap. It never invents.</li>
+    <li>A resume it fits to a job is saved as a copy. A new line with a figure or a name that is not in your log is refused.</li>
+  </ul>
+  <h2>What it may see</h2>
+  <ul>
+    <li>Only the parts you leave switched on: log, projects, skills, jobs, resumes.</li>
     <li>Entries marked Personal stay out. Names of confidential companies are replaced with a stand-in before anything leaves.</li>
     <li>Never your documents, your pay, your strengths, your practice interviews, your password or your billing.</li>
     <li>You can let it read only. It can take back an entry it added in the last 24 hours, and no other.</li>
   </ul>
-  <p>What Claude receives is kept by Anthropic under your own Claude account and its settings. You can end the connection at any time, in Flexmywork under Connections or in Claude.</p>
-  <h2>Other tools</h2>
-  <p>The same address works for any assistant that speaks the Model Context Protocol and signs in with OAuth. There is a REST API too, with keys you make yourself. <a href="https://github.com/imswarnil/flexmywork/blob/main/docs/integrations.md">How to build with it</a>.</p>
+  <p>What an assistant receives is kept by its maker under your own account there and its settings. You can end a connection at any time, in Flexmywork under Connections.</p>
 </Page>
 <script src="../scripts/copy.ts"></script>

@@ -25,7 +25,9 @@ export type Doc = { id: string; name: string; folderId?: string; kind: DocKind; 
 /** An opening that fits. `have` and `missing` are the skills its text names, against the person's log; empty when the list gave no text. */
 export type Finding = { title: string; url: string; place?: string; score: number; match: boolean; matched: string[]; have?: string[]; missing?: string[]; firstSeen: string; lastSeen: string };
 /** `listed` is how many openings the company had in all; only those that fit are in `findings`. */
-export type Watch = { id: string; company: string; url: string; titles: string[]; keywords: string[]; exclude?: string[]; place?: string; icon?: string; listed?: number; findings: Finding[]; lastChecked: string; lastResult: '' | 'ok' | 'empty'; createdAt: string; updatedAt: string };
+export type Watch = { id: string; company: string; url: string; /** Its own website, where its picture comes from. */ site?: string; titles: string[]; keywords: string[]; exclude?: string[]; place?: string; icon?: string; listed?: number; findings: Finding[]; lastChecked: string; lastResult: '' | 'ok' | 'empty'; createdAt: string; updatedAt: string };
+/** A list of openings found under a company's name. `at` is the hiring system that keeps it; `some` are three of them, to see whose it is. */
+export type FoundList = { url: string; at: string; count: number; some: { title: string; place: string }[] };
 export type Checked = { watch: Watch; result: 'ok' | 'empty'; found: number; matches: number; fresh: Finding[]; message: string };
 
 export type StepKind = 'goal' | 'learn' | 'refresh' | 'prove' | 'log' | 'apply';
@@ -67,8 +69,10 @@ export interface More {
   removeDoc(id: string): Promise<void>;
 
   watches(): Promise<{ watches: Watch[]; checksLeft: number }>;
-  saveWatch(w: Partial<Pick<Watch, 'id' | 'company' | 'url' | 'titles' | 'keywords' | 'exclude' | 'place'>>): Promise<Watch>;
+  saveWatch(w: Partial<Pick<Watch, 'id' | 'company' | 'url' | 'site' | 'titles' | 'keywords' | 'exclude' | 'place'>>): Promise<Watch>;
   removeWatch(id: string): Promise<void>;
+  /** Does a hiring system keep a list under this name? */
+  findCompany(name: string): Promise<FoundList[]>;
   checkWatch(id: string): Promise<Checked>;
   /** Reads again the lists that are a few days old. Asked once when the app is opened. */
   refreshWatches(): Promise<{ read: number; fresh: number }>;
@@ -105,6 +109,7 @@ export const liveMore: More = {
   watches: async () => { const out = await api.get<{ watches?: Watch[]; checksLeft?: number }>('/watches'); return { watches: out.watches ?? [], checksLeft: out.checksLeft ?? 0 }; },
   saveWatch: async (w) => (await api.post<{ watch: Watch }>('/watch', given(w))).watch,
   removeWatch: async (id) => { await api.post('/watch-remove', { id }); },
+  findCompany: async (name) => (await api.post<{ lists?: FoundList[] }>('/company-find', { name })).lists ?? [],
   checkWatch: async (id) => { const out = await api.post<Checked>('/watch-check', { id }); return { ...out, fresh: out.fresh ?? [] }; },
 
   refreshWatches: () => api.post<{ read: number; fresh: number }>('/watch-refresh', {}),
@@ -228,10 +233,12 @@ export function makeSampleMore(): More {
     saveWatch: async (w) => {
       const now = new Date().toISOString();
       if (w.id) { watches = watches.map((x) => (x.id === w.id ? { ...x, ...given(w), findings: w.url !== undefined && w.url !== x.url ? [] : x.findings, updatedAt: now } : x)); return watches.find((x) => x.id === w.id)!; }
-      const one: Watch = { id: id('w-'), company: w.company ?? '', url: w.url ?? '', titles: w.titles ?? [], keywords: w.keywords ?? [], findings: [], lastChecked: '', lastResult: '', createdAt: now, updatedAt: now };
+      const one: Watch = { id: id('w-'), company: w.company ?? '', url: w.url ?? '', site: w.site ?? '', titles: w.titles ?? [], keywords: w.keywords ?? [], findings: [], lastChecked: '', lastResult: '', createdAt: now, updatedAt: now };
       watches = [one, ...watches];
       return one;
     },
+    // only for made-up names: openings shown under a real company's name would be a lie
+    findCompany: async (name) => (/^sample/i.test(name) ? [{ url: 'https://jobs.lever.co/sample', at: 'Lever', count: 12, some: [{ title: 'Senior Backend Engineer', place: 'Lisbon' }, { title: 'Platform Engineer', place: 'Remote' }] }] : []),
     removeWatch: async (wid) => { watches = watches.filter((w) => w.id !== wid); },
     checkWatch: async (wid) => {
       const w = watches.find((x) => x.id === wid);
