@@ -56,9 +56,9 @@ if [ "$APP_URL" = "https://app.flexmywork.com" ]; then
 else printf 'User-agent: *\nDisallow: /\n' > robots.txt; fi
 
 echo "==> Uploading to $TO"
-# the files of the public page (p/) keep their names when they change, so they are asked for again like the pages
-aws s3 sync . "$TO" --delete --exclude "*.html" --exclude "robots.txt" --exclude "llms.txt" --exclude "manifest.json" --exclude "flexmywork-apply.zip" --exclude "p/*" --cache-control "public,max-age=31536000,immutable" --only-show-errors
-aws s3 sync . "$TO" --delete --exclude "*" --include "*.html" --include "robots.txt" --include "llms.txt" --include "manifest.json" --include "flexmywork-apply.zip" --include "p/*" --cache-control "public,max-age=0,must-revalidate" --only-show-errors
+# the files of the public page (p/) and the two lists to pick from keep their names when they change, so they are asked for again like the pages
+aws s3 sync . "$TO" --delete --exclude "*.html" --exclude "robots.txt" --exclude "llms.txt" --exclude "manifest.json" --exclude "flexmywork-apply.zip" --exclude "companies.json" --exclude "places.json" --exclude "p/*" --cache-control "public,max-age=31536000,immutable" --only-show-errors
+aws s3 sync . "$TO" --delete --exclude "*" --include "*.html" --include "robots.txt" --include "llms.txt" --include "manifest.json" --include "flexmywork-apply.zip" --include "companies.json" --include "places.json" --include "p/*" --cache-control "public,max-age=0,must-revalidate" --only-show-errors
 # on staging there is nothing to clear: pages are asked for again each time, and the other files never change under one name
 [ -z "$APP_DISTRIBUTION" ] || aws cloudfront create-invalidation --distribution-id "$APP_DISTRIBUTION" --paths "/*" --query Invalidation.Status --output text
 echo "==> Done: $APP_URL"
